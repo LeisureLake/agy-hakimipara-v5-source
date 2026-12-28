@@ -123,7 +123,7 @@ interface Incoming {
   isBuiltinVideoSlash?: boolean;
 }
 import { channelMessage } from '../channel-message.js';
-import { notifySessionUnreadAdvancement } from '../routes/http-abort-and-error-helpers.js';
+import { notifySessionUnreadAdvancement } from '../v5/session-activity.js';
 import { formatOwnerLabel } from './config-and-token-guard.js';
 import { truncateText } from '../md-to-plain.js';
 import { resolveOnMessagePluginSlash, resolveScopedExtensionCommand } from '../command-hub.js';

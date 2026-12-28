@@ -1,12 +1,12 @@
 import { ImageRateLimitError } from '../image-send-limits.js';
 import {
-  reserveGroupImageQuotaSync,
   reserveImagegenGuardOrReject,
   shouldRollbackImageQuota,
-} from '../routes/social-v2-wechat-file.js';
+} from './image-quota-policy.js';
+import { reserveGroupImageQuotaSync } from './routes-social-v2-wechat-file-services.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { mimeFromBuffer } from '../bridge/media-pipeline.js';
+import { mimeFromBuffer } from './media-formats.js';
 import {
   normalizeGeneratedTaskSessionKey,
   sendImageCaptionIfAny,
@@ -14,7 +14,7 @@ import {
 } from '../generated-preview.js';
 import { sniffWakePromptIntents } from './wake-intents.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { SocialV2MediaRoutesInputs, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { SocialV2MediaRoutesInputs, RouteError } from '../contracts/social-v2-media-contracts.js';
 
 export async function getSocialV2SelfImage({
   url,

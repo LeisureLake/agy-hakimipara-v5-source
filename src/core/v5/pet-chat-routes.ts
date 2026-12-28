@@ -8,7 +8,7 @@ import {
 import { buildPrivateCrossGroupMemory } from '../bm25-search.js';
 import { isGroupSessionKey, parsePlatformKey } from '../platform-key.js';
 import { cleanRoleCardForDesktopPet } from '../../sidecars/pet/lib/persona.mjs';
-import type { DesktopContext, PetRequest } from '../routes/desktop-pet-contracts.js';
+import type { DesktopContext, PetRequest } from '../contracts/desktop-pet-contracts.js';
 function persistPetSharedMemories(
   ctx: DesktopContext,
   {

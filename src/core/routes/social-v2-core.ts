@@ -22,7 +22,7 @@ import {
   buildAssistantStickerRecord,
   raceAutoVoiceWithTimeout,
   resolveAutoVoiceTimeoutMs,
-} from '../bridge/outbound-reply-pipeline.js';
+} from '../v5/outbound-reply-pipeline.js';
 import { pickContextualAutoSticker, shouldConvertReplyToAutoVoice } from '../group-enhancements.js';
 import { truncateText } from '../md-to-plain.js';
 import { evaluateStickerTurnGate, filterStickerEntries } from '../sticker-lib.js';

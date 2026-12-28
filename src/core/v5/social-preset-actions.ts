@@ -13,8 +13,8 @@ import { maskTtsConfig } from '../v5/tts-core.js';
 import { DEFAULT_KAOMOJI_CONFIG, normalizeKaomojiConfig } from '../kaomoji-lib.js';
 import { DEFAULT_QQ_FACE_CONFIG, normalizeQqFaceConfig } from '../qq-faces.js';
 
-import type { Fields, Tools } from '../routes/http.js';
-import type { Social, RootConfig, HelperContext } from '../routes/social-v2-route-helpers-contracts.js';
+import type { Fields, Tools } from '../contracts/http.js';
+import type { Social, RootConfig, HelperContext } from '../contracts/social-v2-route-helpers-contracts.js';
 import type { PresetTools } from './routes-social-v2-route-helpers-services.js';
 type PresetAction = PresetTools & {
   MAX_CUSTOM_PRESETS: number;

@@ -1,5 +1,5 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import type { WallpaperItem } from '../wallpaper-engine.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

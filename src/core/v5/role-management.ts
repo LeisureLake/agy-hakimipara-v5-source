@@ -15,7 +15,7 @@ import { computeRoleContentSha256 } from '../role-cocreate-and-share.js';
 import type {
   ConsoleAdminTransportsAndRolesRoutesInputs,
   RouteFailure,
-} from '../routes/console-admin-transports-and-roles-contracts.js';
+} from '../contracts/console-admin-transports-and-roles-contracts.js';
 
 export async function postRole({
   readBody,

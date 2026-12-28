@@ -4,8 +4,8 @@ import { normalizeSilenceJudgeConfig } from '../silence-judge.js';
 import { hasInsecureFallbackKey, protectSemanticAuxKeys } from '../semantic-backend.js';
 import path from 'node:path';
 
-import type { Send } from '../routes/http.js';
-import type { SemPatch, Sem, Input, MemoryModelRequest } from '../routes/memory-v2-contracts.js';
+import type { Send } from '../contracts/http.js';
+import type { SemPatch, Sem, Input, MemoryModelRequest } from '../contracts/memory-v2-contracts.js';
 
 import type { normalizeSemanticAuxConfig, maskSemanticAuxConfig } from '../semantic-backend.js';
 

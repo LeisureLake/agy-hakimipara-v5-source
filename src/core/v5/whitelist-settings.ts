@@ -1,7 +1,7 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { manualDirCommand } from '../state-acl.mjs';
-import type { ConsoleAdminRoutesInputs } from '../routes/console-admin-contracts.js';
+import type { ConsoleAdminRoutesInputs } from '../contracts/console-admin-contracts.js';
 
 export async function getWhitelist({ cfg, sendJson }: Pick<ConsoleAdminRoutesInputs, 'cfg' | 'sendJson'>) {
   const baseMode = cfg.accessMode === 'blacklist' ? 'blacklist' : 'whitelist';

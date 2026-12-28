@@ -8,7 +8,7 @@ import {
   stickerForScope,
 } from '../sticker-lib.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { SocialV2MediaRoutesInputs, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { SocialV2MediaRoutesInputs, RouteError } from '../contracts/social-v2-media-contracts.js';
 
 export async function postSocialV2StickerNote({
   ctx,

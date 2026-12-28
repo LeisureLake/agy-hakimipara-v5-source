@@ -59,9 +59,13 @@ type Combine<T> = (T extends unknown ? (value: T) => void : never) extends (valu
   ? I
   : never;
 type RouteContext = Combine<Parameters<Factory>[0]> & { enableFullBridgeRoutes?: boolean };
-type Handler = ReturnType<
-  import('../bridge/console-server-runtime.js').ConsoleDependencies['createBridgeRouter']
->;
+import type { Request, Response, Send } from '../contracts/http.js';
+type Handler = (req: Request, res: Response, url: URL, helpers: {
+  readBody(options?: number | { maxBytes: number }): Promise<object>;
+  sendJson: Send;
+  isLoopback: boolean;
+  closedAgentMedia: boolean;
+}) => Promise<boolean>;
 type RequestTools = Combine<Parameters<ReturnType<Factory>>[3]>;
 // The bridge facade supplies domain-specific projections of the same live objects.
 export function createBridgeRouter(facade: object): Handler {

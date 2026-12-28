@@ -20,65 +20,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { SENSITIVE_RE } from '../sensitive.js';
 import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
-import { resolveTurnImageCallerContext } from '../imagegen-guard.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { Fields, Request, Send } from './http.js';
+import type { Request, Send } from './http.js';
 import { runDigestForward } from '../v5/bili-digest-route.js';
-const PRE_SEND_IMAGE_ERR_RE =
-  /(?:找不到|不存在|缺失|损坏|为空|目录之外|禁止访问|未配置|未设置|未选中|未启用|无法读取|空图|不支持|格式|不能为空|下载.*失败|网络图片.*失败|Codex.*失败|未生成|unsafe|invalid|unsupported|ENOTFOUND|ECONNREFUSED)/i;
-const AMBIGUOUS_SEND_ERR_RE =
-  /(?:超时|timeout|timed?\s*out|ETIMEDOUT|AbortError|ONEBOT_RECONFIGURED|ONEBOT_RESET|ONEBOT_CLOSED|WebSocket 已断开|已断开|socket|ECONNRESET|EPIPE)/i;
-
-export function shouldRollbackImageQuota(err: unknown, { qqSendStarted = false } = {}) {
-  if (!qqSendStarted) return true;
-  if (!err || typeof err !== 'object') return false;
-  if ('_notSentOverWs' in err && err._notSentOverWs === true) return true;
-  const code = String((err as RouteError).code || '').trim();
-  if (
-    code === 'ONEBOT_RECONFIGURED' ||
-    code === 'ONEBOT_RESET' ||
-    code === 'ONEBOT_CLOSED' ||
-    code === 'ETIMEDOUT' ||
-    code === 'ABORT_ERR'
-  )
-    return false;
-  const msg = String((err as RouteError).message ?? err ?? '');
-  if (AMBIGUOUS_SEND_ERR_RE.test(msg)) return false;
-  return PRE_SEND_IMAGE_ERR_RE.test(msg);
-}
-
-export function reserveImagegenGuardOrReject(
-  ctx: FileContext,
-  canonicalKey: string,
-  body: Body,
-  sendJson: Send,
-) {
-  const guard = ctx.refImageStore?.imagegenGuard;
-  if (!guard || typeof guard.reserve !== 'function') return { allowed: true, reservation: null };
-  const st = ctx.socialV2?.conversations?.get?.(canonicalKey) || null;
-  const caller = resolveTurnImageCallerContext({
-    st,
-    cfg: ctx.cfg || {},
-    sessionKey: canonicalKey,
-    isOwnerSession:
-      typeof ctx.isOwnerSession === 'function' ? Boolean(ctx.isOwnerSession(canonicalKey)) : false,
-    replyToMessageId: body?.replyToMessageId ?? null,
-    atUserId: body?.atUserId ?? null,
-  });
-  const res = guard.reserve({
-    sessionKey: canonicalKey,
-    callerUserId: caller.userId,
-    isOwner: caller.isOwner,
-  });
-  if (!res.allowed) {
-    ctx.log?.(`[imagegen-guard] 拦截生图 ${canonicalKey} (${res.code || 'blocked'}): ${res.error}`);
-    const payload: Fields = { ok: false, error: res.error, code: res.code };
-    if (res.retryAfterSeconds > 0) payload.retryAfterSeconds = res.retryAfterSeconds;
-    sendJson(payload, res.status || 429);
-  }
-  return res;
-}
-
+import { shouldRollbackImageQuota } from '../v5/image-quota-policy.js';
+export { shouldRollbackImageQuota, reserveImagegenGuardOrReject } from '../v5/image-quota-policy.js';
 export { handleExtractAndSendVideoRoute } from '../v5/social-video-route.js';
 export { biliDigestTasks, pruneBiliDigestTasks } from '../v5/bili-digest-route.js';
 function authorizeWechatFile(ctx: FileContext, req: Request, body: Body, sendJson: Send) {

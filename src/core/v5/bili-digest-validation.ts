@@ -1,5 +1,5 @@
 import type { FileContext, FileTools, Body } from './routes-social-v2-wechat-file-services.js';
-import type { Fields, Request } from '../routes/http.js';
+import type { Fields, Request } from '../contracts/http.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { normalizeBiliConfig } from '../bili-client.js';

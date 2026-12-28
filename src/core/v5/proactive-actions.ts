@@ -1,9 +1,9 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { parseOptionalFiniteNumber } from '../routes/social-v2-route-helpers.js';
+import { parseOptionalFiniteNumber } from './routes-social-v2-route-helpers-services.js';
 import path from 'node:path';
 import { DEFAULT_OWNER_PROACTIVE_SCHEDULE, normalizeOwnerProactiveSchedule } from '../owner-proactive.js';
-import type { Fields } from '../routes/http.js';
-import type { SocialV2WakeAndWaitRoutesInputs, RouteError } from '../routes/social-v2-wake-and-wait-contracts.js';
+import type { Fields } from '../contracts/http.js';
+import type { SocialV2WakeAndWaitRoutesInputs, RouteError } from '../contracts/social-v2-wake-and-wait-contracts.js';
 
 export async function applyOwnerAction({
   readBody,

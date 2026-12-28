@@ -10,7 +10,7 @@ import {
   inspectImportedCardWarnings,
   readSillyTavernCard,
 } from '../lorebook.js';
-import type { ConsoleAdminRoutesInputs, RouteFailure } from '../routes/console-admin-contracts.js';
+import type { ConsoleAdminRoutesInputs, RouteFailure } from '../contracts/console-admin-contracts.js';
 
 export async function postRolesImportCard({
   req,

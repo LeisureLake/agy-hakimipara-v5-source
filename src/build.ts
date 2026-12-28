@@ -1,3 +1,4 @@
+import { portableEntries } from './portable-entries.js';
 import { format } from 'prettier';
 import ts from 'typescript';
 import { describeCompatibility } from './compatibility.js';
@@ -6,7 +7,7 @@ import { describeCompatibility } from './compatibility.js';
 // pure priority policy in the same scope as the queue and replay functions.
 // The public helper exports and the inlined implementation share one source.
 function bundleWakeScheduler(runtime: string): string {
-  const helper = readFileSync('dist/core/bridge/wake-scheduler-helpers.js', 'utf8');
+  const helper = readFileSync('dist/core/v5/wake-scheduler-helpers.js', 'utf8');
   const source = ts.createSourceFile('helpers.js', helper, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const table = source.statements
     .filter(ts.isVariableStatement)
@@ -30,7 +31,7 @@ function bundleWakeScheduler(runtime: string): string {
     !entry || !ts.isFunctionDeclaration(entry) || entry.name?.text !== 'latestIncomingV2'
   ) throw new Error('Unexpected wake scheduler policy or queue entry');
   const policy = [
-    table.getText(),
+    table.declarationList.getText(source) + ';',
     'Object.freeze(WAKE_PRIORITY);',
     helper.slice(priority.modifiers?.at(-1)?.end ?? priority.getStart(), priority.end).trim(),
   ].join('\n');
@@ -146,7 +147,8 @@ for (const [source, runtime] of [
     if (!standalone && (extraRoots.some((root) => root === source))) continue;
     if (internalModule(path)) {
       if (files.includes(path)) throw Error('新增模块与兼容层重名 ' + path);
-      additions.set(path, resolve('dist', source, js));
+      const modular = source === 'core' && portableEntries.has(js);
+      additions.set(path, resolve('dist', modular ? 'modular' : source, js));
     } else replacements.set(path, resolve('dist', source, js));
   }
 }

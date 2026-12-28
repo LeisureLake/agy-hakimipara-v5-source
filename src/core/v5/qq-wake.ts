@@ -1,7 +1,7 @@
 import { mapWakeReasonToPreviewTag, summarizePromptForLivePreview } from '../agy-client.js';
-import { watchWakeMessages } from '../bridge/message-intake.js';
-import { selectWakeWindow, waitForWakeInputs } from '../bridge/send-chain-utils.js';
-import { canBudgetHistory, classifyTurnComplexity } from '../bridge/simple-question-budget.js';
+import { watchWakeMessages } from './message-intake.js';
+import { selectWakeWindow, waitForWakeInputs } from './send-chain-utils.js';
+import { canBudgetHistory, classifyTurnComplexity } from './simple-question-budget.js';
 import { truncateText } from '../md-to-plain.js';
 import { isPrivateSessionKey } from '../platform-key.js';
 import { sanitizeUntrustedText } from '../qq-model-view.js';

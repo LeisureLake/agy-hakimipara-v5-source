@@ -5,7 +5,7 @@ import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { extractVideoFromSocialUrl } from './public-video.js';
 import { probeVideoDurationSecViaFfprobe } from './social-video-format.js';
 import { resolveFfmpeg, syncLiveFfmpegPathFromDisk } from '../voice-core.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import type { FileContext, Quota, RouteError } from './routes-social-v2-wechat-file-services.js';
 import type { DigestJob, Target, TaskResult } from './bili-digest-validation.js';
 function formatDurationClock(secRaw: unknown) {

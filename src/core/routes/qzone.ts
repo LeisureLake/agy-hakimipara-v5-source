@@ -49,7 +49,7 @@ import path from 'node:path';
 import { refreshClientLsOnebotMcp } from '../client-ls-runner.js';
 import { maskQzoneConfig, normalizeQzoneConfig } from '../qzone-client.js';
 import { safeFetchBuffer, looksLikeImageBuffer } from '../safe-fetch.js';
-import { mimeFromBuffer } from '../bridge/media-pipeline.js';
+import { mimeFromBuffer } from '../v5/media-formats.js';
 
 const PHOTO_LIMIT = 1024 * 1024;
 const photoId = (src: string) => createHash('sha256').update(src).digest('hex');

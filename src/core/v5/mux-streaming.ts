@@ -1,10 +1,10 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Ports, StreamState } from '../bridge/v5-envelope-contracts.js';
-import type { createMuxStreamPumpAndAutoVoice, Envelope } from '../bridge/mux-pending-and-notices.js';
+import type { Ports, StreamState, Pump, StreamEffects } from './envelope-contracts.js';
+import type { Envelope } from './mux-contracts.js';
 import { recordReplySuccess } from '../reply-completion.js';
 import { classifyGroupSendError } from '../onebot/group-send-recovery.js';
 import { sessionSendConfig } from '../send-limits.js';
-import { canStreamIncomingReply } from '../bridge/group-member-reply-resolver.js';
+import { canStreamIncomingReply } from './incoming-reply.js';
 import { truncateText } from '../md-to-plain.js';
 import { parsePlatformKey } from '../platform-key.js';
 import { parseV2FastEnvelope, extractStreamableFastReplyPrefix } from './fast-envelope.js';
@@ -46,10 +46,7 @@ type Dependencies = {
       | 'appendActivity'
       | 'log'
   ]: Ports[P];
-} & Pick<
-  ReturnType<typeof createMuxStreamPumpAndAutoVoice>,
-  'isTurnAutoVoiceReserved' | 'emitFastReplyLive'
-> & {
+} & StreamEffects & {
     prepareBubble(stStream: StreamState, cleanMsg: string): string;
     markDispatch(
       stStream: StreamState,
@@ -59,7 +56,7 @@ type Dependencies = {
     ): Promise<number>;
     fastStreamStates: Map<string, StreamState>;
     activeTurnIds: Map<string, string>;
-    wakeTimings: Parameters<typeof createMuxStreamPumpAndAutoVoice>[0]['wakeTimings'];
+    wakeTimings: Pump['wakeTimings'];
     nonSendToolCounts: Map<string, number>;
     emptyPromiseRetriedKeys: Set<string>;
   };

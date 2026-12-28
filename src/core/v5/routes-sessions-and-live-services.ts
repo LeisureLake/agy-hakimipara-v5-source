@@ -2,8 +2,8 @@ import type {
   Overrides,
   Context,
   SessionsAndLiveRoutesInputs,
-} from '../routes/sessions-and-live-contracts.js';
-import type { Request, Response, Tools } from '../routes/http.js';
+} from '../contracts/sessions-and-live-contracts.js';
+import type { Request, Response, Tools } from '../contracts/http.js';
 
 export function requestSnapshot(ctx: Context) {
   const cfg = ctx.cfg;

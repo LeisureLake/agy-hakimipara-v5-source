@@ -6,7 +6,7 @@ import { filterRealFriends } from '../contacts-filter.js';
 import type {
   ConsoleAdminTransportsAndRolesRoutesInputs,
   RouteFailure,
-} from '../routes/console-admin-transports-and-roles-contracts.js';
+} from '../contracts/console-admin-transports-and-roles-contracts.js';
 
 export async function postOnebotReset({
   cfg,

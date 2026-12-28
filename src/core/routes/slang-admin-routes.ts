@@ -1,23 +1,6 @@
-import type { Request, Response, Fields, Tools, ConfigFiles } from './http.js';
-import type { Entry, SlangStatus } from '../slang-learner.js';
-interface Resettable {
-  clear(): void;
-}
-interface Context extends ConfigFiles<{ slang?: Fields }> {
-  log(msg: string): void;
-  slangEntries: Entry[];
-  slangStoreWritable: boolean;
-  saveSlangStore(): void;
-  webSearchFn?: unknown;
-  slangWindows: Map<string, unknown>;
-  slangExtractionCooldowns: Resettable;
-  slangSubmitTimes: Resettable;
-  slangResearchingIds: Resettable;
-  queueSlangTask(task: () => unknown): void;
-  runSlangExtraction(key: string): unknown;
-  runSlangResearch(candidates: Entry[]): unknown;
-  invalidateSlangLearnerSession(): void;
-}
+import type { Request, Response, Tools } from './http.js';
+import type { SlangStatus } from '../slang-learner.js';
+import type { Context } from '../contracts/slang-admin.js';
 function validStatus(status: unknown): status is SlangStatus {
   return Object.values(SLANG_STATUS).some((value) => value === status);
 }

@@ -1,6 +1,6 @@
-import type { Preset, Social, RootConfig, Override, HelperContext } from '../routes/social-v2-route-helpers-contracts.js';
+import type { Preset, Social, RootConfig, Override, HelperContext } from '../contracts/social-v2-route-helpers-contracts.js';
 import { parsePlatformKey, isPrivateSessionKey } from '../platform-key.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import path from 'node:path';
 import { DEFAULT_KAOMOJI_CONFIG, normalizeKaomojiConfig } from '../kaomoji-lib.js';
 import { normalizeQqFaceConfig } from '../qq-faces.js';

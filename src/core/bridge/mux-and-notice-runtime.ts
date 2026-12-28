@@ -3,7 +3,7 @@ import type { Envelope } from './mux-pending-and-notices.js';
 import { recordReplySuccess } from '../reply-completion.js';
 import { assembleStreamingHandler } from '../v5/mux-streaming.js';
 import { raceAutoVoiceWithTimeout, resolveAutoVoiceTimeoutMs } from './outbound-reply-pipeline.js';
-import { createMuxSessionState } from '../v5/mux-session-state.js';
+import { createMuxSessionState } from './v5-mux-session-state.js';
 import { truncateText } from '../md-to-plain.js';
 import { parseV2FastEnvelope } from '../v5/fast-envelope.js';
 import { extractAndStripHakimiScoreBlocks } from '../v5/turn-rollover.js';

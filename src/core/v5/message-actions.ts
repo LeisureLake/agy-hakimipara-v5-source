@@ -2,7 +2,7 @@ import { recordReplySuccess } from '../reply-completion.js';
 import { sessionSendConfig } from '../send-limits.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { executeOneBotPoke, resolveGroupPokeTargetUid } from '../onebot-client.js';
-import type { SocialV2WakeAndWaitRoutesInputs, RouteError } from '../routes/social-v2-wake-and-wait-contracts.js';
+import type { SocialV2WakeAndWaitRoutesInputs, RouteError } from '../contracts/social-v2-wake-and-wait-contracts.js';
 
 export async function postSocialV2SendPoke({
   readBody,

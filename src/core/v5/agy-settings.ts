@@ -29,7 +29,7 @@ import type {
   Inspection,
   BotHome,
   SpawnSpec,
-} from '../routes/console-admin-transports-and-roles-contracts.js';
+} from '../contracts/console-admin-transports-and-roles-contracts.js';
 
 type AgyConfigRoute = Pick<
   ConsoleAdminTransportsAndRolesRoutesInputs,

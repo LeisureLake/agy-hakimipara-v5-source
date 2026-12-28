@@ -9,7 +9,7 @@ import { extractVideoFromSocialUrl } from './public-video.js';
 import { isSsrfBlockedError, probeVideoDurationSecViaFfprobe } from './social-video-format.js';
 import { LOCAL_VIDEO_POLICY_DEFAULTS, prepareLocalVideoWithCache } from '../native-media.js';
 import { resolveFfmpeg, syncLiveFfmpegPathFromDisk } from '../voice-core.js';
-import type { Request, Send } from '../routes/http.js';
+import type { Request, Send } from '../contracts/http.js';
 import type { FileContext, FileTools, Quota, Body, RouteError } from './routes-social-v2-wechat-file-services.js';
 type Prepared = {
   ok: boolean;

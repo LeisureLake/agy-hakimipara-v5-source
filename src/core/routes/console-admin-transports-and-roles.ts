@@ -46,7 +46,7 @@ import type { Request, Response, Tools, Fields } from './http.js';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveBundledWechatBridge } from '../bridge/bootstrap-fs-and-lock.js';
+import { resolveBundledWechatBridge } from '../v5/wechat-config.js';
 import { execFile } from 'node:child_process';
 import { ONEBOT_PRESETS, ONEBOT_MODES, normalizeOneBotConfig, discoverLocalOneBotConfig } from '../onebot-client.js';
 import { buildIsolatedAgyLoginCommand, DEFAULT_AGY_MODEL, inspectBotAgyHomeCredentials, resolveEffectiveBotAgyHome } from '../agy-client.js';

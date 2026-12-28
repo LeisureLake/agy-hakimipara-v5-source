@@ -11,7 +11,7 @@ const heartHost = globalThis as typeof globalThis & {
   __hakimiBuiltinHeart?: ReturnType<typeof import('../memory/hakimi-heart-core.js').createBuiltinHakimiHeart>;
 };
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { notifySessionUnreadAdvancement } from '../routes/http-abort-and-error-helpers.js';
+import { notifySessionUnreadAdvancement } from '../v5/session-activity.js';
 import { hasSoupReveal } from '../tabletop-games.js';
 import { extractAndStripHakimiScoreBlocks } from '../v5/turn-rollover.js';
 import { evaluateFactCheckCacheEligibility } from '../fact-check.js';

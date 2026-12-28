@@ -1,7 +1,7 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { handleExtDeliverVoiceRoute } from '../routes/route-guards.js';
+import { handleExtDeliverVoiceRoute } from './delivery-guards.js';
 import { refreshClientLsOnebotMcp } from '../client-ls-runner.js';
 import {
   DOUBAO_TTS_VOICES,
@@ -20,8 +20,8 @@ import {
 } from '../send-voice-lib.js';
 import { normalizeSmartChimeConfig } from '../group-enhancements.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { Request, Fields, Tools } from '../routes/http.js';
-import type { MediaContext, Body, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { Request, Fields, Tools } from '../contracts/http.js';
+import type { MediaContext, Body, RouteError } from '../contracts/social-v2-media-contracts.js';
 export async function handleSocialVoice(
   ctx: MediaContext,
   req: Request,

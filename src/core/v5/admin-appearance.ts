@@ -1,9 +1,9 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_WALLPAPER_PREFS, normalizeWallpaperPrefs } from '../wallpaper-engine.js';
-import { sendImageFile } from '../routes/image-response.js';
+import { sendImageFile } from './image-response.js';
 import {
   MAX_UI_CUSTOM_BG_BYTES,
   UI_CUSTOM_BG_TYPES,
@@ -15,10 +15,10 @@ import {
   sniffUiBgMagic,
   findPersistedUiBgFile,
   atomicWriteBinaryFile,
-} from '../routes/console-admin-ui-prefs.js';
+} from './ui-preferences.js';
 
-import type { ConsoleAdminRoutesInputs } from '../routes/console-admin-contracts.js';
-type UiCall = ConsoleAdminRoutesInputs & { DEFAULT_UI_OPTICS: typeof import('../routes/console-admin-ui-prefs.js').DEFAULT_UI_OPTICS };
+import type { ConsoleAdminRoutesInputs } from '../contracts/console-admin-contracts.js';
+type UiCall = ConsoleAdminRoutesInputs & { DEFAULT_UI_OPTICS: typeof import('./ui-preferences.js').DEFAULT_UI_OPTICS };
 export async function handleUiPrefs(input: UiCall) {
   const { req, sendJson, url, getWallpaperHandler, _res, readBody, STATE_DIR, readJsonSafe, DEFAULT_UI_OPTICS } = input;
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {

@@ -19,7 +19,7 @@ import {
   sendImageFile,
   sendChunkableImageJson,
   JSON_IMAGE_INLINE_MAX_BYTES,
-} from '../routes/image-response.js';
+} from './image-response.js';
 import type { RouteRequest, Context, RouteFailure } from './routes-extensions-and-stickers-services.js';
 export async function handleRefImages(request: RouteRequest) {
   const { refImageStore, sendJson, req, url } = request;

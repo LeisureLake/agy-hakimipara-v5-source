@@ -1,5 +1,5 @@
-import type { MemoryV2RoutesInputs, Contacts, Context, Config, Memory } from '../routes/memory-v2-contracts.js';
-import type { Fields } from '../routes/http.js';
+import type { MemoryV2RoutesInputs, Contacts, Context, Config, Memory } from '../contracts/memory-v2-contracts.js';
+import type { Fields } from '../contracts/http.js';
 import { cleanQqAccountRef, cleanWechatAccountRef } from '../identity-links.js';
 import { isVirtualSystemFriend } from '../contacts-filter.js';
 import { contactCompositeKey } from '../platform-key.js';

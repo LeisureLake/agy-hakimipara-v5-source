@@ -5,7 +5,7 @@ import {
   maskExternalApiConfig,
   normalizeExternalApiConfig,
 } from '../external-chat-backend.js';
-import type { RouteFailure, SessionsAndLiveRoutesInputs } from '../routes/sessions-and-live-contracts.js';
+import type { RouteFailure, SessionsAndLiveRoutesInputs } from '../contracts/sessions-and-live-contracts.js';
 import type { SessionRequest } from './routes-sessions-and-live-services.js';
 import {
   REASONING_EFFORT_DEFAULT,

@@ -1,6 +1,6 @@
 import { filterStickerEntries, formatStickerList } from '../sticker-lib.js';
-import type { Request, Tools } from '../routes/http.js';
-import type { MediaContext, Body, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { Request, Tools } from '../contracts/http.js';
+import type { MediaContext, Body, RouteError } from '../contracts/social-v2-media-contracts.js';
 export async function handleStickerAdmin(
   ctx: MediaContext,
   req: Request,

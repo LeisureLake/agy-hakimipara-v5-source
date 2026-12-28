@@ -2,9 +2,9 @@ import { wakeDecision, wakeDeliveryDecision } from './wake-policy.js';
 import { releaseWake, captureWake } from './wake-ownership.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { channelMessage } from '../channel-message.js';
-import { createExtensionVoiceDeliveryTicket } from '../routes/route-guards.js';
+import { createExtensionVoiceDeliveryTicket } from './delivery-guards.js';
 
-import { ownerReplySource } from '../bridge/reply-ticket.js';
+import { ownerReplySource } from './reply-ticket.js';
 
 import { isPrivateSessionKey } from '../platform-key.js';
 
@@ -15,10 +15,18 @@ import {
   isTimerWakeReason,
   capturePokeTrigger,
   executeControlledPokeBackV2,
-  createWakeTriggerAndDigestHelpers,
-} from '../bridge/wake-scheduler-runtime.js';
+} from './wake-scheduler-helpers.js';
+import type { createWakeTriggerAndDigestHelpers } from './scheduler-trigger.js';
 
-import type { Ports, Runtime, Retry } from '../bridge/v5-wake-types.js';
+import type { Ports, Retry, WakeAssemblyServices } from './wake-types.js';
+
+interface Runtime {
+  proactiveTargetEnabled(key: string): boolean;
+  isConversationBusyV2(key: string, state: WakeState): boolean;
+  queueBusyWakeV2(key: string, state: WakeState, reason: string, scheduledAt: number): void;
+  cancelReplyCheckV2(key: string): void;
+  setupSleepTimerV2(key: string): void;
+}
 
 declare const currentMode: string;
 function messageOf(e: unknown) {
@@ -430,7 +438,7 @@ export function createWakeDelivery(
   };
 }
 
-export function wakeDeliveryPorts(parts: import('../bridge/v5-wake-types.js').WakeAssemblyServices) {
+export function wakeDeliveryPorts(parts: WakeAssemblyServices) {
   return {
     ...(parts.wakeServices.STATE_DIR !== undefined ? { STATE_DIR: parts.wakeServices.STATE_DIR } : {}),
     cfg: parts.wakeServices.cfg,

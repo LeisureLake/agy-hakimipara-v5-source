@@ -1,6 +1,6 @@
 import type { RuntimeDeps, Row, Cursor, State, Poke, Packet, SnapshotOptions, SnapshotDeps } from './v5-snapshot-contracts.js';
 export type { RuntimeDeps, Id, Brief, Cursor, State, Notice, ExtensionRecord, Sent, Job, Image, Config, SnapshotDeps } from './v5-snapshot-contracts.js';
-import { notifySessionUnreadAdvancement } from '../routes/http-abort-and-error-helpers.js';
+import { notifySessionUnreadAdvancement } from '../v5/session-activity.js';
 import { detectModelRefusalOutput } from '../v5/reply-output-guard.js';
 import { formatOwnerLabel } from './config-and-token-guard.js';
 import { normalizeLongMessageFoldConfig } from '../qq-model-view.js';

@@ -1,11 +1,11 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getBeijingParts } from '../agy-daily-schedule.js';
 import { normalizeCompanionConfig } from '../companion-state.js';
 import { STYLE_STATUS, normalizeGroupStyleConfig } from '../group-style.js';
-import type { ConsoleAdminRoutesInputs, RouteFailure } from '../routes/console-admin-contracts.js';
+import type { ConsoleAdminRoutesInputs, RouteFailure } from '../contracts/console-admin-contracts.js';
 
 export async function postSocialState({
   readBody,

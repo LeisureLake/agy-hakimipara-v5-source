@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { truncateText } from '../md-to-plain.js';
 import { isQqFaceEnabled, searchQqFaces } from '../qq-faces.js';
 import { parsePlatformKey, validateRouteSessionTarget } from '../platform-key.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import { type InspectCall, type RouteError } from '../v5/inspect-contracts.js';
 
 export async function postSocialV2CheckSend({ ctx, readBody, sendJson }: InspectCall) {

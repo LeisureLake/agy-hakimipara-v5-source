@@ -1,7 +1,7 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 
-import type { Fields } from '../routes/http.js';
-import type { HelperContext, Session } from '../routes/social-v2-route-helpers-contracts.js';
+import type { Fields } from '../contracts/http.js';
+import type { HelperContext, Session } from '../contracts/social-v2-route-helpers-contracts.js';
 import { parsePlatformKey } from '../platform-key.js';
 type Id = string | number;
 type AffectionTarget = {

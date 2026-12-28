@@ -11,7 +11,7 @@ import { runSystemDoctor } from '../doctor.js';
 import { cleanupArchivedCatConversations } from '../client-ls-maintenance.js';
 import { getClientLsHostStatus, probeClientLsSpeedupHealth, unregisterCatClientConversation } from '../client-ls-runner.js';
 
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import type { SystemRequest } from './routes-usage-and-system-services.js';
 export async function handleUsage(input: SystemRequest) {
   const { cfg, promptAudit, runtimeMetrics, silenceJudge, priceTable, getDefaultModel, req, url, sendJson } =

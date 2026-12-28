@@ -1,7 +1,7 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import path from 'node:path';
 import { normalizeContextGuardConfig } from '../agy-client.js';
-import type { SessionsAndLiveRoutesInputs, RouteFailure } from '../routes/sessions-and-live-contracts.js';
+import type { SessionsAndLiveRoutesInputs, RouteFailure } from '../contracts/sessions-and-live-contracts.js';
 
 export async function getContextGuard({
   req,

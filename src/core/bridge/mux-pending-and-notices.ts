@@ -292,32 +292,66 @@ function createTurnCompletion({
   return { finalizeTurnMetricsAndRollover };
 }
 
+type LegacyHandlers = Parameters<typeof handleLegacyOrFallbackTurnEnd>[0];
+type PendingServices = {
+  roam: Parameters<typeof createRoamCleanup>[0];
+  answers: Parameters<typeof createPendingAnswers>[0];
+  recall: Parameters<typeof createRecall>[0];
+  registration: Parameters<typeof createRegistration>[0];
+  lookup: Parameters<typeof createSlangLookup>[0];
+  requests: Omit<Parameters<typeof createRequestHandler>[0], 'registerPending' | 'cancelPendingEntry'>;
+  learner: Parameters<typeof createLearner>[0];
+  settlement: Parameters<typeof handleTurnPostWakeSettlement>[0];
+  tools: Parameters<typeof createToolHandler>[0];
+  completion: Parameters<typeof createTurnCompletion>[0];
+  fast: Omit<Parameters<typeof handleFastSilentOrLookupEnvelope>[0], 'runAsyncHostLookupForSession' | 'clearPendingRoamCover'>;
+  lifecycle: Omit<LegacyHandlers['lifecycle'], 'clearPendingRoamCover'>;
+  fallback: LegacyHandlers['fallback'];
+  reply: LegacyHandlers['reply'];
+  recovery: Omit<LegacyHandlers['recovery'], 'runAsyncHostLookupForSession'>;
+};
+
+// Preserve the flat public constructor for 4.9.10 callers.
 export function createMuxPendingAndNoticeHelpers(deps: Ports) {
   const ports = { ...deps, ...resolveMuxPorts(deps) };
-  const clearPendingRoamCover = createRoamCleanup(ports);
-  const answers = createPendingAnswers(ports);
-  const recall = createRecall(ports);
-  const registration = createRegistration(ports, answers.cancelPendingEntry);
-  const lookup = createSlangLookup(ports);
-  const turnServices = { ...ports, clearPendingRoamCover, runAsyncHostLookupForSession: lookup.runAsyncHostLookupForSession };
-  const requests = createRequestHandler({
-    getApi: ports.getApi, learnerSessions: ports.learnerSessions, log: ports.log,
-    reverse: ports.reverse, isCurrentSession: ports.isCurrentSession,
-    shouldAuditKey: ports.shouldAuditKey, sendToQQ: ports.sendToQQ,
-    registerPending: registration.registerPending, cancelPendingEntry: answers.cancelPendingEntry,
+  return assemblePendingHandlers({
+    roam: ports, answers: ports, recall: ports, registration: ports, lookup: ports,
+    requests: ports, learner: ports, settlement: ports, tools: ports, completion: ports,
+    fast: ports, lifecycle: ports, fallback: ports, reply: ports, recovery: ports,
   });
+}
+
+export function assemblePendingHandlers(services: PendingServices) {
+  const clearPendingRoamCover = createRoamCleanup(services.roam);
+  const answers = createPendingAnswers(services.answers);
+  const recall = createRecall(services.recall);
+  const registration = createRegistration(services.registration, answers.cancelPendingEntry);
+  const lookup = createSlangLookup(services.lookup);
+  const { runAsyncHostLookupForSession } = lookup;
+  const requests = createRequestHandler({
+    ...services.requests,
+    registerPending: registration.registerPending,
+    cancelPendingEntry: answers.cancelPendingEntry,
+  });
+  const legacy: LegacyHandlers = {
+    lifecycle: { ...services.lifecycle, clearPendingRoamCover },
+    fallback: services.fallback,
+    reply: services.reply,
+    recovery: { ...services.recovery, runAsyncHostLookupForSession },
+  };
+  const fast = { ...services.fast, clearPendingRoamCover, runAsyncHostLookupForSession };
   return {
     clearPendingRoamCover,
     ...answers,
     ...recall,
     ...registration,
     ...lookup,
-    ...createLearner(ports),
-    handleTurnPostWakeSettlement: handleTurnPostWakeSettlement.bind(null, ports),
-    handleLegacyOrFallbackTurnEnd: handleLegacyOrFallbackTurnEnd.bind(null, turnServices),
+    ...createLearner(services.learner),
+    handleTurnPostWakeSettlement: handleTurnPostWakeSettlement.bind(null, services.settlement),
+    handleLegacyOrFallbackTurnEnd: handleLegacyOrFallbackTurnEnd.bind(null, legacy),
     ...requests,
-    ...createToolHandler(ports),
-    handleFastSilentOrLookupEnvelope: handleFastSilentOrLookupEnvelope.bind(null, turnServices),
-    ...createTurnCompletion(ports),
+    ...createToolHandler(services.tools),
+    handleFastSilentOrLookupEnvelope: handleFastSilentOrLookupEnvelope.bind(null, fast),
+    ...createTurnCompletion(services.completion),
   };
 }

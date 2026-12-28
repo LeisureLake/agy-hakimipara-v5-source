@@ -8,7 +8,7 @@ import { CODE_ROOT, resolveNodeRuntimeExecutable } from '../runtime-paths.js';
 import { PROCESS_BOOT_ID, readLiveSidecarGuardian, spawnReplacementBridgeDetached } from '../bridge-lifecycle.js';
 import { normalizeBiliConfig } from '../bili-client.js';
 
-import type { ConsoleAdminRoutesInputs, RouteFailure } from '../routes/console-admin-contracts.js';
+import type { ConsoleAdminRoutesInputs, RouteFailure } from '../contracts/console-admin-contracts.js';
 const host = globalThis as typeof globalThis & {
   __qqCatBridgeOwnerState?: { restarting: boolean; serializeLiveMcpClients?(): string };
   __qqCatGracefulStopSubsystems?(o: { closeServers: boolean }): void;

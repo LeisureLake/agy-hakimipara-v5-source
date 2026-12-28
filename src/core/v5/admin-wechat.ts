@@ -1,9 +1,9 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveBundledWechatBridge } from '../bridge/bootstrap-fs-and-lock.js';
+import { resolveBundledWechatBridge } from './wechat-config.js';
 import { execFile } from 'node:child_process';
 import { resolveNodeRuntimeExecutable } from '../runtime-paths.js';
 import { maskWhaleWebhookConfig } from '../whale-wechat-adapter.js';
@@ -11,7 +11,7 @@ import { maskWhaleWebhookConfig } from '../whale-wechat-adapter.js';
 import type {
   ConsoleAdminTransportsAndRolesRoutesInputs as Inputs,
   RouteFailure,
-} from '../routes/console-admin-transports-and-roles-contracts.js';
+} from '../contracts/console-admin-transports-and-roles-contracts.js';
 const BUNDLED_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WX_SYSTEM_CHAT_NAMES = new Set([
   '订阅号',

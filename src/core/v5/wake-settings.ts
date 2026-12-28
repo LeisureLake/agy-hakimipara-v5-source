@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { isPrivateSessionKey } from '../platform-key.js';
-import type { Fields } from '../routes/http.js';
-import type { SocialV2WakeAndWaitRoutesInputs } from '../routes/social-v2-wake-and-wait-contracts.js';
+import type { Fields } from '../contracts/http.js';
+import type { SocialV2WakeAndWaitRoutesInputs } from '../contracts/social-v2-wake-and-wait-contracts.js';
 
 export async function postSocialV2SessionHints({
   readBody,

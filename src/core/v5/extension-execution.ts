@@ -14,7 +14,7 @@ import {
 import type { PluginCallback } from '../extensions/manifest-utils.js';
 import { replyCommandContext, verifiedOwnerInput } from '../extensions/reply-subscriptions.js';
 import { runObservation } from '../plugin-host.js';
-import { createExtensionVoiceDeliveryTicket } from '../routes/route-guards.js';
+import { createExtensionVoiceDeliveryTicket } from './delivery-guards.js';
 import { ACTION_TIMEOUT_MS, HOOK_TIMEOUT_MS, noSource, reason } from './extension-common.js';
 interface Lane {
   running: boolean;

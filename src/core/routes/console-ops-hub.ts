@@ -1,11 +1,7 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Request, Response, Send, Tools, Fields } from './http.js';
+import type { Request, Response, Tools, Fields } from './http.js';
 type RouteFailure = { code?: string; message?: string; statusCode?: number; audit?: unknown };
-type Budget = {
-  checkImageBudget: (key: string) => unknown;
-  getRateLimitStatus: () => object;
-  resetRateLimits: (o: { scope: string; key: string }) => { scope: string; key: string };
-};
+import type { Budget, GuardContext } from '../v5/image-quota-policy.js';
 type Config = {
   agy?: { model?: string; sessionModelOverrides?: Record<string, unknown> };
   dsh?: { model?: string };
@@ -24,14 +20,6 @@ const host = globalThis as typeof globalThis & {
   __hakimiConfigSnapshots?: Snapshots;
   __hakimiMediaBudget?: Budget;
 };
-interface GuardContext {
-  decisionTrace?: Decision;
-  checkImageBudget?: Budget['checkImageBudget'];
-  refImageStore?: { imagegenGuard?: { rollback?: (value: unknown) => void } };
-  botPermissions?: {
-    releaseImageQuota?: (o: { groupId: string; sessionKey: string; reservation: unknown }) => void;
-  };
-}
 interface Context extends GuardContext {
   ROOT: string;
   STATE_DIR?: string;
@@ -53,16 +41,6 @@ interface Context extends GuardContext {
     listFacts?(o: { scope: string; limit: number }): Fields[] | { items?: Fields[]; total?: number };
   };
 }
-type Guard = {
-  ctx: GuardContext;
-  canonicalKey: string;
-  kind?: string;
-  id: string | number;
-  promptText?: string;
-  igGuardRes?: { reservation?: unknown } | null;
-  codexReserve?: { committed?: boolean; reservation?: unknown } | null;
-  sendJson: Send;
-};
 /**
  * 控制台运维中心聚合 HTTP 路由 (src/routes/console-ops-hub.js)
  *
@@ -202,47 +180,7 @@ function reloadCfgInPlace(ctx: Context, nextCfgObj: unknown) {
   Object.assign(ctx.cfg, nextCfgObj);
 }
 
-/**
- * 生图前置限流检查辅助函数（供 social-v2-media.js 复用，保持主路由行数精简）。
- * 命中发图滑动窗口上限时同步回滚工作室与群配额并写入决策追踪，返回 true 表示已拦截响应。
- */
-export function precheckImageBudgetOrReject({
-  ctx,
-  canonicalKey,
-  id,
-  promptText,
-  igGuardRes,
-  codexReserve,
-  sendJson,
-}: Guard) {
-  const preCheckBudget = ctx?.checkImageBudget || host.__hakimiMediaBudget?.checkImageBudget;
-  if (typeof preCheckBudget !== 'function') return false;
-  try {
-    preCheckBudget(canonicalKey);
-    return false;
-  } catch (error) {
-    const budgetErr = error as RouteFailure;
-    if (igGuardRes?.reservation) ctx?.refImageStore?.imagegenGuard?.rollback?.(igGuardRes.reservation);
-    if (codexReserve?.committed) {
-      ctx?.botPermissions?.releaseImageQuota?.({
-        groupId: String(id),
-        sessionKey: canonicalKey,
-        reservation: codexReserve.reservation,
-      });
-    }
-    (ctx?.decisionTrace || host.__hakimiDecisionTrace)?.record?.({
-      key: canonicalKey,
-      category: 'image',
-      outcome: 'blocked',
-      stage: 'image_rate_limit_precheck',
-      reason: budgetErr?.message || '生图发送频率超限（已在调用生图前拦截）',
-      detail: String(promptText || '').slice(0, 80),
-      actionHint: { label: '查看限流与清零冷却', view: 'live', targetId: 'liveActiveOpsBar' },
-    });
-    sendJson({ ok: false, error: budgetErr?.message || '生图发送频率超限，已在调用生图前拦截' }, 429);
-    return true;
-  }
-}
+export { precheckImageBudgetOrReject } from '../v5/image-quota-policy.js';
 
 type OpsRequest = Pick<Tools, 'sendJson' | 'readBody'> & { ctx: Context; req: Request; url: URL; p: string };
 export function createConsoleOpsHubRoutes(ctx: Context) {

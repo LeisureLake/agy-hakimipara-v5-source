@@ -1,7 +1,7 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 
 import { detectRefImageMime, MAX_REF_IMAGE_BYTES } from '../ref-image-lib.js';
-import { sendImageFile, sendChunkableImageJson } from '../routes/image-response.js';
+import { sendImageFile, sendChunkableImageJson } from './image-response.js';
 import type {
   RouteRequest,
   RouteFailure,

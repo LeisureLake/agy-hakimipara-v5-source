@@ -1,4 +1,4 @@
-import type { Request, Response, Fields, Tools } from '../routes/http.js';
+import type { Request, Response, Fields, Tools } from '../contracts/http.js';
 import path from 'node:path';
 import { DEFAULT_WALLPAPER_PREFS, createWallpaperCatalogManager, normalizeWallpaperPrefs } from '../wallpaper-engine.js';
 import fs from 'node:fs';

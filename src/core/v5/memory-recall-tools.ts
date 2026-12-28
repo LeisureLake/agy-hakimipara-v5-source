@@ -7,7 +7,7 @@ import {
   solarToLunar,
   toBeijingYmd,
 } from '../lunar-days.js';
-import type { MemoryV2RoutesInputs, ReplayTask } from '../routes/memory-v2-contracts.js';
+import type { MemoryV2RoutesInputs, ReplayTask } from '../contracts/memory-v2-contracts.js';
 
 export async function getMemoryV2Events({
   url,

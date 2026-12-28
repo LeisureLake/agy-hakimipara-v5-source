@@ -1,5 +1,5 @@
 import type { estimatePreToggleSavings } from '../prompt-audit.js';
-import type { Request, Tools, Fields } from '../routes/http.js';
+import type { Request, Tools, Fields } from '../contracts/http.js';
 import type { Endpoint, Info } from '../client-ls-maintenance.js';
 import type { createMemoryAndLoopMonitor, createStabilityMaintenanceScheduler } from '../runtime-stability.js';
 import path from 'node:path';

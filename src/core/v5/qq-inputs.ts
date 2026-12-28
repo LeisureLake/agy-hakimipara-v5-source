@@ -5,7 +5,6 @@ import { passesMemoryQueryGate } from '../bm25-search.js';
 import { isGroupSessionKey, isPrivateSessionKey, parsePlatformKey } from '../platform-key.js';
 
 import { type BackendBase } from './qq-context.js';
-import { type Transport } from '../bridge/v5-qq-transport.js';
 import type { Conversation, Embed, Info, Inputs, Options, Owner, Plan, Snapshot } from './qq-types.js';
 
 
@@ -296,4 +295,12 @@ export function createWakeInputs(base: WakeInputServices) {
   const tasks = createInputTasks({ ...base, ...plan });
   return { ...plan, ...tasks, ...createPrewarmer({ ...base, ...plan, ...tasks }) };
 }
-export type DeliveryServices = BackendBase & Transport & ReturnType<typeof createWakeInputs>;
+interface DeliveryTransport {
+  checkOwnerChat(key: string): boolean;
+  reportTurnFailure(key: string, kind: string, error?: unknown, notify?: boolean): Promise<boolean>;
+  errorDetail(error: unknown): unknown;
+  shouldAuditKey(key: string): boolean;
+  lastSendSucceeded(key: string): boolean;
+}
+
+export type DeliveryServices = BackendBase & DeliveryTransport & ReturnType<typeof createWakeInputs>;

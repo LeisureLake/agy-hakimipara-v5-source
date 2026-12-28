@@ -1,19 +1,19 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { ImageRateLimitError } from '../image-send-limits.js';
-import { precheckImageBudgetOrReject } from '../routes/console-ops-hub.js';
 import {
-  reserveGroupImageQuotaSync,
+  precheckImageBudgetOrReject,
   reserveImagegenGuardOrReject,
   shouldRollbackImageQuota,
-} from '../routes/social-v2-wechat-file.js';
+} from './image-quota-policy.js';
+import { reserveGroupImageQuotaSync } from './routes-social-v2-wechat-file-services.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { generateImageWithCodex } from '../codex-imagegen.js';
 import { generateImageViaComfyUi, generateImageViaOpenAiCompat } from '../ref-image-lib.js';
-import { mimeFromBuffer } from '../bridge/media-pipeline.js';
+import { mimeFromBuffer } from './media-formats.js';
 import { sendImageCaptionIfAny } from '../generated-preview.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { SocialV2MediaRoutesInputs, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { SocialV2MediaRoutesInputs, RouteError } from '../contracts/social-v2-media-contracts.js';
 
 export async function postSocialV2CodexGenerateImage({
   readBody,

@@ -9,8 +9,8 @@ import {
 } from '../sticker-lib.js';
 import { evaluateKaomojiTurnGate, buildKaomojiPromptLine } from '../kaomoji-lib.js';
 import { buildProviderMemoryBlock, buildProviderPersonaBlock } from '../owner-context.js';
-import type { Request, Tools } from '../routes/http.js';
-import type { CoreContext, Body } from '../routes/social-v2-core-contracts.js';
+import type { Request, Tools } from '../contracts/http.js';
+import type { CoreContext, Body } from '../contracts/social-v2-core-contracts.js';
 export async function handleSocialPrompt(
   ctx: CoreContext,
   req: Request,

@@ -7,7 +7,7 @@ function errorStatus(e: unknown) {
   return Number(e && typeof e === 'object' && 'statusCode' in e ? e.statusCode : undefined) || 500;
 }
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { verifyExtensionVoiceDeliveryTicket } from '../routes/route-guards.js';
+import { verifyExtensionVoiceDeliveryTicket } from '../v5/delivery-guards.js';
 import { classifyExternalSessionRequest } from './external-session-authorization.js';
 import http from 'node:http';
 import crypto from 'node:crypto';

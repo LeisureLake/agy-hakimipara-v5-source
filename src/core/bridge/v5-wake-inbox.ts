@@ -1,6 +1,6 @@
 declare const currentMode: string;
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { notifySessionUnreadAdvancement } from '../routes/http-abort-and-error-helpers.js';
+import { notifySessionUnreadAdvancement } from '../v5/session-activity.js';
 import { rememberIncomingRef } from './group-member-reply-resolver.js';
 import { sanitizeDisplayName } from '../memory-sqlite.js';
 import { truncateText, truncateTextTail } from '../md-to-plain.js';

@@ -6,7 +6,7 @@ import {
   isPlainObj,
   isValidSocialV2ActivePreset,
   resolveMatchingSocialPreset,
-} from '../routes/social-v2-route-helpers.js';
+} from './session-presets.js';
 import path from 'node:path';
 import { normalizeAffectionConfig } from '../affection-system.js';
 import { syncLiveFfmpegPathFromDisk } from '../voice-core.js';
@@ -30,9 +30,9 @@ import { normalizeFriendProactiveConfigs } from '../friend-proactive.js';
 import { DEFAULT_MUSIC_CONFIG, normalizeMusicConfig } from '../music-client.js';
 import { normalizeIdentityLinks } from '../identity-links.js';
 import { normalizeLinkedGroupsConfigList } from '../memory/linked-groups.js';
-import type { Request, Tools } from '../routes/http.js';
-import type { Social } from '../routes/social-v2-route-helpers.js';
-import type { WakeContext, Body, Settings } from '../routes/social-v2-wake-and-wait-contracts.js';
+import type { Request, Tools } from '../contracts/http.js';
+import type { Social } from './session-presets.js';
+import type { WakeContext, Body, Settings } from '../contracts/social-v2-wake-and-wait-contracts.js';
 export async function handleSocialSettings(
   ctx: WakeContext,
   req: Request,

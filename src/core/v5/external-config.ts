@@ -1,16 +1,7 @@
 import dns from 'node:dns';
 import type { Fields, Reasoning, Draft } from './external-model.js';
 type Config = ReturnType<typeof normalizeExternalApiConfig>;
-import '../../public/views/external-reasoning.js';
-declare global {
-  var HakimiReasoning: Readonly<{
-    resolve: (config: object, model?: string) => Reasoning;
-    routerLevels: (value: { supported_efforts?: unknown; mandatory?: boolean } | null) => unknown;
-    labels: Fields;
-    formats: Fields;
-    provider: (url?: string) => string;
-  }>;
-}
+import { reasoningPolicy } from './reasoning-policy.js';
 export const EXTERNAL_CHAT_PROVIDERS = Object.freeze(['openai-compat', 'gemini-api']);
 
 export const DEFAULT_EXTERNAL_API_CONFIG = Object.freeze({
@@ -137,7 +128,7 @@ export function isLoopbackEndpointUrl(urlStr: unknown) {
 
 const DEEPSEEK_EFFORTS = new Set(['default', 'off', 'low', 'high', 'max']);
 
-const { resolve: resolveExternalReasoning, routerLevels } = globalThis.HakimiReasoning;
+const { resolve: resolveExternalReasoning, routerLevels } = reasoningPolicy;
 export { resolveExternalReasoning, routerLevels };
 
 function normalizeReasoning(openaiBaseUrl: string, openaiModel: string, deepseekEffort: string, draft: Draft) {
@@ -145,7 +136,7 @@ function normalizeReasoning(openaiBaseUrl: string, openaiModel: string, deepseek
   const { format, effort, budget } = options;
   const reported =
     options.name === 'OpenRouter' && Array.isArray(draft?.reported)
-      ? [...new Set(draft.reported.filter((v) => typeof v === 'string' && Object.hasOwn(globalThis.HakimiReasoning.labels, v)))].slice(0, 10)
+      ? [...new Set(draft.reported.filter((v) => typeof v === 'string' && Object.hasOwn(reasoningPolicy.labels, v)))].slice(0, 10)
       : undefined;
   return { format, effort, budget, ...(reported ? { reported } : {}) };
 }

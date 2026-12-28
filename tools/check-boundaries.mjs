@@ -44,19 +44,18 @@ for (const file of sources) {
     problems.push(file + ' must stay independent of infrastructure');
   for (const d of deps) {
     const layer = d.split('/')[0];
-    if (Object.hasOwn(inward, layer) && !/^(routes\/|bridge\/|bridge\.ts$)/.test(file)) {
-      if (!file.startsWith('v5/')) problems.push(file + ' imports ' + d);
-      else inward[layer]++;
+    // bridge.ts composes both adapters. No other sibling or lower layer may import them.
+    if (Object.hasOwn(inward, layer) && file !== 'bridge.ts' && !file.startsWith(layer + '/')) {
+      inward[layer]++;
+      problems.push(file + ' imports ' + d);
     }
-    // Shared browser/Node reasoning table is intentionally a plain script.
-    const shared = file === 'v5/external-config.ts' && d === '../public/views/external-reasoning.js';
-    if (!shared && /^\.\.\/(public|desktop|tests|scripts)\//.test(d)) problems.push(file + ' imports ' + d);
+    if (/^\.\.\/(public|desktop|tests|scripts)\//.test(d)) problems.push(file + ' imports ' + d);
     const target = d.replace(/js$/, 'ts');
     const dep = graph.has(target) ? target : target.replace(/\.ts$/, '.d.ts');
     if (graph.has(dep)) graph.get(file).add(dep);
   }
 }
-if (inward.routes > 83 || inward.bridge > 33) problems.push(JSON.stringify(inward));
+
 // The static graph must be acyclic. Count every lazy edge in a separate full
 // graph, including import() types absent from the emitted JavaScript.
 function reachable(start) {
@@ -73,15 +72,7 @@ for (const file of sources) {
   group.forEach(name => visited.add(name));
   if (group.length > 1 || graph.get(file).has(file)) components.push(group);
 }
-// These optional lookups happen after module initialization. Permit removal,
-// never expansion. A static cycle also fails the independent static check below.
-const known = [
-  ['safe-fetch.ts', 'v5/fetch-addresses.ts', 'v5/public-video-request.ts'],
-  ['social-video-extractor.ts', 'v5/public-video.ts'],
-];
-for (const group of components) {
-  if (!known.some(list => list.join('|') === group.join('|'))) problems.push(group);
-}
+for (const group of components) problems.push(group);
 const reports = JSON.parse(execFileSync(process.execPath, ['tools/architecture-audit.mjs'], {encoding:'utf8'}));
 for (const r of reports.slice(1)) {
   if (r.cycles.length || r.syncIO > 1447 || r.largest[0].lines > 1000)

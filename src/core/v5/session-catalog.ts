@@ -8,7 +8,7 @@ import {
   normalizeExternalApiConfig,
 } from '../external-chat-backend.js';
 import { parsePlatformKey, validateRouteSessionTarget } from '../platform-key.js';
-import type { RouteFailure, Context, Contacts, Overrides } from '../routes/sessions-and-live-contracts.js';
+import type { RouteFailure, Context, Contacts, Overrides } from '../contracts/sessions-and-live-contracts.js';
 import type { SessionRequest } from './routes-sessions-and-live-services.js';
 export const REASONING_EFFORT_OPTIONS = ['low', 'high', 'max'];
 export const REASONING_EFFORT_DEFAULT = 'max';

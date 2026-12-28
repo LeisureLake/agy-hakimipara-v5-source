@@ -76,42 +76,9 @@ const GROUP_MEMBER_NAME_TTL_MS = 5 * 60 * 1000;
 const GROUP_MEMBER_IDS_TTL_MS = 60 * 1000;
 const GROUP_MEMBERS_PUBLIC_TTL_MS = 60 * 1000;
 const GROUP_MEMBER_MISS_TTL_MS = 30 * 1000;
-const REPLY_INFO_TTL_MS = 10 * 60 * 1000;
+import { REPLY_INFO_TTL_MS, incomingReplyRef } from '../v5/incoming-reply.js';
+export { rememberIncomingRef, canStreamIncomingReply } from '../v5/incoming-reply.js';
 const REPLY_NEGATIVE_TTL_MS = 5 * 1000;
-
-// 只认本进程实际收到的明文消息。持久化恢复、模型参数和撤回占位符均无法复制此关联。
-const incomingRefs = new WeakMap<LocalMessage, { key: string; id: string; ts: number }>();
-export function rememberIncomingRef(key: string, msg: LocalMessage) {
-  if (!msg?.messageId || msg.isSelf || msg.hasMedia || msg.hasForward || msg.recalled) return;
-  if (!/^-?[1-9]\d*$/.test(String(msg.messageId)) || !Number.isSafeInteger(Number(msg.messageId))) return;
-  incomingRefs.set(msg, { key, id: String(msg.messageId), ts: Date.now() });
-}
-
-// 快发仅接受近期真实入站的消息 ID。序号别名、歧义和恢复记录交给回合结束时的解析器。
-export function canStreamIncomingReply(key: string, st: Snapshot, id: string, throughSeq: number) {
-  if (!Array.isArray(st?.recentMessages) || !Number.isSafeInteger(throughSeq)) return false;
-  let target;
-  for (const msg of st.recentMessages) {
-    if (!msg) continue;
-    if (String(msg.seq) === id && String(msg.messageId) !== id) return false;
-    if (String(msg.messageId) !== id) continue;
-    if (
-      target ||
-      msg.recalled ||
-      msg.isSelf ||
-      msg.hasMedia ||
-      msg.hasForward ||
-      msg.seq === undefined ||
-      !Number.isSafeInteger(msg.seq) ||
-      msg.seq <= 0 ||
-      msg.seq > throughSeq
-    )
-      return false;
-    target = msg;
-  }
-  const ref = target && incomingRefs.get(target);
-  return Boolean(ref && ref.key === key && ref.id === id && Date.now() - ref.ts < REPLY_INFO_TTL_MS);
-}
 
 function joinLookup<T>(inFlight: Jobs<T>, key: string, load: () => Promise<T> | T) {
   if (inFlight.has(key)) return inFlight.get(key)!;
@@ -654,7 +621,7 @@ function createReplyChecks(
     if (!refStr) return null;
     const { bySeq: found, local } = lookupLocalMessageByIdOrSeq(st, refStr);
     if (local?.recalled) return null;
-    const incoming = local && incomingRefs.get(local);
+    const incoming = local && incomingReplyRef(local);
     if (incoming && local) {
       const key = platform ? makePlatformKey(platform, kind, convId) : `${kind}:${String(convId)}`;
       if (incoming.key !== key || incoming.id !== String(local.messageId)) return null;

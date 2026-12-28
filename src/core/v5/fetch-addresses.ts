@@ -5,8 +5,8 @@ import type { ProxyOptions, Peer } from '../safe-fetch-contracts.js';
 
 export { fallbackChannel };
 
-import { parseEmbeddedIpv4 } from './public-video-request.js';
-export { isPrivateIp } from './public-video-request.js';
+import { parseEmbeddedIpv4 } from './ip-classification.js';
+export { isPrivateIp } from './ip-classification.js';
 const PROXY_ENV_KEYS = [
   'HTTPS_PROXY',
   'https_proxy',

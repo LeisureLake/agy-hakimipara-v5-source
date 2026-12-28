@@ -2,7 +2,7 @@ import type { MuxAssembly } from './v5-envelope-contracts.js';
 export type { Id, PendingPorts, Pump, Handlers, Metrics, ToolEvent, Fast, SendCfg, Guard, StreamState, Config, State, Live, SendOptions, Sent, Ports } from './v5-envelope-contracts.js';
 import type { Envelope, Ended } from './mux-pending-and-notices.js';
 import { createStreamingHandler } from '../v5/mux-streaming.js';
-import { createMuxSessionState } from '../v5/mux-session-state.js';
+import { createMuxSessionState } from './v5-mux-session-state.js';
 import { parseV2FastEnvelope } from '../v5/fast-envelope.js';
 import { createMuxStreamPumpAndAutoVoice } from './mux-pending-and-notices.js';
 

@@ -37,7 +37,7 @@ import path from 'node:path';
 import { normalizeNcmConfig } from '../ncm-together.js';
 import { renderQrDataUrl } from '../bili-qr.js';
 import { safeFetchBuffer } from '../safe-fetch.js';
-import { mimeFromBuffer } from '../bridge/media-pipeline.js';
+import { mimeFromBuffer } from '../v5/media-formats.js';
 
 export function createNcmTogetherRoutes(ctx: Context) {
   function refreshMcpCatalog() {

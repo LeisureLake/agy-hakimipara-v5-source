@@ -1,4 +1,4 @@
-import { attachRequestDisconnectGuard } from '../routes/http-abort-and-error-helpers.js';
+import { attachRequestDisconnectGuard } from './session-activity.js';
 import path from 'node:path';
 import { formatForwardResponse } from '../forward.js';
 import {
@@ -8,7 +8,7 @@ import {
   prepareLocalVideoWithCache,
 } from '../native-media.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import {
   type InspectCall,
   type RouteError,

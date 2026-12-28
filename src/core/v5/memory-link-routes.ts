@@ -23,9 +23,9 @@ import type {
   Links,
   Rules,
   MemoryRouteRequest,
-} from '../routes/memory-v2-contracts.js';
+} from '../contracts/memory-v2-contracts.js';
 
-import type { Fields, Send, Request } from '../routes/http.js';
+import type { Fields, Send, Request } from '../contracts/http.js';
 
 type RouteRequest = MemoryRouteRequest & Pick<Context, 'getMemContactsCached'>;
 

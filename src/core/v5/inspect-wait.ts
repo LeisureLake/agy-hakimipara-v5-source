@@ -1,5 +1,5 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { attachRequestDisconnectGuard, waitForSessionActivityOrBudget } from '../routes/http-abort-and-error-helpers.js';
+import { attachRequestDisconnectGuard, waitForSessionActivityOrBudget } from './session-activity.js';
 import { looksLikeUnfinished } from '../v2-wait.js';
 import { type InspectCall, type Body, type InspectContext, limitMcpWait } from '../v5/inspect-contracts.js';
 

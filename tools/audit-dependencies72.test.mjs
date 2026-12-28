@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { posix } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+
+const root = '.runtime-ts/src';
+test('installed ESM graph has no cycles or reverse adapter imports, including literal import()', () => {
+  const files = readdirSync(root, { recursive: true })
+    .map(name => name.replaceAll('\\', '/')).filter(name => /\.m?js$/.test(name));
+  const graph = new Map(files.map(file => [file, new Set()]));
+  for (const [file, edges] of graph) {
+    const code = readFileSync(root + '/' + file, 'utf8');
+    const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+    function visit(node) {
+      const spec = ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier
+        : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : null;
+      if (spec && ts.isStringLiteralLike(spec) && spec.text.startsWith('.')) {
+        const target = posix.join(posix.dirname(file), spec.text);
+        if (!target.startsWith('../')) {
+          assert.ok(graph.has(target), file + ' missing ' + target);
+          edges.add(target);
+        }
+        const layer = target.split('/')[0];
+        if (['bridge', 'routes'].includes(layer) && file !== 'bridge.js')
+          assert.equal(file.split('/')[0], layer, file + ' imports ' + target);
+        assert.doesNotMatch(target, /^\.\.\/(?:public|desktop|tests|scripts)\//);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+  }
+  const active = new Set(), done = new Set();
+  function walk(file) {
+    if (done.has(file)) return;
+    assert.ok(!active.has(file), [...active, file].join(' -> '));
+    active.add(file);
+    graph.get(file).forEach(walk);
+    active.delete(file);
+    done.add(file);
+  }
+  files.forEach(walk);
+});
+
+test('installed and portable media adapters reference their own shared engine', async () => {
+  const installed = await import('../.runtime-ts/src/v5/public-video.js');
+  const portable = await import('../dist/core/v5/public-video.js');
+  assert.deepEqual(Object.keys(installed), Object.keys(portable));
+  for (const [entry, adapter] of [
+    [installed, await import('../.runtime-ts/src/social-video-extractor.js')],
+    [portable, await import('../dist/core/social-video-extractor.js')],
+  ]) {
+    assert.equal(entry.extractPublicVideo, adapter.extractVideoFromSocialUrl);
+    assert.equal(entry.ssrfSafeRequest, adapter.ssrfSafeRequest);
+  }
+});
+
+test('fetch and media transports share the address policy implementation', async () => {
+  const media = await import('../.runtime-ts/src/v5/public-video-request.js');
+  const fetch = await import('../.runtime-ts/src/v5/fetch-addresses.js');
+  const addresses = await import('../.runtime-ts/src/v5/ip-classification.js');
+  assert.equal(fetch.isPrivateIp, addresses.isPrivateIp);
+  assert.equal(media.isPrivateIp, addresses.isPrivateIp);
+  assert.equal(media.parseEmbeddedIpv4, addresses.parseEmbeddedIpv4);
+});
+
+test('classic browser script and server use the same provider decisions independently', async () => {
+  const context = { URL };
+  runInNewContext(readFileSync('.runtime-ts/public/views/external-reasoning.js', 'utf8'), context);
+  const { resolveExternalReasoning } = await import('../.runtime-ts/src/v5/external-config.js');
+  for (const host of ['api.deepseek.com', 'api.openai.com', 'openrouter.ai', 'example.org']) {
+    const config = { openaiBaseUrl: 'https://' + host, openaiModel: 'o3' };
+    assert.equal(JSON.stringify(context.HakimiReasoning.resolve(config)), JSON.stringify(resolveExternalReasoning(config)));
+  }
+});

@@ -367,7 +367,19 @@ async function recoverThinkingGuard(ports: Pick<TurnServices,
   }
   return false;
 }
-export async function handleLegacyOrFallbackTurnEnd(ports: TurnServices, event: Legacy) {
+export interface LegacyHandlers {
+  lifecycle: Pick<TurnServices,
+    | 'clearPendingRoamCover' | 'getCfg' | 'getCurrentMode' | 'getSocialV2' | 'socialState'
+    | 'log' | 'isSilentMarker' | 'SILENT_MARKER' | 'isSocialEnabled' | 'reportTurnFailure'
+    | 'shouldBlockSilentReply' | 'appendActivity' | 'sendToQQ'
+  >;
+  fallback: Parameters<typeof forwardFallback>[0];
+  reply: Parameters<typeof deliverLegacyReply>[0];
+  recovery: Parameters<typeof recoverThinkingGuard>[0];
+}
+
+export async function handleLegacyOrFallbackTurnEnd(services: LegacyHandlers, event: Legacy) {
+  const ports = services.lifecycle;
   const { key, ended, isFarewell, sendToolSucceeded, fastEnvelopeHandled, fastEnvelopeMatched } = event;
   const { clearPendingRoamCover } = ports;
   const {
@@ -423,9 +435,9 @@ export async function handleLegacyOrFallbackTurnEnd(ports: TurnServices, event: 
       return;
     }
     if (!isSocialEnabled() && currentMode === 'reserved2') {
-      return forwardFallback(ports, event, plain, context);
+      return forwardFallback(services.fallback, event, plain, context);
     }
-    return deliverLegacyReply(ports, event, plain, context);
+    return deliverLegacyReply(services.reply, event, plain, context);
   } else if (ended.reason.kind === 'error') {
     clearPendingRoamCover(key);
     const isThinkingGuard =
@@ -438,7 +450,7 @@ export async function handleLegacyOrFallbackTurnEnd(ports: TurnServices, event: 
     } else if (isThinkingGuard) {
       log(`🛡️ 触发防长思考熔断 (${key})：${ended.reason?.message || ended.reason?.error?.message || ''}`);
       if (currentMode === 'reserved2') {
-        if (await recoverThinkingGuard(ports, event, context)) return;
+        if (await recoverThinkingGuard(services.recovery, event, context)) return;
       } else if (!sendToolSucceeded && !shouldBlockSilentReply(key)) {
         appendActivity(`${key} 🛡️ 防长思考熔断：思考过长已中止，自动脱身`);
         await sendToQQ(key, '差点把脑子想冒烟了，这道硬核证明本猫不硬推啦～', { ai: true }).catch((cause) => fallbackChannel.publish('bridge.v5-mux-legacy:notify:handleLegacyOrFallbackTurnEnd.sendToQQ', cause));

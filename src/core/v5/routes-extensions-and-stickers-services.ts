@@ -1,9 +1,9 @@
-import type { Request, Response, Tools, Fields } from '../routes/http.js';
-import type { ConfigFiles } from '../routes/http.js';
+import type { Request, Response, Tools, Fields } from '../contracts/http.js';
+import type { ConfigFiles } from '../contracts/http.js';
 import { MAX_SCHEDULED_EXTENSIONS, normalizeSchedulerSettings } from '../extensions/scheduled-text-policy.js';
 import type { Sticker } from '../sticker-lib.js';
 import { listOfficialStickerPacks } from '../sticker-pack-store.js';
-import type { Send } from '../routes/http.js';
+import type { Send } from '../contracts/http.js';
 import { isBuiltinStickerEntry, normalizeDisabledPacks } from '../sticker-lib.js';
 import path from 'node:path';
 import fs from 'node:fs';

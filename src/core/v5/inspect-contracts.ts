@@ -3,9 +3,9 @@ import type { buildProviderMemoryBlock } from '../owner-context.js';
 import type { formatForwardResponse } from '../forward.js';
 import type { isQqFaceEnabled } from '../qq-faces.js';
 import type { prepareLocalVideoWithCache } from '../native-media.js';
-import type { Request, Response, Fields, Tools } from '../routes/http.js';
+import type { Request, Response, Fields, Tools } from '../contracts/http.js';
 import type { Entry } from '../slang-learner.js';
-import type { FileContext } from '../routes/social-v2-wechat-file.js';
+import type { FileContext } from './routes-social-v2-wechat-file-services.js';
 
 export type InspectCall = InspectTools & { ctx: InspectContext; req: Request; res: Response; url: URL };
 export type Id = number | string;

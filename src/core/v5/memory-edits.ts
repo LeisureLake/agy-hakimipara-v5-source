@@ -1,7 +1,7 @@
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import { applyAffectionMood } from '../affection-mood.js';
 import { normalizeProfileGroupId } from '../memory/text-and-member-heuristics.js';
-import type { MemoryV2RoutesInputs, RouteFailure, Sem } from '../routes/memory-v2-contracts.js';
+import type { MemoryV2RoutesInputs, RouteFailure, Sem } from '../contracts/memory-v2-contracts.js';
 
 export async function postMemoryV2Fact({
   readBody,

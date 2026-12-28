@@ -6,8 +6,8 @@ import { SENSITIVE_RE } from '../sensitive.js';
 import { evaluateReplyGuard } from './reply-output-guard.js';
 import { extractAndStripHakimiScoreBlocks, resolveTurnComposerOwnerContext } from './turn-rollover.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { Request, Fields, Tools } from '../routes/http.js';
-import type { MediaContext, Body } from '../routes/social-v2-media-contracts.js';
+import type { Request, Fields, Tools } from '../contracts/http.js';
+import type { MediaContext, Body } from '../contracts/social-v2-media-contracts.js';
 export async function handleSocialComposition(
   ctx: MediaContext,
   req: Request,
