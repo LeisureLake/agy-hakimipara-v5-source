@@ -31,6 +31,7 @@ const sources = readdirSync('src/core', { recursive: true })
 const graph = new Map(sources.map(f => [f, new Set()]));
 const problems = [];
 const inward = { routes: 0, bridge: 0 };
+const adapterImports = [];
 for (const file of sources) {
   const text = readFileSync('src/core/' + file, 'utf8');
   const imports = ts.preProcessFile(text, true, true).importedFiles;
@@ -47,11 +48,16 @@ for (const file of sources) {
     // The original public media path is shared by the HTTP and QQ adapters.
     // It may use lower-level libraries only. No other adapter edge is allowed.
     const mediaApi = 'bridge/media-pipeline.ts';
-    const publicMedia = file === 'routes/social-v2-media.ts' && d === 'bridge/media-pipeline.js';
     const sameLayer = file !== mediaApi && file.startsWith(layer + '/');
-    if (Object.hasOwn(inward, layer) && file !== 'bridge.ts' && !sameLayer && !publicMedia) {
-      inward[layer]++;
-      problems.push(file + ' imports ' + d);
+    if (Object.hasOwn(inward, layer) && file !== 'bridge.ts' && !sameLayer) {
+      if (/^(bridge|routes)\//.test(file)) {
+        adapterImports.push([file, d]);
+        if (file !== 'routes/social-v2-media.ts' || d !== 'bridge/media-pipeline.js')
+          problems.push(file + ' imports ' + d);
+      } else {
+        inward[layer]++;
+        problems.push(file + ' imports ' + d);
+      }
     }
     if (/^\.\.\/(public|desktop|tests|scripts)\//.test(d)) problems.push(file + ' imports ' + d);
     const target = d.replace(/js$/, 'ts');
@@ -84,5 +90,5 @@ for (const r of reports.slice(1)) {
 }
 const summary = JSON.parse(execFileSync(process.execPath, ['tools/verify-maintenance.mts', '--strict'], {encoding:'utf8'}));
 if (summary.sourceFilesOver1000) problems.push(summary);
-console.log({ summary, sources: sources.length, components, inward, synchronousIO: reports[2].syncIO });
+console.log({ summary, sources: sources.length, components, inward, adapterImports, synchronousIO: reports[2].syncIO });
 assert.deepEqual(problems, []);
