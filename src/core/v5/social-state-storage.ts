@@ -1,0 +1,474 @@
+import { createAsyncAtomicJsonWriter } from './atomic-json-writer.js';
+
+export type OwnerState = {
+  pendingProactiveTurn?: boolean;
+  lastChatTime: number;
+  unansweredProactiveCount: number;
+  consecutiveSilentCount: number;
+  isSleeping: boolean;
+  wakeUpAt: number;
+  morningAlarmSent: boolean;
+  tempActiveUntil: number;
+  proactiveNextAt: number;
+  ownerGoodnightAt: number;
+  lastBotSlotAdjustNote: string;
+  eventAlarms: unknown[];
+  logs: unknown[];
+};
+declare global {
+  var __qqCatFlushSocialV2State: (() => void) | undefined;
+}
+export type Triggers = {
+  atMention?: boolean;
+  nameMention?: boolean;
+  question?: boolean;
+  poke?: boolean;
+  anyMessage?: boolean;
+  keywords?: string[];
+  speakerIds?: string[];
+  probability?: number;
+  [name: string]: unknown;
+};
+export type Wake = {
+  mode?: string;
+  confirmedBy?: string;
+  confirmedAt?: number;
+  wakeCount?: number;
+  noActionCount?: number;
+  lastWakeAt?: number;
+  maxWakePerHour?: number;
+  batchWindowMs?: number;
+  directBatchWindowMs?: number;
+  triggers: Triggers;
+  infinite?: boolean;
+  sleepUntil?: string | number | null;
+  [name: string]: unknown;
+};
+export type ChatMessage = {
+  sender?: string;
+  plain?: string;
+  text?: string;
+  tail?: string;
+  userId?: string | number;
+  isSelf?: boolean;
+  isOwner?: boolean;
+  ownerLabel?: string;
+  forwardIds?: string[];
+  [name: string]: unknown;
+};
+export type Impression = {
+  traits?: string[];
+  updatedAt?: number;
+  interactionCount?: number;
+  pinned?: boolean;
+  isOwner?: boolean;
+  userId?: string | number;
+};
+interface Conversation {
+  wakeConfig: Wake;
+  recentMessages: ChatMessage[];
+  unread: ChatMessage[];
+  lastWakeReason: string;
+  lastAiReplyAt: number;
+  lastActionAt: number;
+  agentToken: string;
+  bootstrapSent: boolean;
+  wakeTimes: number[];
+  sendTimes: number[];
+  stickerCollectTimes: number[];
+  lastIncomingAt: number;
+  preSleepWaitSatisfiedAt: number;
+  preSleepWaitObservedAt: number;
+  preSleepWaitAccumMs: number;
+  lastUnreadSeq: number;
+  lastReadThroughSeq: number;
+  providerScopeId?: string;
+  activeTopics: { text: string; pendingQuestion?: string; lastMentionAt?: number; pinned?: boolean }[];
+  pendingThoughts: { text: string; motivation?: string; createdAt?: number; expiresAt?: number }[];
+  mutedUntil: number;
+  postMuteWaitExplicitAt: boolean;
+  memberImpressions: Record<string, Impression>;
+  ownerProactive?: OwnerState | undefined;
+}
+type Timer = NodeJS.Timeout | null;
+export type Live = Conversation & {
+  rateLimitRetryTimer?: Timer;
+  pendingWakeReasons?: { reason: string }[];
+  pendingWakeTimer: Timer;
+  pendingWakeFirstAt: number;
+  pendingWakeDeadlineAt: number;
+  pendingWakeImmediateDeadlineAt: number;
+  sleepTimer: Timer;
+  replyCheckTimer: Timer;
+  proactiveTimer: Timer;
+  ownerWakeUpTimer: Timer;
+  modelSeenSeqs: Set<number>;
+};
+export type Persisted = Partial<Omit<Conversation, 'wakeConfig' | 'ownerProactive'>> & {
+  seenForwardIds?: string[];
+  wakeConfig?: Partial<Wake>;
+  ownerProactive?: Partial<OwnerState> | undefined;
+};
+type Meta = { paused: boolean; quarantinedConversations?: Record<string, object> };
+type Snapshot = Meta & { conversations: Record<string, Persisted> };
+export type DbSnapshot = {
+  meta: Partial<Meta> | null;
+  conversations: Record<string, Persisted>;
+  count: number;
+  updatedAt: number;
+};
+type Entities = { groups: Set<string>; friends: Set<string> };
+type SaveOptions = { immediate?: boolean; key?: string; keys?: string[]; defer?: boolean };
+interface Options {
+  cfg: { socialV2?: { wake?: { recommendedProbability?: number }; initialPromptMaxChars?: number } };
+  socialV2: {
+    paused: boolean;
+    conversations: Map<string, Live>;
+    quarantinedConversations: Map<string, object>;
+  };
+  socialV2File: string;
+  initialPromptsFile: string;
+  runtimeDb?: {
+    loadAllSessionStates?(): DbSnapshot | null;
+    upsertSessionStatesBatch?(conversations: Snapshot['conversations'], meta: Meta, now: number, options: { pruneMissing: boolean }): number;
+  };
+  slowWorkerPool?: { stringifyJsonOffThread(snap: object): Promise<string> };
+  seenForwardIds: Map<string, Set<string>>;
+  sessionTransportMap: Map<string, string>;
+  qqEntityIds: Entities;
+  wechatEntityIds: Entities;
+  seedContactsCacheFromDisk(): void;
+  readJsonSafe(file: string, def: null): Partial<Snapshot> | null;
+  atomicWriteJson(file: string, data: object, options?: { allowInPlace?: boolean }): void;
+  canonicalV2Key(key: string): string | null;
+  defaultWakeConfigV2(): Wake;
+  pickWakeTriggersV2(input: Triggers, defaults: Triggers): Triggers;
+  normalizeSpeakerIdsV2(ids: string[] | undefined): string[];
+  refreshDefaultWakeConfigV2(state: Live, key: string): void;
+  rememberAgentToken(key: string, value: string): void;
+  ensureWakeableV2(state: Live, opts: { skipSave: boolean; key: string }): void;
+  scheduleProactiveCheckV2(key: string): void;
+  log?(msg: string, detail?: unknown): void;
+}
+
+export function setupPersistence(options: Options) {
+  // Only use partial writes after this process has committed a complete baseline.
+  const dirtyKeys = new Set<string>();
+  const tracked = {
+    baseline: null as Map<string, Live> | null,
+    dirtyAllScan: false,
+    batchTimer: null as Timer,
+    exportTimer: null as Timer,
+    retryTimer: null as Timer,
+    retryCount: 0,
+    lastCommittedPaused: false,
+    lastCommittedQuarantineSig: '{}',
+  };
+  const getPersistenceStats = () => ({ ...persistenceStats });
+  const lastCommittedJsonByKey = new Map<string, string>();
+  const persistenceStats = {
+    fullCommits: 0,
+    incrementalCommits: 0,
+    skippedUnchangedSessions: 0,
+  };
+
+  return {
+    ...options,
+    log: options.log ?? (() => {}),
+    tracked, getPersistenceStats, dirtyKeys, lastCommittedJsonByKey, persistenceStats,
+  };
+}
+
+function sameSessions(baseline: Map<string, Live> | null, active: Map<string, Live>) {
+  if (!baseline || baseline.size !== active.size) return false;
+  for (const [key, state] of baseline) {
+    if (active.get(key) !== state) return false;
+  }
+  return true;
+}
+
+function createSnapshotCodec({
+  socialV2,
+  seenForwardIds,
+  runtimeDb,
+  log,
+}: Pick<ReturnType<typeof setupPersistence>, 'socialV2' | 'seenForwardIds' | 'runtimeDb' | 'log'>) {
+  function snapshot(keys: Iterable<string>) {
+    const obj: Snapshot = {
+      paused: socialV2.paused,
+      conversations: Object.create(null),
+      ...(socialV2.quarantinedConversations?.size ? { quarantinedConversations: Object.create(null) } : {}),
+    };
+    if (obj.quarantinedConversations) {
+      for (const [qk, qVal] of socialV2.quarantinedConversations) {
+        obj.quarantinedConversations[qk] = qVal;
+      }
+    }
+    for (const key of keys) {
+      const st = socialV2.conversations.get(key)!;
+      obj.conversations[key] = {
+        wakeConfig: st.wakeConfig,
+        recentMessages: st.recentMessages.slice(-200),
+        unread: st.unread.slice(-100),
+        lastWakeReason: st.lastWakeReason,
+        lastAiReplyAt: st.lastAiReplyAt,
+        lastActionAt: st.lastActionAt,
+        agentToken: st.agentToken,
+        bootstrapSent: st.bootstrapSent,
+        wakeTimes: st.wakeTimes.slice(-200),
+        sendTimes: st.sendTimes.slice(-500),
+        stickerCollectTimes: Array.isArray(st.stickerCollectTimes) ? st.stickerCollectTimes.slice(-500) : [],
+        lastIncomingAt: st.lastIncomingAt || 0,
+        preSleepWaitSatisfiedAt: st.preSleepWaitSatisfiedAt || 0,
+        preSleepWaitObservedAt: st.preSleepWaitObservedAt || 0,
+        preSleepWaitAccumMs: st.preSleepWaitAccumMs || 0,
+        lastUnreadSeq: st.lastUnreadSeq || 0,
+        lastReadThroughSeq: st.lastReadThroughSeq || 0,
+        ...(st.providerScopeId ? { providerScopeId: String(st.providerScopeId) } : {}),
+        activeTopics: Array.isArray(st.activeTopics) ? st.activeTopics.slice(-50) : [],
+        pendingThoughts: Array.isArray(st.pendingThoughts) ? st.pendingThoughts.slice(-50) : [],
+        mutedUntil: st.mutedUntil > Date.now() ? st.mutedUntil : 0,
+        postMuteWaitExplicitAt: Boolean(st.postMuteWaitExplicitAt),
+        memberImpressions: st.memberImpressions && typeof st.memberImpressions === 'object' ? st.memberImpressions : {},
+        ownerProactive: st.ownerProactive
+          ? {
+              lastChatTime: st.ownerProactive.lastChatTime || 0,
+              unansweredProactiveCount: st.ownerProactive.unansweredProactiveCount || 0,
+              consecutiveSilentCount: st.ownerProactive.consecutiveSilentCount || 0,
+              isSleeping: st.ownerProactive.isSleeping === true,
+              wakeUpAt: st.ownerProactive.wakeUpAt || 0,
+              morningAlarmSent: st.ownerProactive.morningAlarmSent === true,
+              tempActiveUntil: st.ownerProactive.tempActiveUntil || 0,
+              proactiveNextAt: st.ownerProactive.proactiveNextAt || 0,
+              ownerGoodnightAt: st.ownerProactive.ownerGoodnightAt || 0,
+              lastBotSlotAdjustNote: st.ownerProactive.lastBotSlotAdjustNote || '',
+              eventAlarms: Array.isArray(st.ownerProactive.eventAlarms) ? st.ownerProactive.eventAlarms.slice(-20) : [],
+              logs: Array.isArray(st.ownerProactive.logs) ? st.ownerProactive.logs.slice(-60) : [],
+            }
+          : undefined,
+        seenForwardIds: Array.from(seenForwardIds.get(key) || []).slice(-1000),
+      };
+    }
+    return obj;
+  }
+
+  function commitSnapshot(obj: Snapshot, pruneMissing: boolean) {
+    const { conversations, ...meta } = obj;
+    try {
+      const written = runtimeDb?.upsertSessionStatesBatch?.(conversations, meta, Date.now(), {
+        pruneMissing,
+      });
+      return written === Object.keys(conversations).length;
+    } catch (error) {
+      log('保存会话数据库失败:', (error as { message?: unknown } | null)?.message ?? error);
+      return false;
+    }
+  }
+
+  return { snapshot, commitSnapshot };
+}
+function createFingerprints(
+  {
+    tracked,
+    dirtyKeys,
+    socialV2,
+    lastCommittedJsonByKey,
+    persistenceStats,
+    runtimeDb,
+  }: Pick<
+    ReturnType<typeof setupPersistence>,
+    'tracked' | 'dirtyKeys' | 'socialV2' | 'lastCommittedJsonByKey' | 'persistenceStats' | 'runtimeDb'
+  >,
+  { snapshot, commitSnapshot }: ReturnType<typeof createSnapshotCodec>,
+) {
+  function clearBatch() {
+    if (tracked.batchTimer) clearTimeout(tracked.batchTimer);
+    if (tracked.retryTimer) clearTimeout(tracked.retryTimer);
+    tracked.retryTimer = null;
+    if (tracked.exportTimer) clearTimeout(tracked.exportTimer);
+    tracked.batchTimer = tracked.exportTimer = null;
+    tracked.dirtyAllScan = false;
+    dirtyKeys.clear();
+  }
+
+  function buildJsonOnlySnapshotObject() {
+    return snapshot(socialV2.conversations.keys());
+  }
+
+  function updateFingerprintsFromObject(obj: Snapshot) {
+    tracked.lastCommittedPaused = Boolean(obj.paused);
+    tracked.lastCommittedQuarantineSig = JSON.stringify(obj.quarantinedConversations || {});
+    for (const [k, v] of Object.entries(obj.conversations || {})) {
+      lastCommittedJsonByKey.set(k, JSON.stringify(v));
+    }
+    for (const k of [...lastCommittedJsonByKey.keys()]) {
+      if (!socialV2.conversations.has(k)) lastCommittedJsonByKey.delete(k);
+    }
+  }
+
+  function buildSocialV2SnapshotObject() {
+    clearBatch();
+    const obj = snapshot(socialV2.conversations.keys());
+    if (commitSnapshot(obj, true)) {
+      tracked.baseline = new Map(socialV2.conversations);
+      updateFingerprintsFromObject(obj);
+      persistenceStats.fullCommits += 1;
+      tracked.retryCount = 0;
+    } else {
+      tracked.baseline = null;
+      // Keep the JSON fallback intact and repair SQLite from current memory, never an old delta.
+      if (runtimeDb?.upsertSessionStatesBatch && tracked.retryCount < 3) {
+        tracked.retryTimer = setTimeout(buildSocialV2SnapshotObject, 1000 * 2 ** tracked.retryCount++);
+        tracked.retryTimer.unref?.();
+      }
+    }
+    return obj;
+  }
+
+  return { buildJsonOnlySnapshotObject, buildSocialV2SnapshotObject, updateFingerprintsFromObject };
+}
+function createCommit(
+  {
+    tracked,
+    socialV2,
+    dirtyKeys,
+    lastCommittedJsonByKey,
+    persistenceStats,
+    log,
+    socialV2File,
+    atomicWriteJson,
+    slowWorkerPool,
+  }: Pick<
+    ReturnType<typeof setupPersistence>,
+    | 'tracked' | 'socialV2' | 'dirtyKeys' | 'lastCommittedJsonByKey' | 'persistenceStats'
+    | 'log'
+    | 'socialV2File'
+    | 'atomicWriteJson'
+    | 'slowWorkerPool'
+  >,
+  { snapshot, commitSnapshot }: ReturnType<typeof createSnapshotCodec>,
+  {
+    buildJsonOnlySnapshotObject,
+    buildSocialV2SnapshotObject,
+  }: Pick<ReturnType<typeof createFingerprints>, 'buildJsonOnlySnapshotObject' | 'buildSocialV2SnapshotObject'>,
+) {
+  function persistChanges() {
+    tracked.batchTimer = null;
+    const partial = sameSessions(tracked.baseline, socialV2.conversations);
+    const checkAll = tracked.dirtyAllScan;
+    tracked.dirtyAllScan = false;
+    try {
+      if (partial) {
+        const candidateKeys = checkAll ? [...socialV2.conversations.keys()] : [...dirtyKeys];
+        const snap = snapshot(candidateKeys);
+        const qSig = JSON.stringify(snap.quarantinedConversations || {});
+        const metaChanged = tracked.lastCommittedPaused !== Boolean(snap.paused) || tracked.lastCommittedQuarantineSig !== qSig;
+        const filteredConvs: Snapshot['conversations'] = {};
+        const pending = new Map<string, string>();
+        for (const [k, v] of Object.entries(snap.conversations || {})) {
+          const ser = JSON.stringify(v);
+          if (checkAll && lastCommittedJsonByKey.get(k) === ser) {
+            persistenceStats.skippedUnchangedSessions += 1;
+            continue;
+          }
+          filteredConvs[k] = v;
+          pending.set(k, ser);
+        }
+        if (pending.size === 0 && !metaChanged) {
+          dirtyKeys.clear();
+          return;
+        }
+        const deltaObj = { ...snap, conversations: filteredConvs };
+        if (commitSnapshot(deltaObj, false)) {
+          for (const [k, ser] of pending) lastCommittedJsonByKey.set(k, ser);
+          tracked.lastCommittedPaused = Boolean(snap.paused);
+          tracked.lastCommittedQuarantineSig = qSig;
+          persistenceStats.incrementalCommits += 1;
+          dirtyKeys.clear();
+          tracked.exportTimer ??= setTimeout(() => {
+            tracked.exportTimer = null;
+            socialV2AsyncWriter.schedule(buildJsonOnlySnapshotObject);
+          }, 5000);
+          tracked.exportTimer.unref?.();
+          return;
+        }
+      }
+    } catch (error) {
+      log('增量保存会话失败，改用完整快照:', (error as { message?: unknown } | null)?.message ?? error);
+    }
+    tracked.baseline = null;
+    socialV2AsyncWriter.schedule(buildSocialV2SnapshotObject);
+  }
+
+  const socialV2AsyncWriter = createAsyncAtomicJsonWriter(socialV2File, {
+    debounceMs: 350,
+    syncWriteFn: (file, data) => atomicWriteJson(file, data, { allowInPlace: false }),
+    serializeOffThread: (snap) => (slowWorkerPool ? slowWorkerPool.stringifyJsonOffThread(snap) : `${JSON.stringify(snap, null, 2)}\n`),
+    log,
+  });
+
+  function flushSocialV2StateNow() {
+    try {
+      socialV2AsyncWriter.flushSync(buildSocialV2SnapshotObject);
+    } catch (error) {
+      log('保存 socialV2 状态失败:', (error as { message?: unknown } | null)?.message ?? error);
+    }
+  }
+
+  return { persistChanges, socialV2AsyncWriter, flushSocialV2StateNow };
+}
+function createBatch(
+  {
+    tracked,
+    dirtyKeys,
+    socialV2,
+  }: Pick<ReturnType<typeof setupPersistence>, 'tracked' | 'dirtyKeys' | 'socialV2'>,
+  { buildSocialV2SnapshotObject }: Pick<ReturnType<typeof createFingerprints>, 'buildSocialV2SnapshotObject'>,
+  { persistChanges, socialV2AsyncWriter, flushSocialV2StateNow }: ReturnType<typeof createCommit>,
+) {
+  function scheduleSaveInternal(key?: string, keys?: string[]) {
+    const requested = keys?.length ? keys : key ? [key] : [];
+    if (requested.length && requested.every(k => tracked.baseline?.has(k))) {
+      for (const k of requested) dirtyKeys.add(k);
+    } else if (!requested.length && tracked.baseline?.size && sameSessions(tracked.baseline, socialV2.conversations)) {
+      tracked.dirtyAllScan = true;
+    } else {
+      socialV2AsyncWriter.schedule(buildSocialV2SnapshotObject);
+      return;
+    }
+    tracked.batchTimer ??= setTimeout(persistChanges, 350);
+    tracked.batchTimer.unref?.();
+  }
+
+  function saveSocialV2State({ immediate = false, key, keys, defer = false }: SaveOptions = {}) {
+    if (immediate) {
+      flushSocialV2StateNow();
+      return;
+    }
+    if (defer) {
+      setImmediate(() => scheduleSaveInternal(key, keys));
+      return;
+    }
+    scheduleSaveInternal(key, keys);
+  }
+
+  globalThis.__qqCatFlushSocialV2State = () => {
+    if (tracked.batchTimer || tracked.exportTimer || tracked.retryTimer || socialV2AsyncWriter.isPending()) flushSocialV2StateNow();
+  };
+
+  return { saveSocialV2State };
+}
+
+export function createSocialStateStorage(input: ReturnType<typeof setupPersistence>) {
+  const codec = createSnapshotCodec(input);
+  const fingerprints = createFingerprints(input, codec);
+  const commit = createCommit(input, codec, fingerprints);
+  const batch = createBatch(input, fingerprints, commit);
+  return {
+    ...batch,
+    ...fingerprints,
+    snapshot: codec.snapshot,
+    socialV2AsyncWriter: commit.socialV2AsyncWriter,
+    flushSocialV2StateNow: commit.flushSocialV2StateNow,
+  };
+}

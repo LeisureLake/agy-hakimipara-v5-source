@@ -1,0 +1,5111 @@
+{
+  "stamp": "2026-12-28T07:22:21.748Z",
+  "baseline": {
+    "files": 925,
+    "emptyCatches": 0,
+    "functionsOver150": 0,
+    "sourceFilesOver1000": 0,
+    "filesWithFunctionOver1000": 0,
+    "atLeast95": 925
+  },
+  "summary": {
+    "files": 925,
+    "emptyCatches": 0,
+    "functionsOver150": 0,
+    "sourceFilesOver1000": 0,
+    "filesWithFunctionOver1000": 0,
+    "atLeast95": 925
+  },
+  "srcMax": 150,
+  "jsMax": 147,
+  "distribution": {
+    "95": 17,
+    "96": 55,
+    "97": 73,
+    "98": 79,
+    "99": 188,
+    "100": 513
+  },
+  "releaseLong": 0,
+  "outputSha256": "ad193f3f2093841c8326aa42da2a3746ae05027cd7f6ab614a29ed23770a0a0a",
+  "sourceSha256": "be8af9542935650395089eeb6ca0ec5ec9b14bd07ad966755c97e842a7e49008",
+  "pinned": 206,
+  "pinnedSha256": "3e26dfbf8415b6a40bd92f392d6cbfcd81662a17f02d8f3298183da27fd3b265",
+  "arch": {
+    "root": ".runtime-ts/src",
+    "files": 698,
+    "edges": 2389,
+    "entryReach": 663,
+    "topImports": [
+      [
+        "bridge.js",
+        40
+      ],
+      [
+        "bridge/v5-bridge-channels.js",
+        32
+      ],
+      [
+        "bridge/v5-bridge-bootstrap.js",
+        29
+      ],
+      [
+        "bridge/v5-bridge-delivery.js",
+        28
+      ],
+      [
+        "bridge/config-and-token-guard.js",
+        25
+      ]
+    ],
+    "cycles": [],
+    "unresolved": [],
+    "dynamic": 29,
+    "syncIO": 1447,
+    "globals": 19,
+    "assertions": 0,
+    "largeCalls": 0,
+    "topCalls": [
+      [
+        "createVoiceAndMusicRuntime",
+        29,
+        "bridge/v5-bridge-delivery.js"
+      ],
+      [
+        "createWakeAndRoleHelpers",
+        28,
+        "bridge/v5-bridge-channels.js"
+      ],
+      [
+        "createOwnerProactiveScheduler",
+        26,
+        "bridge/v5-bridge-channels.js"
+      ],
+      [
+        "createBurstAndV2Sender",
+        24,
+        "bridge/v5-bridge-delivery.js"
+      ],
+      [
+        "createSocialV2Persistence",
+        22,
+        "bridge/v5-bridge-channels.js"
+      ],
+      [
+        "createSocialV1Engine",
+        19,
+        "bridge/v5-bridge-channels.js"
+      ]
+    ],
+    "over1500": 0,
+    "largest": [
+      {
+        "path": "install-manifest.js",
+        "lines": 966
+      },
+      {
+        "path": "qq-model-view.js",
+        "lines": 925
+      },
+      {
+        "path": "role-card.js",
+        "lines": 885
+      },
+      {
+        "path": "onebot-mcp/runtime-config-and-http.js",
+        "lines": 860
+      },
+      {
+        "path": "v5/public-video.js",
+        "lines": 846
+      },
+      {
+        "path": "routes/desktop-pet.js",
+        "lines": 837
+      }
+    ]
+  },
+  "sourceTypeCycles": 0,
+  "load": {
+    "node": "v24.23.0",
+    "runs": [
+      {
+        "sessions": 100,
+        "depth": 5,
+        "messages": 10000,
+        "peak": 100,
+        "enqueueBatchMedianMs": 0.304,
+        "waitP95Ms": 1.933,
+        "waitP99Ms": 2.374
+      },
+      {
+        "sessions": 512,
+        "depth": 1,
+        "messages": 20480,
+        "peak": 512,
+        "enqueueBatchMedianMs": 0.389,
+        "waitP95Ms": 1.149,
+        "waitP99Ms": 1.343
+      },
+      {
+        "sessions": 16,
+        "depth": 32,
+        "messages": 10240,
+        "peak": 16,
+        "enqueueBatchMedianMs": 0.251,
+        "waitP95Ms": 1.489,
+        "waitP99Ms": 2.425
+      }
+    ],
+    "recoveryRounds": 5
+  },
+  "tag": {
+    "stamp": "2026-12-28T07:22:21.748Z",
+    "commit": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+    "registry": "0169d308a15d46ef653d45cd5d1766f4657e8663",
+    "eol": [
+      "scripts/test-reply-p0.mjs",
+      "package.json"
+    ],
+    "mismatched": [
+      {
+        "file": "scripts/test-p2-architecture-and-behavior.mjs",
+        "tag": "fbfef86e0ec04d53faa9b3922e7e106d59d18882a629ab1b1093eccecba55154",
+        "local": "66a38ff8f747935b9f2728410417463601fdc5201850a74a40a66687aabac969"
+      },
+      {
+        "file": "scripts/test-second-batch-p3.mjs",
+        "tag": "9bab0fec3d8ca9fb01e2aae137f6dfde6d44deeb9ead17fb82f3826deecc8e98",
+        "local": "b83f484b0f2f0bd037fc84ee2e5f035c5e852cc1b8aef9bc85ea8ac76fc7c8f5"
+      },
+      {
+        "file": "scripts/test-whale-4x-speedup-and-bugfixes.mjs",
+        "tag": "81c3cfc56303686402b352fb0a717501eff723ba6114f15aaae9ab47ff33fb11",
+        "local": "00d91f912ff22d34a8e210a5a11dfac50cec78a6514dcf2d8928f3148daebcb7"
+      }
+    ],
+    "fixtureHashes": {
+      "scripts/fixtures/demo-greet-plugin.mjs": "b16c7a64ead14fb0f67c286fe346f4cd05386843bad9429f0b0a84e137bc4112",
+      "scripts/fixtures/perf7-turn.mjs": "afbd6fea0e1b430f3d9ec3282ac0c2e73e4b0522fa76ddde4ea2b6ccb30965b1",
+      "scripts/fixtures/probe-sandbox-ext.mjs": "e8fe4d9a6d366f882edc00a9d877261b18c7f4874e9378f40f7d1b1fda9a2b39",
+      "scripts/fixtures/prompt-replay-cases.json": "ac271971200a784faba8cd65e0abd4bcc6b82b853806efe31d9585a68cabcb9b",
+      "scripts/fixtures/social-conversation-replay.json": "944e51434ccf9a957d555d272c88610cdc50e50285d1ac29cb2378c4bece86cf",
+      "scripts/helpers/console-view-vm.mjs": "9be9bf0800ed70cf6a9088cf10c6f2d5a059457d1f562dc8540aac72efdb620b",
+      "scripts/helpers/read-bridge-source.mjs": "b116bc09ff072be6436d346700f8b66d388faf2cd8e42917af6a6c5f089efc8e",
+      "scripts/helpers/split-source-test-shim.mjs": "7d211416f65fab0ee0f9fd74e89720e81a26348f0a80dc0dbc5fb9f42eb8da11"
+    },
+    "passed": 196,
+    "skipped": 0,
+    "results": [
+      {
+        "file": "scripts/test-owner-context.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 323,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "src/core/session-router.test.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 110,
+        "counts": {
+          "tests": 33,
+          "pass": 33,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-guard-swarm.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1658,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-onebot-client.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 10945,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-trpg-dice.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 185,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-fact-check.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 129,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-wechat-bridge.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 12103,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-md-to-plain.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 97,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v2-wait.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 92,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-qq-model-view.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 602,
+        "counts": {
+          "tests": 11,
+          "pass": 11,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-forward.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 93,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-role-card.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 137,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-neutral-default-persona.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 500,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-optional-chat-tool-intents.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 353,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-token-usage.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 286,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-agy-client.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 7420,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-bili-native-video-cache.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1632,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-douyin.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 17056,
+        "counts": {
+          "tests": 42,
+          "pass": 42,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-affection-system.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1604,
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-companion-state.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 645,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-bili-client.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 24765,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-group-style-and-rrf.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 984,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-tts-engine.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1367,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-onebot-launcher.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2876,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-shared-memory.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2291,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-bm25-and-cards.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 506,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-generic-adapter.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 370,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-first-batch.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 373,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p2.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2553,
+        "counts": {
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 5063,
+        "counts": {
+          "tests": 37,
+          "pass": 37,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p3.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 6199,
+        "counts": {
+          "tests": 22,
+          "pass": 22,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 5450,
+        "counts": {
+          "tests": 16,
+          "pass": 16,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p5.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 4088,
+        "counts": {
+          "tests": 30,
+          "pass": 30,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p6.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2503,
+        "counts": {
+          "tests": 17,
+          "pass": 17,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue123-permissions-hydration.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 238,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue115-context-guard.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 380,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-stepwise-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2952,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v2-hybrid-architecture.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3445,
+        "counts": {
+          "tests": 23,
+          "pass": 23,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch1.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1718,
+        "counts": {
+          "tests": 13,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch2.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2215,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1047,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch3.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2294,
+        "counts": {
+          "tests": 16,
+          "pass": 16,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch6.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2902,
+        "counts": {
+          "tests": 19,
+          "pass": 19,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch5.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 7704,
+        "counts": {
+          "tests": 33,
+          "pass": 33,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch7.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 6144,
+        "counts": {
+          "tests": 29,
+          "pass": 29,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-native-remote-task.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1309,
+        "counts": {
+          "tests": 13,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-join-requests-and-group-admin.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 526,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-open-issues-34-39.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 7218,
+        "counts": {
+          "tests": 59,
+          "pass": 59,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-official-sticker-packs.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1211,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta-updater.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 6273,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-bug-audit-fixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 667,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-live-fast-reply-and-proxy-translate.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2071,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-studio-and-perf-fixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2546,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-cat-memory-upgrades.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 4102,
+        "counts": {
+          "tests": 14,
+          "pass": 14,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-qzone-and-douyin-at.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 681,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-per-session-model.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2362,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-qzone-browse-resilience.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1146,
+        "counts": {
+          "tests": 25,
+          "pass": 25,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-qzone-browse-history.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1401,
+        "counts": {
+          "tests": 22,
+          "pass": 22,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-group-episodes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1071,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-custom-presets.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 544,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-mcp-session-token.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 10374,
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-mcp-console-handshake.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 4952,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-dual-platform-owner-and-links.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 963,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-desktop-pet.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 15304,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-slang-extraction-window.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 237,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issues-46-47-and-slang-datadir.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1550,
+        "counts": {
+          "tests": 18,
+          "pass": 18,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-wallpaper-prism.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2227,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-extension-publisher.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 5665,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-market-frontend.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 318,
+        "counts": {
+          "tests": 19,
+          "pass": 19,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-sidebar-nav.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 245,
+        "counts": {
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-30-openai-gemini-backend.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1696,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-external-session-sticker-bili.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 461,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-extension-market.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 14608,
+        "counts": {
+          "tests": 27,
+          "pass": 27,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta86-full-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 5369,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta86-round2-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1769,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-issue-56-57-58.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 345,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta86-speed-and-stability.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2088,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-beta88-phase2-arch-and-speed.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2927,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta87-arch-and-delivery-speed.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 5790,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta89-phase3-arch-and-speed.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1959,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v401-proxy-ssrf-pet-and-media-limits.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 673,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta90-phase4-arch-and-speed.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1128,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-admin-model-command.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 827,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v402-ui-presets-pet-and-cache.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 828,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v403-ci-and-group-lurk-energy.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1561,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-pr63-layout-flash-and-pet-updater.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3405,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v404-message-delivery-speedup.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2596,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-autonomy-v20-batch2.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 516,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-cat-memory-v20-batch1.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1440,
+        "counts": {
+          "tests": 11,
+          "pass": 11,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v20-frontend-batch4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 796,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v20-four-gems-batch3.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1652,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-perf-08-12.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 779,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v2-unified-autosave-presets.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 680,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v405-issues-65-66-67-and-bili.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1181,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v406-soul-market-and-role-frontmatter.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2016,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v406-soul-bond-diary-pet-and-discussions.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2738,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v406-soul-cocreate-optimistic-lock-and-share.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 4245,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-wechat-contact-pagination.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 608,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-contact-cache-console.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 166,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v411-whale-wechat-webhook.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1678,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-trpg-sealdice-core.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 743,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-tabletop-games.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 726,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-trpg-weizaima-parity.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 668,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-offloaded-image-read.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 208,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v411-whale-phase2-and-multi-image.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2713,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-whale-4x-speedup-and-bugfixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1968,
+        "counts": {
+          "tests": 13,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v411-beta-vision-wallpaper-theme-archive.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 413,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-69-plugin-avatar-and-subagent-send.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2812,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-wechat-vision-and-openai-image-compat.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 957,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-plugin-reload-bridge-restart.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 9306,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v414-wallpaper-ui-memory-archive.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 660,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-generic-extension-panel-and-prompt.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 643,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v413-all-fixes-speedup-and-arch.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3301,
+        "counts": {
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-wmi-multiref-ffmpeg-and-antigravity-stop.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 566,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v416-market-and-autovoice.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2065,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v417-small-model-hub-and-sidebar-customizer.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 318,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue85-self-update-lock.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 551,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue92-tool-stall.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 708,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue92-history.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1008,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue90-runtime-init.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2142,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v417-unread-bili-theme-wallpaper.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 410,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-social-conversation-replay.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 427,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-proactive-topic-preview.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 405,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-generic-extension-scheduler.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 381,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-personality-growth.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 481,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-hakimi-heart.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1003,
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-chat-bots.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 714,
+        "counts": {
+          "tests": 21,
+          "pass": 21,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-release-441.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 229,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-bili-media-preview.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 272,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-release-443.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 252,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-idiom-analyzer.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 276,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-imagegen-guard-and-prompt-profile.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 339,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v449-fixes-and-bili-bindings.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 302,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-168-extension-history.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 458,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v450-prs-and-issues.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 737,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-155-rotated-archive-cleanup.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 275,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-tabletop-per-game-and-prefixless.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 173,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-extension-menu-metadata.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 409,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v452-meme-and-bugfixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 527,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-remote-task-routing.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 490,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-local-native-video-cache.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1274,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v454-tts-and-desktop-auth.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 951,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v455-audio-voice-and-resend.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 683,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-165-multiuser-resend.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 134,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-204-meme-suspect-notices.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 100,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-205-ext-history-sqlite.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 598,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v456-p0-p1-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1160,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-207-voice-intent.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 120,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v456-p2-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 226,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-social-video-extractor.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1015,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-sticker-dedup-and-pet-persona-sync.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 955,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-per-group-wake-persistence.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 350,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-214-tts-dynamic-tone.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 411,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-long-image-and-forward-pagination.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1791,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v456-audit-and-first-output-stall.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1619,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-sidecar-host-and-entrypoints.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 269,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issues-218-219-220.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 662,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-mcp-console-compactor.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1056,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issues-229-230-231.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1322,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-issues-236-237-238-239.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 427,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-reply-delivery.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1735,
+        "counts": {
+          "tests": 20,
+          "pass": 20,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-memory-flush-and-private-consolidate.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 912,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-bili-digest-forward.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 824,
+        "counts": {
+          "tests": 13,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-forward-multi-video-hardening.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1245,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v458-group-card-and-qzone-image.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 854,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-255-global-help-and-commands.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 510,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v456-audit-batch2-fixes-and-perf.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1988,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-auto-release-notes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 117,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v462-audit-bugfixes-and-speedup.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1158,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-qq-faces.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 90,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v462-phase2-issue254-and-speedups.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2121,
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-repeat-chain-at-only-and-wechat.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 191,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-issues-271-279.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1481,
+        "counts": {
+          "tests": 28,
+          "pass": 28,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-console-ops-and-slim.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1208,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-reply-p0.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 401,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-console-p1.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 93,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-semantic-aux-fallbacks.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3715,
+        "counts": {
+          "tests": 40,
+          "pass": 40,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p2-intake.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2704,
+        "counts": {
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p2-architecture-and-behavior.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 347,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p3-load.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 149,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 262,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p4-next-level.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 167,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-e2e-console-smoke.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 397,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-slang-v2.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 145,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v480-hotfixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 448,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-upstream-proposal-20.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 239,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p5-batch4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 87,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p5-batch5.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 191,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p5-batch6.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 264,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p5-heart-v3.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 89,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v491-issues-and-ui.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 104,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v492-soak-and-recovery.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 242,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p6-0-wiring.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 361,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p3-cancellation.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3272,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p6-1-4-5.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 134,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-builtin-hakimi-heart.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3837,
+        "counts": {}
+      }
+    ]
+  },
+  "types": {
+    "files": 1068,
+    "counts": {
+      "static": 3740,
+      "importType": 259
+    },
+    "unresolved": [],
+    "groups": []
+  },
+  "grades": [
+    {
+      "area": "配置、状态与数据迁移",
+      "before": 82,
+      "a": 97,
+      "b": 96,
+      "c": 94,
+      "why": "原版大包、缺失父字段、备份失败、锁竞争已复测。在线与离线仍有大小限制。",
+      "score": 96
+    },
+    {
+      "area": "角色、群聊与主动互动",
+      "before": 80,
+      "a": 97,
+      "b": 96,
+      "c": 94,
+      "why": "角色同名冲突、精确读取与更新已测。Windows 保留名及不可跨平台的名称仍需处理。",
+      "score": 96
+    },
+    {
+      "area": "图片、语音、视频与表情",
+      "before": 81,
+      "a": 96,
+      "b": 96,
+      "c": 94,
+      "why": "五类微博结构、转发和语音音色缓存已测，真实网站变化未覆盖。",
+      "score": 95
+    },
+    {
+      "area": "AGY、客户端与外部模型",
+      "before": 81,
+      "a": 91,
+      "b": 87,
+      "c": 92,
+      "why": "授权宿主状态可诊断，旧版自动发现方式没有恢复，未使用真实客户端联调。",
+      "score": 90
+    },
+    {
+      "area": "桥接、唤醒与回复调度",
+      "before": 87,
+      "a": 97,
+      "b": 96,
+      "c": 88,
+      "why": "入站与投递行为通过，服务分组后部分兼容接口仍接收大对象。",
+      "score": 94
+    },
+    {
+      "area": "QQ、OneBot 与消息收发",
+      "before": 92,
+      "a": 97,
+      "b": 96,
+      "c": 93,
+      "why": "发送、回执、召回和隔离 MCP 测试通过。未接真实 QQ。",
+      "score": 96
+    },
+    {
+      "area": "插件、市场、MCP 与工具",
+      "before": 91,
+      "a": 96,
+      "b": 95,
+      "c": 93,
+      "why": "扩展、市场和工具协议通过，第三方插件覆盖有限。",
+      "score": 95
+    },
+    {
+      "area": "记忆、SQLite、黑话与搜索",
+      "before": 95,
+      "a": 97,
+      "b": 98,
+      "c": 94,
+      "why": "SQLite 双向写入与结构一致，含回滚、画像、词典和重复打开。",
+      "score": 96
+    },
+    {
+      "area": "控制台路由与管理服务",
+      "before": 88,
+      "a": 96,
+      "b": 96,
+      "c": 94,
+      "why": "管理端角色保存单独限制请求大小，配置提示与实际结果联动。",
+      "score": 95
+    },
+    {
+      "area": "控制台前端",
+      "before": 89,
+      "a": 97,
+      "b": 96,
+      "c": 91,
+      "why": "发布包 132 个脚本顶层声明无重名，200 次乱序恢复通过。仍保留传统全局视图。",
+      "score": 95
+    },
+    {
+      "area": "桌宠与 Electron 桌面端",
+      "before": 89,
+      "a": 96,
+      "b": 95,
+      "c": 94,
+      "why": "四种桌宠宿主对照、关闭与定时器清理通过，未做 GPU 实机长测。",
+      "score": 95
+    },
+    {
+      "area": "微信桥与 Whale",
+      "before": 86,
+      "a": 96,
+      "b": 95,
+      "c": 93,
+      "why": "已测明文授权目录、拒绝回执、反向 WebSocket、ID 持久化及模拟驱动。未连真实客户端。",
+      "score": 95
+    },
+    {
+      "area": "B 站、抖音、音乐与空间",
+      "before": 86,
+      "a": 96,
+      "b": 95,
+      "c": 93,
+      "why": "抖音 42 项、空间恢复 25 项及历史 22 项、B 站标签测试通过。未实测线上平台。",
+      "score": 95
+    },
+    {
+      "area": "跑团、桌游与成语",
+      "before": 92,
+      "a": 96,
+      "b": 95,
+      "c": 94,
+      "why": "命令分派、桌游和跑团原版回归通过，未穷举所有规则组合。",
+      "score": 95
+    },
+    {
+      "area": "启动、安装、更新与诊断",
+      "before": 88,
+      "a": 96,
+      "b": 95,
+      "c": 93,
+      "why": "安装清单、启动退出码、缺失文件诊断已检查，实机更新回退未演练。",
+      "score": 95
+    },
+    {
+      "area": "脚本、目录辅助与发布工具",
+      "before": 85,
+      "a": 97,
+      "b": 95,
+      "c": 94,
+      "why": "独立包缺测试时明确失败，可选本地标签加载，两个重点命令已实跑。",
+      "score": 96
+    },
+    {
+      "area": "其余基础服务与通用库",
+      "before": 90,
+      "a": 96,
+      "b": 96,
+      "c": 94,
+      "why": "诊断分类、容量、无原始消息及重置已测，保留不可分类的 failed。",
+      "score": 95
+    },
+    {
+      "area": "QQ 简洁模式（新增）",
+      "before": 82,
+      "a": 97,
+      "b": 96,
+      "c": 94,
+      "why": "两类配置格式及群聊发言人隔离通过，WebSocket 离线回环通过。",
+      "score": 96
+    }
+  ],
+  "checks": {
+    "standalone": 164,
+    "runtime": 33,
+    "unit": 412,
+    "independent": 24,
+    "extended": 3
+  },
+  "services": {
+    "expanded": [],
+    "adapters": [
+      {
+        "file": "src/core/bridge/incoming-command-and-chat-handler.ts",
+        "line": 52,
+        "call": "createRuntime",
+        "fields": 142
+      },
+      {
+        "file": "src/core/bridge/incoming-command-and-chat-handler.ts",
+        "line": 178,
+        "call": "createIncomingCommandAndChatHandler",
+        "fields": 142
+      },
+      {
+        "file": "src/core/bridge/mux-and-notice-runtime.ts",
+        "line": 19,
+        "call": "createMuxSessionState",
+        "fields": 113
+      },
+      {
+        "file": "src/core/bridge/mux-and-notice-runtime.ts",
+        "line": 30,
+        "call": "createEnvelopeHandler",
+        "fields": 113
+      },
+      {
+        "file": "src/core/bridge/mux-and-notice-runtime.ts",
+        "line": 99,
+        "call": "createMuxAndNoticeRuntime",
+        "fields": 113
+      },
+      {
+        "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+        "line": 347,
+        "call": "createTurnDispatcher",
+        "fields": 108
+      },
+      {
+        "file": "src/core/bridge/console-server-runtime.ts",
+        "line": 36,
+        "call": "assembleConsoleRoutes",
+        "fields": 102
+      },
+      {
+        "file": "src/core/bridge/console-server-runtime.ts",
+        "line": 37,
+        "call": "createConsoleHttpServer",
+        "fields": 102
+      },
+      {
+        "file": "src/core/bridge/console-server-runtime.ts",
+        "line": 453,
+        "call": "createHttpPorts",
+        "fields": 102
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 59,
+        "call": "resolveWakePorts",
+        "fields": 98
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 77,
+        "call": "startWakeRuntime",
+        "fields": 98
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 187,
+        "call": "createWakePromptAndScheduler",
+        "fields": 98
+      },
+      {
+        "file": "src/core/bridge/admin-legacy-and-poke.ts",
+        "line": 916,
+        "call": "createAdminHandler",
+        "fields": 84
+      },
+      {
+        "file": "src/core/bridge/v5-incoming-services.ts",
+        "line": 85,
+        "call": "createAdminLegacyAndPokeHandlers",
+        "fields": 84
+      },
+      {
+        "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+        "line": 345,
+        "call": "createWakeInputs",
+        "fields": 81
+      },
+      {
+        "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+        "line": 343,
+        "call": "createTransport",
+        "fields": 80
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 871,
+        "call": "createTokenAndModeLifecycle",
+        "fields": 76
+      },
+      {
+        "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+        "line": 336,
+        "call": "createQueueBase",
+        "fields": 76
+      },
+      {
+        "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+        "line": 461,
+        "call": "createSendChainAndPromptQueue",
+        "fields": 76
+      },
+      {
+        "file": "src/core/bridge/v2-media-and-voice-actions.ts",
+        "line": 438,
+        "call": "resolveMediaPorts",
+        "fields": 67
+      },
+      {
+        "file": "src/core/bridge/v2-media-and-voice-actions.ts",
+        "line": 466,
+        "call": "createDigestSender",
+        "fields": 67
+      },
+      {
+        "file": "src/core/bridge/v2-media-and-voice-actions.ts",
+        "line": 542,
+        "call": "createMediaAndVoiceActions",
+        "fields": 67
+      },
+      {
+        "file": "src/core/bridge/mux-pending-and-notices.ts",
+        "line": 294,
+        "call": "resolveMuxPorts",
+        "fields": 65
+      },
+      {
+        "file": "src/core/bridge/social-v2-snapshot-and-notices.ts",
+        "line": 177,
+        "call": "createGroupNotices",
+        "fields": 63
+      },
+      {
+        "file": "src/core/bridge/social-v2-snapshot-and-notices.ts",
+        "line": 267,
+        "call": "createSnapshotAndNoticesRuntime",
+        "fields": 63
+      },
+      {
+        "file": "src/core/bridge/lifecycle-and-whale-wiring.ts",
+        "line": 332,
+        "call": "createWhaleWeChatBridgeInstance",
+        "fields": 59
+      },
+      {
+        "file": "src/core/bridge/contacts-and-session-runner.ts",
+        "line": 241,
+        "call": "createContactsAndSessionRunner",
+        "fields": 50
+      },
+      {
+        "file": "src/core/bridge/wake-scheduler-runtime.ts",
+        "line": 609,
+        "call": "resolveSchedulerPorts",
+        "fields": 50
+      },
+      {
+        "file": "src/core/bridge/wake-scheduler-runtime.ts",
+        "line": 674,
+        "call": "createWakeSchedulerRuntime",
+        "fields": 50
+      },
+      {
+        "file": "src/core/bridge/companion-and-slow-runtime.ts",
+        "line": 145,
+        "call": "createCompanionAndSlowRuntime",
+        "fields": 49
+      },
+      {
+        "file": "src/core/bridge/lifecycle-and-whale-wiring.ts",
+        "line": 544,
+        "call": "startBoundConsole",
+        "fields": 46
+      },
+      {
+        "file": "src/core/bridge/lifecycle-and-whale-wiring.ts",
+        "line": 552,
+        "call": "startBoundConsole",
+        "fields": 46
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 546,
+        "call": "createOwnerCheck",
+        "fields": 44
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 575,
+        "call": "createStartupCheck",
+        "fields": 44
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 576,
+        "call": "createOwnerStatus",
+        "fields": 44
+      },
+      {
+        "file": "src/core/bridge/bili-and-reminder-scheduler.ts",
+        "line": 908,
+        "call": "createBiliAndReminderRuntime",
+        "fields": 42
+      },
+      {
+        "file": "src/core/bridge/v5-incoming-services.ts",
+        "line": 84,
+        "call": "createIntake",
+        "fields": 39
+      },
+      {
+        "file": "src/core/bridge/incoming-preprocess.ts",
+        "line": 657,
+        "call": "createOrderedIntake",
+        "fields": 37
+      },
+      {
+        "file": "src/core/bridge/v5-incoming-services.ts",
+        "line": 79,
+        "call": "createOrderedIntake",
+        "fields": 37
+      },
+      {
+        "file": "src/core/bridge/v5-mux-stream.ts",
+        "line": 245,
+        "call": "createStream",
+        "fields": 36
+      },
+      {
+        "file": "src/core/bridge/v5-sticker-dedup.ts",
+        "line": 170,
+        "call": "createHashBackfill",
+        "fields": 34
+      },
+      {
+        "file": "src/core/bridge/sticker-collect-and-notes.ts",
+        "line": 186,
+        "call": "createCollectionFinalizer",
+        "fields": 34
+      },
+      {
+        "file": "src/core/bridge/sticker-collect-and-notes.ts",
+        "line": 300,
+        "call": "createCollector",
+        "fields": 34
+      },
+      {
+        "file": "src/core/bridge/sticker-collect-and-notes.ts",
+        "line": 340,
+        "call": "createStickerCollectAndNotesRuntime",
+        "fields": 34
+      },
+      {
+        "file": "src/core/bridge/v5-bridge-channels.ts",
+        "line": 488,
+        "call": "createSlangRuntime",
+        "fields": 30
+      }
+    ],
+    "consumers": [
+      {
+        "file": "src/core/bridge/media-pipeline.ts",
+        "line": 103,
+        "call": "createNormalizer",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/media-pipeline.ts",
+        "line": 158,
+        "call": "createImageFetch",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/media-pipeline.ts",
+        "line": 268,
+        "call": "createAvSources",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/media-pipeline.ts",
+        "line": 359,
+        "call": "createAvFetch",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/media-pipeline.ts",
+        "line": 483,
+        "call": "createVisualParts",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/media-pipeline.ts",
+        "line": 602,
+        "call": "createInlineMedia",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/media-pipeline.ts",
+        "line": 695,
+        "call": "createMediaLookup",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/bootstrap-fs-and-lock.ts",
+        "line": 288,
+        "call": "createOverrideNames",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/bootstrap-fs-and-lock.ts",
+        "line": 305,
+        "call": "createAssets",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/bootstrap-fs-and-lock.ts",
+        "line": 344,
+        "call": "createBridgeLogs",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/bootstrap-fs-and-lock.ts",
+        "line": 417,
+        "call": "createStateFiles",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/bootstrap-fs-and-lock.ts",
+        "line": 483,
+        "call": "createRoleStorage",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/bootstrap-fs-and-lock.ts",
+        "line": 551,
+        "call": "createRoleResolver",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/bootstrap-fs-and-lock.ts",
+        "line": 626,
+        "call": "createRuntimeState",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/bootstrap-fs-and-lock.ts",
+        "line": 670,
+        "call": "createLock",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/social-v2-persistence.ts",
+        "line": 241,
+        "call": "createSnapshotCodec",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/social-v2-persistence.ts",
+        "line": 321,
+        "call": "createFingerprints",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/social-v2-persistence.ts",
+        "line": 372,
+        "call": "createCommit",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/social-v2-persistence.ts",
+        "line": 479,
+        "call": "createBatch",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/social-v2-persistence.ts",
+        "line": 538,
+        "call": "createRestore",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/social-v2-persistence.ts",
+        "line": 658,
+        "call": "createStartupReader",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/social-v2-persistence.ts",
+        "line": 807,
+        "call": "createPromptStorage",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/social-v2-persistence.ts",
+        "line": 902,
+        "call": "createPromptEditor",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-media-timeline.ts",
+        "line": 4,
+        "call": "createMediaSession",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/v5-media-timeline.ts",
+        "line": 58,
+        "call": "registerMediaCleanup",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-media-images.ts",
+        "line": 24,
+        "call": "createImageBudget",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/v5-media-images.ts",
+        "line": 140,
+        "call": "resolveGeneratedFile",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-media-images.ts",
+        "line": 238,
+        "call": "createGeneratedSender",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/v5-media-images.ts",
+        "line": 314,
+        "call": "fetchWebImage",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-media-images.ts",
+        "line": 351,
+        "call": "createWebSender",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/v5-media-stickers.ts",
+        "line": 23,
+        "call": "createStickerCache",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-media-stickers.ts",
+        "line": 133,
+        "call": "createStickerSender",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-media-stickers.ts",
+        "line": 231,
+        "call": "createRoleAvatarResolver",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/v5-media-stickers.ts",
+        "line": 313,
+        "call": "createSelfImages",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/v5-media-digest.ts",
+        "line": 132,
+        "call": "validateDigestText",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-media-digest.ts",
+        "line": 175,
+        "call": "readDigestVideo",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-media-digest.ts",
+        "line": 292,
+        "call": "createDigestDispatch",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-media-digest.ts",
+        "line": 414,
+        "call": "dispatchOnChain",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-media-slang.ts",
+        "line": 6,
+        "call": "applyResearchResults",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-media-slang.ts",
+        "line": 55,
+        "call": "createSlangResearch",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v2-media-and-voice-actions.ts",
+        "line": 37,
+        "call": "createVoiceLedger",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v2-media-and-voice-actions.ts",
+        "line": 131,
+        "call": "createVoiceFileSender",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/v2-media-and-voice-actions.ts",
+        "line": 195,
+        "call": "fallbackVoice",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v2-media-and-voice-actions.ts",
+        "line": 396,
+        "call": "createVoicePrewarm",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/voice-and-music-runtime.ts",
+        "line": 194,
+        "call": "createVoiceCatalog",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/voice-and-music-runtime.ts",
+        "line": 256,
+        "call": "createVoicePaths",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/voice-and-music-runtime.ts",
+        "line": 422,
+        "call": "createVoiceDelivery",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/voice-and-music-runtime.ts",
+        "line": 507,
+        "call": "createMusicDelivery",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/voice-and-music-runtime.ts",
+        "line": 630,
+        "call": "createMusicShare",
+        "fields": 20
+      },
+      {
+        "file": "src/core/bridge/sticker-library-runtime.ts",
+        "line": 112,
+        "call": "createLocalCatalog",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/sticker-library-runtime.ts",
+        "line": 248,
+        "call": "createImageReader",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-sticker-dedup.ts",
+        "line": 21,
+        "call": "createHashWriter",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-sticker-collection-store.ts",
+        "line": 4,
+        "call": "createOfficialWriter",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/v5-sticker-collection-store.ts",
+        "line": 91,
+        "call": "createLocalWriter",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v5-sticker-collection-store.ts",
+        "line": 166,
+        "call": "createCollectionStore",
+        "fields": 16
+      },
+      {
+        "file": "src/core/bridge/sticker-collect-and-notes.ts",
+        "line": 7,
+        "call": "createImageLoader",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/sticker-collect-and-notes.ts",
+        "line": 89,
+        "call": "createNoteHandlers",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/burst-and-v2-sender.ts",
+        "line": 388,
+        "call": "createRhythm",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/burst-and-v2-sender.ts",
+        "line": 493,
+        "call": "createBurst",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/burst-and-v2-sender.ts",
+        "line": 583,
+        "call": "createOnebot",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/burst-and-v2-sender.ts",
+        "line": 660,
+        "call": "createBubbleBatch",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/burst-and-v2-sender.ts",
+        "line": 780,
+        "call": "createTailQueue",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/burst-and-v2-sender.ts",
+        "line": 867,
+        "call": "createMessageSender",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-mux-pending.ts",
+        "line": 6,
+        "call": "createPendingAnswers",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/v5-mux-pending.ts",
+        "line": 97,
+        "call": "createRecall",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/v5-mux-pending.ts",
+        "line": 149,
+        "call": "createLearner",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-mux-pending.ts",
+        "line": 204,
+        "call": "createRegistration",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-mux-control.ts",
+        "line": 108,
+        "call": "createToolHandler",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-mux-lookup.ts",
+        "line": 9,
+        "call": "createSlangLookup",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/v5-mux-lookup.ts",
+        "line": 123,
+        "call": "settleSilent",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/v5-mux-lookup.ts",
+        "line": 201,
+        "call": "continueLookup",
+        "fields": 15
+      },
+      {
+        "file": "src/core/bridge/v5-mux-lookup.ts",
+        "line": 357,
+        "call": "handleFastSilentOrLookupEnvelope",
+        "fields": 18
+      },
+      {
+        "file": "src/core/bridge/v5-mux-legacy.ts",
+        "line": 17,
+        "call": "inspectFallback",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/v5-mux-legacy.ts",
+        "line": 84,
+        "call": "forwardFallback",
+        "fields": 20
+      },
+      {
+        "file": "src/core/bridge/v5-mux-legacy.ts",
+        "line": 192,
+        "call": "deliverLegacyReply",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-mux-legacy.ts",
+        "line": 281,
+        "call": "recoverThinkingGuard",
+        "fields": 16
+      },
+      {
+        "file": "src/core/bridge/v5-mux-stream.ts",
+        "line": 9,
+        "call": "createVoicePlan",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/mux-pending-and-notices.ts",
+        "line": 26,
+        "call": "createRoamCleanup",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/mux-pending-and-notices.ts",
+        "line": 43,
+        "call": "retryEmptyPromise",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/mux-pending-and-notices.ts",
+        "line": 80,
+        "call": "handleTurnPostWakeSettlement",
+        "fields": 23
+      },
+      {
+        "file": "src/core/bridge/group-member-reply-resolver.ts",
+        "line": 150,
+        "call": "createReadPool",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/group-member-reply-resolver.ts",
+        "line": 183,
+        "call": "createMemberIndex",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/group-member-reply-resolver.ts",
+        "line": 238,
+        "call": "createNameFetcher",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/group-member-reply-resolver.ts",
+        "line": 327,
+        "call": "createNameResolver",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/group-member-reply-resolver.ts",
+        "line": 344,
+        "call": "createPublicDirectory",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/group-member-reply-resolver.ts",
+        "line": 477,
+        "call": "createReplyReader",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/group-member-reply-resolver.ts",
+        "line": 608,
+        "call": "createReplyChecks",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/mux-and-notice-runtime.ts",
+        "line": 103,
+        "call": "createDeltaHandler",
+        "fields": 22
+      },
+      {
+        "file": "src/core/bridge/mux-and-notice-runtime.ts",
+        "line": 490,
+        "call": "tryVoice",
+        "fields": 15
+      },
+      {
+        "file": "src/core/bridge/mux-and-notice-runtime.ts",
+        "line": 596,
+        "call": "sendTextTail",
+        "fields": 20
+      },
+      {
+        "file": "src/core/bridge/mux-and-notice-runtime.ts",
+        "line": 711,
+        "call": "acknowledgeDelivery",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v5-console-response.ts",
+        "line": 130,
+        "call": "createConsoleBodyReader",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-console-response.ts",
+        "line": 411,
+        "call": "serveStatic",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/v5-console-response.ts",
+        "line": 508,
+        "call": "serveAvatar",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/v5-console-context.ts",
+        "line": 125,
+        "call": "integrationsContext",
+        "fields": 21
+      },
+      {
+        "file": "src/core/bridge/v5-console-context.ts",
+        "line": 243,
+        "call": "constantsContext",
+        "fields": 28
+      },
+      {
+        "file": "src/core/bridge/v5-console-context.ts",
+        "line": 371,
+        "call": "adaptersContext",
+        "fields": 17
+      },
+      {
+        "file": "src/core/bridge/v5-console-context.ts",
+        "line": 489,
+        "call": "mediaContext",
+        "fields": 20
+      },
+      {
+        "file": "src/core/bridge/v5-console-context.ts",
+        "line": 604,
+        "call": "rolesContext",
+        "fields": 21
+      },
+      {
+        "file": "src/core/bridge/v5-console-context.ts",
+        "line": 733,
+        "call": "sessionsContext",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-console-context.ts",
+        "line": 832,
+        "call": "stateContext",
+        "fields": 20
+      },
+      {
+        "file": "src/core/bridge/v5-console-pages.ts",
+        "line": 24,
+        "call": "serveConsolePage",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/v5-console-pages.ts",
+        "line": 119,
+        "call": "serveStatus",
+        "fields": 25
+      },
+      {
+        "file": "src/core/bridge/v5-console-pages.ts",
+        "line": 251,
+        "call": "listenConsoleServer",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/console-server-runtime.ts",
+        "line": 41,
+        "call": "createConsoleIdentity",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/console-server-runtime.ts",
+        "line": 554,
+        "call": "allowConsoleRequest",
+        "fields": 15
+      },
+      {
+        "file": "src/core/bridge/console-server-runtime.ts",
+        "line": 652,
+        "call": "agentAccess",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/console-server-runtime.ts",
+        "line": 772,
+        "call": "allowOperations",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/role-preset-files.ts",
+        "line": 97,
+        "call": "createRoleCatalog",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/role-preset-files.ts",
+        "line": 201,
+        "call": "createRoleEditor",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/role-preset-files.ts",
+        "line": 280,
+        "call": "createPresets",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-onebot-health-watch.ts",
+        "line": 34,
+        "call": "createOnebotWatch",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/bili-and-reminder-scheduler.ts",
+        "line": 116,
+        "call": "createStyleMemory",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/bili-and-reminder-scheduler.ts",
+        "line": 152,
+        "call": "createBiliDispatch",
+        "fields": 18
+      },
+      {
+        "file": "src/core/bridge/bili-and-reminder-scheduler.ts",
+        "line": 295,
+        "call": "createRoamPreview",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/bili-and-reminder-scheduler.ts",
+        "line": 326,
+        "call": "createRoamTargets",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/bili-and-reminder-scheduler.ts",
+        "line": 416,
+        "call": "createRoamQqDelivery",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/bili-and-reminder-scheduler.ts",
+        "line": 554,
+        "call": "createRoam",
+        "fields": 23
+      },
+      {
+        "file": "src/core/bridge/bili-and-reminder-scheduler.ts",
+        "line": 722,
+        "call": "createReminderDelivery",
+        "fields": 21
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-cache.ts",
+        "line": 22,
+        "call": "createWechatMap",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-cache.ts",
+        "line": 195,
+        "call": "hydrateContacts",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-cache.ts",
+        "line": 306,
+        "call": "createContactCache",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-refresh.ts",
+        "line": 5,
+        "call": "createDismissalControls",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-refresh.ts",
+        "line": 45,
+        "call": "createContactRefresh",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-transport.ts",
+        "line": 8,
+        "call": "createTransportHealth",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-transport.ts",
+        "line": 79,
+        "call": "createWechatHealth",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-display.ts",
+        "line": 8,
+        "call": "createDisplayResolver",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-display.ts",
+        "line": 104,
+        "call": "createSessionDisplay",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-lifecycle.ts",
+        "line": 113,
+        "call": "prepareSession",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-lifecycle.ts",
+        "line": 140,
+        "call": "provisionSession",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-contacts-lifecycle.ts",
+        "line": 244,
+        "call": "createSessionLifecycle",
+        "fields": 23
+      },
+      {
+        "file": "src/core/bridge/console-shell.ts",
+        "line": 149,
+        "call": "handleConsoleDoctorRoutes",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/console-shell.ts",
+        "line": 225,
+        "call": "handleDoctorFix",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-prebuild.ts",
+        "line": 4,
+        "call": "createBusyChecks",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-prebuild.ts",
+        "line": 76,
+        "call": "createPromptBuilder",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-prebuild.ts",
+        "line": 199,
+        "call": "createPromptCache",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-prebuild.ts",
+        "line": 221,
+        "call": "createSpeculativePrompts",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-timers.ts",
+        "line": 11,
+        "call": "createReplyTimers",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-timers.ts",
+        "line": 78,
+        "call": "createMergePreparation",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-timers.ts",
+        "line": 213,
+        "call": "createPendingTimer",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-proactive.ts",
+        "line": 9,
+        "call": "createProactiveSelection",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-proactive.ts",
+        "line": 89,
+        "call": "createProactiveTimer",
+        "fields": 15
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-proactive.ts",
+        "line": 186,
+        "call": "clearSessionTimers",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-proactive.ts",
+        "line": 222,
+        "call": "createFriendProactive",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v5-scheduler-proactive.ts",
+        "line": 282,
+        "call": "createTimerCleanup",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/wake-scheduler-runtime.ts",
+        "line": 83,
+        "call": "latestIncomingV2",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/wake-scheduler-runtime.ts",
+        "line": 94,
+        "call": "unrelatedGroupReply",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-wake-media-hints.ts",
+        "line": 33,
+        "call": "captureMediaSources",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-wake-media-hints.ts",
+        "line": 333,
+        "call": "createWakeMediaHints",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-wake-services.ts",
+        "line": 232,
+        "call": "createWakeServices",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-wake-services.ts",
+        "line": 375,
+        "call": "wakeApi",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-wake-context.ts",
+        "line": 22,
+        "call": "resolveWakeIdentity",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/v5-wake-context.ts",
+        "line": 107,
+        "call": "collectWakeHistory",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/v5-wake-context.ts",
+        "line": 222,
+        "call": "selectWakeMemories",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-wake-context.ts",
+        "line": 343,
+        "call": "describeWakeStatus",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/v5-wake-context.ts",
+        "line": 517,
+        "call": "resolveReplyPolicy",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/v5-wake-reason.ts",
+        "line": 36,
+        "call": "renderWakeReason",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/v5-wake-reason.ts",
+        "line": 160,
+        "call": "applyChatStyle",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-wake-reason.ts",
+        "line": 239,
+        "call": "finalizeWakePrompt",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-wake-reason.ts",
+        "line": 350,
+        "call": "renderProactiveReason",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 190,
+        "call": "composeWakeHints",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 323,
+        "call": "composeMediaHints",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 426,
+        "call": "composeWakeProtocol",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 549,
+        "call": "assembleWakeContext",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 679,
+        "call": "createWakeInbox",
+        "fields": 16
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 801,
+        "call": "recordWakeMessage",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/wake-prompt-and-scheduler.ts",
+        "line": 965,
+        "call": "createPokeHandler",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-whale-vision.ts",
+        "line": 7,
+        "call": "createVisionServices",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v5-whale-vision.ts",
+        "line": 129,
+        "call": "makeDescriptionHandler",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/slang-runtime.ts",
+        "line": 190,
+        "call": "createSlangStore",
+        "fields": 16
+      },
+      {
+        "file": "src/core/bridge/slang-runtime.ts",
+        "line": 270,
+        "call": "createLearner",
+        "fields": 16
+      },
+      {
+        "file": "src/core/bridge/slang-runtime.ts",
+        "line": 407,
+        "call": "createExtraction",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/slang-runtime.ts",
+        "line": 549,
+        "call": "createTeaching",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/slang-runtime.ts",
+        "line": 660,
+        "call": "createFeedback",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/slang-runtime.ts",
+        "line": 720,
+        "call": "createSlangQuery",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/delivery-cursors.ts",
+        "line": 119,
+        "call": "createCursorState",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/delivery-cursors.ts",
+        "line": 236,
+        "call": "createTurnReader",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/delivery-cursors.ts",
+        "line": 290,
+        "call": "createReplay",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/delivery-cursors.ts",
+        "line": 403,
+        "call": "createSnapshotHandler",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-companion-generic.ts",
+        "line": 24,
+        "call": "prepareOwnerHeart",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-companion-generic.ts",
+        "line": 81,
+        "call": "buildChannelPrompt",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-companion-generic.ts",
+        "line": 120,
+        "call": "formatChannelReply",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-companion-generic.ts",
+        "line": 298,
+        "call": "createChannelRuntime",
+        "fields": 24
+      },
+      {
+        "file": "src/core/bridge/v5-companion-jobs.ts",
+        "line": 26,
+        "call": "createMemoryTasks",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/v5-companion-jobs.ts",
+        "line": 105,
+        "call": "createVisionListener",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-companion-jobs.ts",
+        "line": 152,
+        "call": "createDrain",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/v5-companion-jobs.ts",
+        "line": 273,
+        "call": "startSlowQueue",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/v5-companion-jobs.ts",
+        "line": 303,
+        "call": "startWatchdog",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/v5-companion-jobs.ts",
+        "line": 377,
+        "call": "createUpdateCheck",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/v5-companion-jobs.ts",
+        "line": 451,
+        "call": "startMaintenanceTimers",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/v5-companion-sources.ts",
+        "line": 12,
+        "call": "createCompanionSources",
+        "fields": 20
+      },
+      {
+        "file": "src/core/bridge/v5-companion-sources.ts",
+        "line": 122,
+        "call": "createIncomingChat",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/v5-companion-sources.ts",
+        "line": 208,
+        "call": "createDouyinSources",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/v5-companion-qzone.ts",
+        "line": 28,
+        "call": "setupQzoneClient",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/v5-companion-qzone.ts",
+        "line": 270,
+        "call": "createQzonePosting",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-companion-qzone.ts",
+        "line": 386,
+        "call": "startQzoneScheduler",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/v5-lifecycle-accounting.ts",
+        "line": 7,
+        "call": "createUsageLedger",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/v5-lifecycle-accounting.ts",
+        "line": 78,
+        "call": "createAccounting",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 9,
+        "call": "createLeases",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 41,
+        "call": "createModeState",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 63,
+        "call": "createRefresh",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 157,
+        "call": "createPolicy",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 273,
+        "call": "createCleanup",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 339,
+        "call": "createRetirement",
+        "fields": 23
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 452,
+        "call": "createFlush",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 545,
+        "call": "createRetry",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/token-and-mode-lifecycle.ts",
+        "line": 621,
+        "call": "createHealth",
+        "fields": 18
+      },
+      {
+        "file": "src/core/bridge/v5-qq-transport.ts",
+        "line": 24,
+        "call": "createSendChains",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/v5-qq-transport.ts",
+        "line": 75,
+        "call": "createSendPolicy",
+        "fields": 15
+      },
+      {
+        "file": "src/core/bridge/v5-qq-transport.ts",
+        "line": 159,
+        "call": "createEncoder",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/v5-qq-transport.ts",
+        "line": 241,
+        "call": "createChannel",
+        "fields": 14
+      },
+      {
+        "file": "src/core/bridge/v5-qq-transport.ts",
+        "line": 422,
+        "call": "createSender",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+        "line": 29,
+        "call": "buildGuidance",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+        "line": 197,
+        "call": "submitPrompt",
+        "fields": 20
+      },
+      {
+        "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+        "line": 466,
+        "call": "createPromptQueue",
+        "fields": 18
+      },
+      {
+        "file": "src/core/bridge/v5-wake-forward-cache.ts",
+        "line": 9,
+        "call": "createForwardCache",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 143,
+        "call": "createSessionDefaults",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 216,
+        "call": "createWakePresets",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 291,
+        "call": "createDefaultRefresh",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 320,
+        "call": "refreshDefaultWakeConfigV2",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 369,
+        "call": "createWakeOverride",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 430,
+        "call": "hasExplicitEndV2",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 464,
+        "call": "createLiveState",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 586,
+        "call": "createMemoryFormat",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 591,
+        "call": "extractContextQueryV2",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 695,
+        "call": "createRoleHints",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/social-v2-wake-and-role-helpers.ts",
+        "line": 800,
+        "call": "createRoleInjections",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-owner-alarms.ts",
+        "line": 10,
+        "call": "createAlarmTimers",
+        "fields": 15
+      },
+      {
+        "file": "src/core/bridge/v5-owner-alarms.ts",
+        "line": 136,
+        "call": "createAlarmSync",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/v5-owner-alarms.ts",
+        "line": 198,
+        "call": "createAlarmOperations",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/v5-owner-alarms.ts",
+        "line": 295,
+        "call": "createAlarms",
+        "fields": 19
+      },
+      {
+        "file": "src/core/bridge/v5-owner-alarms.ts",
+        "line": 306,
+        "call": "createSleepMode",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/v5-owner-alarms.ts",
+        "line": 426,
+        "call": "createScheduleEdits",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v5-owner-checks.ts",
+        "line": 25,
+        "call": "pendingPromises",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-owner-checks.ts",
+        "line": 34,
+        "call": "upcomingDays",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-owner-checks.ts",
+        "line": 42,
+        "call": "idleFact",
+        "fields": 1
+      },
+      {
+        "file": "src/core/bridge/v5-owner-checks.ts",
+        "line": 284,
+        "call": "deliverOwnerWake",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 40,
+        "call": "createIncomingHandler",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 140,
+        "call": "createSentHandler",
+        "fields": 9
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 270,
+        "call": "createTurnEndHandler",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 322,
+        "call": "createThoughtQueue",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 336,
+        "call": "createOwnerTimer",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/owner-proactive-scheduler.ts",
+        "line": 451,
+        "call": "createGroupTimer",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/social-v1-engine.ts",
+        "line": 143,
+        "call": "createSocialState",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/social-v1-engine.ts",
+        "line": 213,
+        "call": "createHistory",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/social-v1-engine.ts",
+        "line": 287,
+        "call": "createActiveState",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/social-v1-engine.ts",
+        "line": 353,
+        "call": "createReplySchedule",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/social-v1-engine.ts",
+        "line": 469,
+        "call": "createIdleCheck",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/social-v1-engine.ts",
+        "line": 506,
+        "call": "createScheduler",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/social-v1-engine.ts",
+        "line": 623,
+        "call": "createSummaryFlush",
+        "fields": 7
+      },
+      {
+        "file": "src/core/bridge/v5-snapshot-history.ts",
+        "line": 19,
+        "call": "createMessageHistory",
+        "fields": 26
+      },
+      {
+        "file": "src/core/bridge/v5-snapshot-history.ts",
+        "line": 125,
+        "call": "createSentRecorder",
+        "fields": 25
+      },
+      {
+        "file": "src/core/bridge/v5-snapshot-history.ts",
+        "line": 261,
+        "call": "persistSentTurn",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/v5-snapshot-history.ts",
+        "line": 351,
+        "call": "assessAffinity",
+        "fields": 5
+      },
+      {
+        "file": "src/core/bridge/v5-snapshot-history.ts",
+        "line": 459,
+        "call": "createExtensionRecorder",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/v5-snapshot-history.ts",
+        "line": 596,
+        "call": "recordExtensionReplies",
+        "fields": 3
+      },
+      {
+        "file": "src/core/bridge/v5-snapshot-groups.ts",
+        "line": 13,
+        "call": "createModeration",
+        "fields": 16
+      },
+      {
+        "file": "src/core/bridge/v5-snapshot-images.ts",
+        "line": 8,
+        "call": "createImageCache",
+        "fields": 4
+      },
+      {
+        "file": "src/core/bridge/social-v2-snapshot-and-notices.ts",
+        "line": 271,
+        "call": "createPokeRecorder",
+        "fields": 6
+      },
+      {
+        "file": "src/core/bridge/social-v2-snapshot-and-notices.ts",
+        "line": 341,
+        "call": "createTimeSense",
+        "fields": 2
+      },
+      {
+        "file": "src/core/bridge/social-v2-snapshot-and-notices.ts",
+        "line": 422,
+        "call": "createSelfIdentity",
+        "fields": 10
+      },
+      {
+        "file": "src/core/bridge/incoming-preprocess.ts",
+        "line": 835,
+        "call": "routeMessage",
+        "fields": 15
+      },
+      {
+        "file": "src/core/bridge/incoming-extensions.ts",
+        "line": 355,
+        "call": "createHistoryWriter",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/incoming-extensions.ts",
+        "line": 605,
+        "call": "dispatchMessage",
+        "fields": 12
+      },
+      {
+        "file": "src/core/bridge/admin-legacy-and-poke.ts",
+        "line": 607,
+        "call": "previewLegacyMessage",
+        "fields": 8
+      },
+      {
+        "file": "src/core/bridge/admin-legacy-and-poke.ts",
+        "line": 660,
+        "call": "createLegacyHandler",
+        "fields": 28
+      },
+      {
+        "file": "src/core/bridge/admin-legacy-and-poke.ts",
+        "line": 810,
+        "call": "createPokeHandler",
+        "fields": 13
+      },
+      {
+        "file": "src/core/bridge/incoming-tabletop.ts",
+        "line": 484,
+        "call": "recordTabletop",
+        "fields": 16
+      },
+      {
+        "file": "src/core/bridge/incoming-tabletop.ts",
+        "line": 554,
+        "call": "continueChat",
+        "fields": 11
+      },
+      {
+        "file": "src/core/bridge/v5-bridge-bootstrap.ts",
+        "line": 49,
+        "call": "reportBridgeConfig",
+        "fields": 5
+      }
+    ]
+  },
+  "priorServices": [
+    {
+      "file": "src/core/bridge/v5-bridge-channels.ts",
+      "line": 725,
+      "call": "createIncomingCommandAndChatHandler",
+      "direct": 5,
+      "width": 139
+    },
+    {
+      "file": "src/core/bridge.ts",
+      "line": 842,
+      "call": "createMuxAndNoticeRuntime",
+      "direct": 7,
+      "width": 111
+    },
+    {
+      "file": "src/core/bridge/lifecycle-and-whale-wiring.ts",
+      "line": 511,
+      "call": "startConsoleServerRuntime",
+      "direct": 15,
+      "width": 109
+    },
+    {
+      "file": "src/core/bridge/qq-send-chain-and-prompt-queue.ts",
+      "line": 339,
+      "call": "createSessionTools",
+      "direct": 2,
+      "width": 98
+    },
+    {
+      "file": "src/core/bridge.ts",
+      "line": 447,
+      "call": "createWakePromptAndScheduler",
+      "direct": 6,
+      "width": 96
+    },
+    {
+      "file": "src/core/bridge/v5-bridge-delivery.ts",
+      "line": 235,
+      "call": "createTokenAndModeLifecycle",
+      "direct": 7,
+      "width": 76
+    },
+    {
+      "file": "src/core/bridge/v5-bridge-delivery.ts",
+      "line": 320,
+      "call": "createSendChainAndPromptQueue",
+      "direct": 8,
+      "width": 76
+    },
+    {
+      "file": "src/core/bridge/v2-media-and-voice-actions.ts",
+      "line": 435,
+      "call": "createVideoDelivery",
+      "direct": 2,
+      "width": 68
+    },
+    {
+      "file": "src/core/bridge/mux-pending-and-notices.ts",
+      "line": 293,
+      "call": "createRequestHandler",
+      "direct": 3,
+      "width": 67
+    },
+    {
+      "file": "src/core/bridge/console-server-runtime.ts",
+      "line": 444,
+      "call": "openRequest",
+      "direct": 3,
+      "width": 67
+    },
+    {
+      "file": "src/core/bridge/v5-bridge-delivery.ts",
+      "line": 542,
+      "call": "createMediaAndVoiceActions",
+      "direct": 8,
+      "width": 66
+    },
+    {
+      "file": "src/core/bridge/v5-bridge-channels.ts",
+      "line": 690,
+      "call": "createSnapshotAndNoticesRuntime",
+      "direct": 6,
+      "width": 63
+    },
+    {
+      "file": "src/core/bridge/lifecycle-and-whale-wiring.ts",
+      "line": 262,
+      "call": "createWhaleWeChatAdapter",
+      "direct": 57,
+      "width": 58
+    },
+    {
+      "file": "src/core/bridge.ts",
+      "line": 507,
+      "call": "createWhaleWeChatBridgeInstance",
+      "direct": 5,
+      "width": 58
+    },
+    {
+      "file": "src/core/bridge/v5-wake-services.ts",
+      "line": 363,
+      "call": "createWakeSchedulerRuntime",
+      "direct": 50,
+      "width": 50
+    },
+    {
+      "file": "src/core/bridge.ts",
+      "line": 605,
+      "call": "createContactsAndSessionRunner",
+      "direct": 5,
+      "width": 50
+    },
+    {
+      "file": "src/core/bridge/v5-bridge-delivery.ts",
+      "line": 103,
+      "call": "createCompanionAndSlowRuntime",
+      "direct": 5,
+      "width": 49
+    },
+    {
+      "file": "src/core/bridge.ts",
+      "line": 704,
+      "call": "launchBridgeConsoleServer",
+      "direct": 5,
+      "width": 46
+    },
+    {
+      "file": "src/core/bridge.ts",
+      "line": 560,
+      "call": "createBiliAndReminderRuntime",
+      "direct": 3,
+      "width": 42
+    },
+    {
+      "file": "src/core/bridge/v5-incoming-services.ts",
+      "line": 80,
+      "call": "createIncomingPreprocess",
+      "direct": 3,
+      "width": 41
+    },
+    {
+      "file": "src/core/bridge/v5-bridge-delivery.ts",
+      "line": 429,
+      "call": "createStickerCollectAndNotesRuntime",
+      "direct": 6,
+      "width": 34
+    },
+    {
+      "file": "src/core/bridge/v5-console-pages.ts",
+      "line": 174,
+      "call": "sendJson",
+      "direct": 30,
+      "width": 31
+    },
+    {
+      "file": "src/core/bridge/mux-and-notice-runtime.ts",
+      "line": 83,
+      "call": "createStreamingHandler",
+      "direct": 30,
+      "width": 30
+    }
+  ],
+  "typedReasons": 1184,
+  "oldEntryCount": 472,
+  "oldApiPathCount": 564,
+  "oldExports": 2578,
+  "emptyRejections": 0,
+  "priorEmptyRejections": 155,
+  "delta": [
+    "✔ fallback diagnosis preserves the original event without retaining message text (1.2373ms)",
+    "✔ fallback reasons expire with their counts and reset together (0.9423ms)",
+    "✔ Weibo public video format ordinary (1.9257ms)",
+    "✔ Weibo public video format playback (0.5253ms)",
+    "✔ Weibo public video format hevc (0.3704ms)",
+    "✔ Weibo public video format mixed (0.2962ms)",
+    "✔ Weibo public video format live (0.0833ms)",
+    "✔ Weibo public video format indexed (0.0698ms)",
+    "✔ Weibo ranks 720p ahead of 1080p, excludes restricted media, and retains mixed FIDs (0.2009ms)",
+    "✔ TTS cache keys use the active voice, model and rendering settings (2.5287ms)",
+    "✔ Client host diagnostics distinguish disconnected, rejected and explicitly configured transports (13.4ms)",
+    "✔ WeChat normalizes granted export paths and reports refused attachments without a false send (16.936ms)",
+    "✔ original bundles retain exact role identity through selection, lookup and update (114.6421ms)",
+    "✔ legacy packages above 32 MiB import without truncation and allow selected sections (446.3647ms)",
+    "✔ missing parent restores only local paths, and backup failure prevents partial commit (51.7119ms)",
+    "✔ snapshot restore waits for the same SQLite migration lock as imports (604.4891ms)",
+    "✔ standalone keeps all 196 suite paths and dispatches focused runs via the same preflight (0.9026ms)",
+    "✔ empty and incomplete test sets fail before launching a subset (4.8461ms)",
+    "✔ test pool rejects a zero exit code accompanied by skipped or cancelled tests (132.9477ms)",
+    "✔ lite accepts the original flat endpoint and Gemini models/ syntax (18.8013ms)",
+    "✔ lite keeps group speakers distinct without forwarding numeric identifiers (2.8923ms)",
+    "✔ console restores dependency order while preserving extensions and inline boundaries (1.3272ms)",
+    "✔ pet shutdown still closes the panel after a failed publisher (0.4089ms)",
+    "✔ pet shutdown cancels all periodic tasks and scheduled update (0.927ms)"
+  ],
+  "extra": [
+    "✔ every classic view has one owner for each top-level declaration (759.7823ms)",
+    "✔ HTTP and embedded startup recover 200 deterministic permutations of the complete view list (47.0795ms)",
+    "✔ standalone module closure and rejection handlers across all deployment roots (4589.8273ms)"
+  ]
+}

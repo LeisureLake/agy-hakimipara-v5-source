@@ -1,0 +1,654 @@
+type PetPosition = { x: number; y: number; dock?: string };
+type PetSettings = {
+  language: string;
+  size: string;
+  hidden: boolean;
+  muted: boolean;
+  animation: string;
+  followCursor: boolean;
+  quotaHoverDelayMs: number;
+  position: PetPosition | null;
+} & Partial<{
+  panelPosition: PetPosition | null;
+  desktopPosition: PetPosition | null;
+  hiddenUntil: number;
+  chattiness: string;
+  autoCheckUpdates: boolean;
+  autoInstallUpdates: boolean;
+  ai: Partial<{
+    enabled: boolean;
+    models: string[];
+    fallbackToOthers: boolean;
+    contextLevel: string;
+    minIntervalMin: number;
+    maxPerHour: number;
+    maxPerDay: number;
+    dailyTokenBudget: number;
+    pauseBelowQuota: number;
+    onlyWhenFocused: boolean;
+    personaExtra: string;
+  }>;
+}>;
+type PetUpdate = { phase: string } & Partial<
+  Record<
+    | 'currentVersion'
+    | 'currentSha'
+    | 'latestVersion'
+    | 'latestSha'
+    | 'reason'
+    | 'releaseUrl'
+    | 'repoUrl'
+    | 'repoSlug',
+    string
+  > & { canInstall: boolean }
+>;
+type PetDesk = {
+  supported: boolean;
+  connected?: boolean;
+  installing?: boolean;
+  error?: string;
+  progress?: { phase?: string; total?: number; received: number };
+  installed?: boolean;
+  enabled?: boolean;
+  running?: boolean;
+  setupCommand?: string;
+};
+type PetHud = {
+  kind: string;
+  label: string;
+  value: string;
+  tone: string;
+  level: number;
+  tiles?: { value: string; label: string }[];
+};
+type PetLine = {
+  text: string;
+  mood?: string | undefined;
+  ai?: boolean | undefined;
+  ms?: number | undefined;
+  queuedAt: number;
+};
+type PetSpeech = PetLine & {
+  hold: number;
+  shown: number;
+  chars: string[];
+  clock: number;
+  step: number;
+  finished: number;
+};
+type PetChat = {
+  messages: {
+    role: string;
+    mood?: string;
+    switchedFrom?: string;
+    model?: string;
+    key?: string;
+    text: string;
+    look?: boolean;
+  }[];
+  busy: boolean;
+  model: string;
+  roleName?: string;
+};
+type PetUsage = { calls: number; tokens: number };
+type PetPacket =
+  | { t: 'hello' | 'settings'; settings: Partial<PetSettings>; ui?: Record<string, string> }
+  | { t: 'art'; name: string; data: string | null }
+  | { t: 'update'; update: PetUpdate }
+  | { t: 'desktop'; desktop: PetDesk }
+  | { t: 'chat'; chat: Partial<PetChat> }
+  | { t: 'command'; name: string }
+  | ({ t: 'facts'; state: string; hud?: PetHud[] } & Partial<PetMood>)
+  | { t: 'react'; gesture?: string | string[]; burst?: string | string[]; state?: string; ms?: number }
+  | ({ t: 'say'; force?: boolean } & Omit<PetLine, 'queuedAt'>)
+  | { t: 'models'; models: string[]; usage?: PetUsage }
+  | { t: 'bye' | 'heartbeat' | 'captured' };
+interface ShadowRoot {
+  getSelection?: () => Selection | null;
+}
+interface Window {
+  hagemiDesktop?: {
+    setInteractive(v: boolean): void;
+    setFocus(v: boolean): void;
+    setHidden(v: boolean): void;
+    setLabels(labels: Record<string, string>): void;
+    capture(): Promise<{ data: string } | null>;
+    shortcut(): Promise<string>;
+    onCursor(cb: (point: { x: number; y: number; idleMs: number }) => void): void;
+    onCommand(cb: (name: string) => void): void;
+    onDisplay(cb: (id: number) => void): void;
+  };
+}
+interface HagemiRuntime {
+  rigData: Record<string, PetSkeleton>;
+  boot(
+    send: (message: { type: string; [key: string]: unknown }) => void,
+    options?: Partial<{ desktop: boolean; embedded: boolean; standalone: boolean }>,
+  ): Promise<{
+    receive: (message: PetPacket) => void;
+    dispose: () => void;
+    animator: PetAnimator;
+    openChat: () => void;
+    openPanel: () => void;
+    readonly position: PetPosition;
+  } | null>;
+}
+
+// The pet's presence on screen: stage, pose loading, drag and throw, petting, bubble, menu, chat
+// and the bridge to the sidecar. It all lives in a closed shadow root so the app's UI is untouched.
+// It runs in four homes: over the app window (CDP), in the side pane, in the floating desktop
+// window, and on the rehearsal stage.
+HAGEMI.boot = async function boot(send, options = {}) {
+  const state = new PetSessionState();
+  const base = createPetBase(send, options, state, () => runtime.lifecycle.dispose());
+  if (!base) return null;
+  const runtime = new PetRuntime(base, state);
+  return createPetMount(runtime);
+};
+type PetSend = Parameters<HagemiRuntime['boot']>[0];
+type PetOptions = NonNullable<Parameters<HagemiRuntime['boot']>[1]>;
+function createPetShell(options: PetOptions) {
+  const { clamp, lerp, rand } = HAGEMI.util;
+  const { STAGE, MARGIN } = HAGEMI;
+  const SIZES = { xs: 130, s: 175, m: 225, l: 295, xl: 380 };
+  const HOST_ID = 'hagemi-pet-host';
+  const FADE_MS = 120;
+  const POSE_CACHE = 10;
+  const home = options.desktop
+    ? 'desktop'
+    : options.embedded
+      ? 'pane'
+      : options.standalone
+        ? 'preview'
+        : 'window';
+  // The desktop window's own doors (desktop/preload.cjs): cursor, mouse, focus and screenshots.
+  const desk = home === 'desktop' ? window.hagemiDesktop || null : null;
+  // Only the side pane cannot see the screen: it is a frame inside the app.
+  const canLook = home !== 'pane';
+
+  document.getElementById(HOST_ID)?.remove();
+  const host = document.createElement('div');
+  host.id = HOST_ID;
+  host.dataset.home = home;
+  host.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000;';
+  const root = host.attachShadow({ mode: 'closed' });
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(HAGEMI.css);
+  root.adoptedStyleSheets = [sheet];
+
+  const make = <T extends keyof HTMLElementTagNameMap>(
+    tag: T,
+    className: string,
+    parent: ShadowRoot | HTMLElement = root,
+  ) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    parent.appendChild(element);
+    return element;
+  };
+  const button = (
+    className: string,
+    parent: HTMLElement,
+    label?: string | null,
+    onClick?: (e: MouseEvent) => void,
+  ) => {
+    const element = make('button', className, parent);
+    element.type = 'button';
+    if (label != null) element.textContent = label;
+    if (onClick) element.addEventListener('click', onClick);
+    return element;
+  };
+  const stage = make('div', 'stage');
+  const backCanvas = document.createElement('canvas');
+  const bodyCanvas = make('canvas', 'layer', stage);
+  // CPU-backed 2D Skia surface merges straight into the window's root sRGB paint tile instead of
+  // promoting an independent GPU SharedImage / DirectComposition SwapChain overlay rectangle.
+  const bodyCtx =
+    bodyCanvas.getContext('2d', { alpha: true, willReadFrequently: true }) || bodyCanvas.getContext('2d')!;
+  const glCanvas = document.createElement('canvas');
+  const frontCanvas = document.createElement('canvas');
+  const hit = make('div', 'hit', stage);
+  // Nothing to catch until her first pose brings its outline.
+  hit.style.clipPath = 'polygon(0 0, 0 0, 0 0)';
+  const bubble = make('div', 'bubble');
+  const bubbleMark = make('span', 'mark', bubble);
+  const bubbleText = make('span', 'text', bubble);
+  const hud = make('div', 'hud');
+  const chat = make('div', 'chat');
+  chat.setAttribute('role', 'dialog');
+  const menu = make('div', 'menu');
+  menu.setAttribute('role', 'menu');
+  const panel = make('div', 'panel');
+  panel.setAttribute('role', 'dialog');
+
+  return {
+    POSE_CACHE,
+    hit,
+    SIZES,
+    STAGE,
+    MARGIN,
+    stage,
+    bodyCanvas,
+    clamp,
+    home,
+    bubble,
+    bubbleText,
+    bubbleMark,
+    hud,
+    make,
+    menu,
+    panel,
+    chat,
+    button,
+    host,
+    root,
+    desk,
+    canLook,
+    rand,
+    lerp,
+    FADE_MS,
+    bodyCtx,
+    backCanvas,
+    glCanvas,
+    frontCanvas,
+  };
+}
+function createPetBase(send: PetSend, options: PetOptions, state: PetSessionState, dispose: () => void) {
+  const shell = createPetShell(options);
+  const { glCanvas, frontCanvas, backCanvas } = shell;
+
+  const glRig = HAGEMI.createRig(glCanvas, () => {
+    if (state.running) {
+      dispose();
+      send({ type: 'remount' });
+    }
+  });
+  if (!glRig) {
+    send({ type: 'error', message: 'webgl2-unavailable' });
+    return null;
+  }
+  const rig = glRig;
+  const fx = HAGEMI.createFx(backCanvas, frontCanvas);
+  const animator = HAGEMI.createAnimator(fx);
+
+  const abort = new AbortController();
+  const listen = <K extends keyof GlobalEventHandlersEventMap | 'visibilitychange'>(
+    target: EventTarget,
+    type: K,
+    handler: (event: (GlobalEventHandlersEventMap & { visibilitychange: Event })[K]) => void,
+    extra: AddEventListenerOptions = {},
+  ) => target.addEventListener(type, handler as EventListener, { signal: abort.signal, ...extra });
+  const t = (key: string, fallback = '') => state.ui[key] || fallback;
+
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  animator.setReducedMotion(reducedMotion.matches);
+  listen(reducedMotion, 'change', () => animator.setReducedMotion(reducedMotion.matches));
+
+  // ---- Art: requested over the sidecar bridge, one pose at a time --------------------------
+  const { requestArt, receiveArt, disposeArt } = createPetArtCache(send);
+  const poses = new Map<string, PetPaint>(),
+    building = new Map<string, Promise<PetPaint | null>>();
+
+  const decode = (blob: Blob) => createImageBitmap(blob, { premultiplyAlpha: 'premultiply' });
+
+  return {
+    ...shell,
+    send,
+    options,
+    poses,
+    building,
+    requestArt,
+    decode,
+    rig,
+    fx,
+    animator,
+    listen,
+    t,
+    abort,
+    disposeArt,
+    receiveArt,
+  };
+}
+class PetRuntime {
+  readonly art: ReturnType<typeof createPetArt>;
+  readonly layout: ReturnType<typeof createPetLayout>;
+  readonly speech: ReturnType<typeof createPetSpeech>;
+  readonly hud: ReturnType<typeof createPetHud>;
+  readonly menu: ReturnType<typeof createPetMenu>;
+  readonly update: ReturnType<typeof createPetUpdate>;
+  readonly desktop: ReturnType<typeof createPetDesktop>;
+  readonly tabs: ReturnType<typeof createPetTabs>;
+  readonly panel: ReturnType<typeof createPetPanel>;
+  readonly dialog: ReturnType<typeof createPetDialog>;
+  readonly chat: ReturnType<typeof createPetChat>;
+  readonly chatWindow: ReturnType<typeof createPetChatWindow>;
+  readonly messages: ReturnType<typeof createPetMessages>;
+  readonly submit: ReturnType<typeof createPetSubmit>;
+  readonly visibility: ReturnType<typeof createPetVisibility>;
+  readonly touch: ReturnType<typeof createPetTouch>;
+  readonly drag: ReturnType<typeof createPetDrag>;
+  readonly pointer: ReturnType<typeof createPetPointer>;
+  readonly animation: ReturnType<typeof createPetAnimation>;
+  readonly lifecycle: ReturnType<typeof createPetLifecycle>;
+  readonly packets: ReturnType<typeof createPetPackets>;
+  constructor(
+    readonly base: NonNullable<ReturnType<typeof createPetBase>>,
+    readonly state: PetSessionState,
+  ) {
+    this.art = createPetArt(this);
+    this.layout = createPetLayout(this);
+    this.speech = createPetSpeech(this);
+    this.hud = createPetHud(this);
+    this.menu = createPetMenu(this);
+    this.update = createPetUpdate(this);
+    this.desktop = createPetDesktop(this);
+    this.tabs = createPetTabs(this);
+    this.panel = createPetPanel(this);
+    this.dialog = createPetDialog(this);
+    this.chat = createPetChat(this);
+    this.chatWindow = createPetChatWindow(this);
+    this.messages = createPetMessages(this);
+    this.submit = createPetSubmit(this);
+    this.visibility = createPetVisibility(this);
+    this.touch = createPetTouch(this);
+    this.drag = createPetDrag(this);
+    this.pointer = createPetPointer(this);
+    this.animation = createPetAnimation(this);
+    this.lifecycle = createPetLifecycle(this);
+    this.packets = createPetPackets(this);
+  }
+}
+
+function createPetMenu(pet: PetRuntime) {
+  const { menu, button, make, t, send, clamp, listen, host, root, panel } = pet.base;
+  const { state } = pet;
+  function openMenu(px: number, py: number) {
+    // The status panel would open behind the menu once the hover delay ran out.
+    clearTimeout(state.hoverTimer);
+    pet.hud.hideHud();
+    menu.replaceChildren();
+    const item = (
+      icon: string,
+      label: string,
+      action: () => void,
+      { checked, lead }: { checked?: boolean; lead?: boolean } = {},
+    ) => {
+      const entry = button(`item${lead ? ' lead' : ''}`, menu, null, () => {
+        closeMenu();
+        action();
+      });
+      entry.setAttribute('role', checked === undefined ? 'menuitem' : 'menuitemcheckbox');
+      if (checked !== undefined) entry.setAttribute('aria-checked', String(!!checked));
+      make('span', 'icon', entry).textContent = icon;
+      entry.appendChild(document.createTextNode(label));
+      if (checked) make('span', 'check', entry).textContent = '✓';
+    };
+    const segments = (
+      icon: string,
+      choices: [string, string][],
+      chosen: string,
+      pick: (value: string) => void,
+    ) => {
+      const row = make('div', 'seg', menu);
+      make('span', 'icon', row).textContent = icon;
+      for (const [key, label] of choices) {
+        const choice = button('', row, label, () => {
+          pick(key);
+          openMenu(px, py);
+        });
+        choice.setAttribute('aria-pressed', String(key === chosen));
+      }
+    };
+    const divider = () => make('div', 'divider', menu);
+    item('💬', t('chat_menu', 'Chat with Hagemi…'), () => pet.chatWindow.openChat(), { lead: true });
+    item('🗨️', t('talk', 'Say something'), () => send({ type: 'talk' }));
+    item('🤚', t('pat', 'Pat her head'), () => pet.touch.petted());
+    divider();
+    segments(
+      '🌐',
+      [
+        ['en', 'EN'],
+        ['zhs', '中文'],
+        ['auto', t('language_auto_short', 'Auto')],
+      ],
+      state.settings.language,
+      (value) => pet.visibility.patch({ language: value }),
+    );
+    segments(
+      '📏',
+      [
+        ['xs', t('size_xs', 'Tiny')],
+        ['s', t('size_s', 'Small')],
+        ['m', t('size_m', 'Medium')],
+        ['l', t('size_l', 'Large')],
+        ['xl', t('size_xl', 'Huge')],
+      ],
+      state.settings.size,
+      (value) => pet.visibility.patch({ size: value }),
+    );
+    divider();
+    const float = pet.hud.floatAction();
+    if (float) item(float.icon, float.label, float.run);
+    item('🔇', t('mute', 'Mute comments'), () => pet.visibility.patch({ muted: !state.settings.muted }), {
+      checked: !!state.settings.muted,
+    });
+    item(
+      '✨',
+      t('ai', 'AI comments'),
+      () => pet.visibility.patch({ ai: { enabled: !state.settings.ai?.enabled } }),
+      {
+        checked: !!state.settings.ai?.enabled,
+      },
+    );
+    item('💤', t('hide', 'Hide for 1 hour'), () =>
+      pet.visibility.patch({ hiddenUntil: Date.now() + 3600000 }),
+    );
+    divider();
+    item('⚙️', t('settings', 'Settings…'), () => pet.panel.openPanel());
+    // The labels carry their own emoji for older menus; here it moves into the icon column.
+    const updateLabel = (
+      (state.updateState.phase === 'available' ? state.ui.update_available_menu : state.ui.update_menu) ||
+      'Check for updates…'
+    ).replace(/^\p{Extended_Pictographic}️?\s*/u, '');
+    item(state.updateState.phase === 'available' ? '✨' : '🐾', updateLabel, () => {
+      pet.panel.openPanel('about');
+      // A check is cached for a minute, so a click after a recent one does not ask GitHub again.
+      if (['idle', 'current', 'error'].includes(state.updateState.phase)) send({ type: 'update_check' });
+    });
+    menu.classList.add('show');
+    const width = menu.offsetWidth,
+      height = menu.offsetHeight;
+    menu.style.transform = `translate3d(${clamp(px, 6, pet.layout.viewW() - width - 6)}px, ${clamp(py, 6, pet.layout.viewH() - height - 6)}px, 0)`;
+    pet.visibility.syncDesktop();
+  }
+  function closeMenu() {
+    if (pet.hud.menuOpen()) {
+      menu.classList.remove('show');
+      pet.visibility.syncDesktop();
+    }
+  }
+  // A closed shadow root hides its insides from the window, so clicks are told apart in two places:
+  // the window only sees clicks elsewhere in the app, and the root sees which of her parts was hit.
+  // The chat stays open on purpose: you may want to read code while talking.
+  listen(
+    window,
+    'pointerdown',
+    (event) => {
+      if (!event.composedPath().includes(host)) {
+        closeMenu();
+        pet.dialog.closePanel();
+      }
+    },
+    { capture: true },
+  );
+  listen(
+    root,
+    'pointerdown',
+    (event) => {
+      const path = event.composedPath();
+      if (!path.includes(menu)) closeMenu();
+      if (!path.includes(panel) && !path.includes(menu)) pet.dialog.closePanel();
+    },
+    { capture: true },
+  );
+
+  // ---- Settings -------------------------------------------------------------------------
+  // Settings live on the pet: the app offers plugins no way to open a pane on demand.
+  return { closeMenu, openMenu };
+}
+
+function createPetDrag(pet: PetRuntime) {
+  const { listen, hit, host, animator, send } = pet.base;
+  const { state } = pet;
+  let lastClickAt = 0;
+
+  listen(hit, 'pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    hit.setPointerCapture(event.pointerId);
+    clearTimeout(state.hoverTimer);
+    host.dataset.dragging = '1';
+    state.dragging = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: event.clientX - state.x,
+      offsetY: event.clientY - state.y,
+      moved: false,
+      at: performance.now(),
+      px: event.clientX,
+      py: event.clientY,
+    };
+    pet.speech.closeBubble();
+    pet.hud.hideHud();
+    pet.visibility.syncDesktop();
+  });
+  listen(hit, 'pointermove', (event) => {
+    if (!state.dragging || event.pointerId !== state.dragging.id) return;
+    if (
+      !state.dragging.moved &&
+      Math.hypot(event.clientX - state.dragging.startX, event.clientY - state.dragging.startY) > 4
+    ) {
+      state.dragging.moved = true;
+      if (state.docked) {
+        // Pulled out of the wall: she pops back to full size under the cursor.
+        state.dragging.offsetX = 0;
+        state.dragging.offsetY = 0;
+        state.docked = null;
+      }
+      animator.override('dragged', 1e9);
+      send({ type: 'touch', kind: 'grab' });
+    }
+    state.dragging.px = event.clientX;
+    state.dragging.py = event.clientY;
+  });
+  const endDrag = (event: PointerEvent) => {
+    if (!state.dragging || (event.pointerId !== undefined && event.pointerId !== state.dragging.id)) return;
+    const now = performance.now(),
+      wasDrag = state.dragging.moved,
+      heldAt = state.dragging.at,
+      startY = state.dragging.startY;
+    state.dragging = null;
+    delete host.dataset.dragging;
+    if (wasDrag) {
+      animator.clearOverride('dragged');
+      if (state.shakeFlips >= 4) {
+        animator.override('dizzy', 3200);
+        send({ type: 'touch', kind: 'shaken' });
+      } else if (state.x < state.spriteW * 0.2 || state.x > pet.layout.viewW() - state.spriteW * 0.2) {
+        state.docked = state.x < state.spriteW * 0.2 ? 'left' : 'right';
+        state.vx = state.vy = 0;
+        pet.layout.keepInBounds();
+        pet.animation.savePosition();
+      } else if (Math.hypot(state.vx, state.vy) > 1100) {
+        animator.override('surprised', 700);
+      }
+      state.shakeFlips = 0;
+    } else if (now - heldAt < 400) {
+      const isDouble = now - lastClickAt < 320;
+      lastClickAt = now;
+      if (isDouble) {
+        animator.override('gift', 1200);
+        send({ type: 'talk' });
+      } else {
+        pet.touch.poked(pet.touch.inHead(startY));
+      }
+    }
+    pet.visibility.syncDesktop();
+  };
+  listen(hit, 'pointerup', endDrag);
+  listen(hit, 'pointercancel', endDrag);
+  listen(hit, 'contextmenu', (event) => {
+    event.preventDefault();
+    pet.menu.openMenu(event.clientX, event.clientY);
+  });
+  listen(hit, 'pointerenter', () => {
+    clearTimeout(state.hoverTimer);
+    if (state.settings.quotaHoverDelayMs === 0) pet.hud.showHud();
+    else state.hoverTimer = setTimeout(pet.hud.showHud, state.settings.quotaHoverDelayMs);
+  });
+  listen(hit, 'pointerleave', () => {
+    clearTimeout(state.hoverTimer);
+    pet.hud.hideHud();
+  });
+  listen(hit, 'pointermove', (event) => {
+    // A slow back-and-forth over her head is a pat.
+    if (state.dragging || !pet.touch.inHead(event.clientY)) return;
+    const now = performance.now();
+    if (now - state.lastRub.at > 420) {
+      state.rub = 0;
+      state.lastRub = { x: event.clientX, y: event.clientY, at: now };
+    }
+    state.rub += Math.hypot(event.clientX - state.lastRub.x, event.clientY - state.lastRub.y);
+    state.lastRub = { x: event.clientX, y: event.clientY, at: now };
+    if (state.rub > 260) {
+      state.rub = 120;
+      pet.touch.petted();
+    }
+  });
+}
+
+function createPetMount(pet: PetRuntime) {
+  const { host, send, home, animator } = pet.base;
+  const { state } = pet;
+  document.documentElement.appendChild(host);
+  pet.layout.applySize();
+  pet.layout.placeInitial();
+  pet.art.usePose('idle');
+  pet.art.preloadClones();
+  state.raf = requestAnimationFrame(pet.animation.frame);
+  pet.pointer.presence();
+  send({ type: 'ready', host: home });
+  return {
+    receive: pet.packets.receive,
+    dispose: pet.lifecycle.dispose,
+    animator,
+    openChat: pet.chatWindow.openChat,
+    openPanel: pet.panel.openPanel,
+    get position() {
+      return { x: state.x, y: state.y };
+    },
+  };
+}
+
+// Keep canvas placement with shell creation so the updater can verify both together.
+function positionPetStage(pet: PetRuntime) {
+  const { state } = pet;
+  const { stage, STAGE, MARGIN } = pet.base;
+  // A window dragged to a screen with another scale need not resize, so the scale is checked here.
+  const ratio = window.devicePixelRatio || 1,
+    snap = (value: number) => Math.round(value * ratio) / ratio;
+  if (ratio !== state.screenRatio) pet.layout.applySize();
+  // Placed on whole screen pixels via 2D fixed offsets so Chromium does not promote a 600x600
+  // 3D compositor surface over underlying backdrop-filter glass panels.
+  const nextStageLeft = `${snap(state.x - (STAGE.w / 2 + MARGIN) * state.scale)}px`;
+  const nextStageTop = `${snap(state.y - (STAGE.h / 2 + MARGIN) * state.scale)}px`;
+  if (nextStageLeft !== state.lastStageLeft) {
+    state.lastStageLeft = nextStageLeft;
+    stage.style.left = nextStageLeft;
+  }
+  if (nextStageTop !== state.lastStageTop) {
+    state.lastStageTop = nextStageTop;
+    stage.style.top = nextStageTop;
+  }
+}

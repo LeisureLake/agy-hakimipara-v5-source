@@ -1,0 +1,895 @@
+type ObPreset = {
+  id: string;
+  title: string;
+  hiddenInOnebotOnboarding?: boolean;
+  badge?: string;
+  mode: string;
+  summary?: string;
+  wsUrl?: string;
+  httpUrl?: string;
+  reversePath?: string;
+  steps?: string[];
+};
+type ObBotHomeStatus = Partial<{
+  loginCommand: string;
+  lastSyncedAt: number;
+  requiresInteractiveLogin: boolean;
+  interactiveOnly: boolean;
+  hasThirdPartyPluginsOrHooks: boolean | null;
+  hasCredentials: boolean | null;
+  credentialFilesCount: number;
+  desktopHasCredentials: boolean | null;
+}>;
+type ObExternal = EngineConfig &
+  Partial<{
+    openaiReady: boolean;
+    geminiReady: boolean;
+    fallbackReady: boolean;
+    effectiveFallbackProvider: string;
+    autoFallbackOnQuota: boolean;
+    fallbackProvider: string;
+    quotaThresholdPercent: number;
+    hasOpenaiApiKey: boolean;
+    openaiApiKeyPreview: string;
+    geminiBaseUrl: string;
+    hasGeminiApiKey: boolean;
+    geminiApiKeyPreview: string;
+    visionEnabled: boolean;
+  }>;
+type ObEngineInfo = Partial<{
+  backendMode: string;
+  externalApi: ObExternal;
+  clientLsConnected: boolean;
+  binaryExists: boolean;
+  clientLsAddress: string;
+  resolvedBinaryPath: string;
+  binaryPath: string;
+  botAgyHomeEnabled: boolean;
+  botAgyHome: string;
+  botAgyHomePath: string;
+  botAgyHomeDefault: string;
+  botAgyHomeStatus: ObBotHomeStatus | undefined;
+  quotaPercent: number;
+  quotaFallbackActive: boolean;
+  quotaFallbackBackend: string;
+  quotaFallbackReason: string;
+  quotaThresholdPercent: number;
+}>;
+type ObProtocol = Partial<{
+  mode: string;
+  preset: string;
+  wsUrl: string;
+  httpUrl: string;
+  hasToken: boolean;
+  reversePath: string;
+  tokenInQuery: boolean;
+  hasHttpToken: boolean;
+  connected: boolean;
+}>;
+type ObConsoleReply = {
+  ok: boolean;
+  error?: string;
+  agy?: ObEngineInfo;
+  onebot?: ObProtocol;
+  health?: { connected?: boolean };
+  self?: { nickname?: string; user_id?: string | number };
+  implementation?: { app_version?: string; app_name?: string };
+  reverseWsUrl?: string;
+  consolePort?: number;
+  presets?: ObPreset[];
+  preset?: string;
+  wsUrl?: string;
+  httpUrl?: string;
+  reversePath?: string;
+  httpAccessToken?: string;
+  accessToken?: string;
+  mode?: string;
+  framework?: string;
+  fileName?: string;
+  version?: { app_name: string; app_version: string };
+  partialWarning?: string;
+  latencyMs?: number;
+  hint?: string;
+  transport?: { connected?: boolean; lastError?: string };
+  autoImportedFrom?: string;
+};
+type ObChannelReply = {
+  ok: boolean;
+  error?: string;
+  config?: Partial<{
+    enabled: boolean;
+    injectSharedMemoryPublic: boolean;
+    maxRequestsPerMinute: number;
+    allowChannels: string[];
+    hasToken: boolean;
+    tokenPreview: string;
+  }>;
+  httpEndpoint?: string;
+  wsEndpoint?: string;
+  onlineClients?: number;
+  generatedToken?: string;
+};
+type ObModelOption = { id: string; reported?: unknown };
+type ObEngineReply = {
+  ok: boolean;
+  error?: string;
+  models?: ObModelOption[];
+  agy?: ObEngineInfo;
+  model?: string;
+  sampleReply?: string;
+  credentialSync?: { hasCredentials: boolean; syncedCount?: number };
+  botAgyHomeStatus?: ObBotHomeStatus;
+  hasCredentials?: boolean;
+  syncedCount?: number;
+  loginCommand?: string;
+  launched?: boolean;
+  fallbackCopy?: boolean;
+  latencyMs?: number;
+  hint?: string;
+};
+interface Window {
+  syncOnboardingSectionVisibility: () => void;
+  setOnboardingSubTab: (targetId: string, opts?: { animate?: boolean }) => void;
+}
+
+// ── OneBot v11 可视化接入向导逻辑 ──────────────────────────────────────────
+let obPresetsCache: ObPreset[] = [];
+let obCurrentPresetId = 'napcat-reverse';
+let obCurrentMode = 'ws-reverse';
+let obBridgePort = 3120;
+let obAutoRedirectDone = false;
+var obEditExpanded = false;
+var obLastConnected = false;
+var obActiveJumpTarget = 'section-onboarding-status';
+let obLauncherFormLoaded = false;
+let wxDualFormLoaded = false;
+let wxWhaleFormLoaded = false;
+let wxWhalePlainTokenCache = '';
+
+let obImportedHttpToken = '';
+
+function collectObFormPayload() {
+  return {
+    preset: obCurrentPresetId,
+    mode: obCurrentMode,
+    wsUrl: (document.getElementById('obWsUrl') as HTMLInputElement).value.trim(),
+    httpUrl: (document.getElementById('obHttpUrl') as HTMLInputElement).value.trim(),
+    reversePath: (document.getElementById('obReversePath') as HTMLInputElement).value.trim() || '/onebot/v11/ws',
+    accessToken: (document.getElementById('obAccessToken') as HTMLInputElement).value.trim(),
+    httpAccessToken: obImportedHttpToken,
+    clearToken: (document.getElementById('obClearToken') as HTMLInputElement).checked,
+    tokenInQuery: (document.getElementById('obTokenInQuery') as HTMLInputElement).checked,
+  };
+}
+
+async function loadOnboardingConfig() {
+  try {
+    const [r, w] = await Promise.all([api('/api/onebot/config'), api('/api/whitelist')]);
+    if (r && r.ok) {
+      obBridgePort = Number(r.consolePort) || 3120;
+      obPresetsCache = (Array.isArray(r.presets) ? r.presets : []).filter(
+        (p) => p && !p.hiddenInOnebotOnboarding && p.id !== 'wechat-4x-local',
+      );
+      const ob = r.onebot || {};
+      obCurrentPresetId = !ob.preset || ob.preset === 'wechat-4x-local' ? 'napcat-reverse' : ob.preset;
+      (document.getElementById('obWsUrl') as HTMLInputElement).value = ob.wsUrl || '';
+      (document.getElementById('obHttpUrl') as HTMLInputElement).value = ob.httpUrl || '';
+      (document.getElementById('obReversePath') as HTMLInputElement).value = ob.reversePath || '/onebot/v11/ws';
+      (document.getElementById('obTokenInQuery') as HTMLInputElement).checked = Boolean(ob.tokenInQuery);
+      (document.getElementById('obClearToken') as HTMLInputElement).checked = false;
+      (document.getElementById('obAccessToken') as HTMLInputElement).value = '';
+      obImportedHttpToken = '';
+      const badge = document.getElementById('obTokenSavedBadge') as HTMLInputElement;
+      badge.textContent = ob.hasToken
+        ? ob.hasHttpToken
+          ? '🔒 当前已配置 WS + HTTP 双安全令牌（不修改请留空）'
+          : '🔒 当前已配置安全令牌（不修改请留空）'
+        : '（当前未设密码，本机直连可用）';
+      badge.className = ob.hasToken ? 'meta ok' : 'meta';
+      syncObModeVisibility(ob.mode || 'ws-reverse');
+      const hadObPresets = Boolean(document.querySelector('#obPresetGrid .ob-preset-card'));
+      renderObPresets();
+      if (
+        !hadObPresets &&
+        currentConsolePage === 'onboarding' &&
+        typeof window.staggerRevealCards === 'function'
+      ) {
+        window.staggerRevealCards(document.querySelectorAll<HTMLElement>('#obPresetGrid .ob-preset-card'), {
+          baseDelay: 40,
+          stepMs: 32,
+          maxDelay: 380,
+        });
+      }
+
+      if (r.agy) {
+        const modeSel = document.getElementById('obAgyBackendMode') as HTMLInputElement;
+        const bMode = r.agy.backendMode || 'auto';
+        if (modeSel) modeSel.value = bMode;
+        const cliRow = document.getElementById('obCliPathRow') as HTMLInputElement;
+        if (cliRow) cliRow.hidden = bMode !== 'agy-cli';
+        (document.getElementById('obAgyBinInput') as HTMLInputElement).value = r.agy.binaryPath || '';
+        renderExternalApiPanel(r.agy);
+        renderBotAgyHomePanel(r.agy);
+        renderAgyEngineBadge(r.agy);
+      }
+    }
+    if (w) {
+      if (typeof applySavedWhitelistSnapshot === 'function') {
+        applySavedWhitelistSnapshot(w);
+      } else {
+        (document.getElementById('obOwnerQQ') as HTMLInputElement).value =
+          w.ownerQQ != null ? String(w.ownerQQ) : '';
+        (document.getElementById('obAllowGroups') as HTMLInputElement).value = (w.allow?.groups || []).join(', ');
+        (document.getElementById('obAllowPrivate') as HTMLInputElement).value = (w.allow?.private || []).join(
+          ', ',
+        );
+      }
+      if (typeof evaluateObQuotaRisk === 'function') evaluateObQuotaRisk();
+      if (typeof syncWlSaveBar === 'function') syncWlSaveBar();
+      if (typeof renderUnifiedSessionsTable === 'function') renderUnifiedSessionsTable();
+    }
+    if (r && r.ok) {
+      renderObStatusCard(r, w);
+      renderObChecklist(r, w);
+    }
+    void loadOneBotLauncherPanel({ fillForm: !obLauncherFormLoaded });
+    void loadWechatDualPanel({ fillForm: !wxDualFormLoaded });
+  } catch (err) {
+    // ignore transient load failure
+  
+    globalThis.noteFallback?.('onboarding:lookup:loadOnboardingConfig.querySelector');
+  }
+}
+
+let genericChannelLoaded = false;
+let genericChannelLoad: ReturnType<typeof readGenericChannelConfig> | null = null;
+
+function syncGenericChannelControls() {
+  for (const id of ['gcSaveBtn', 'gcRegenTokenBtn']) {
+    const btn = document.getElementById(id) as HTMLInputElement;
+    if (btn) btn.disabled = !genericChannelLoaded || Boolean(genericChannelLoad);
+  }
+  const retry = document.getElementById('gcRetryBtn') as HTMLButtonElement;
+  if (retry) retry.hidden = genericChannelLoaded || Boolean(genericChannelLoad);
+}
+
+function loadGenericChannelConfig({ ifNeeded = false } = {}) {
+  if (!(document.getElementById('gcEnabled') as HTMLInputElement) || (ifNeeded && genericChannelLoaded)) return;
+  if (genericChannelLoad) return genericChannelLoad;
+  const status = document.getElementById('gcSaveMsg') as HTMLInputElement;
+  if (!genericChannelLoaded && status) {
+    status.textContent = '正在读取通用桥接设置…';
+    status.className = 'meta';
+  }
+  genericChannelLoad = readGenericChannelConfig().finally(() => {
+    genericChannelLoad = null;
+    syncGenericChannelControls();
+  });
+  syncGenericChannelControls();
+  return genericChannelLoad;
+}
+
+async function readGenericChannelConfig() {
+  const status = document.getElementById('gcSaveMsg') as HTMLInputElement;
+  try {
+    const r = await api('/api/generic/admin/config');
+    if (!r?.ok || !r.config) throw new Error('读取通用桥接设置失败');
+    const c = r.config;
+    (document.getElementById('gcEnabled') as HTMLInputElement).checked = c.enabled === true;
+    (document.getElementById('gcInjectPublicMem') as HTMLInputElement).checked =
+      c.injectSharedMemoryPublic !== false;
+    (document.getElementById('gcRateLimit') as HTMLInputElement).value = String(c.maxRequestsPerMinute ?? 20);
+    (document.getElementById('gcAllowChannels') as HTMLInputElement).value = Array.isArray(c.allowChannels)
+      ? c.allowChannels.join(', ')
+      : '';
+    const tokInput = document.getElementById('gcTokenInput') as HTMLInputElement;
+    if (tokInput && !tokInput.value) {
+      tokInput.placeholder = c.hasToken
+        ? `已配置（${c.tokenPreview}），留空保持不变`
+        : '留空开启时自动生成，或填写 16~128 位自定义令牌';
+    }
+    if (r.httpEndpoint)
+      (document.getElementById('gcHttpEndpoint') as HTMLInputElement).textContent = r.httpEndpoint;
+    if (r.wsEndpoint) (document.getElementById('gcWsEndpoint') as HTMLInputElement).textContent = r.wsEndpoint;
+    const badge = document.getElementById('gcStatusBadge') as HTMLInputElement;
+    if (badge) {
+      badge.className = 'pill ' + (c.enabled ? 'g' : 'b');
+      badge.textContent = `${c.enabled ? '已启用' : '未启用'} · WS 在线 ${Number(r.onlineClients) || 0}`;
+    }
+    if (!genericChannelLoaded && status) status.textContent = '';
+    genericChannelLoaded = true;
+  } catch {
+    genericChannelLoaded = false;
+    if (status) {
+      status.textContent = '读取通用桥接设置失败，请重试。';
+      status.className = 'meta err';
+    }
+  }
+}
+
+function renderOneBotLauncher(data: V2LauncherReply, { fillForm = false } = {}) {
+  const cfg = data?.config || {};
+  const st = data?.status || {};
+  const logs = Array.isArray(data?.logs) ? data.logs : [];
+
+  const badge = document.getElementById('obLauncherBadge') as HTMLInputElement;
+  if (badge) {
+    if (st.running) {
+      badge.textContent = `后台运行中 (PID ${st.pid || '?'})`;
+      badge.className = 'pill g';
+    } else if (st.lastError) {
+      badge.textContent = '启动异常';
+      badge.className = 'pill y';
+    } else {
+      badge.textContent = '未运行';
+      badge.className = 'pill';
+    }
+  }
+
+  const logBox = document.getElementById('obLauncherLogs') as HTMLInputElement;
+  if (logBox) {
+    if (logs.length) {
+      logBox.textContent = logs
+        .map((l) => {
+          const t = l.ts ? new Date(l.ts).toLocaleTimeString('zh-CN', { hour12: false }) : '';
+          return `[${t}][${l.stream || 'out'}] ${l.text}`;
+        })
+        .join('\n');
+      logBox.scrollTop = logBox.scrollHeight;
+    } else {
+      logBox.textContent = '暂无协议端输出日志（点击「▶ 后台无窗启动」后实时接管输出）。';
+    }
+  }
+
+  if (fillForm || !obLauncherFormLoaded) {
+    obLauncherFormLoaded = true;
+    const setChk = (id: string, v: unknown) => {
+      const el = document.getElementById(id) as HTMLInputElement;
+      if (el) el.checked = Boolean(v);
+    };
+    const setVal = (id: string, v: unknown) => {
+      const el = document.getElementById(id) as HTMLInputElement;
+      if (el && v !== undefined) el.value = String(v);
+    };
+    setChk('obLauncherEnabled', cfg.enabled === true);
+    setChk('obLauncherAutoRestart', cfg.autoRestart !== false);
+    setVal('obLauncherPath', cfg.executablePath || '');
+    setVal('obLauncherArgs', cfg.args || '');
+    setVal('obLauncherCwd', cfg.cwd || '');
+  }
+}
+
+async function loadOneBotLauncherPanel({ fillForm = false } = {}) {
+  try {
+    const r = await api('/api/onebot/launcher');
+    if (r?.ok) renderOneBotLauncher(r, { fillForm });
+  } catch {
+    globalThis.noteFallback?.('onboarding:fallback:loadOneBotLauncherPanel.api');
+  }
+}
+
+async function saveGenericChannelConfig({ regenerateToken = false } = {}) {
+  if (!genericChannelLoaded || genericChannelLoad) return;
+  const msgEl = document.getElementById('gcSaveMsg') as HTMLInputElement;
+  msgEl.textContent = '保存中…';
+  msgEl.className = 'meta';
+  const allowRaw = (document.getElementById('gcAllowChannels') as HTMLInputElement).value.trim();
+  const allowChannels = allowRaw
+    ? allowRaw
+        .split(/[,，\n\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const payload: Record<string, unknown> = {
+    enabled: (document.getElementById('gcEnabled') as HTMLInputElement).checked,
+    injectSharedMemoryPublic: (document.getElementById('gcInjectPublicMem') as HTMLInputElement).checked,
+    maxRequestsPerMinute: Math.max(
+      1,
+      Number((document.getElementById('gcRateLimit') as HTMLInputElement).value) || 20,
+    ),
+    allowChannels,
+    allowAllChannels: allowChannels.length === 0,
+    ...(regenerateToken ? { regenerateToken: true } : {}),
+  };
+  const explicitTok = (document.getElementById('gcTokenInput') as HTMLInputElement).value.trim();
+  if (!regenerateToken && explicitTok) payload.token = explicitTok;
+
+  const r = await api('/api/generic/admin/config', 'POST', payload);
+  if (r && r.ok) {
+    if (r.generatedToken) {
+      (document.getElementById('gcTokenInput') as HTMLInputElement).value = r.generatedToken;
+      msgEl.textContent = '✅ 已保存并生成新独立令牌（请复制上方输入框中的令牌）';
+      showConsoleToast('已生成新的通用桥接 Bearer Token');
+    } else {
+      msgEl.textContent = '✅ 通用标准桥接接口配置已保存';
+      showConsoleToast('已保存通用标准桥接接口配置');
+    }
+    msgEl.className = 'meta ok';
+    await loadGenericChannelConfig();
+  } else {
+    msgEl.textContent = '❌ ' + (r?.error || '保存失败');
+    msgEl.className = 'meta err';
+  }
+}
+
+async function copyTextWithFallback(text: string) {
+  const value = String(text ?? '');
+  if (!value) return false;
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      globalThis.noteFallback?.('onboarding:write:copyTextWithFallback.writeText');
+    }
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    ta.style.top = '0';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, value.length);
+    const ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+    document.body.removeChild(ta);
+    return Boolean(ok);
+  } catch {
+    return false;
+  }
+}
+
+function selectElementText(el?: Element | null) {
+  if (!el || typeof window.getSelection !== 'function') return;
+  try {
+    const sel = window.getSelection()!;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  } catch {
+    globalThis.noteFallback?.('onboarding:cleanup:selectElementText.removeAllRanges');
+  }
+}
+
+(document.getElementById('gcRetryBtn') as HTMLButtonElement)?.addEventListener(
+  'click',
+  () => void loadGenericChannelConfig(),
+);
+(document.getElementById('gcSaveBtn') as HTMLButtonElement)?.addEventListener(
+  'click',
+  () => void saveGenericChannelConfig({ regenerateToken: false }),
+);
+(document.getElementById('gcRegenTokenBtn') as HTMLButtonElement)?.addEventListener(
+  'click',
+  () => void saveGenericChannelConfig({ regenerateToken: true }),
+);
+(document.getElementById('gcCopyHttpBtn') as HTMLButtonElement)?.addEventListener('click', async () => {
+  const txt = (document.getElementById('gcHttpEndpoint') as HTMLInputElement)?.textContent || '';
+  if (await copyTextWithFallback(txt)) showConsoleToast('已复制 HTTP Webhook 地址');
+  else showConsoleToast('请直接选中框内地址按 Ctrl+C 复制');
+});
+(document.getElementById('gcCopyWsBtn') as HTMLButtonElement)?.addEventListener('click', async () => {
+  const txt = (document.getElementById('gcWsEndpoint') as HTMLInputElement)?.textContent || '';
+  if (await copyTextWithFallback(txt)) showConsoleToast('已复制 WebSocket 地址');
+  else showConsoleToast('请直接选中框内地址按 Ctrl+C 复制');
+});
+
+document.querySelectorAll<HTMLElement>('#obModeTabs [data-ob-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => syncObModeVisibility(btn.dataset.obMode!, { animate: true }));
+});
+(document.getElementById('obReversePath') as HTMLInputElement).addEventListener('input', () => {
+  updateObReverseUrlPreview();
+  const active = obPresetsCache.find((x) => x.id === obCurrentPresetId);
+  if (active) renderObGuide(active);
+});
+(document.getElementById('obCopyReverseBtn') as HTMLButtonElement).addEventListener('click', async () => {
+  const urlEl = document.getElementById('obReverseUrlText') as HTMLInputElement;
+  const urlText = urlEl?.textContent || '';
+  if (await copyTextWithFallback(urlText)) {
+    showConsoleToast('已复制反向 WebSocket 地址：' + urlText);
+  } else {
+    selectElementText(urlEl);
+    showConsoleToast('已为你选中反向 WS 地址，请直接按 Ctrl+C 复制');
+  }
+});
+(document.getElementById('obCopyOpenqqJsonBtn') as HTMLButtonElement).addEventListener('click', async () => {
+  const urlText = (document.getElementById('obReverseUrlText') as HTMLInputElement).textContent;
+  const tok = (document.getElementById('obAccessToken') as HTMLInputElement).value.trim();
+  const snippet = JSON.stringify({ enabled: true, url: urlText, token: tok }, null, 2);
+  if (await copyTextWithFallback(snippet)) {
+    showConsoleToast('已复制 OpenQQ reverseWs 配置项 JSON，可粘贴至 openqq.json 的 reverseWs 数组中');
+  } else {
+    showConsoleToast('复制失败，请手动复制反向 WS 地址');
+  }
+});
+(document.getElementById('obAccessToken') as HTMLInputElement).addEventListener('input', () => {
+  // 手动编辑输入框时重置导入缓存的独立 HTTP 令牌，保持手动输入一致
+  obImportedHttpToken = '';
+});
+(document.getElementById('obImportLocalBtn') as HTMLButtonElement).addEventListener('click', async function () {
+  this.disabled = true;
+  const msgEl = document.getElementById('obImportMsg') as HTMLInputElement;
+  const customPath = (document.getElementById('obImportPathInput') as HTMLInputElement).value.trim();
+  msgEl.textContent = '正在扫描配置文件…';
+  msgEl.className = 'meta';
+  try {
+    const r = await api('/api/onebot/import-local', 'POST', { path: customPath, preset: obCurrentPresetId });
+    if (r.ok) {
+      if (r.preset) obCurrentPresetId = r.preset;
+      if (r.wsUrl) (document.getElementById('obWsUrl') as HTMLInputElement).value = r.wsUrl;
+      if (r.httpUrl !== undefined) (document.getElementById('obHttpUrl') as HTMLInputElement).value = r.httpUrl;
+      if (r.reversePath) (document.getElementById('obReversePath') as HTMLInputElement).value = r.reversePath;
+      obImportedHttpToken = r.httpAccessToken || '';
+      if (r.accessToken) {
+        (document.getElementById('obAccessToken') as HTMLInputElement).value = r.accessToken;
+        (document.getElementById('obClearToken') as HTMLInputElement).checked = false;
+      }
+      syncObModeVisibility(r.mode || obCurrentMode);
+      renderObPresets();
+      const dualNote = obImportedHttpToken ? '（已同时读取独立的 WS 与 HTTP 双令牌）' : '';
+      msgEl.textContent = `✅ 已从 ${r.framework} (${r.fileName}) 读取端口与令牌${dualNote}！请点下方「保存并立即重连」。`;
+      msgEl.className = 'meta ok';
+      showConsoleToast(`✅ 已导入 ${r.framework} 配置`);
+    } else {
+      msgEl.textContent = '⚠️ ' + (r.error || '未找到配置文件');
+      msgEl.className = 'meta err';
+    }
+  } catch (err) {
+    msgEl.textContent = '❌ ' + ((err as { message?: string } | null)?.message ?? err);
+    msgEl.className = 'meta err';
+  } finally {
+    this.disabled = false;
+  }
+});
+(document.getElementById('obToggleTokenVis') as HTMLInputElement).addEventListener('click', function () {
+  const inp = document.getElementById('obAccessToken') as HTMLInputElement;
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  this.textContent = show ? '隐藏' : '显示';
+});
+(document.getElementById('obGenTokenBtn') as HTMLButtonElement).addEventListener('click', () => {
+  const bytes = new Uint8Array(18);
+  crypto.getRandomValues(bytes);
+  const tok = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const inp = document.getElementById('obAccessToken') as HTMLInputElement;
+  inp.type = 'text';
+  (document.getElementById('obToggleTokenVis') as HTMLInputElement).textContent = '隐藏';
+  inp.value = tok;
+  (document.getElementById('obClearToken') as HTMLInputElement).checked = false;
+  showConsoleToast('已生成随机 Token，请同步粘贴到机器人网络配置并点击「保存并立即重连」');
+});
+
+function showObProbeBox(ok: boolean, htmlContent: string) {
+  const box = document.getElementById('obProbeResult') as HTMLInputElement;
+  box.hidden = false;
+  box.className = 'ob-probe-result ' + (ok ? 'ok' : 'err');
+  box.innerHTML = htmlContent;
+}
+
+(document.getElementById('obTestConnBtn') as HTMLButtonElement).addEventListener('click', async function () {
+  this.disabled = true;
+  const msg = document.getElementById('obSaveMsg') as HTMLInputElement;
+  msg.textContent = '正在探测 OneBot 连接…';
+  msg.className = 'meta';
+  try {
+    const r = await api('/api/onebot/test', 'POST', collectObFormPayload());
+    if (r.ok) {
+      const nick = r.self?.nickname
+        ? `${esc(r.self.nickname)} (${esc(r.self.user_id)})`
+        : esc(r.self?.user_id || '已响应');
+      const ver = r.version?.app_name
+        ? `${esc(r.version.app_name)} ${esc(r.version.app_version || '')}`
+        : 'OneBot v11';
+      const warnHtml = r.partialWarning
+        ? `<div class="apple-fg-amber" style="margin-top:6px">⚠️ ${esc(r.partialWarning)}</div>`
+        : '';
+      showObProbeBox(
+        true,
+        `<b>✅ 连接测试成功！</b> 延迟 ${Number(r.latencyMs) || 0}ms · 登录账号：<b>${nick}</b> · 协议端：<code>${ver}</code>${warnHtml}`,
+      );
+      msg.textContent = '✅ 测试通过';
+      msg.className = 'meta ok';
+    } else {
+      showObProbeBox(
+        false,
+        `<b>⏳ 尚未连通：</b>${esc(r.hint || r.error || '请检查机器人客户端是否已启动并开启对应网络服务')}`,
+      );
+      msg.textContent = '';
+    }
+  } catch (err) {
+    showObProbeBox(false, `<b>❌ 测试出错：</b>${esc((err as { message?: string } | null)?.message ?? err)}`);
+    msg.textContent = '';
+  } finally {
+    this.disabled = false;
+  }
+});
+
+(document.getElementById('obSaveConnectBtn') as HTMLButtonElement).addEventListener('click', async function () {
+  this.disabled = true;
+  const msg = document.getElementById('obSaveMsg') as HTMLInputElement;
+  msg.textContent = '正在保存并热切换连接…';
+  msg.className = 'meta';
+  try {
+    const r = await api('/api/onebot/config', 'POST', collectObFormPayload());
+    if (r.ok) {
+      const tr = r.transport || {};
+      const isRev = (r.onebot && r.onebot.mode) === 'ws-reverse';
+      if (tr.connected) {
+        obEditExpanded = false;
+        const nick = r.self?.nickname
+          ? `${esc(r.self.nickname)} (${esc(r.self.user_id)})`
+          : esc(r.self?.user_id || '在线');
+        const ver = r.implementation?.app_name
+          ? `${esc(r.implementation.app_name)} ${esc(r.implementation.app_version || '')}`
+          : 'OneBot v11';
+        const autoTip = r.autoImportedFrom
+          ? ` · 已自动从本机 <code>${esc(r.autoImportedFrom)}</code> 同步令牌`
+          : '';
+        showObProbeBox(
+          true,
+          `<b>✅ 已保存并成功连上机器人！</b> 登录账号：<b>${nick}</b> · 协议端：<code>${ver}</code>${autoTip}`,
+        );
+        msg.textContent = '✅ 已连接成功！现在可以往下拉取群列表了';
+        msg.className = 'meta ok';
+        showConsoleToast('✅ 已成功连上 OneBot 机器人');
+      } else if (isRev) {
+        showObProbeBox(
+          true,
+          `<b>📡 已保存反向 WebSocket 配置：</b>正在监听 <code>${esc(r.reverseWsUrl || '')}</code>，等待机器人主动连入…`,
+        );
+        msg.textContent = '✅ 配置已保存，等待反向连入';
+        msg.className = 'meta ok';
+        showConsoleToast('反向 WebSocket 配置已生效');
+      } else {
+        const errDetail = esc(tr.lastError || '目标端口未响应或鉴权不匹配');
+        showObProbeBox(
+          false,
+          `<b>⚠️ 配置已保存，但尚未连上机器人：</b>${errDetail}<div style="margin-top:6px">提示：请确认对应机器人已启动，或点击上方「📂 从本机配置文件导入」一键读取正确令牌后再保存。</div>`,
+        );
+        msg.textContent = '⚠️ 已保存，但连接未成功（见上方原因）';
+        msg.className = 'meta err';
+        showConsoleToast('⚠️ 配置已保存，但连接未成功，请查看提示');
+      }
+      await loadOnboardingConfig();
+      await refresh();
+      if (!tr.connected) {
+        setTimeout(() => {
+          void loadOnboardingConfig();
+          void refresh();
+        }, 750);
+      }
+    } else {
+      msg.textContent = '❌ ' + (r.error || '保存失败');
+      msg.className = 'meta err';
+    }
+  } catch (err) {
+    msg.textContent = '❌ ' + ((err as { message?: string } | null)?.message ?? err);
+    msg.className = 'meta err';
+  } finally {
+    this.disabled = false;
+  }
+});
+
+(document.getElementById('obResetConnBtn') as HTMLButtonElement).addEventListener('click', async function () {
+  const confirmed = await uiConfirm(
+    '确定要断开当前 OneBot 连接并清空之前保存的连接方式、端口与 Access Token 吗？\n\n（不会影响白名单、AI 引擎、角色卡与聊天记忆）',
+  );
+  if (!confirmed) return;
+
+  this.disabled = true;
+  const msg = document.getElementById('obSaveMsg') as HTMLInputElement;
+  msg.textContent = '正在清理旧连接配置并断开连接…';
+  msg.className = 'meta';
+  try {
+    const r = await api('/api/onebot/reset', 'POST', {});
+    if (r.ok) {
+      obEditExpanded = true;
+      obImportedHttpToken = '';
+      (document.getElementById('obImportPathInput') as HTMLInputElement).value = '';
+      (document.getElementById('obAccessToken') as HTMLInputElement).value = '';
+      (document.getElementById('obWsUrl') as HTMLInputElement).value = '';
+      (document.getElementById('obHttpUrl') as HTMLInputElement).value = '';
+      (document.getElementById('obClearToken') as HTMLInputElement).checked = false;
+      (document.getElementById('obTokenInQuery') as HTMLInputElement).checked = false;
+      const importMsg = document.getElementById('obImportMsg') as HTMLInputElement;
+      if (importMsg) {
+        importMsg.textContent = '只读解析端口与 Access Token 填入下方表单，不会修改原程序任何文件。';
+        importMsg.className = 'meta';
+      }
+      showObProbeBox(
+        true,
+        '<b>🧹 已清理之前的连接方式并断开旧连接。</b><div style="margin-top:4px">白名单、AI 引擎与角色记忆均已保留；现在可以重新选择框架或点击上方「📂 读取并自动填入」再保存重连。</div>',
+      );
+      msg.textContent = '✅ 已清理旧连接方式';
+      msg.className = 'meta ok';
+      showConsoleToast('🧹 已清理旧 OneBot 连接配置');
+      await loadOnboardingConfig();
+      await refresh();
+    } else {
+      msg.textContent = '❌ ' + (r.error || '清理失败');
+      msg.className = 'meta err';
+    }
+  } catch (err) {
+    msg.textContent = '❌ ' + ((err as { message?: string } | null)?.message ?? err);
+    msg.className = 'meta err';
+  } finally {
+    this.disabled = false;
+  }
+});
+
+(document.getElementById('obStatusEditBtn') as HTMLButtonElement)?.addEventListener('click', () => {
+  const connectSec = document.getElementById('section-onboarding-step2') as HTMLInputElement;
+  const currentlyShown = Boolean(connectSec && !connectSec.hidden);
+  if (currentlyShown) {
+    obEditExpanded = false;
+    if (obActiveJumpTarget === 'section-onboarding-step2') {
+      obActiveJumpTarget = 'section-onboarding-status';
+    }
+  } else {
+    obEditExpanded = true;
+    obActiveJumpTarget = 'section-onboarding-step2';
+  }
+  syncOnboardingSectionVisibility();
+  if (connectSec && !connectSec.hidden) {
+    requestAnimationFrame(() =>
+      (document.getElementById('obModeTabs') as SegmentTrack)?.__lgSeg?.sync?.({ immediate: true }),
+    );
+    if (typeof window.animateSubPanel === 'function') window.animateSubPanel(connectSec);
+  }
+});
+
+(document.getElementById('obStatusTestBtn') as HTMLButtonElement)?.addEventListener('click', async function () {
+  this.disabled = true;
+  const subEl = document.getElementById('obStatusSub') as HTMLInputElement;
+  if (subEl) {
+    subEl.textContent = '正在探测 OneBot 连接…';
+    subEl.className = 'meta';
+  }
+  try {
+    const r = await api('/api/onebot/test', 'POST', {});
+    if (r.ok) {
+      if (subEl) {
+        subEl.textContent = `✅ 连接正常 · 延迟 ${Number(r.latencyMs) || 0}ms`;
+        subEl.className = 'meta ok';
+      }
+      showConsoleToast(`✅ 连接正常（${Number(r.latencyMs) || 0}ms）`);
+    } else {
+      const reason = r.hint || r.error || '请检查机器人客户端是否已启动并开启对应网络服务';
+      if (subEl) {
+        subEl.textContent = `❌ ${reason}`;
+        subEl.className = 'meta err';
+      }
+      showConsoleToast('❌ 测试未连通');
+    }
+  } catch (err) {
+    if (subEl) {
+      subEl.textContent = `❌ ${(err as { message?: string } | null)?.message ?? err}`;
+      subEl.className = 'meta err';
+    }
+  } finally {
+    this.disabled = false;
+  }
+});
+
+const obModelSelect = document.getElementById('obOpenaiModelSelect') as GlassSelect;
+const obModelInput = document.getElementById('obOpenaiModel') as HTMLInputElement;
+const obBaseInput = document.getElementById('obOpenaiBaseUrl') as HTMLInputElement;
+const obVisionInput = document.getElementById('obExtVisionEnabled') as HTMLInputElement;
+const obRules = globalThis.HakimiReasoning;
+const obEffortChoices = document.getElementById('obEffortChoices') as HTMLInputElement;
+const obFormat = document.getElementById('obReasoningFormat') as HTMLSelectElement;
+const obBudget = document.getElementById('obThinkingBudget') as HTMLInputElement;
+const obDrafts = new Map<string, NonNullable<ReasoningConfig['openaiReasoning']>>();
+const obReported = new Map<string, unknown>();
+let obLegacyEffort = 'default';
+let obActiveTarget = '';
+let obPreference: NonNullable<ReasoningConfig['openaiReasoning']> = {};
+
+function createObSelectOption(label: string, value: string) {
+  const option = document.createElement('option');
+  option.textContent = label;
+  option.value = value;
+  return option;
+}
+
+obFormat.replaceChildren(
+  ...Object.entries(obRules.formats).map(([key, title]) => createObSelectOption(title, key)),
+);
+
+function obTarget() {
+  return JSON.stringify([obBaseInput.value.trim().replace(/\/+$/, ''), obModelInput.value.trim()]);
+}
+
+function obReasoningOptions() {
+  return obRules.resolve({
+    openaiBaseUrl: obBaseInput.value.trim(),
+    openaiModel: obModelInput.value.trim(),
+    deepseekEffort: obLegacyEffort,
+    openaiReasoning: obPreference,
+  });
+}
+
+function normalizeWhitelistDraftToken(raw: unknown) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    return Number.isSafeInteger(n) && n > 0 ? String(n) : '';
+  }
+  const m = /^(qq|wechat):(?:(group|private):)?(\d+)$/i.exec(s);
+  if (!m) return '';
+  const n = Number(m[3]);
+  if (!Number.isSafeInteger(n) || n <= 0) return '';
+  const plat = m[1]!.toLowerCase();
+  const kind = m[2] ? m[2]!.toLowerCase() : '';
+  return kind ? `${plat}:${kind}:${n}` : `${plat}:${n}`;
+}
+
+function parseCsvIdSet(inputId: string) {
+  const out = new Set<string>();
+  for (const part of String((document.getElementById(inputId) as HTMLInputElement)?.value || '').split(
+    /[,，\s]+/,
+  )) {
+    const norm = normalizeWhitelistDraftToken(part);
+    if (norm) out.add(norm);
+  }
+  return out;
+}
+
+function writeCsvIdSet(inputId: string, idSet: Set<string>) {
+  (document.getElementById(inputId) as HTMLInputElement).value = [...idSet].join(', ');
+  if (inputId === 'obAllowGroups' && typeof evaluateObQuotaRisk === 'function') evaluateObQuotaRisk();
+}
+
+function evaluateObQuotaRisk() {
+  const banner = document.getElementById('obQuotaGuardBanner') as HTMLInputElement;
+  const titleEl = document.getElementById('obQuotaGuardTitle') as HTMLInputElement;
+  const descEl = document.getElementById('obQuotaGuardDesc') as HTMLInputElement;
+  const grpInput = document.getElementById('obAllowGroups') as HTMLInputElement;
+  if (!banner || !titleEl || !descEl || !grpInput) return;
+
+  const ids = [...parseCsvIdSet('obAllowGroups')];
+  const bigGroups = [];
+  for (const gid of ids) {
+    const m = /^(qq|wechat):(?:group:)?(\d+)$/i.exec(gid);
+    const lookupKey = m ? `${m[1]!.toLowerCase()}:${m[2]}` : `qq:${gid}`;
+    const meta = obLoadedGroupsMeta.get(lookupKey) || obLoadedGroupsMeta.get(gid);
+    if (meta && meta.member_count >= 80) {
+      bigGroups.push(`${meta.group_name || gid} (${meta.member_count}人)`);
+    }
+  }
+  const activeMode = lastKnownStatus?.mode || 'reserved2';
+  const isChatAllMode = activeMode === 'chat';
+
+  if (isChatAllMode && ids.length > 0) {
+    banner.classList.add('is-warn');
+    titleEl.textContent = '⚠️ 高频耗额预警：当前处于「聊天模式（每条必回）」，群聊极易吸干周额度！';
+    descEl.textContent = `你已勾选 ${ids.length} 个群聊，在「聊天模式」下群友每发一句话都会唤醒模型。强烈建议点击右侧按钮切回「发言模式 + 大群省流保护」！`;
+  } else if (bigGroups.length > 0 || ids.length >= 3) {
+    banner.classList.add('is-warn');
+    const detail =
+      bigGroups.length > 0
+        ? `检测到已勾选热闹大群：${bigGroups.slice(0, 3).join('、')}${bigGroups.length > 3 ? ' 等' : ''}`
+        : `当前已同时开启 ${ids.length} 个白名单群聊`;
+    titleEl.textContent = `⚠️ 周额度防吸干提醒：${detail}`;
+    descEl.textContent =
+      '百人活跃群刷屏极快，强烈建议点击右侧「一键开启大群省流保护」，关闭普通消息随机插话与冷场开话题，仅在被 @、叫名字或拍一拍时才唤醒！';
+  } else {
+    banner.classList.remove('is-warn');
+    titleEl.textContent = '🛡️ 群聊额度保护贴士：热闹大群建议开启「大群省流档」';
+    descEl.textContent =
+      '百人以上活跃水群消息密集，若同时勾选多个大群可能快速消耗周额度；点击右侧按钮可一键设为「仅 @提及 / 叫名字 / 拍一拍才唤醒」，省流 80% 以上。';
+  }
+}
+
+(document.getElementById('obAllowGroups') as HTMLInputElement)?.addEventListener('input', evaluateObQuotaRisk);
+
+let v2PresetApplying = false;
+let v2PresetEditorState = { mode: 'create', id: '' };
+let v2PresetDeleteArmedId = '';
+let v2PresetDeleteArmedTimer: number | null = null;

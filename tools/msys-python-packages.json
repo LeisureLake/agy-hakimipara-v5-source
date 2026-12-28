@@ -1,0 +1,17 @@
+{
+  "gcc-libs-16.2.0-1-x86_64.pkg.tar.zst": "50e1bbbb1b4186ba1ed8c08cdbb5c0a8c2343e4b5747bace24273e26fb148471",
+  "libbz2-1.0.8-5-x86_64.pkg.tar.zst": "b4a7394f5a93dc1596b6d46aa18c6365e2126a44e0355e48092c55e986833c0c",
+  "libexpat-2.11.0-1-x86_64.pkg.tar.zst": "99005c2dab9868a9731a1186bace84e5c137cdc8f12f4ce80fcf2afeedc8c564",
+  "libffi-3.8.3-1-x86_64.pkg.tar.zst": "8120a3477d5bb8c71e37119fe0075f58294546ba6790cd3871941a07a688e5d1",
+  "libiconv-1.19.1-1-x86_64.pkg.tar.zst": "74efd2897aab2c68e465c6554e615d40c3c83d2e0a51a87309851030ca794cb9",
+  "libintl-0.22.5-1-x86_64.pkg.tar.zst": "336d66b9d95cf9c1804958f8e260762a3e83bf158ed5981f783bc772a31073cf",
+  "liblzma-5.8.5-1-x86_64.pkg.tar.zst": "943413b5329ec4d3e18a936f13ca0d88c06e30f1177bf5d9007cdd396d169d98",
+  "libopenssl-4.1.1-2-x86_64.pkg.tar.zst": "e232866ef266293ad0ec35e8281a783a91edba95427395454b21405d5615b361",
+  "libsqlite-3.55.0-1-x86_64.pkg.tar.zst": "5d7e5f1fd5d49ded665b675f3e7abd970a2c37b6b4a6f2f503176d6dd4efa25f",
+  "libxcrypt-4.5.2-1-x86_64.pkg.tar.zst": "e63db0aa2b708359e25f61f506e2d2c92c315febf5f88cc9f386e4ec0bdf4fa5",
+  "libzstd-1.6.0-1-x86_64.pkg.tar.zst": "a07c65034dccb9a3d6ce86910b540ce90e68c1f4d66a07258ea72b9409b520c6",
+  "mpdecimal-4.0.1-1-x86_64.pkg.tar.zst": "01ae3016641af4d499329c68e00a34664b7c7d9095dc6a859317441507132d41",
+  "msys2-runtime-3.6.12-1-x86_64.pkg.tar.zst": "c0dbaa624e29be6d08cf5c65609dca6c749431109e4572bf446a3ca9b4c4fd7c",
+  "python-3.15.3-1-x86_64.pkg.tar.zst": "775cc39dc7395d8a7a749dcb86101066290cf0f1744db0549e43f02da34e48fa",
+  "zlib-1.4-1-x86_64.pkg.tar.zst": "bafd3abf8b773ec28b6571d465a53a4e7afed4824cc1eec52f3bfbd6fa556ab9"
+}

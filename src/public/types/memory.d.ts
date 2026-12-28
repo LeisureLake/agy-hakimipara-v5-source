@@ -1,0 +1,173 @@
+interface HTMLElement {
+  __memAvatarsDeferred?: boolean;
+  __memDetailDeferred?: boolean;
+  __memSelectDelegated?: boolean;
+  __memRenderedSig?: string;
+}
+type DetailFactPatch = {
+  category?: string | undefined;
+  kind?: string;
+  importance?: number;
+  factKey?: string;
+  eventDate?: string;
+  content?: string;
+  noInject?: boolean;
+};
+type DetailAction = {
+  id?: number;
+  action?: string;
+  rowEl?: Element | null;
+  response?: { ok: boolean; archivedSuccessorId?: number };
+  review?: string;
+  enabled?: boolean;
+  noInject?: boolean;
+  patch?: DetailFactPatch;
+};
+type PermissionLimitControl = HTMLElement & { value: string | number };
+type PermissionPatch = Record<string, boolean>;
+type PermissionConfig = {
+  groups?: Record<string, PermissionPatch>;
+  global?: PermissionPatch;
+  roles?: { autonomous?: PermissionPatch; member?: PermissionPatch; owner?: PermissionPatch };
+  limits?: { maxImagesPerTurn?: number; maxAtsPerMessage?: number; pokeCooldownSec?: number };
+};
+type MemoryScopes = { groups?: string[]; profiles?: ProfileView[]; groupNames?: MemGroupNames };
+type MemoryOverview = OvMemory &
+  MemoryScopes & {
+    error?: string;
+    facts?: MemoryFact[];
+    recallPerformance?: Record<string, number>;
+    lastSleep?: { ran_at: number; merged_facts: number; pruned_facts: number; updated_profiles: number };
+  };
+type AffectionLog = {
+  appliedDelta: number;
+  damped: boolean;
+  damperNote: string;
+  beforeScore: number;
+  afterScore: number;
+  rawDelta: number;
+  reason: string;
+  source: string;
+  createdAt: number;
+  nickname: string;
+  userId: string;
+  scope: string;
+};
+type ProfileAffection = {
+  trust?: number;
+  intimacy?: number;
+  compositeProfile?: { hint: string; icon: string; label: string };
+  activeImprint?: { label: string; strength: number };
+  milestones?: { text: string; stage: string; label: string; createdAt: number }[];
+  isOwnerMerged?: boolean;
+  isAffectionMerged?: boolean;
+  streakDays?: number;
+  affinityNote?: string;
+  mergedScopes?: ProfileView[];
+  mergedGroupIds?: string[];
+};
+type RecallRow = {
+  status: string;
+  reasonCode: string;
+  factKey: string;
+  hits: number;
+  retentionScore: number;
+  decay: number;
+  matchedTerms: string[];
+  id: number;
+  importance: number;
+  category: string;
+  content: string;
+  evidenceC: number;
+  reason: string;
+};
+type RecallExplanation = {
+  ok: boolean;
+  selected?: RecallRow[];
+  rejected?: RecallRow[];
+  query?: string;
+  gatedByChitchat?: boolean;
+  thresholdC?: number;
+};
+type AffectionReport = MemoryScopes & {
+  ok: boolean;
+  error?: string;
+  stageCounts?: Record<string, number>;
+  recentLogs?: AffectionLog[];
+  config?: Record<string, number | boolean | string>;
+};
+type MemberDetail = {
+  profile: ProfileView;
+  affectionLogs?: AffectionLog[];
+  publicFacts?: MemoryFact[];
+  dmFacts?: MemoryFact[];
+  archivedFacts?: MemoryFact[];
+  relations?: { id: number; relation: string; target_name: string; target_uid: string; note: string }[];
+  recalls?: { hit_count: number; query: string; created_at: number; scope: string; preview: string }[];
+  audits?: { action: string; target_type: string; detail: string; created_at: number; scope: string }[];
+  events?: { isSelf: boolean; text: string; createdAt: number; scope: string }[];
+  behaviorStats?: {
+    slotPercents: Record<string, number>;
+    peakSlot: string;
+    peakHour: number;
+    styleLabel: string;
+    avgLength: number;
+    mediaRatio: number;
+    activeDays: number;
+    mentionedByOthersCount: number;
+    atBotCount: number;
+    sampleCount: number;
+  };
+};
+type MemoryFact = StarClarity & {
+  topic_blocked?: number;
+  quote?: string;
+  hits?: number;
+  superseded_by?: number;
+  scope?: string;
+  id: number;
+  content: string;
+  archived?: number;
+  visibility?: string;
+  topic_sent_at?: number;
+  topic_echo_at?: number;
+  ending_approved?: number;
+  topic_approved?: number;
+  noInject?: boolean;
+  no_inject?: number;
+  category?: string | undefined;
+  kind?: string | undefined;
+  importance?: number | undefined;
+  fact_key?: string | undefined;
+  event_date?: string | undefined;
+  updated_at?: number;
+};
+type MemberChangeReply = {
+  supersededIds?: number[];
+  merged?: boolean;
+  ok: boolean;
+  error?: string;
+  relationUpdated?: boolean;
+  summaryUpdated?: boolean;
+  aliasesAdded?: number;
+  tagsAdded?: number;
+  dirtyTagsRemoved?: number;
+  factsAdded?: number;
+  jokesAdded?: number;
+  relationsAdded?: number;
+  mode?: string;
+  noEvents?: boolean;
+  llmFallbackReason?: string;
+  warning?: string;
+  deletedRow?: boolean;
+  afterScore?: number;
+  trust?: number;
+  intimacy?: number;
+  stage?: { label: string };
+  locked?: boolean;
+  result?: AffectionLog;
+  evaluation?: { reason: string };
+  restoreRequired?: boolean;
+  conflictCreated?: boolean;
+  reason?: string;
+};

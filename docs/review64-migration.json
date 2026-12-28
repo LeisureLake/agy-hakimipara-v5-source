@@ -1,0 +1,74 @@
+{
+  "commit": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+  "runs": [
+    {
+      "name": "4.9.10 → 5.0",
+      "configMatches": true,
+      "slangMatches": true,
+      "exported": [
+        "a..b.md",
+        "ok.md"
+      ],
+      "imported": [
+        "a..b.md",
+        "ok.md"
+      ],
+      "reexported": [
+        "a..b.md",
+        "ok.md"
+      ],
+      "warnings": []
+    },
+    {
+      "name": "5.0 → 4.9.10",
+      "configMatches": true,
+      "slangMatches": true,
+      "exported": [
+        "a..b.md",
+        "big.md",
+        "ok.md",
+        "日本語カナ.md"
+      ],
+      "imported": [
+        "big.md",
+        "ok.md"
+      ],
+      "reexported": [
+        "ok.md"
+      ],
+      "warnings": [
+        "a..b.md",
+        "big.md",
+        "日本語カナ.md"
+      ]
+    },
+    {
+      "name": "5.0 → 5.0",
+      "configMatches": true,
+      "slangMatches": true,
+      "exported": [
+        "a..b.md",
+        "big.md",
+        "ok.md",
+        "日本語カナ.md"
+      ],
+      "imported": [
+        "a..b.md",
+        "big.md",
+        "ok.md",
+        "日本語カナ.md"
+      ],
+      "reexported": [
+        "a..b.md",
+        "big.md",
+        "ok.md",
+        "日本語カナ.md"
+      ],
+      "warnings": [
+        "a..b.md",
+        "big.md",
+        "日本語カナ.md"
+      ]
+    }
+  ]
+}

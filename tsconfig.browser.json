@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "none",
+    "moduleResolution": "classic",
+    "moduleDetection": "legacy",
+    "verbatimModuleSyntax": false,
+    "alwaysStrict": false,
+    "types": []
+  },
+  "include": [
+    "src/public/**/*.ts",
+    "src/sidecars/pet/renderer/**/*.ts"
+  ],
+  "exclude": []
+}

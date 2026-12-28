@@ -1,0 +1,639 @@
+{
+  "node": "v24.23.0",
+  "hashes": {
+    "previous": "ba9e4c6021bf2c32e389a2edd2c27626cb6b9e3e4b1ffd27e3df35714de5ea26",
+    "current": "f81134511505f60c980f433d53b7ca85557012972f8cee2968db31f980016f1e"
+  },
+  "previous": [
+    {
+      "sessions": 100,
+      "depth": 5,
+      "enqueueBatchMedianMs": 0.239,
+      "waitP95Ms": 1.7275,
+      "waitP99Ms": 2.087
+    },
+    {
+      "sessions": 512,
+      "depth": 1,
+      "enqueueBatchMedianMs": 0.3255,
+      "waitP95Ms": 1.012,
+      "waitP99Ms": 1.231
+    },
+    {
+      "sessions": 16,
+      "depth": 32,
+      "enqueueBatchMedianMs": 0.187,
+      "waitP95Ms": 1.2365,
+      "waitP99Ms": 1.577
+    }
+  ],
+  "current": [
+    {
+      "sessions": 100,
+      "depth": 5,
+      "enqueueBatchMedianMs": 0.2055,
+      "waitP95Ms": 1.644,
+      "waitP99Ms": 2.087
+    },
+    {
+      "sessions": 512,
+      "depth": 1,
+      "enqueueBatchMedianMs": 0.331,
+      "waitP95Ms": 0.982,
+      "waitP99Ms": 1.1565
+    },
+    {
+      "sessions": 16,
+      "depth": 32,
+      "enqueueBatchMedianMs": 0.1735,
+      "waitP95Ms": 1.158,
+      "waitP99Ms": 1.4375
+    }
+  ],
+  "samples": {
+    "previous": [
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.247,
+          "waitP95Ms": 1.788,
+          "waitP99Ms": 1.996
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.318,
+          "waitP95Ms": 1.025,
+          "waitP99Ms": 1.172
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.177,
+          "waitP95Ms": 1.168,
+          "waitP99Ms": 1.532
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.207,
+          "waitP95Ms": 1.507,
+          "waitP99Ms": 1.813
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.311,
+          "waitP95Ms": 0.911,
+          "waitP99Ms": 1.19
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.202,
+          "waitP95Ms": 1.252,
+          "waitP99Ms": 1.569
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.247,
+          "waitP95Ms": 1.928,
+          "waitP99Ms": 2.239
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.322,
+          "waitP95Ms": 1.003,
+          "waitP99Ms": 1.199
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.194,
+          "waitP95Ms": 1.233,
+          "waitP99Ms": 1.585
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.199,
+          "waitP95Ms": 1.667,
+          "waitP99Ms": 2.076
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.304,
+          "waitP95Ms": 0.992,
+          "waitP99Ms": 1.185
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.17,
+          "waitP95Ms": 1.19,
+          "waitP99Ms": 1.54
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.19,
+          "waitP95Ms": 1.581,
+          "waitP99Ms": 1.992
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.35,
+          "waitP95Ms": 1.119,
+          "waitP99Ms": 1.32
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.171,
+          "waitP95Ms": 1.15,
+          "waitP99Ms": 1.474
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.17,
+          "waitP95Ms": 1.518,
+          "waitP99Ms": 1.982
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.287,
+          "waitP95Ms": 0.77,
+          "waitP99Ms": 0.855
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.171,
+          "waitP95Ms": 1.086,
+          "waitP99Ms": 1.335
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.231,
+          "waitP95Ms": 1.631,
+          "waitP99Ms": 2.098
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.329,
+          "waitP95Ms": 1.021,
+          "waitP99Ms": 1.379
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.245,
+          "waitP95Ms": 1.512,
+          "waitP99Ms": 2.204
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.253,
+          "waitP95Ms": 2.203,
+          "waitP99Ms": 3.431
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.329,
+          "waitP95Ms": 0.997,
+          "waitP99Ms": 1.282
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.203,
+          "waitP95Ms": 1.324,
+          "waitP99Ms": 1.657
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.294,
+          "waitP95Ms": 2.048,
+          "waitP99Ms": 2.469
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.378,
+          "waitP95Ms": 1.197,
+          "waitP99Ms": 1.408
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.18,
+          "waitP95Ms": 1.24,
+          "waitP99Ms": 1.857
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.279,
+          "waitP95Ms": 2.023,
+          "waitP99Ms": 2.369
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.333,
+          "waitP95Ms": 1.076,
+          "waitP99Ms": 1.263
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.221,
+          "waitP95Ms": 1.314,
+          "waitP99Ms": 1.686
+        }
+      ]
+    ],
+    "current": [
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.192,
+          "waitP95Ms": 1.638,
+          "waitP99Ms": 1.881
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.354,
+          "waitP95Ms": 0.982,
+          "waitP99Ms": 1.284
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.169,
+          "waitP95Ms": 0.959,
+          "waitP99Ms": 1.232
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.259,
+          "waitP95Ms": 1.866,
+          "waitP99Ms": 2.388
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.308,
+          "waitP95Ms": 0.993,
+          "waitP99Ms": 1.106
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.166,
+          "waitP95Ms": 1.226,
+          "waitP99Ms": 1.504
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.211,
+          "waitP95Ms": 1.713,
+          "waitP99Ms": 1.932
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.32,
+          "waitP95Ms": 0.982,
+          "waitP99Ms": 1.143
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.156,
+          "waitP95Ms": 1.059,
+          "waitP99Ms": 1.335
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.229,
+          "waitP95Ms": 1.398,
+          "waitP99Ms": 1.997
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.331,
+          "waitP95Ms": 0.881,
+          "waitP99Ms": 1.076
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.175,
+          "waitP95Ms": 1.013,
+          "waitP99Ms": 1.262
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.2,
+          "waitP95Ms": 1.65,
+          "waitP99Ms": 2.239
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.346,
+          "waitP95Ms": 1.028,
+          "waitP99Ms": 1.17
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.172,
+          "waitP95Ms": 1.258,
+          "waitP99Ms": 1.514
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.197,
+          "waitP95Ms": 1.5,
+          "waitP99Ms": 1.743
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.307,
+          "waitP95Ms": 0.933,
+          "waitP99Ms": 1.052
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.191,
+          "waitP95Ms": 1.149,
+          "waitP99Ms": 1.333
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.174,
+          "waitP95Ms": 1.519,
+          "waitP99Ms": 2.177
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.298,
+          "waitP95Ms": 0.846,
+          "waitP99Ms": 1.079
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.172,
+          "waitP95Ms": 1.167,
+          "waitP99Ms": 1.556
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.241,
+          "waitP95Ms": 1.805,
+          "waitP99Ms": 2.196
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.427,
+          "waitP95Ms": 1.235,
+          "waitP99Ms": 1.493
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.265,
+          "waitP95Ms": 1.71,
+          "waitP99Ms": 2.149
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.198,
+          "waitP95Ms": 1.4,
+          "waitP99Ms": 1.779
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.427,
+          "waitP95Ms": 1.142,
+          "waitP99Ms": 1.312
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.196,
+          "waitP95Ms": 1.27,
+          "waitP99Ms": 1.577
+        }
+      ],
+      [
+        {
+          "sessions": 100,
+          "depth": 5,
+          "messages": 10000,
+          "peak": 100,
+          "enqueueBatchMedianMs": 0.313,
+          "waitP95Ms": 2.789,
+          "waitP99Ms": 3.923
+        },
+        {
+          "sessions": 512,
+          "depth": 1,
+          "messages": 20480,
+          "peak": 512,
+          "enqueueBatchMedianMs": 0.331,
+          "waitP95Ms": 0.948,
+          "waitP99Ms": 1.333
+        },
+        {
+          "sessions": 16,
+          "depth": 32,
+          "messages": 10240,
+          "peak": 16,
+          "enqueueBatchMedianMs": 0.182,
+          "waitP95Ms": 1.019,
+          "waitP99Ms": 1.371
+        }
+      ]
+    ]
+  }
+}

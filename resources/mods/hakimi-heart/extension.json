@@ -1,0 +1,16 @@
+{
+  "id": "hakimi-heart",
+  "name": "哈基米之心",
+  "version": "3.0.0",
+  "description": "哈基米之心 3.0：与主体人格成长联动，提供情绪连续性、独立兴趣、未完成心愿跟进、梦境、内心日记与免打扰/主动频控。",
+  "module": "daily",
+  "capsuleId": "hakimi-heart",
+  "capsuleLabel": "哈基米之心",
+  "author": "HAKIMI☆PARA Community",
+  "license": "MIT",
+  "api": 1,
+  "minPluginVersion": "4.2.0",
+  "capabilities": [
+    "filesystem"
+  ]
+}

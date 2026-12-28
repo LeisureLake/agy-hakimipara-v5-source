@@ -1,0 +1,926 @@
+﻿发布路径,源码,来源,自动维护分,源码行数,最长函数,旧静态导出,当前静态导出,旧导出缺失,空拒绝回调,传入异常分类的调用
+desktop/main.mjs,src/desktop/main.mts,Git v4.9.10,100,408,66,1,1,0,0,0
+extensions/_example-ping.example.mjs,src/extensions/_example-ping.example.mts,Git v4.9.10,100,39,4,1,1,0,0,0
+hooks/client-guard.mjs,src/hooks/client-guard.mts,Git v4.9.10,100,379,68,8,8,0,0,0
+public/views/bilibili.js,src/public/views/bilibili.ts,Git v4.9.10,96,926,120,0,0,0,0,0
+public/views/bot-chat.js,src/public/views/bot-chat.ts,Git v4.9.10,100,454,111,0,0,0,0,0
+public/views/console-search.js,src/public/views/console-search.ts,Git v4.9.10,99,512,129,0,0,0,0,0
+public/views/core.js,src/public/views/core.ts,Git v4.9.10,96,879,121,0,0,0,0,0
+public/views/douyin.js,src/public/views/douyin.ts,Git v4.9.10,96,949,82,0,0,0,0,0
+public/views/external-reasoning.js,src/public/views/external-reasoning.ts,Git v4.9.10,99,181,119,0,0,0,0,0
+public/views/hakimi-heart-panel.js,src/public/views/hakimi-heart-panel.ts,Git v4.9.10,100,172,85,0,0,0,0,0
+public/views/liquid-glass-enhancers.js,src/public/views/liquid-glass-enhancers.ts,Git v4.9.10,97,781,144,0,0,0,0,0
+public/views/liquid-glass-optics.js,src/public/views/liquid-glass-optics.ts,Git v4.9.10,98,591,128,0,0,0,0,0
+public/views/liquid-glass-toggle.js,src/public/views/liquid-glass-toggle.ts,Git v4.9.10,98,570,116,0,0,0,0,0
+public/views/liquid-glass.js,src/public/views/liquid-glass.ts,Git v4.9.10,97,962,123,0,0,0,0,0
+public/views/liquid-segmented.js,src/public/views/liquid-segmented.ts,Git v4.9.10,96,700,147,0,0,0,0,0
+public/views/live.js,src/public/views/live.ts,Git v4.9.10,96,920,122,0,0,0,0,0
+public/views/market-cards.js,src/public/views/market-cards.ts,Git v4.9.10,100,220,44,0,0,0,0,0
+public/views/market-diagnostics.js,src/public/views/market-diagnostics.ts,Git v4.9.10,100,153,58,0,0,0,0,0
+public/views/market-install.js,src/public/views/market-install.ts,Git v4.9.10,100,257,72,0,0,0,0,0
+public/views/market-operations.js,src/public/views/market-operations.ts,Git v4.9.10,100,242,44,0,0,0,0,0
+public/views/market-panels.js,src/public/views/market-panels.ts,Git v4.9.10,100,445,108,0,0,0,0,0
+public/views/market-publish.js,src/public/views/market-publish.ts,Git v4.9.10,98,703,98,0,0,0,0,0
+public/views/market.js,src/public/views/market.ts,Git v4.9.10,96,964,110,0,0,0,0,0
+public/views/memory-audit-wiki.js,src/public/views/memory-audit-wiki.ts,Git v4.9.10,95,905,135,0,0,0,0,0
+public/views/memory-avatars.js,src/public/views/memory-avatars.ts,Git v4.9.10,96,762,79,0,0,0,0,0
+public/views/memory-formatters.js,src/public/views/memory-formatters.ts,Git v4.9.10,96,841,102,0,0,0,0,0
+public/views/memory-growth.js,src/public/views/memory-growth.ts,Git v4.9.10,97,663,148,0,0,0,0,0
+public/views/memory-starmap.js,src/public/views/memory-starmap.ts,Git v4.9.10,96,957,109,0,0,0,0,0
+public/views/memory.js,src/public/views/memory.ts,Git v4.9.10,96,984,100,0,0,0,0,0
+public/views/models.js,src/public/views/models.ts,Git v4.9.10,97,925,129,0,0,0,0,0
+public/views/navigation-motion.js,src/public/views/navigation-motion.ts,Git v4.9.10,97,845,130,0,0,0,0,0
+public/views/ncm.js,src/public/views/ncm.ts,Git v4.9.10,99,527,110,0,0,0,0,0
+public/views/onboarding-presets-and-doctor.js,src/public/views/onboarding-presets-and-doctor.ts,Git v4.9.10,96,785,139,0,0,0,0,0
+public/views/onboarding-wechat.js,src/public/views/onboarding-wechat.ts,Git v4.9.10,99,526,128,0,0,0,0,0
+public/views/onboarding.js,src/public/views/onboarding.ts,Git v4.9.10,97,896,78,0,0,0,0,0
+public/views/ops-hub.js,src/public/views/ops-hub.ts,Git v4.9.10,98,702,95,0,0,0,0,0
+public/views/overview-dashboard.js,src/public/views/overview-dashboard.ts,Git v4.9.10,95,927,114,0,0,0,0,0
+public/views/persona-companion-and-pet.js,src/public/views/persona-companion-and-pet.ts,Git v4.9.10,100,543,90,0,0,0,0,0
+public/views/persona-soul-market.js,src/public/views/persona-soul-market.ts,Git v4.9.10,99,524,118,0,0,0,0,0
+public/views/persona.js,src/public/views/persona.ts,Git v4.9.10,97,756,121,0,0,0,0,0
+public/views/pet-stage.js,src/public/views/pet-stage.ts,Git v4.9.10,97,756,100,0,0,0,0,0
+public/views/poll-scheduler.js,src/public/views/poll-scheduler.ts,Git v4.9.10,100,360,94,0,0,0,0,0
+public/views/qzone-browse-history.js,src/public/views/qzone-browse-history.ts,Git v4.9.10,99,454,113,0,0,0,0,0
+public/views/router.js,src/public/views/router.ts,Git v4.9.10,96,968,122,0,0,0,0,0
+public/views/sessions.js,src/public/views/sessions.ts,Git v4.9.10,96,892,122,0,0,0,0,0
+public/views/sidebar-customizer.js,src/public/views/sidebar-customizer.ts,Git v4.9.10,99,523,105,0,0,0,0,0
+public/views/sidebar-nav-logic.js,src/public/views/sidebar-nav-logic.ts,Git v4.9.10,96,847,97,0,0,0,0,0
+public/views/sidebar-nav.js,src/public/views/sidebar-nav.ts,Git v4.9.10,95,983,143,0,0,0,0,0
+public/views/slang-security.js,src/public/views/slang-security.ts,Git v4.9.10,97,872,110,0,0,0,0,0
+public/views/small-model-hub.js,src/public/views/small-model-hub.ts,Git v4.9.10,97,722,122,0,0,0,0,0
+public/views/social-v2-addons.js,src/public/views/social-v2-addons.ts,Git v4.9.10,99,789,93,0,0,0,0,0
+public/views/social-v2-proactive-and-groups.js,src/public/views/social-v2-proactive-and-groups.ts,Git v4.9.10,95,942,128,0,0,0,0,0
+public/views/social-v2-tts.js,src/public/views/social-v2-tts.ts,Git v4.9.10,98,641,88,0,0,0,0,0
+public/views/social-v2.js,src/public/views/social-v2.ts,Git v4.9.10,96,909,118,0,0,0,0,0
+public/views/stability-observability.js,src/public/views/stability-observability.ts,Git v4.9.10,100,204,71,0,0,0,0,0
+public/views/sticker-manager.js,src/public/views/sticker-manager.ts,Git v4.9.10,97,804,72,0,0,0,0,0
+public/views/store.js,src/public/views/store.ts,Git v4.9.10,100,115,103,0,0,0,0,0
+public/views/studio-and-shared-ops.js,src/public/views/studio-and-shared-ops.ts,Git v4.9.10,96,946,121,0,0,0,0,0
+public/views/updater-shared.js,src/public/views/updater-shared.ts,Git v4.9.10,96,982,79,0,0,0,0,0
+public/views/usage.js,src/public/views/usage.ts,Git v4.9.10,97,865,65,0,0,0,0,0
+public/views/view-registry.js,src/public/views/view-registry.ts,Git v4.9.10,100,94,79,0,0,0,0,0
+public/views/wallpaper-prism.js,src/public/views/wallpaper-prism.ts,Git v4.9.10,96,971,132,0,0,0,0,0
+public/views/whitelist-form.js,src/public/views/whitelist-form.ts,Git v4.9.10,99,304,110,0,0,0,0,0
+sidecars/cat_studio/main.mjs,src/sidecars/cat_studio/main.mts,Git v4.9.10,96,893,147,4,4,0,0,0
+sidecars/pet/lib/brain.mjs,src/sidecars/pet/lib/brain.mts,Git v4.9.10,100,387,62,3,3,0,0,0
+sidecars/pet/lib/bridge-interop.mjs,src/sidecars/pet/lib/bridge-interop.mts,Git v4.9.10,100,385,92,12,12,0,0,0
+sidecars/pet/lib/cdp.mjs,src/sidecars/pet/lib/cdp.mts,Git v4.9.10,100,404,47,4,4,0,0,0
+sidecars/pet/lib/chat.mjs,src/sidecars/pet/lib/chat.mts,Git v4.9.10,100,346,40,12,12,0,0,0
+sidecars/pet/lib/desktop-pet.mjs,src/sidecars/pet/lib/desktop-pet.mts,Git v4.9.10,100,293,52,4,4,0,0,0
+sidecars/pet/lib/director.mjs,src/sidecars/pet/lib/director.mts,Git v4.9.10,100,260,21,9,9,0,0,0
+sidecars/pet/lib/electron-setup.mjs,src/sidecars/pet/lib/electron-setup.mts,Git v4.9.10,100,282,127,7,7,0,0,0
+sidecars/pet/lib/fallback.mjs,src/sidecars/pet/lib/fallback.mts,Git v4.9.10,100,98,30,5,5,0,0,0
+sidecars/pet/lib/interop-weaver.mjs,src/sidecars/pet/lib/interop-weaver.mts,Git v4.9.10,98,812,113,14,14,0,0,0
+sidecars/pet/lib/lines.mjs,src/sidecars/pet/lib/lines.mts,Git v4.9.10,99,647,12,5,5,0,0,0
+sidecars/pet/lib/ls-client.mjs,src/sidecars/pet/lib/ls-client.mts,Git v4.9.10,100,40,8,2,2,0,0,0
+sidecars/pet/lib/monitor.mjs,src/sidecars/pet/lib/monitor.mts,Git v4.9.10,97,593,119,7,9,0,0,0
+sidecars/pet/lib/panel.mjs,src/sidecars/pet/lib/panel.mts,Git v4.9.10,99,379,125,2,2,0,0,0
+sidecars/pet/lib/paths.mjs,src/sidecars/pet/lib/paths.mts,Git v4.9.10,100,252,104,5,9,0,0,0
+sidecars/pet/lib/persona.mjs,src/sidecars/pet/lib/persona.mts,Git v4.9.10,100,289,48,9,10,0,0,0
+sidecars/pet/lib/quota.mjs,src/sidecars/pet/lib/quota.mts,Git v4.9.10,100,173,28,9,9,0,0,0
+sidecars/pet/lib/renderer-source.mjs,src/sidecars/pet/lib/renderer-source.mts,Git v4.9.10,100,64,27,4,4,0,0,0
+sidecars/pet/lib/settings.mjs,src/sidecars/pet/lib/settings.mts,Git v4.9.10,100,237,46,4,4,0,0,0
+sidecars/pet/lib/stats.mjs,src/sidecars/pet/lib/stats.mts,Git v4.9.10,100,253,37,7,7,0,0,0
+sidecars/pet/lib/system-ca.mjs,src/sidecars/pet/lib/system-ca.mts,Git v4.9.10,100,22,12,1,1,0,0,0
+sidecars/pet/lib/updater.mjs,src/sidecars/pet/lib/updater.mts,Git v4.9.10,96,865,140,13,13,0,0,0
+sidecars/pet/main.mjs,src/sidecars/pet/main.mts,Git v4.9.10,95,995,86,0,0,0,0,0
+sidecars/pet/renderer/behavior.js,src/sidecars/pet/renderer/behavior.ts,Git v4.9.10,97,754,143,0,0,0,0,0
+sidecars/pet/renderer/fx.js,src/sidecars/pet/renderer/fx.ts,Git v4.9.10,98,610,122,0,0,0,0,0
+sidecars/pet/renderer/pet.js,src/sidecars/pet/renderer/pet.ts,Git v4.9.10,99,655,137,0,0,0,0,0
+sidecars/pet/renderer/rig.js,src/sidecars/pet/renderer/rig.ts,Git v4.9.10,97,904,122,0,0,0,0,0
+sidecars/pet/renderer/styles.js,src/sidecars/pet/renderer/styles.ts,Git v4.9.10,100,438,0,0,0,0,0,0
+sidecars/pet/renderer/util.js,src/sidecars/pet/renderer/util.ts,Git v4.9.10,100,23,4,0,0,0,0,0
+sidecars/wechat-bridge/bridge.mjs,src/sidecars/wechat-bridge/bridge.mts,Git v4.9.10,96,943,89,7,14,0,0,0
+src/admin-model-command.js,src/core/admin-model-command.ts,Git v4.9.10,100,503,119,8,8,0,0,1
+src/affection-mood.js,src/core/affection-mood.ts,Git v4.9.10,100,65,21,2,2,0,0,1
+src/affection-system.js,src/core/affection-system.ts,Git v4.9.10,99,616,104,19,19,0,0,0
+src/agy-client.js,src/core/agy-client.ts,Git v4.9.10,99,810,141,34,34,0,0,0
+src/agy-daily-schedule.js,src/core/agy-daily-schedule.ts,Git v4.9.10,98,733,120,5,5,0,0,3
+src/agy/bot-home-isolation.js,src/core/agy/bot-home-isolation.ts,Git v4.9.10,100,354,126,8,9,0,0,3
+src/agy/cli-turn-executor.js,src/core/agy/cli-turn-executor.ts,Git v4.9.10,99,382,148,2,2,0,0,3
+src/agy/client-ls-and-external-turns.js,src/core/agy/client-ls-and-external-turns.ts,Git v4.9.10,99,293,141,2,2,0,0,2
+src/agy/live-status-helper.js,src/core/agy/live-status-helper.ts,Git v4.9.10,100,140,99,1,1,0,0,0
+src/agy/private-compact.js,src/core/agy/private-compact.ts,Git v4.9.10,100,386,125,5,5,0,0,2
+src/agy/prompt-budget-and-preview.js,src/core/agy/prompt-budget-and-preview.ts,Git v4.9.10,96,763,122,33,33,0,0,2
+src/agy/unary-rpc-router.js,src/core/agy/unary-rpc-router.ts,Git v4.9.10,99,389,134,2,2,0,0,0
+src/async-vision-backfill.js,src/core/async-vision-backfill.ts,Git v4.9.10,100,279,99,6,6,0,0,2
+src/auto-heal-watchdog.js,src/core/auto-heal-watchdog.ts,Git v4.9.10,100,297,127,1,1,0,0,6
+src/autonomy-v20.js,src/core/autonomy-v20.ts,Git v4.9.10,100,554,62,25,25,0,0,0
+src/bili-client.js,src/core/bili-client.ts,Git v4.9.10,96,906,125,16,16,0,0,8
+src/bili-media.js,src/core/bili-media.ts,Git v4.9.10,100,202,69,3,3,0,0,3
+src/bili-qr.js,src/core/bili-qr.ts,Git v4.9.10,100,113,58,2,2,0,0,0
+src/bili/helpers-and-wbi.js,src/core/bili/helpers-and-wbi.ts,Git v4.9.10,97,832,96,50,50,0,0,6
+src/bm25-search.js,src/core/bm25-search.ts,Git v4.9.10,98,720,125,17,17,0,0,0
+src/bot-credentials.js,src/core/bot-credentials.ts,Git v4.9.10,100,69,46,1,1,0,0,0
+src/bot-history.js,src/core/bot-history.ts,Git v4.9.10,100,44,29,1,1,0,0,0
+src/bot-images.js,src/core/bot-images.ts,Git v4.9.10,100,78,34,3,3,0,0,0
+src/bot-permissions.js,src/core/bot-permissions.ts,Git v4.9.10,100,494,129,6,6,0,0,2
+src/bot-stickers.js,src/core/bot-stickers.ts,Git v4.9.10,100,59,51,1,1,0,0,0
+src/bridge-lifecycle.js,src/core/bridge-lifecycle.ts,Git v4.9.10,97,788,118,22,22,0,0,9
+src/bridge.js,src/core/bridge.ts,Git v4.9.10,95,973,145,0,1,0,0,4
+src/bridge/admin-legacy-and-poke.js,src/core/bridge/admin-legacy-and-poke.ts,Git v4.9.10,99,911,143,2,2,0,0,3
+src/bridge/audit-and-tool-log.js,src/core/bridge/audit-and-tool-log.ts,Git v4.9.10,99,172,124,1,1,0,0,1
+src/bridge/aux-runtime-wiring.js,src/core/bridge/aux-runtime-wiring.ts,Git v4.9.10,99,600,139,6,6,0,0,7
+src/bridge/bili-and-reminder-scheduler.js,src/core/bridge/bili-and-reminder-scheduler.ts,Git v4.9.10,96,873,143,1,2,0,0,1
+src/bridge/bili-poll-runtime.js,src/core/bridge/bili-poll-runtime.ts,Git v4.9.10,99,300,147,1,1,0,0,2
+src/bridge/bootstrap-fs-and-lock.js,src/core/bridge/bootstrap-fs-and-lock.ts,Git v4.9.10,96,837,106,46,47,0,0,12
+src/bridge/burst-and-v2-sender.js,src/core/bridge/burst-and-v2-sender.ts,Git v4.9.10,97,944,120,7,7,0,0,3
+src/bridge/companion-and-slow-runtime.js,src/core/bridge/companion-and-slow-runtime.ts,Git v4.9.10,97,851,142,2,3,0,0,0
+src/bridge/config-and-token-guard.js,src/core/bridge/config-and-token-guard.ts,Git v4.9.10,98,721,98,8,8,0,0,1
+src/bridge/console-server-runtime.js,src/core/bridge/console-server-runtime.ts,Git v4.9.10,96,896,144,7,7,0,0,1
+src/bridge/console-shell.js,src/core/bridge/console-shell.ts,Git v4.9.10,100,329,103,2,2,0,0,2
+src/bridge/contacts-and-session-runner.js,src/core/bridge/contacts-and-session-runner.ts,Git v4.9.10,100,209,105,1,2,0,0,0
+src/bridge/delivery-cursors.js,src/core/bridge/delivery-cursors.ts,Git v4.9.10,100,463,117,1,1,0,0,1
+src/bridge/domain-context-facade.js,src/core/bridge/domain-context-facade.ts,Git v4.9.10,100,299,67,4,4,0,0,0
+src/bridge/external-session-authorization.js,src/core/bridge/external-session-authorization.ts,Git v4.9.10,100,44,26,1,1,0,0,0
+src/bridge/group-member-reply-resolver.js,src/core/bridge/group-member-reply-resolver.ts,Git v4.9.10,97,749,133,3,3,0,0,1
+src/bridge/incoming-builtin-commands.js,src/core/bridge/incoming-builtin-commands.ts,Git v4.9.10,100,89,69,1,1,0,0,0
+src/bridge/incoming-command-and-chat-handler.js,src/core/bridge/incoming-command-and-chat-handler.ts,Git v4.9.10,100,383,114,1,2,0,0,1
+src/bridge/incoming-extensions.js,src/core/bridge/incoming-extensions.ts,Git v4.9.10,100,688,88,1,1,0,0,0
+src/bridge/incoming-preprocess.js,src/core/bridge/incoming-preprocess.ts,Git v4.9.10,98,943,113,5,6,0,0,2
+src/bridge/incoming-tabletop.js,src/core/bridge/incoming-tabletop.ts,Git v4.9.10,100,585,71,1,1,0,0,0
+src/bridge/lifecycle-and-whale-wiring.js,src/core/bridge/lifecycle-and-whale-wiring.ts,Git v4.9.10,97,714,148,10,11,0,0,0
+src/bridge/media-pipeline.js,src/core/bridge/media-pipeline.ts,Git v4.9.10,96,785,124,12,12,0,0,8
+src/bridge/media-wake-prewarmer.js,src/core/bridge/media-wake-prewarmer.ts,Git v4.9.10,99,146,127,1,1,0,0,0
+src/bridge/message-intake.js,src/core/bridge/message-intake.ts,Git v4.9.10,100,155,40,5,5,0,0,0
+src/bridge/mux-and-notice-runtime.js,src/core/bridge/mux-and-notice-runtime.ts,Git v4.9.10,97,723,109,1,2,0,0,8
+src/bridge/mux-pending-and-notices.js,src/core/bridge/mux-pending-and-notices.ts,Git v4.9.10,100,309,105,3,3,0,0,1
+src/bridge/outbound-reply-pipeline.js,src/core/bridge/outbound-reply-pipeline.ts,Git v4.9.10,100,486,117,12,12,0,0,1
+src/bridge/owner-proactive-scheduler.js,src/core/bridge/owner-proactive-scheduler.ts,Git v4.9.10,99,594,126,1,1,0,0,3
+src/bridge/priority-commands.js,src/core/bridge/priority-commands.ts,Git v4.9.10,100,109,71,1,1,0,0,0
+src/bridge/qq-send-chain-and-prompt-queue.js,src/core/bridge/qq-send-chain-and-prompt-queue.ts,Git v4.9.10,98,569,139,2,3,0,0,1
+src/bridge/quota-brake.js,src/core/bridge/quota-brake.ts,Git v4.9.10,100,122,44,3,3,0,0,0
+src/bridge/reply-delivery.js,src/core/bridge/reply-delivery.ts,Git v4.9.10,100,154,53,2,2,0,0,2
+src/bridge/reply-ticket.js,src/core/bridge/reply-ticket.ts,Git v4.9.10,100,165,30,4,4,0,0,0
+src/bridge/role-preset-files.js,src/core/bridge/role-preset-files.ts,Git v4.9.10,100,411,108,7,7,0,0,2
+src/bridge/send-chain-utils.js,src/core/bridge/send-chain-utils.ts,Git v4.9.10,100,175,38,6,6,0,0,1
+src/bridge/session-registry.js,src/core/bridge/session-registry.ts,Git v4.9.10,100,155,57,5,5,0,0,2
+src/bridge/session-slot-router.js,src/core/bridge/session-slot-router.ts,Git v4.9.10,100,203,132,4,4,0,0,0
+src/bridge/simple-question-budget.js,src/core/bridge/simple-question-budget.ts,Git v4.9.10,100,257,75,3,3,0,0,0
+src/bridge/slang-runtime.js,src/core/bridge/slang-runtime.ts,Git v4.9.10,97,846,142,1,1,0,0,9
+src/bridge/social-v1-engine.js,src/core/bridge/social-v1-engine.ts,Git v4.9.10,99,732,117,1,1,0,0,0
+src/bridge/social-v2-persistence.js,src/core/bridge/social-v2-persistence.ts,Git v4.9.10,96,997,149,1,1,0,0,0
+src/bridge/social-v2-snapshot-and-notices.js,src/core/bridge/social-v2-snapshot-and-notices.ts,Git v4.9.10,98,780,131,1,2,0,0,0
+src/bridge/social-v2-wake-and-role-helpers.js,src/core/bridge/social-v2-wake-and-role-helpers.ts,Git v4.9.10,97,911,122,1,1,0,0,1
+src/bridge/sticker-collect-and-notes.js,src/core/bridge/sticker-collect-and-notes.ts,Git v4.9.10,100,300,129,1,2,0,0,0
+src/bridge/sticker-library-runtime.js,src/core/bridge/sticker-library-runtime.ts,Git v4.9.10,98,541,136,2,2,0,0,3
+src/bridge/token-and-mode-lifecycle.js,src/core/bridge/token-and-mode-lifecycle.ts,Git v4.9.10,98,827,127,1,2,0,0,7
+src/bridge/v2-media-and-voice-actions.js,src/core/bridge/v2-media-and-voice-actions.ts,Git v4.9.10,99,467,149,2,3,0,0,0
+src/bridge/voice-and-music-runtime.js,src/core/bridge/voice-and-music-runtime.ts,Git v4.9.10,99,801,147,2,2,0,0,1
+src/bridge/wake-policy.js,src/core/bridge/wake-policy.ts,Git v4.9.10,100,211,54,3,3,0,0,0
+src/bridge/wake-prompt-and-scheduler.js,src/core/bridge/wake-prompt-and-scheduler.ts,Git v4.9.10,96,963,143,1,2,0,0,4
+src/bridge/wake-scheduler-helpers.js,src/core/bridge/wake-scheduler-helpers.ts,Git v4.9.10,98,853,104,11,11,0,0,0
+src/bridge/wake-scheduler-runtime.js,src/core/bridge/wake-scheduler-runtime.ts,Git v4.9.10,98,644,99,13,14,0,0,2
+src/cat-memory-v20.js,src/core/cat-memory-v20.ts,Git v4.9.10,97,722,92,17,17,0,0,0
+src/channel-message.js,src/core/channel-message.ts,Git v4.9.10,100,31,6,3,3,0,0,0
+src/chat-bots.js,src/core/chat-bots.ts,Git v4.9.10,96,946,112,8,8,0,0,2
+src/client-ls-maintenance.js,src/core/client-ls-maintenance.ts,Git v4.9.10,99,590,142,11,11,0,0,4
+src/client-ls-runner.js,src/core/client-ls-runner.ts,Git v4.9.10,97,642,127,39,42,0,0,1
+src/client-ls/conversation-archiver.js,src/core/client-ls/conversation-archiver.ts,Git v4.9.10,100,247,150,3,3,0,0,2
+src/client-ls/conversation-registry.js,src/core/client-ls/conversation-registry.ts,Git v4.9.10,100,129,37,2,2,0,0,3
+src/client-ls/first-output-stall.js,src/core/client-ls/first-output-stall.ts,Git v4.9.10,100,166,42,8,8,0,0,1
+src/client-ls/model-catalog-and-bootstrap.js,src/core/client-ls/model-catalog-and-bootstrap.ts,Git v4.9.10,100,84,11,29,32,0,0,0
+src/client-ls/trajectory-baselines.js,src/core/client-ls/trajectory-baselines.ts,Git v4.9.10,100,143,22,8,8,0,0,2
+src/client-ls/transcript-and-trajectory.js,src/core/client-ls/transcript-and-trajectory.ts,Git v4.9.10,96,769,119,21,21,0,0,7
+src/codex-imagegen.js,src/core/codex-imagegen.ts,Git v4.9.10,99,496,129,3,3,0,0,9
+src/command-hub.js,src/core/command-hub.ts,Git v4.9.10,99,638,119,7,7,0,0,0
+src/companion-state.js,src/core/companion-state.ts,Git v4.9.10,95,976,149,8,8,0,0,2
+src/config-snapshots.js,src/core/config-snapshots.ts,Git v4.9.10,100,467,116,2,2,0,0,3
+src/console-template-assembler.js,src/core/console-template-assembler.ts,Git v4.9.10,100,92,59,3,4,0,0,0
+src/contacts-filter.js,src/core/contacts-filter.ts,Git v4.9.10,100,95,27,3,3,0,0,0
+src/core/session-router.mjs,src/core/core/session-router.mts,Git v4.9.10,98,681,58,6,6,0,0,0
+src/core/session-router.test.mjs,src/core/core/session-router.test.mts,Git v4.9.10,100,436,29,0,0,0,0,0
+src/decision-trace.js,src/core/decision-trace.ts,Git v4.9.10,100,143,78,1,1,0,0,0
+src/desktop-cursor-backoff.js,src/core/desktop-cursor-backoff.ts,Git v4.9.10,100,23,14,1,1,0,0,0
+src/desktop-pet.js,src/core/desktop-pet.ts,Git v4.9.10,96,982,150,13,13,0,0,6
+src/discussions-stats-sync.js,src/core/discussions-stats-sync.ts,Git v4.9.10,100,573,87,14,14,0,0,0
+src/doctor.js,src/core/doctor.ts,Git v4.9.10,97,903,118,1,1,0,0,10
+src/douyin-cdp.js,src/core/douyin-cdp.ts,Git v4.9.10,99,408,145,15,15,0,0,10
+src/douyin-im-dom.js,src/core/douyin-im-dom.ts,Git v4.9.10,96,816,6,3,3,0,0,0
+src/douyin-watch.js,src/core/douyin-watch.ts,Git v4.9.10,99,460,121,6,6,0,0,0
+src/douyin/cdp-helpers-and-capture.js,src/core/douyin/cdp-helpers-and-capture.ts,Git v4.9.10,96,880,65,25,26,0,0,5
+src/empty-promise-guard.js,src/core/empty-promise-guard.ts,Git v4.9.10,100,144,51,3,3,0,0,0
+src/events/onebot-dispatch.js,src/core/events/onebot-dispatch.ts,Git v4.9.10,99,301,138,1,1,0,0,1
+src/extension-market.js,src/core/extension-market.ts,Git v4.9.10,99,599,139,12,12,0,0,0
+src/extension-modules.js,src/core/extension-modules.ts,Git v4.9.10,100,335,21,11,11,0,0,0
+src/extension-publisher.js,src/core/extension-publisher.ts,Git v4.9.10,98,877,125,11,11,0,0,0
+src/extension-scaffold-templates.js,src/core/extension-scaffold-templates.ts,Git v4.9.10,100,152,99,2,2,0,0,0
+src/extension-zip.js,src/core/extension-zip.ts,Git v4.9.10,100,185,78,10,10,0,0,0
+src/extensions-loader.js,src/core/extensions-loader.ts,Git v4.9.10,100,423,112,2,2,0,0,3
+src/extensions/hook-budget.js,src/core/extensions/hook-budget.ts,Git v4.9.10,100,215,78,12,12,0,0,0
+src/extensions/hook-deadline.js,src/core/extensions/hook-deadline.ts,Git v4.9.10,100,34,31,1,1,0,0,0
+src/extensions/loader-helpers.js,src/core/extensions/loader-helpers.ts,Git v4.9.10,99,537,140,32,34,0,0,1
+src/extensions/manifest-utils.js,src/core/extensions/manifest-utils.ts,Git v4.9.10,100,275,47,15,16,0,0,2
+src/extensions/menu-metadata.js,src/core/extensions/menu-metadata.ts,Git v4.9.10,100,392,116,7,7,0,0,0
+src/extensions/reply-subscriptions.js,src/core/extensions/reply-subscriptions.ts,Git v4.9.10,100,166,99,6,6,0,0,0
+src/extensions/scheduled-text-policy.js,src/core/extensions/scheduled-text-policy.ts,Git v4.9.10,100,69,34,5,5,0,0,0
+src/extensions/scheduler.js,src/core/extensions/scheduler.ts,Git v4.9.10,99,225,148,2,2,0,0,1
+src/extensions/tick-health.js,src/core/extensions/tick-health.ts,Git v4.9.10,100,35,13,3,3,0,0,0
+src/extensions/work-quota.js,src/core/extensions/work-quota.ts,Git v4.9.10,100,27,24,1,1,0,0,0
+src/external-chat-backend.js,src/core/external-chat-backend.ts,Git v4.9.10,100,569,143,38,38,0,0,2
+src/external-chat-probe.js,src/core/external-chat-probe.ts,Git v4.9.10,99,359,141,1,1,0,0,3
+src/external-chat-tools.js,src/core/external-chat-tools.ts,Git v4.9.10,96,793,130,10,10,0,0,3
+src/fact-check.js,src/core/fact-check.ts,Git v4.9.10,99,639,103,13,13,0,0,1
+src/forward.js,src/core/forward.ts,Git v4.9.10,100,409,92,5,5,0,0,0
+src/friend-proactive.js,src/core/friend-proactive.ts,Git v4.9.10,100,147,52,5,5,0,0,0
+src/generated-preview.js,src/core/generated-preview.ts,Git v4.9.10,99,609,144,11,11,0,0,2
+src/generic-adapter.js,src/core/generic-adapter.ts,Git v4.9.10,98,592,142,4,4,0,0,6
+src/group-enhancements.js,src/core/group-enhancements.ts,Git v4.9.10,99,710,114,29,29,0,0,0
+src/group-episodes.js,src/core/group-episodes.ts,Git v4.9.10,100,413,121,2,2,0,0,0
+src/group-intelligence.js,src/core/group-intelligence.ts,Git v4.9.10,100,232,67,4,4,0,0,0
+src/group-style.js,src/core/group-style.ts,Git v4.9.10,100,402,105,6,6,0,0,2
+src/identity-links.js,src/core/identity-links.ts,Git v4.9.10,100,443,111,7,7,0,0,0
+src/idiom-analyzer.js,src/core/idiom-analyzer.ts,Git v4.9.10,96,884,139,24,24,0,0,2
+src/idiom-data.mjs,src/core/idiom-data.mts,Git v4.9.10,100,38,14,3,3,0,0,0
+src/image-dhash-decoder.js,src/core/image-dhash-decoder.ts,Git v4.9.10,97,615,122,8,8,0,0,5
+src/image-send-limits.js,src/core/image-send-limits.ts,Git v4.9.10,100,50,24,4,4,0,0,0
+src/imagegen-guard.js,src/core/imagegen-guard.ts,Git v4.9.10,99,340,146,9,9,0,0,0
+src/install-manifest.js,src/core/install-manifest.ts,Git v4.9.10,95,979,24,6,7,0,0,0
+src/join-requests.js,src/core/join-requests.ts,Git v4.9.10,97,887,146,7,7,0,0,3
+src/kaomoji-lib.js,src/core/kaomoji-lib.ts,Git v4.9.10,100,301,55,15,15,0,0,0
+src/kaomoji.js,src/core/kaomoji.ts,Git v4.9.10,96,840,20,9,9,0,0,0
+src/load-monitor.js,src/core/load-monitor.ts,Git v4.9.10,100,126,109,2,2,0,0,0
+src/lorebook.js,src/core/lorebook.ts,Git v4.9.10,97,682,129,12,12,0,0,6
+src/lunar-days.js,src/core/lunar-days.ts,Git v4.9.10,99,515,52,18,18,0,0,0
+src/market-remote-import.js,src/core/market-remote-import.ts,Git v4.9.10,99,550,130,4,4,0,0,5
+src/mcp-console-app.js,src/core/mcp-console-app.ts,Git v4.9.10,96,980,131,18,20,0,0,7
+src/mcp-console-compactor.js,src/core/mcp-console-compactor.ts,Git v4.9.10,100,374,93,3,3,0,0,0
+src/mcp-host-server.js,src/core/mcp-host-server.ts,Git v4.9.10,100,144,43,0,0,0,0,2
+src/mcp-onebot-safe.js,src/core/mcp-onebot-safe.ts,Git v4.9.10,96,994,109,3,3,0,0,0
+src/mcp-qq-file-bridge-shim.mjs,src/core/mcp-qq-file-bridge-shim.mts,Git v4.9.10,99,488,87,3,3,0,0,0
+src/mcp-web-search-safe.js,src/core/mcp-web-search-safe.ts,Git v4.9.10,100,191,18,2,2,0,0,2
+src/md-to-plain.js,src/core/md-to-plain.ts,Git v4.9.10,100,151,55,6,6,0,0,0
+src/media-normalize.js,src/core/media-normalize.ts,Git v4.9.10,97,796,126,11,11,0,0,0
+src/media/compact-preview-and-budget.js,src/core/media/compact-preview-and-budget.ts,Git v4.9.10,99,447,137,11,11,0,0,4
+src/meme-suspect.js,src/core/meme-suspect.ts,Git v4.9.10,98,776,116,9,9,0,0,0
+src/meme-wiki-store.js,src/core/meme-wiki-store.ts,Git v4.9.10,100,309,96,1,1,0,0,3
+src/memory-history-worker.js,src/core/memory-history-worker.ts,Git v4.9.10,100,89,36,0,0,0,0,1
+src/memory-sqlite.js,src/core/memory-sqlite.ts,Git v4.9.10,99,266,133,8,8,0,0,2
+src/memory/affection-and-profiles.js,src/core/memory/affection-and-profiles.ts,Git v4.9.10,98,801,147,1,1,0,0,0
+src/memory/affection-sync.js,src/core/memory/affection-sync.ts,Git v4.9.10,100,265,105,2,2,0,0,0
+src/memory/embedding-sync.js,src/core/memory/embedding-sync.ts,Git v4.9.10,100,258,111,1,1,0,0,0
+src/memory/erasure-guards.js,src/core/memory/erasure-guards.ts,Git v4.9.10,100,50,21,3,3,0,0,0
+src/memory/growth-store.js,src/core/memory/growth-store.ts,Git v4.9.10,100,40,30,1,1,0,0,0
+src/memory/hakimi-heart-core.js,src/core/memory/hakimi-heart-core.ts,Git v4.9.10,98,657,122,5,5,0,0,4
+src/memory/hakimi-heart-engine.js,src/core/memory/hakimi-heart-engine.ts,Git v4.9.10,100,435,81,9,9,0,0,0
+src/memory/hybrid-recall.js,src/core/memory/hybrid-recall.ts,Git v4.9.10,100,614,107,1,1,0,0,2
+src/memory/lexical-recall.js,src/core/memory/lexical-recall.ts,Git v4.9.10,99,637,130,1,1,0,0,6
+src/memory/linked-groups.js,src/core/memory/linked-groups.ts,Git v4.9.10,97,748,149,12,12,0,0,2
+src/memory/memory-v3-intelligence.js,src/core/memory/memory-v3-intelligence.ts,Git v4.9.10,100,182,64,6,6,0,0,0
+src/memory/personality-growth.js,src/core/memory/personality-growth.ts,Git v4.9.10,100,382,87,1,1,0,0,0
+src/memory/profile-json.js,src/core/memory/profile-json.ts,Git v4.9.10,100,17,8,2,2,0,0,0
+src/memory/prompt-injection.js,src/core/memory/prompt-injection.ts,Git v4.9.10,99,696,107,1,1,0,0,1
+src/memory/recall-coalescer.js,src/core/memory/recall-coalescer.ts,Git v4.9.10,99,169,144,1,1,0,0,0
+src/memory/recall-explainer.js,src/core/memory/recall-explainer.ts,Git v4.9.10,100,452,86,1,1,0,0,1
+src/memory/recall-scope.js,src/core/memory/recall-scope.ts,Git v4.9.10,100,124,113,1,1,0,0,0
+src/memory/recall-traces.js,src/core/memory/recall-traces.ts,Git v4.9.10,100,108,85,1,1,0,0,1
+src/memory/role-bond-diary.js,src/core/memory/role-bond-diary.ts,Git v4.9.10,99,738,107,3,3,0,0,1
+src/memory/schema-and-migrations.js,src/core/memory/schema-and-migrations.ts,Git v4.9.10,97,674,147,2,2,0,0,5
+src/memory/self-promises-and-history.js,src/core/memory/self-promises-and-history.ts,Git v4.9.10,98,677,130,1,1,0,0,1
+src/memory/sleep-consolidation.js,src/core/memory/sleep-consolidation.ts,Git v4.9.10,100,111,80,4,4,0,0,0
+src/memory/sqlite-identity-and-epochs.js,src/core/memory/sqlite-identity-and-epochs.ts,Git v4.9.10,100,235,115,7,7,0,0,1
+src/memory/star-map-and-backfill.js,src/core/memory/star-map-and-backfill.ts,Git v4.9.10,99,608,122,4,4,0,0,2
+src/memory/text-and-member-heuristics.js,src/core/memory/text-and-member-heuristics.ts,Git v4.9.10,96,818,82,20,20,0,0,0
+src/memory/vector-recall.js,src/core/memory/vector-recall.ts,Git v4.9.10,99,196,144,1,1,0,0,1
+src/memory/wiki-dlq-and-relations.js,src/core/memory/wiki-dlq-and-relations.ts,Git v4.9.10,98,694,120,1,1,0,0,2
+src/message-merge.js,src/core/message-merge.ts,Git v4.9.10,100,554,92,14,14,0,0,0
+src/model-fallback-guard.js,src/core/model-fallback-guard.ts,Git v4.9.10,99,159,142,1,1,0,0,0
+src/model-prices.js,src/core/model-prices.ts,Git v4.9.10,98,721,41,18,18,0,0,0
+src/music-client.js,src/core/music-client.ts,Git v4.9.10,98,623,122,7,7,0,0,2
+src/mux-queue.js,src/core/mux-queue.ts,Git v4.9.10,100,127,85,1,1,0,0,1
+src/native-media.js,src/core/native-media.ts,Git v4.9.10,99,488,136,17,17,0,0,6
+src/ncm-together.js,src/core/ncm-together.ts,Git v4.9.10,97,763,124,12,12,0,0,3
+src/onebot-client.js,src/core/onebot-client.ts,Git v4.9.10,97,793,123,20,20,0,0,6
+src/onebot-launcher.js,src/core/onebot-launcher.ts,Git v4.9.10,100,367,123,4,4,0,0,6
+src/onebot-mcp/extended-agent-tools.js,src/core/onebot-mcp/extended-agent-tools.ts,Git v4.9.10,97,992,90,2,9,0,0,0
+src/onebot-mcp/read-and-history-tools.js,src/core/onebot-mcp/read-and-history-tools.ts,Git v4.9.10,98,987,105,2,2,0,0,1
+src/onebot-mcp/runtime-config-and-http.js,src/core/onebot-mcp/runtime-config-and-http.ts,Git v4.9.10,96,998,123,4,19,0,0,2
+src/onebot/group-send-recovery.js,src/core/onebot/group-send-recovery.ts,Git v4.9.10,100,376,61,7,7,0,0,1
+src/onebot/presets-and-local-discovery.js,src/core/onebot/presets-and-local-discovery.ts,Git v4.9.10,97,774,133,3,3,0,0,11
+src/optional-chat-tool-intents.js,src/core/optional-chat-tool-intents.ts,Git v4.9.10,100,30,16,1,1,0,0,0
+src/owner-context.js,src/core/owner-context.ts,Git v4.9.10,99,554,137,7,7,0,0,0
+src/owner-proactive.js,src/core/owner-proactive.ts,Git v4.9.10,98,989,95,25,25,0,0,0
+src/p2-enhancements.js,src/core/p2-enhancements.ts,Git v4.9.10,100,382,80,10,10,0,0,0
+src/pet-art-store.js,src/core/pet-art-store.ts,Git v4.9.10,99,616,106,7,7,0,0,8
+src/platform-key.js,src/core/platform-key.ts,Git v4.9.10,100,113,42,10,10,0,0,0
+src/plugin-host-worker.mjs,src/core/plugin-host-worker.mts,Git v4.9.10,99,505,76,2,2,0,0,0
+src/plugin-host.js,src/core/plugin-host.ts,Git v4.9.10,99,453,115,9,9,0,0,3
+src/plugin-hosts.js,src/core/plugin-hosts.ts,Git v4.9.10,99,315,135,2,2,0,0,0
+src/proactive-topic-preview.js,src/core/proactive-topic-preview.ts,Git v4.9.10,100,131,105,2,2,0,0,0
+src/prompt-audit.js,src/core/prompt-audit.ts,Git v4.9.10,100,464,124,4,4,0,0,0
+src/prompt-prefix-cache.js,src/core/prompt-prefix-cache.ts,Git v4.9.10,100,98,84,2,2,0,0,0
+src/prompt-profile.js,src/core/prompt-profile.ts,Git v4.9.10,100,180,36,9,9,0,0,0
+src/qq-card-parser.js,src/core/qq-card-parser.ts,Git v4.9.10,98,458,149,3,3,0,0,2
+src/qq-faces.js,src/core/qq-faces.ts,Git v4.9.10,100,422,95,12,12,0,0,0
+src/qq-model-view.js,src/core/qq-model-view.ts,Git v4.9.10,95,996,104,7,23,0,0,0
+src/quota-sense-sync.js,src/core/quota-sense-sync.ts,Git v4.9.10,100,295,91,4,4,0,0,3
+src/qzone-browse-history.js,src/core/qzone-browse-history.ts,Git v4.9.10,99,338,149,2,2,0,0,1
+src/qzone-client.js,src/core/qzone-client.ts,Git v4.9.10,100,107,73,15,15,0,0,0
+src/ref-image-lib.js,src/core/ref-image-lib.ts,Git v4.9.10,97,773,131,24,24,0,0,4
+src/reminders.js,src/core/reminders.ts,Git v4.9.10,97,670,118,7,7,0,0,1
+src/remote-task-routing.js,src/core/remote-task-routing.ts,Git v4.9.10,100,442,131,13,13,0,0,1
+src/remote-task-runner.js,src/core/remote-task-runner.ts,Git v4.9.10,100,174,74,11,11,0,0,0
+src/remote-task/command-and-prompt.js,src/core/remote-task/command-and-prompt.ts,Git v4.9.10,99,437,132,24,24,0,0,0
+src/reply-completion.js,src/core/reply-completion.ts,Git v4.9.10,100,155,90,2,2,0,0,0
+src/role-card.js,src/core/role-card.ts,Git v4.9.10,95,887,119,18,20,0,0,4
+src/role-cocreate-and-share.js,src/core/role-cocreate-and-share.ts,Git v4.9.10,97,981,138,12,12,0,0,5
+src/routes/bilibili.js,src/core/routes/bilibili.ts,Git v4.9.10,99,573,94,1,1,0,0,1
+src/routes/console-admin-transports-and-roles.js,src/core/routes/console-admin-transports-and-roles.ts,Git v4.9.10,99,629,128,1,1,0,0,3
+src/routes/console-admin-ui-prefs.js,src/core/routes/console-admin-ui-prefs.ts,Git v4.9.10,100,352,77,11,11,0,0,3
+src/routes/console-admin.js,src/core/routes/console-admin.ts,Git v4.9.10,97,652,125,5,5,0,0,4
+src/routes/console-ops-hub.js,src/core/routes/console-ops-hub.ts,Git v4.9.10,100,533,89,2,2,0,0,4
+src/routes/desktop-pet.js,src/core/routes/desktop-pet.ts,Git v4.9.10,96,898,80,3,3,0,0,10
+src/routes/douyin.js,src/core/routes/douyin.ts,Git v4.9.10,96,819,117,1,1,0,0,0
+src/routes/extensions-and-stickers.js,src/core/routes/extensions-and-stickers.ts,Git v4.9.10,100,445,94,4,4,0,0,5
+src/routes/fact-check.js,src/core/routes/fact-check.ts,Git v4.9.10,100,110,82,1,1,0,0,0
+src/routes/http-abort-and-error-helpers.js,src/core/routes/http-abort-and-error-helpers.ts,Git v4.9.10,100,172,72,4,4,0,0,5
+src/routes/idiom-analyzer.js,src/core/routes/idiom-analyzer.ts,Git v4.9.10,99,209,138,1,1,0,0,0
+src/routes/image-response.js,src/core/routes/image-response.ts,Git v4.9.10,100,183,76,4,4,0,0,0
+src/routes/index.js,src/core/routes/index.ts,Git v4.9.10,100,107,40,1,1,0,0,0
+src/routes/join-requests.js,src/core/routes/join-requests.ts,Git v4.9.10,100,239,57,1,1,0,0,1
+src/routes/memory-v2.js,src/core/routes/memory-v2.ts,Git v4.9.10,98,886,125,1,1,0,0,3
+src/routes/music.js,src/core/routes/music.ts,Git v4.9.10,100,384,91,1,1,0,0,0
+src/routes/ncm-together.js,src/core/routes/ncm-together.ts,Git v4.9.10,100,450,88,1,1,0,0,1
+src/routes/qzone.js,src/core/routes/qzone.ts,Git v4.9.10,99,490,128,1,1,0,0,0
+src/routes/reminders.js,src/core/routes/reminders.ts,Git v4.9.10,99,214,149,1,1,0,0,0
+src/routes/remote-task.js,src/core/routes/remote-task.ts,Git v4.9.10,100,286,53,1,1,0,0,2
+src/routes/route-guards.js,src/core/routes/route-guards.ts,Git v4.9.10,99,481,127,8,8,0,0,1
+src/routes/sessions-and-live.js,src/core/routes/sessions-and-live.ts,Git v4.9.10,97,773,111,3,3,0,0,9
+src/routes/shared-memory.js,src/core/routes/shared-memory.ts,Git v4.9.10,99,680,118,1,1,0,0,0
+src/routes/slang-admin-routes.js,src/core/routes/slang-admin-routes.ts,Git v4.9.10,98,691,95,1,1,0,0,0
+src/routes/social-v2-core.js,src/core/routes/social-v2-core.ts,Git v4.9.10,97,842,146,1,1,0,0,0
+src/routes/social-v2-media.js,src/core/routes/social-v2-media.ts,Git v4.9.10,100,467,118,1,1,0,0,1
+src/routes/social-v2-route-helpers.js,src/core/routes/social-v2-route-helpers.ts,Git v4.9.10,100,319,73,12,12,0,0,2
+src/routes/social-v2-wait-and-inspect.js,src/core/routes/social-v2-wait-and-inspect.ts,Git v4.9.10,99,537,113,3,3,0,0,1
+src/routes/social-v2-wake-and-wait.js,src/core/routes/social-v2-wake-and-wait.ts,Git v4.9.10,96,922,119,1,1,0,0,2
+src/routes/social-v2-wechat-file.js,src/core/routes/social-v2-wechat-file.ts,Git v4.9.10,99,397,139,8,8,0,0,1
+src/routes/soul-market-routes.js,src/core/routes/soul-market-routes.ts,Git v4.9.10,96,978,134,1,1,0,0,2
+src/routes/tabletop.js,src/core/routes/tabletop.ts,Git v4.9.10,99,176,145,1,1,0,0,0
+src/routes/trpg.js,src/core/routes/trpg.ts,Git v4.9.10,97,779,144,1,1,0,0,1
+src/routes/usage-and-system.js,src/core/routes/usage-and-system.ts,Git v4.9.10,97,707,131,1,1,0,0,8
+src/routes/wallpaper-routes.js,src/core/routes/wallpaper-routes.ts,Git v4.9.10,100,325,102,1,1,0,0,2
+src/routes/whale-wechat-routes.js,src/core/routes/whale-wechat-routes.ts,Git v4.9.10,100,324,107,1,1,0,0,2
+src/runtime-db.js,src/core/runtime-db.ts,Git v4.9.10,97,696,137,1,1,0,0,8
+src/runtime-error-telemetry.js,src/core/runtime-error-telemetry.ts,Git v4.9.10,100,114,35,3,7,0,0,0
+src/runtime-metrics.js,src/core/runtime-metrics.ts,Git v4.9.10,99,629,125,5,5,0,0,1
+src/runtime-paths.js,src/core/runtime-paths.ts,Git v4.9.10,96,830,120,5,12,0,0,5
+src/runtime-stability.js,src/core/runtime-stability.ts,Git v4.9.10,100,299,78,4,4,0,0,6
+src/safe-fetch.js,src/core/safe-fetch.ts,Git v4.9.10,95,777,128,9,9,0,0,15
+src/self-updater.js,src/core/self-updater.ts,Git v4.9.10,97,984,124,42,43,0,0,13
+src/semantic-backend.js,src/core/semantic-backend.ts,Git v4.9.10,100,404,81,10,10,0,0,0
+src/send-limits.js,src/core/send-limits.ts,Git v4.9.10,100,41,12,2,2,0,0,0
+src/send-voice-lib.js,src/core/send-voice-lib.ts,Git v4.9.10,100,31,0,22,22,0,0,0
+src/sensitive.js,src/core/sensitive.ts,Git v4.9.10,96,939,146,5,23,0,0,0
+src/shared-memory.js,src/core/shared-memory.ts,Git v4.9.10,98,607,133,5,5,0,0,4
+src/silence-judge.js,src/core/silence-judge.ts,Git v4.9.10,100,465,128,3,3,0,0,1
+src/slang-learner.js,src/core/slang-learner.ts,Git v4.9.10,98,734,62,32,32,0,0,5
+src/slang-packs.js,src/core/slang-packs.ts,Git v4.9.10,96,764,117,7,7,0,0,1
+src/slang-vector-index.js,src/core/slang-vector-index.ts,Git v4.9.10,100,143,105,1,1,0,0,0
+src/slow-worker-pool.js,src/core/slow-worker-pool.ts,Git v4.9.10,99,186,148,1,1,0,0,1
+src/social-video-extractor.js,src/core/social-video-extractor.ts,Git v4.9.10,100,50,28,10,10,0,0,1
+src/soul-market.js,src/core/soul-market.ts,Git v4.9.10,100,320,121,20,20,0,0,2
+src/startup-recovery.js,src/core/startup-recovery.ts,Git v4.9.10,100,152,110,1,1,0,0,3
+src/state-acl.mjs,src/core/state-acl.mts,Git v4.9.10,100,222,54,8,8,0,0,0
+src/sticker-lib.js,src/core/sticker-lib.ts,Git v4.9.10,96,872,136,25,25,0,0,0
+src/sticker-ops.js,src/core/sticker-ops.ts,Git v4.9.10,98,670,89,10,10,0,0,6
+src/sticker-pack-store.js,src/core/sticker-pack-store.ts,Git v4.9.10,97,754,148,8,8,0,0,8
+src/sticker-vector-index.js,src/core/sticker-vector-index.ts,Git v4.9.10,99,196,149,1,1,0,0,0
+src/system-proxy.js,src/core/system-proxy.ts,Git v4.9.10,97,863,120,13,13,0,0,22
+src/tabletop-builtin-bank.js,src/core/tabletop-builtin-bank.ts,Git v4.9.10,100,188,7,2,2,0,0,0
+src/tabletop-games.js,src/core/tabletop-games.ts,Git v4.9.10,99,637,94,10,10,0,0,3
+src/token-ledger.js,src/core/token-ledger.ts,Git v4.9.10,97,742,125,5,5,0,0,1
+src/trpg-deck.js,src/core/trpg-deck.ts,Git v4.9.10,97,740,142,4,4,0,0,4
+src/trpg-dice-pools-and-copy.js,src/core/trpg-dice-pools-and-copy.ts,Git v4.9.10,96,928,120,14,14,0,0,0
+src/trpg-dice.js,src/core/trpg-dice.ts,Git v4.9.10,100,215,126,13,13,0,0,0
+src/trpg-helpdoc.js,src/core/trpg-helpdoc.ts,Git v4.9.10,99,568,125,2,2,0,0,1
+src/trpg-log.js,src/core/trpg-log.ts,Git v4.9.10,98,655,135,2,2,0,0,4
+src/trpg-team-and-names.js,src/core/trpg-team-and-names.ts,Git v4.9.10,97,850,120,5,5,0,0,0
+src/trpg/store-and-sheets.js,src/core/trpg/store-and-sheets.ts,Git v4.9.10,100,180,73,5,5,0,0,0
+src/tts-engine.js,src/core/tts-engine.ts,Git v4.9.10,98,766,141,33,37,0,0,1
+src/tts-short-phrase-cache.js,src/core/tts-short-phrase-cache.ts,Git v4.9.10,100,212,45,7,7,0,0,0
+src/turn-collector.js,src/core/turn-collector.ts,Git v4.9.10,100,65,35,3,3,0,0,0
+src/turn-micro-tactics.js,src/core/turn-micro-tactics.ts,Git v4.9.10,100,281,90,7,7,0,0,0
+src/turn-performance.js,src/core/turn-performance.ts,Git v4.9.10,99,416,137,3,3,0,0,0
+src/v2-hybrid-speedup.js,src/core/v2-hybrid-speedup.ts,Git v4.9.10,99,610,74,28,28,0,0,2
+src/v2-wait.js,src/core/v2-wait.ts,Git v4.9.10,100,29,8,4,4,0,0,0
+src/vendor/qrcode.js,src/core/vendor/qrcode.ts,Git v4.9.10,99,616,130,3,3,0,0,0
+src/voice-core.js,src/core/voice-core.ts,Git v4.9.10,96,837,135,27,27,0,0,15
+src/voice/tts-pool-and-safety.js,src/core/voice/tts-pool-and-safety.ts,Git v4.9.10,100,264,85,5,5,0,0,1
+src/wallpaper-engine.js,src/core/wallpaper-engine.ts,Git v4.9.10,97,680,134,29,29,0,0,7
+src/wallpaper/jpeg-decoder.js,src/core/wallpaper/jpeg-decoder.ts,Git v4.9.10,95,824,135,1,1,0,0,0
+src/wallpaper/scene-compositor.js,src/core/wallpaper/scene-compositor.ts,Git v4.9.10,97,912,145,3,3,0,0,0
+src/web-search.js,src/core/web-search.ts,Git v4.9.10,97,754,138,19,19,0,0,2
+src/whale-bridge-launcher.js,src/core/whale-bridge-launcher.ts,Git v4.9.10,98,668,98,6,6,0,0,4
+src/whale-wechat-adapter.js,src/core/whale-wechat-adapter.ts,Git v4.9.10,98,929,133,10,11,0,0,1
+src/whale/extension-and-admin-dispatch.js,src/core/whale/extension-and-admin-dispatch.ts,Git v4.9.10,97,933,121,6,6,0,0,6
+src/whale/id-store-and-config.js,src/core/whale/id-store-and-config.ts,Git v4.9.10,98,669,135,22,22,0,0,2
+src/whale/outbox-and-transport.js,src/core/whale/outbox-and-transport.ts,Git v4.9.10,100,505,122,1,1,0,0,6
+src/whale/parity-helpers.js,src/core/whale/parity-helpers.ts,Git v4.9.10,96,899,132,13,13,0,0,2
+src/whale/send-permission-and-status.js,src/core/whale/send-permission-and-status.ts,Git v4.9.10,100,409,119,2,2,0,0,0
+src/word-graph.js,src/core/word-graph.ts,Git v4.9.10,99,489,121,11,11,0,0,0
+desktop/preload.cjs,src/desktop/preload.cts,Git v4.9.10,100,26,3,0,0,0,0,0
+cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mjs,src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts,Git v4.9.10,95,972,101,2,2,0,0,0
+market-catalog/src/fluidsynth-composer/index.mjs,src/market-catalog/src/fluidsynth-composer/index.mts,Git v4.9.10,95,990,135,1,1,0,0,0
+market-catalog/src/fluidsynth-composer/midi-engine.mjs,src/market-catalog/src/fluidsynth-composer/midi-engine.mts,Git v4.9.10,97,778,101,15,15,0,0,0
+market-catalog/src/fluidsynth-composer/renderer.mjs,src/market-catalog/src/fluidsynth-composer/renderer.mts,Git v4.9.10,97,760,135,7,15,0,0,0
+market-catalog/src/fluidsynth-composer/unzip.mjs,src/market-catalog/src/fluidsynth-composer/unzip.mts,Git v4.9.10,100,118,88,1,1,0,0,0
+market-catalog/src/live-keyword-watch/index.mjs,src/market-catalog/src/live-keyword-watch/index.mts,Git v4.9.10,100,69,19,1,1,0,0,0
+market-catalog/src/ops-ping-doctor/index.mjs,src/market-catalog/src/ops-ping-doctor/index.mts,Git v4.9.10,100,32,4,1,1,0,0,0
+market-catalog/src/overview-quick-notes/index.mjs,src/market-catalog/src/overview-quick-notes/index.mts,Git v4.9.10,100,68,29,1,1,0,0,0
+market-catalog/src/persona-fortune/index.mjs,src/market-catalog/src/persona-fortune/index.mts,Git v4.9.10,100,64,13,1,1,0,0,0
+mods/hakimi-heart/heart.mjs,src/mods/hakimi-heart/heart.mts,Git v4.9.10,100,386,83,9,9,0,0,0
+mods/hakimi-heart/index.mjs,src/mods/hakimi-heart/index.mts,Git v4.9.10,100,305,51,1,1,0,0,0
+scripts/bench-p3.mjs,src/scripts/bench-p3.mts,Git v4.9.10,100,83,10,0,0,0,0,0
+scripts/bench-p6-e2e.mjs,src/scripts/bench-p6-e2e.mts,Git v4.9.10,100,115,8,0,0,0,0,0
+scripts/bench-perf7-load.mjs,src/scripts/bench-perf7-load.mts,Git v4.9.10,100,133,95,0,0,0,0,0
+scripts/bench-perf7.mjs,src/scripts/bench-perf7.mts,Git v4.9.10,100,15,0,0,0,0,0,0
+scripts/bench-reply-p0.mjs,src/scripts/bench-reply-p0.mts,Git v4.9.10,100,40,10,0,0,0,0,0
+scripts/build-mods-registry.mjs,src/scripts/build-mods-registry.mts,Git v4.9.10,100,419,138,7,7,0,0,0
+scripts/bump-version.mjs,src/scripts/bump-version.mts,Git v4.9.10,100,171,91,2,2,0,0,0
+scripts/check-all.mjs,src/scripts/check-all.mts,Git v4.9.10,100,256,38,0,0,0,0,0
+scripts/check-onebot-status.mjs,src/scripts/check-onebot-status.mts,Git v4.9.10,100,54,0,0,0,0,0,0
+scripts/diagnose-acl.mjs,src/scripts/diagnose-acl.mts,Git v4.9.10,100,102,21,0,0,0,0,0
+scripts/doctor.mjs,src/scripts/doctor.mts,Git v4.9.10,100,88,35,0,0,0,0,0
+scripts/fixtures/demo-greet-plugin.mjs,src/scripts/fixtures/demo-greet-plugin.mts,Git v4.9.10,100,21,1,1,1,0,0,0
+scripts/fixtures/perf7-turn.mjs,src/scripts/fixtures/perf7-turn.mts,Git v4.9.10,99,179,145,2,2,0,0,0
+scripts/fixtures/probe-sandbox-ext.mjs,src/scripts/fixtures/probe-sandbox-ext.mts,Git v4.9.10,100,20,12,1,1,0,0,0
+scripts/harden-state-acl.mjs,src/scripts/harden-state-acl.mts,Git v4.9.10,100,113,29,0,0,0,0,0
+scripts/helpers/console-view-vm.mjs,src/scripts/helpers/console-view-vm.mts,Git v4.9.10,100,70,10,2,2,0,0,0
+scripts/helpers/read-bridge-source.mjs,src/scripts/helpers/read-bridge-source.mts,Git v4.9.10,100,65,19,1,1,0,0,0
+scripts/helpers/split-source-test-shim.mjs,src/scripts/helpers/split-source-test-shim.mts,Git v4.9.10,100,164,37,1,1,0,0,0
+scripts/install-local.mjs,src/scripts/install-local.mts,Git v4.9.10,99,353,148,1,1,0,0,0
+scripts/market-check.mjs,src/scripts/market-check.mts,Git v4.9.10,99,282,140,2,2,0,0,0
+scripts/memory-history-eval.mjs,src/scripts/memory-history-eval.mts,Git v4.9.10,100,87,26,0,0,0,0,0
+scripts/mods-registry-build.mjs,src/scripts/mods-registry-build.mts,Git v4.9.10,99,550,147,3,3,0,0,0
+scripts/open-console.mjs,src/scripts/open-console.mts,Git v4.9.10,100,76,0,0,0,0,0,0
+scripts/open-pet.mjs,src/scripts/open-pet.mts,Git v4.9.10,100,202,29,0,0,0,0,0
+scripts/pin-agy.mjs,src/scripts/pin-agy.mts,Git v4.9.10,100,119,15,0,0,0,0,0
+scripts/prepare-release-notes.mjs,src/scripts/prepare-release-notes.mts,Git v4.9.10,98,789,147,12,12,0,0,0
+scripts/privacy-scan.mjs,src/scripts/privacy-scan.mts,Git v4.9.10,99,580,83,0,0,0,0,0
+scripts/proactive-topic-preview.mjs,src/scripts/proactive-topic-preview.mts,Git v4.9.10,100,77,12,0,0,0,0,0
+scripts/prompt-replay-eval.mjs,src/scripts/prompt-replay-eval.mts,Git v4.9.10,100,354,112,0,0,0,0,0
+scripts/run-tests.mjs,src/scripts/run-tests.mts,Git v4.9.10,100,207,43,4,4,0,0,0
+scripts/send-test-group.mjs,src/scripts/send-test-group.mts,Git v4.9.10,100,90,19,0,0,0,0,0
+scripts/set-datadir.mjs,src/scripts/set-datadir.mts,Git v4.9.10,100,68,1,0,0,0,0,0
+scripts/setup-desktop.mjs,src/scripts/setup-desktop.mts,Git v4.9.10,100,73,11,0,0,0,0,0
+scripts/soak-p4.mjs,src/scripts/soak-p4.mts,Git v4.9.10,100,187,78,0,0,0,0,0
+scripts/social-conversation-replay.mjs,src/scripts/social-conversation-replay.mts,Git v4.9.10,100,139,57,2,2,0,0,0
+scripts/soul-card-cli.mjs,src/scripts/soul-card-cli.mts,Git v4.9.10,98,668,121,1,1,0,0,0
+scripts/stop-bridge-instance.mjs,src/scripts/stop-bridge-instance.mts,Git v4.9.10,100,457,74,11,11,0,0,0
+scripts/supervise.mjs,src/scripts/supervise.mts,Git v4.9.10,100,203,36,0,0,0,0,0
+scripts/sync-discussions-stats.mjs,src/scripts/sync-discussions-stats.mts,Git v4.9.10,100,179,121,1,1,0,0,0
+scripts/update-plugin.mjs,src/scripts/update-plugin.mts,Git v4.9.10,100,131,1,0,0,0,0,0
+src/bridge/v5-bootstrap-inputs.js,src/core/bridge/v5-bootstrap-inputs.ts,5.0,100,271,33,,27,0,0,2
+src/bridge/v5-bridge-bootstrap.js,src/core/bridge/v5-bridge-bootstrap.ts,5.0,100,381,121,,5,0,0,3
+src/bridge/v5-bridge-channels.js,src/core/bridge/v5-bridge-channels.ts,5.0,98,833,137,,4,0,0,5
+src/bridge/v5-bridge-delivery.js,src/core/bridge/v5-bridge-delivery.ts,5.0,99,580,141,,4,0,0,2
+src/bridge/v5-bridge-tools.js,src/core/bridge/v5-bridge-tools.ts,5.0,100,223,114,,2,0,0,0
+src/bridge/v5-companion-contracts.js,src/core/bridge/v5-companion-contracts.ts,5.0,100,305,22,,4,0,0,0
+src/bridge/v5-companion-generic.js,src/core/bridge/v5-companion-generic.ts,5.0,99,365,146,,1,0,0,2
+src/bridge/v5-companion-jobs.js,src/core/bridge/v5-companion-jobs.ts,5.0,100,516,116,,5,0,0,8
+src/bridge/v5-companion-qzone.js,src/core/bridge/v5-companion-qzone.ts,5.0,100,442,119,,3,0,0,4
+src/bridge/v5-companion-sources.js,src/core/bridge/v5-companion-sources.ts,5.0,100,278,100,,2,0,0,4
+src/bridge/v5-console-bindings.js,src/core/bridge/v5-console-bindings.ts,5.0,100,341,124,,1,0,0,0
+src/bridge/v5-console-context.js,src/core/bridge/v5-console-context.ts,5.0,97,922,123,,1,0,0,0
+src/bridge/v5-console-pages.js,src/core/bridge/v5-console-pages.ts,5.0,100,394,125,,3,0,0,3
+src/bridge/v5-console-response.js,src/core/bridge/v5-console-response.ts,5.0,99,592,101,,10,0,0,6
+src/bridge/v5-contacts-cache.js,src/core/bridge/v5-contacts-cache.ts,5.0,100,405,121,,1,0,0,1
+src/bridge/v5-contacts-display.js,src/core/bridge/v5-contacts-display.ts,5.0,99,240,135,,1,0,0,4
+src/bridge/v5-contacts-lifecycle.js,src/core/bridge/v5-contacts-lifecycle.ts,5.0,100,280,104,,1,0,0,1
+src/bridge/v5-contacts-refresh.js,src/core/bridge/v5-contacts-refresh.ts,5.0,100,141,96,,2,0,0,0
+src/bridge/v5-contacts-transport.js,src/core/bridge/v5-contacts-transport.ts,5.0,100,263,94,,2,0,0,2
+src/bridge/v5-envelope-context.js,src/core/bridge/v5-envelope-context.ts,5.0,100,245,129,,5,0,0,0
+src/bridge/v5-envelope-extras.js,src/core/bridge/v5-envelope-extras.ts,5.0,100,159,65,,5,0,0,1
+src/bridge/v5-envelope-plan.js,src/core/bridge/v5-envelope-plan.ts,5.0,100,331,97,,5,0,0,0
+src/bridge/v5-incoming-commands.js,src/core/bridge/v5-incoming-commands.ts,5.0,100,310,104,,3,0,0,0
+src/bridge/v5-incoming-facts.js,src/core/bridge/v5-incoming-facts.ts,5.0,100,346,133,,1,0,0,1
+src/bridge/v5-incoming-reply.js,src/core/bridge/v5-incoming-reply.ts,5.0,100,43,30,,1,0,0,0
+src/bridge/v5-incoming-segments.js,src/core/bridge/v5-incoming-segments.ts,5.0,99,226,133,,2,0,0,0
+src/bridge/v5-incoming-services.js,src/core/bridge/v5-incoming-services.ts,5.0,100,107,41,,1,0,0,1
+src/bridge/v5-incoming-state.js,src/core/bridge/v5-incoming-state.ts,5.0,100,398,148,,3,0,0,2
+src/bridge/v5-lifecycle-accounting.js,src/core/bridge/v5-lifecycle-accounting.ts,5.0,100,189,110,,2,0,0,1
+src/bridge/v5-lifecycle-services.js,src/core/bridge/v5-lifecycle-services.ts,5.0,100,331,85,,1,0,0,0
+src/bridge/v5-media-contracts.js,src/core/bridge/v5-media-contracts.ts,5.0,100,409,140,,3,0,0,0
+src/bridge/v5-media-digest.js,src/core/bridge/v5-media-digest.ts,5.0,99,541,122,,2,0,0,0
+src/bridge/v5-media-formats.js,src/core/bridge/v5-media-formats.ts,5.0,100,376,53,,13,0,0,2
+src/bridge/v5-media-images.js,src/core/bridge/v5-media-images.ts,5.0,100,474,125,,3,0,0,1
+src/bridge/v5-media-slang.js,src/core/bridge/v5-media-slang.ts,5.0,100,157,101,,1,0,0,2
+src/bridge/v5-media-stickers.js,src/core/bridge/v5-media-stickers.ts,5.0,100,379,94,,2,0,0,3
+src/bridge/v5-media-timeline.js,src/core/bridge/v5-media-timeline.ts,5.0,100,80,54,,2,0,0,1
+src/bridge/v5-media-video.js,src/core/bridge/v5-media-video.ts,5.0,100,298,130,,2,0,0,1
+src/bridge/v5-mux-contracts.js,src/core/bridge/v5-mux-contracts.ts,5.0,100,522,135,,3,0,0,0
+src/bridge/v5-mux-control.js,src/core/bridge/v5-mux-control.ts,5.0,100,208,100,,2,0,0,0
+src/bridge/v5-mux-legacy.js,src/core/bridge/v5-mux-legacy.ts,5.0,100,437,102,,1,0,0,2
+src/bridge/v5-mux-lookup.js,src/core/bridge/v5-mux-lookup.ts,5.0,100,354,142,,2,0,0,1
+src/bridge/v5-mux-pending.js,src/core/bridge/v5-mux-pending.ts,5.0,100,226,91,,4,0,0,3
+src/bridge/v5-mux-stream.js,src/core/bridge/v5-mux-stream.ts,5.0,100,245,126,,4,0,0,3
+src/bridge/v5-onebot-health-watch.js,src/core/bridge/v5-onebot-health-watch.ts,5.0,100,160,126,,1,0,0,0
+src/bridge/v5-owner-alarms.js,src/core/bridge/v5-owner-alarms.ts,5.0,100,503,120,,3,0,0,0
+src/bridge/v5-owner-checks.js,src/core/bridge/v5-owner-checks.ts,5.0,100,626,119,,3,0,0,0
+src/bridge/v5-owner-state.js,src/core/bridge/v5-owner-state.ts,5.0,99,609,107,,3,0,0,0
+src/bridge/v5-qq-session.js,src/core/bridge/v5-qq-session.ts,5.0,100,337,113,,1,0,0,0
+src/bridge/v5-qq-transport.js,src/core/bridge/v5-qq-transport.ts,5.0,100,546,143,,1,0,0,2
+src/bridge/v5-resource-scope.js,src/core/bridge/v5-resource-scope.ts,5.0,100,61,41,,3,0,0,0
+src/bridge/v5-scheduler-contracts.js,src/core/bridge/v5-scheduler-contracts.ts,5.0,100,352,105,,1,0,0,0
+src/bridge/v5-scheduler-prebuild.js,src/core/bridge/v5-scheduler-prebuild.ts,5.0,100,258,118,,2,0,0,0
+src/bridge/v5-scheduler-proactive.js,src/core/bridge/v5-scheduler-proactive.ts,5.0,100,285,93,,4,0,0,0
+src/bridge/v5-scheduler-timers.js,src/core/bridge/v5-scheduler-timers.ts,5.0,100,285,131,,3,0,0,5
+src/bridge/v5-scheduler-trigger.js,src/core/bridge/v5-scheduler-trigger.ts,5.0,100,269,110,,1,0,0,0
+src/bridge/v5-shutdown.js,src/core/bridge/v5-shutdown.ts,5.0,99,187,130,,2,0,0,11
+src/bridge/v5-snapshot-groups.js,src/core/bridge/v5-snapshot-groups.ts,5.0,99,304,146,,1,0,0,3
+src/bridge/v5-snapshot-history.js,src/core/bridge/v5-snapshot-history.ts,5.0,99,638,132,,1,0,0,8
+src/bridge/v5-snapshot-images.js,src/core/bridge/v5-snapshot-images.ts,5.0,100,205,111,,1,0,0,3
+src/bridge/v5-social-config.js,src/core/bridge/v5-social-config.ts,5.0,99,535,106,,2,0,0,0
+src/bridge/v5-sticker-collection-store.js,src/core/bridge/v5-sticker-collection-store.ts,5.0,100,227,84,,1,0,0,0
+src/bridge/v5-sticker-dedup.js,src/core/bridge/v5-sticker-dedup.ts,5.0,100,255,98,,1,0,0,2
+src/bridge/v5-wake-context.js,src/core/bridge/v5-wake-context.ts,5.0,99,676,125,,7,0,0,0
+src/bridge/v5-wake-forward-cache.js,src/core/bridge/v5-wake-forward-cache.ts,5.0,100,79,70,,1,0,0,0
+src/bridge/v5-wake-media-hints.js,src/core/bridge/v5-wake-media-hints.ts,5.0,100,395,68,,1,0,0,0
+src/bridge/v5-wake-reason.js,src/core/bridge/v5-wake-reason.ts,5.0,100,385,119,,3,0,0,1
+src/bridge/v5-wake-services.js,src/core/bridge/v5-wake-services.ts,5.0,99,466,116,,4,0,0,0
+src/bridge/v5-wake-text-checks.js,src/core/bridge/v5-wake-text-checks.ts,5.0,100,101,100,,1,0,0,0
+src/bridge/v5-whale-vision.js,src/core/bridge/v5-whale-vision.ts,5.0,99,271,145,,1,0,0,9
+src/v5/admin-appearance.js,src/core/v5/admin-appearance.ts,5.0,100,408,123,,1,0,0,7
+src/v5/admin-restart.js,src/core/v5/admin-restart.ts,5.0,100,151,86,,1,0,0,6
+src/v5/admin-wechat.js,src/core/v5/admin-wechat.ts,5.0,100,312,70,,1,0,0,3
+src/v5/affection-records.js,src/core/v5/affection-records.ts,5.0,100,551,125,,2,0,0,4
+src/v5/affection-storage.js,src/core/v5/affection-storage.ts,5.0,100,525,136,,1,0,0,0
+src/v5/agy-cli-print.js,src/core/v5/agy-cli-print.ts,5.0,99,272,148,,1,0,0,3
+src/v5/agy-cli-stream.js,src/core/v5/agy-cli-stream.ts,5.0,99,585,128,,3,0,0,0
+src/v5/agy-cli-types.js,src/core/v5/agy-cli-types.ts,5.0,100,51,0,,0,0,0,0
+src/v5/agy-client-models.js,src/core/v5/agy-client-models.ts,5.0,99,459,132,,19,0,0,1
+src/v5/agy-client-sessions.js,src/core/v5/agy-client-sessions.ts,5.0,98,619,106,,25,0,0,8
+src/v5/agy-client-slots.js,src/core/v5/agy-client-slots.ts,5.0,100,381,43,,27,0,0,1
+src/v5/agy-client-turns.js,src/core/v5/agy-client-turns.ts,5.0,99,322,143,,7,0,0,3
+src/v5/agy-client-types.js,src/core/v5/agy-client-types.ts,5.0,100,344,0,,0,0,0,0
+src/v5/agy-client-warm.js,src/core/v5/agy-client-warm.ts,5.0,99,375,136,,5,0,0,0
+src/v5/agy-home-paths.js,src/core/v5/agy-home-paths.ts,5.0,100,107,46,,3,0,0,0
+src/v5/agy-home-runtime.js,src/core/v5/agy-home-runtime.ts,5.0,100,117,42,,3,0,0,1
+src/v5/agy-schedule-basics.js,src/core/v5/agy-schedule-basics.ts,5.0,100,477,95,,13,0,0,1
+src/v5/agy-settings.js,src/core/v5/agy-settings.ts,5.0,100,510,141,,4,0,0,0
+src/v5/agy-turn-external.js,src/core/v5/agy-turn-external.ts,5.0,100,402,112,,2,0,0,0
+src/v5/agy-turn-ls.js,src/core/v5/agy-turn-ls.ts,5.0,100,429,121,,3,0,0,0
+src/v5/agy-turn-types.js,src/core/v5/agy-turn-types.ts,5.0,100,103,0,,0,0,0,0
+src/v5/assembly-state.js,src/core/v5/assembly-state.ts,5.0,99,183,131,,1,0,0,0
+src/v5/bili-activity.js,src/core/v5/bili-activity.ts,5.0,100,445,146,,2,0,0,2
+src/v5/bili-agent-routes.js,src/core/v5/bili-agent-routes.ts,5.0,100,493,116,,1,0,0,0
+src/v5/bili-digest-delivery.js,src/core/v5/bili-digest-delivery.ts,5.0,98,694,146,,2,0,0,2
+src/v5/bili-digest-route.js,src/core/v5/bili-digest-route.ts,5.0,100,365,97,,3,0,0,0
+src/v5/bili-digest-validation.js,src/core/v5/bili-digest-validation.ts,5.0,100,342,82,,4,0,0,0
+src/v5/bili-download.js,src/core/v5/bili-download.ts,5.0,98,574,125,,1,0,0,6
+src/v5/bili-inbox.js,src/core/v5/bili-inbox.ts,5.0,100,495,122,,1,0,0,2
+src/v5/bili-media.js,src/core/v5/bili-media.ts,5.0,98,613,141,,4,0,0,6
+src/v5/bili-video-reader.js,src/core/v5/bili-video-reader.ts,5.0,99,692,124,,2,0,0,2
+src/v5/clarity-labels.js,src/core/v5/clarity-labels.ts,5.0,100,8,0,,1,0,0,0
+src/v5/client-ls-runner-services.js,src/core/v5/client-ls-runner-services.ts,5.0,100,300,106,,25,0,0,0
+src/v5/client-models.js,src/core/v5/client-models.ts,5.0,100,281,83,,8,0,0,0
+src/v5/client-session-catalog.js,src/core/v5/client-session-catalog.ts,5.0,100,316,109,,2,0,0,2
+src/v5/client-session-conversation.js,src/core/v5/client-session-conversation.ts,5.0,100,345,142,,1,0,0,3
+src/v5/client-session-probes.js,src/core/v5/client-session-probes.ts,5.0,100,356,127,,3,0,0,5
+src/v5/client-session-support.js,src/core/v5/client-session-support.ts,5.0,100,21,3,,3,0,0,0
+src/v5/client-session.js,src/core/v5/client-session.ts,5.0,100,297,105,,2,0,0,2
+src/v5/client-turn-guards.js,src/core/v5/client-turn-guards.ts,5.0,100,161,80,,3,0,0,1
+src/v5/client-turn-poll.js,src/core/v5/client-turn-poll.ts,5.0,100,325,102,,2,0,0,1
+src/v5/client-turn-result.js,src/core/v5/client-turn-result.ts,5.0,100,152,148,,1,0,0,0
+src/v5/client-turn-session.js,src/core/v5/client-turn-session.ts,5.0,100,326,110,,4,0,0,2
+src/v5/client-turn-transcript.js,src/core/v5/client-turn-transcript.ts,5.0,100,435,135,,3,0,0,1
+src/v5/command-catalog.js,src/core/v5/command-catalog.ts,5.0,100,456,113,,10,0,0,0
+src/v5/console-adapter.js,src/core/v5/console-adapter.ts,5.0,98,530,117,,6,0,0,0
+src/v5/console-browser.js,src/core/v5/console-browser.ts,5.0,100,169,76,,4,0,0,3
+src/v5/console-config.js,src/core/v5/console-config.ts,5.0,100,112,42,,5,0,0,4
+src/v5/console-sections.js,src/core/v5/console-sections.ts,5.0,100,175,52,,3,0,0,0
+src/v5/console-tools.js,src/core/v5/console-tools.ts,5.0,100,244,98,,5,0,0,0
+src/v5/dhash-scan.js,src/core/v5/dhash-scan.ts,5.0,98,545,137,,4,0,0,0
+src/v5/douyin-cdp-services.js,src/core/v5/douyin-cdp-services.ts,5.0,100,386,143,,5,0,0,3
+src/v5/douyin-history.js,src/core/v5/douyin-history.ts,5.0,99,424,129,,1,0,0,3
+src/v5/douyin-inbox.js,src/core/v5/douyin-inbox.ts,5.0,100,245,118,,1,0,0,0
+src/v5/douyin-input.js,src/core/v5/douyin-input.ts,5.0,99,246,147,,2,0,0,9
+src/v5/douyin-playback.js,src/core/v5/douyin-playback.ts,5.0,99,305,133,,2,0,0,5
+src/v5/douyin-policy.js,src/core/v5/douyin-policy.ts,5.0,100,256,40,,6,0,0,0
+src/v5/douyin-poller.js,src/core/v5/douyin-poller.ts,5.0,99,395,135,,1,0,0,1
+src/v5/douyin-social.js,src/core/v5/douyin-social.ts,5.0,98,523,142,,3,0,0,0
+src/v5/douyin-video.js,src/core/v5/douyin-video.ts,5.0,100,479,117,,5,0,0,6
+src/v5/extension-common.js,src/core/v5/extension-common.ts,5.0,100,14,3,,6,0,0,0
+src/v5/extension-controls.js,src/core/v5/extension-controls.ts,5.0,100,248,91,,8,0,0,0
+src/v5/extension-definition.js,src/core/v5/extension-definition.ts,5.0,100,466,123,,26,0,0,1
+src/v5/extension-discovery.js,src/core/v5/extension-discovery.ts,5.0,98,535,130,,2,0,0,1
+src/v5/extension-execution.js,src/core/v5/extension-execution.ts,5.0,97,759,135,,3,0,0,0
+src/v5/extension-management.js,src/core/v5/extension-management.ts,5.0,98,599,139,,3,0,0,5
+src/v5/extension-market-routes.js,src/core/v5/extension-market-routes.ts,5.0,100,327,39,,1,0,0,1
+src/v5/extension-package.js,src/core/v5/extension-package.ts,5.0,97,746,147,,13,0,0,0
+src/v5/extension-publish-git.js,src/core/v5/extension-publish-git.ts,5.0,100,462,111,,2,0,0,0
+src/v5/extension-publish-settings.js,src/core/v5/extension-publish-settings.ts,5.0,99,174,138,,4,0,0,0
+src/v5/external-config.js,src/core/v5/external-config.ts,5.0,100,475,123,,24,0,0,0
+src/v5/external-gemini.js,src/core/v5/external-gemini.ts,5.0,100,399,132,,1,0,0,0
+src/v5/external-history.js,src/core/v5/external-history.ts,5.0,100,391,52,,8,0,0,1
+src/v5/external-openai.js,src/core/v5/external-openai.ts,5.0,100,408,129,,1,0,0,1
+src/v5/external-protocol.js,src/core/v5/external-protocol.ts,5.0,100,238,49,,10,0,0,0
+src/v5/external-tool-catalog.js,src/core/v5/external-tool-catalog.ts,5.0,100,254,80,,1,0,0,0
+src/v5/external-types.js,src/core/v5/external-types.ts,5.0,100,93,0,,0,0,0,0
+src/v5/fast-envelope.js,src/core/v5/fast-envelope.ts,5.0,98,770,141,,4,0,0,0
+src/v5/fetch-addresses.js,src/core/v5/fetch-addresses.ts,5.0,100,156,36,,4,0,0,2
+src/v5/group-asr.js,src/core/v5/group-asr.ts,5.0,100,421,101,,5,0,0,2
+src/v5/group-defaults.js,src/core/v5/group-defaults.ts,5.0,100,54,0,,5,0,0,0
+src/v5/group-interactions.js,src/core/v5/group-interactions.ts,5.0,100,357,74,,13,0,0,0
+src/v5/host-lookup.js,src/core/v5/host-lookup.ts,5.0,100,374,117,,2,0,0,1
+src/v5/host-rpc.js,src/core/v5/host-rpc.ts,5.0,100,472,106,,3,0,0,2
+src/v5/idiom-history.js,src/core/v5/idiom-history.ts,5.0,100,68,45,,1,0,0,1
+src/v5/idiom-online.js,src/core/v5/idiom-online.ts,5.0,100,209,77,,4,0,0,0
+src/v5/image-decode.js,src/core/v5/image-decode.ts,5.0,98,468,121,,2,0,0,0
+src/v5/image-delivery.js,src/core/v5/image-delivery.ts,5.0,100,327,118,,3,0,0,0
+src/v5/image-generation.js,src/core/v5/image-generation.ts,5.0,99,378,122,,1,0,0,2
+src/v5/image-plan.js,src/core/v5/image-plan.ts,5.0,100,389,68,,9,0,0,0
+src/v5/image-tools.js,src/core/v5/image-tools.ts,5.0,100,133,88,,5,0,0,3
+src/v5/imagegen-policy.js,src/core/v5/imagegen-policy.ts,5.0,100,579,81,,12,0,0,0
+src/v5/injection-profile.js,src/core/v5/injection-profile.ts,5.0,100,255,85,,2,0,0,0
+src/v5/inspect-activity.js,src/core/v5/inspect-activity.ts,5.0,100,412,92,,12,0,0,0
+src/v5/inspect-contracts.js,src/core/v5/inspect-contracts.ts,5.0,100,219,17,,4,0,0,0
+src/v5/inspect-delivery.js,src/core/v5/inspect-delivery.ts,5.0,100,300,94,,2,0,0,0
+src/v5/inspect-forward.js,src/core/v5/inspect-forward.ts,5.0,98,520,147,,2,0,0,0
+src/v5/inspect-media.js,src/core/v5/inspect-media.ts,5.0,100,276,110,,3,0,0,1
+src/v5/inspect-memory.js,src/core/v5/inspect-memory.ts,5.0,99,286,127,,4,0,0,0
+src/v5/inspect-slang.js,src/core/v5/inspect-slang.ts,5.0,100,209,91,,2,0,0,0
+src/v5/inspect-wait.js,src/core/v5/inspect-wait.ts,5.0,100,377,104,,1,0,0,1
+src/v5/join-policy.js,src/core/v5/join-policy.ts,5.0,99,519,129,,8,0,0,0
+src/v5/join-storage.js,src/core/v5/join-storage.ts,5.0,100,346,144,,3,0,0,3
+src/v5/ledger-reports.js,src/core/v5/ledger-reports.ts,5.0,99,530,118,,3,0,0,0
+src/v5/live-translation.js,src/core/v5/live-translation.ts,5.0,100,240,39,,8,0,0,0
+src/v5/local-video.js,src/core/v5/local-video.ts,5.0,99,687,124,,1,0,0,2
+src/v5/market-catalog.js,src/core/v5/market-catalog.ts,5.0,98,639,113,,1,0,0,1
+src/v5/market-common.js,src/core/v5/market-common.ts,5.0,100,224,17,,14,0,0,0
+src/v5/market-packages.js,src/core/v5/market-packages.ts,5.0,99,355,124,,3,0,0,0
+src/v5/media-codec.js,src/core/v5/media-codec.ts,5.0,99,482,99,,13,0,0,10
+src/v5/media-request.js,src/core/v5/media-request.ts,5.0,100,16,15,,1,0,0,0
+src/v5/memory-archives.js,src/core/v5/memory-archives.ts,5.0,100,131,111,,1,0,0,1
+src/v5/memory-clarity.js,src/core/v5/memory-clarity.ts,5.0,100,327,76,,10,0,0,0
+src/v5/memory-contact-routes.js,src/core/v5/memory-contact-routes.ts,5.0,100,511,107,,9,0,0,0
+src/v5/memory-edits.js,src/core/v5/memory-edits.ts,5.0,100,327,86,,12,0,0,0
+src/v5/memory-event-writes.js,src/core/v5/memory-event-writes.ts,5.0,100,533,123,,1,0,0,0
+src/v5/memory-fact-writes.js,src/core/v5/memory-fact-writes.ts,5.0,100,539,141,,1,0,0,2
+src/v5/memory-first-era.js,src/core/v5/memory-first-era.ts,5.0,100,204,103,,1,0,0,7
+src/v5/memory-housekeeping.js,src/core/v5/memory-housekeeping.ts,5.0,100,277,145,,2,0,0,0
+src/v5/memory-link-routes.js,src/core/v5/memory-link-routes.ts,5.0,100,501,123,,1,0,0,3
+src/v5/memory-model-routes.js,src/core/v5/memory-model-routes.ts,5.0,100,365,140,,4,0,0,2
+src/v5/memory-private-topics.js,src/core/v5/memory-private-topics.ts,5.0,99,181,146,,1,0,0,0
+src/v5/memory-recall-tools.js,src/core/v5/memory-recall-tools.ts,5.0,100,370,70,,11,0,0,0
+src/v5/memory-records.js,src/core/v5/memory-records.ts,5.0,100,365,109,,4,0,0,0
+src/v5/memory-search.js,src/core/v5/memory-search.ts,5.0,100,137,125,,1,0,0,0
+src/v5/memory-sqlite-services.js,src/core/v5/memory-sqlite-services.ts,5.0,100,296,97,,3,0,0,0
+src/v5/memory-storage.js,src/core/v5/memory-storage.ts,5.0,99,191,131,,2,0,0,3
+src/v5/memory-tokens.js,src/core/v5/memory-tokens.ts,5.0,100,229,63,,8,0,0,0
+src/v5/message-actions.js,src/core/v5/message-actions.ts,5.0,98,543,141,,3,0,0,0
+src/v5/message-history.js,src/core/v5/message-history.ts,5.0,100,85,46,,2,0,0,0
+src/v5/migration-files.js,src/core/v5/migration-files.ts,5.0,100,216,48,,7,0,0,0
+src/v5/music-listen.js,src/core/v5/music-listen.ts,5.0,100,282,141,,1,0,0,0
+src/v5/music-services.js,src/core/v5/music-services.ts,5.0,98,643,115,,1,0,0,3
+src/v5/mux-session-state.js,src/core/v5/mux-session-state.ts,5.0,100,327,111,,1,0,0,0
+src/v5/mux-streaming.js,src/core/v5/mux-streaming.ts,5.0,100,546,141,,2,0,0,4
+src/v5/ncm-library.js,src/core/v5/ncm-library.ts,5.0,99,548,120,,8,0,0,0
+src/v5/ncm-playback.js,src/core/v5/ncm-playback.ts,5.0,99,143,140,,1,0,0,1
+src/v5/ncm-queue.js,src/core/v5/ncm-queue.ts,5.0,99,336,125,,1,0,0,1
+src/v5/ncm-room.js,src/core/v5/ncm-room.ts,5.0,99,332,140,,1,0,0,5
+src/v5/ncm-track.js,src/core/v5/ncm-track.ts,5.0,100,229,96,,1,0,0,3
+src/v5/ncm-types.js,src/core/v5/ncm-types.ts,5.0,100,128,3,,2,0,0,0
+src/v5/onebot-actions.js,src/core/v5/onebot-actions.ts,5.0,100,215,25,,1,0,0,0
+src/v5/onebot-bili.js,src/core/v5/onebot-bili.ts,5.0,100,344,105,,8,0,0,0
+src/v5/onebot-contacts.js,src/core/v5/onebot-contacts.ts,5.0,99,490,149,,8,0,0,0
+src/v5/onebot-conversation.js,src/core/v5/onebot-conversation.ts,5.0,100,347,49,,12,0,0,0
+src/v5/onebot-douyin.js,src/core/v5/onebot-douyin.ts,5.0,100,398,39,,16,0,0,0
+src/v5/onebot-frames.js,src/core/v5/onebot-frames.ts,5.0,99,322,139,,1,0,0,9
+src/v5/onebot-lifecycle.js,src/core/v5/onebot-lifecycle.ts,5.0,99,445,118,,9,0,0,14
+src/v5/onebot-media.js,src/core/v5/onebot-media.ts,5.0,100,402,81,,8,0,0,0
+src/v5/onebot-memory.js,src/core/v5/onebot-memory.ts,5.0,100,163,39,,6,0,0,0
+src/v5/onebot-messages.js,src/core/v5/onebot-messages.ts,5.0,100,412,113,,12,0,0,5
+src/v5/onebot-ncm.js,src/core/v5/onebot-ncm.ts,5.0,100,211,56,,5,0,0,0
+src/v5/onebot-presets.js,src/core/v5/onebot-presets.ts,5.0,100,214,28,,3,0,0,0
+src/v5/onebot-requests.js,src/core/v5/onebot-requests.ts,5.0,100,439,110,,11,0,0,0
+src/v5/onebot-schedule.js,src/core/v5/onebot-schedule.ts,5.0,100,203,55,,6,0,0,0
+src/v5/onebot-shared-memory.js,src/core/v5/onebot-shared-memory.ts,5.0,100,153,40,,4,0,0,0
+src/v5/owner-schedule.js,src/core/v5/owner-schedule.ts,5.0,100,322,113,,12,0,0,0
+src/v5/pack-archive.js,src/core/v5/pack-archive.ts,5.0,100,89,35,,2,0,0,0
+src/v5/pet-chat-routes.js,src/core/v5/pet-chat-routes.ts,5.0,100,487,110,,3,0,0,7
+src/v5/pet-context.js,src/core/v5/pet-context.ts,5.0,100,127,82,,3,0,0,0
+src/v5/plugin-assets.js,src/core/v5/plugin-assets.ts,5.0,100,293,119,,2,0,0,6
+src/v5/plugin-host-types.js,src/core/v5/plugin-host-types.ts,5.0,100,156,0,,0,0,0,0
+src/v5/plugin-registry.js,src/core/v5/plugin-registry.ts,5.0,99,434,127,,2,0,0,0
+src/v5/plugin-transport.js,src/core/v5/plugin-transport.ts,5.0,99,519,104,,1,0,0,8
+src/v5/plugin-worker-channel.js,src/core/v5/plugin-worker-channel.ts,5.0,100,168,105,,3,0,0,2
+src/v5/proactive-actions.js,src/core/v5/proactive-actions.ts,5.0,100,371,115,,5,0,0,1
+src/v5/promise-history.js,src/core/v5/promise-history.ts,5.0,100,349,100,,5,0,0,5
+src/v5/proxy-discovery.js,src/core/v5/proxy-discovery.ts,5.0,100,409,55,,9,0,0,0
+src/v5/proxy-pool.js,src/core/v5/proxy-pool.ts,5.0,100,219,56,,5,0,0,12
+src/v5/public-video-request.js,src/core/v5/public-video-request.ts,5.0,100,419,92,,5,0,0,0
+src/v5/public-video.js,src/core/v5/public-video.ts,5.0,96,948,71,,13,0,0,0
+src/v5/qq-context.js,src/core/v5/qq-context.ts,5.0,100,99,94,,1,0,0,0
+src/v5/qq-inputs.js,src/core/v5/qq-inputs.ts,5.0,100,296,115,,1,0,0,1
+src/v5/qq-prompt.js,src/core/v5/qq-prompt.ts,5.0,100,282,135,,3,0,0,1
+src/v5/qq-turn.js,src/core/v5/qq-turn.ts,5.0,100,317,89,,5,0,0,0
+src/v5/qq-types.js,src/core/v5/qq-types.ts,5.0,100,467,0,,0,0,0,0
+src/v5/qq-wake.js,src/core/v5/qq-wake.ts,5.0,100,397,105,,5,0,0,0
+src/v5/qr-blocks.js,src/core/v5/qr-blocks.ts,5.0,100,448,61,,4,0,0,0
+src/v5/qr-encoding.js,src/core/v5/qr-encoding.ts,5.0,100,510,104,,4,0,0,0
+src/v5/qr-output.js,src/core/v5/qr-output.ts,5.0,98,749,111,,2,0,0,0
+src/v5/qzone-actions.js,src/core/v5/qzone-actions.ts,5.0,99,562,143,,1,0,0,0
+src/v5/qzone-client-services.js,src/core/v5/qzone-client-services.ts,5.0,98,672,141,,5,0,0,1
+src/v5/qzone-content.js,src/core/v5/qzone-content.ts,5.0,98,615,129,,14,0,0,3
+src/v5/qzone-feed-reader.js,src/core/v5/qzone-feed-reader.ts,5.0,99,422,142,,1,0,0,0
+src/v5/qzone-ledger.js,src/core/v5/qzone-ledger.ts,5.0,99,496,144,,1,0,0,1
+src/v5/ref-image-routes.js,src/core/v5/ref-image-routes.ts,5.0,99,483,86,,1,0,0,1
+src/v5/ref-image-settings.js,src/core/v5/ref-image-settings.ts,5.0,100,345,115,,19,0,0,1
+src/v5/ref-image-studio.js,src/core/v5/ref-image-studio.ts,5.0,97,860,131,,7,0,0,8
+src/v5/remote-runner-context.js,src/core/v5/remote-runner-context.ts,5.0,100,244,45,,1,0,0,0
+src/v5/remote-runner-decisions.js,src/core/v5/remote-runner-decisions.ts,5.0,98,553,126,,1,0,0,1
+src/v5/remote-runner-inbox.js,src/core/v5/remote-runner-inbox.ts,5.0,99,587,120,,2,0,0,1
+src/v5/remote-runner-lifecycle.js,src/core/v5/remote-runner-lifecycle.ts,5.0,98,568,127,,1,0,0,3
+src/v5/remote-runner-owner.js,src/core/v5/remote-runner-owner.ts,5.0,100,149,137,,1,0,0,0
+src/v5/remote-runner-store.js,src/core/v5/remote-runner-store.ts,5.0,100,351,95,,1,0,0,2
+src/v5/remote-task-runner-services.js,src/core/v5/remote-task-runner-services.ts,5.0,99,494,149,,1,0,0,0
+src/v5/role-archive.js,src/core/v5/role-archive.ts,5.0,100,161,76,,2,0,0,0
+src/v5/role-import-and-prompts.js,src/core/v5/role-import-and-prompts.ts,5.0,99,353,144,,7,0,0,2
+src/v5/role-management.js,src/core/v5/role-management.ts,5.0,100,476,74,,13,0,0,3
+src/v5/routes-bilibili-services.js,src/core/v5/routes-bilibili-services.ts,5.0,100,158,69,,2,0,0,0
+src/v5/routes-extensions-and-stickers-services.js,src/core/v5/routes-extensions-and-stickers-services.ts,5.0,100,282,140,,2,0,0,1
+src/v5/routes-sessions-and-live-services.js,src/core/v5/routes-sessions-and-live-services.ts,5.0,100,93,31,,1,0,0,0
+src/v5/routes-social-v2-route-helpers-services.js,src/core/v5/routes-social-v2-route-helpers-services.ts,5.0,99,513,118,,5,0,0,0
+src/v5/routes-social-v2-wechat-file-services.js,src/core/v5/routes-social-v2-wechat-file-services.ts,5.0,100,150,38,,1,0,0,0
+src/v5/routes-usage-and-system-services.js,src/core/v5/routes-usage-and-system-services.ts,5.0,100,216,125,,3,0,0,2
+src/v5/routes-wallpaper-routes-services.js,src/core/v5/routes-wallpaper-routes-services.ts,5.0,99,282,130,,3,0,0,5
+src/v5/search-results.js,src/core/v5/search-results.ts,5.0,100,345,63,,10,0,0,1
+src/v5/semantic-embedding.js,src/core/v5/semantic-embedding.ts,5.0,100,195,69,,4,0,0,0
+src/v5/semantic-json.js,src/core/v5/semantic-json.ts,5.0,100,53,21,,4,0,0,1
+src/v5/semantic-memory.js,src/core/v5/semantic-memory.ts,5.0,100,490,111,,3,0,0,0
+src/v5/semantic-provider.js,src/core/v5/semantic-provider.ts,5.0,100,336,77,,2,0,0,1
+src/v5/session-catalog.js,src/core/v5/session-catalog.ts,5.0,99,459,138,,7,0,0,3
+src/v5/session-controls.js,src/core/v5/session-controls.ts,5.0,100,356,117,,5,0,0,2
+src/v5/session-model-settings.js,src/core/v5/session-model-settings.ts,5.0,99,395,147,,3,0,0,2
+src/v5/slang-matching.js,src/core/v5/slang-matching.ts,5.0,99,432,139,,6,0,0,0
+src/v5/slang-scope.js,src/core/v5/slang-scope.ts,5.0,100,79,15,,7,0,0,0
+src/v5/sleep-async-member.js,src/core/v5/sleep-async-member.ts,5.0,100,413,106,,1,0,0,0
+src/v5/sleep-batches.js,src/core/v5/sleep-batches.ts,5.0,100,339,109,,1,0,0,0
+src/v5/sleep-cursors.js,src/core/v5/sleep-cursors.ts,5.0,100,316,96,,1,0,0,0
+src/v5/sleep-nightly.js,src/core/v5/sleep-nightly.ts,5.0,99,582,107,,4,0,0,0
+src/v5/sleep-profile.js,src/core/v5/sleep-profile.ts,5.0,99,652,127,,1,0,0,0
+src/v5/sleep-queries.js,src/core/v5/sleep-queries.ts,5.0,99,484,146,,1,0,0,0
+src/v5/sleep-types.js,src/core/v5/sleep-types.ts,5.0,100,223,0,,0,0,0,0
+src/v5/slow-tasks.js,src/core/v5/slow-tasks.ts,5.0,100,140,32,,0,0,0,0
+src/v5/smart-chime-config.js,src/core/v5/smart-chime-config.ts,5.0,100,161,136,,4,0,0,0
+src/v5/social-affection-resolver.js,src/core/v5/social-affection-resolver.ts,5.0,100,376,95,,1,0,0,1
+src/v5/social-composition.js,src/core/v5/social-composition.ts,5.0,100,228,116,,1,0,0,1
+src/v5/social-preset-actions.js,src/core/v5/social-preset-actions.ts,5.0,100,445,128,,1,0,0,1
+src/v5/social-prompt.js,src/core/v5/social-prompt.ts,5.0,100,361,136,,1,0,0,1
+src/v5/social-send-preparation.js,src/core/v5/social-send-preparation.ts,5.0,100,495,92,,2,0,0,2
+src/v5/social-settings.js,src/core/v5/social-settings.ts,5.0,97,750,102,,1,0,0,1
+src/v5/social-sticker-admin.js,src/core/v5/social-sticker-admin.ts,5.0,100,102,98,,1,0,0,0
+src/v5/social-video-format.js,src/core/v5/social-video-format.ts,5.0,100,101,26,,8,0,0,0
+src/v5/social-video-route.js,src/core/v5/social-video-route.ts,5.0,99,452,144,,1,0,0,2
+src/v5/social-voice.js,src/core/v5/social-voice.ts,5.0,97,681,136,,1,0,0,2
+src/v5/soul-market-assets.js,src/core/v5/soul-market-assets.ts,5.0,100,392,113,,1,0,0,4
+src/v5/soul-market-catalog.js,src/core/v5/soul-market-catalog.ts,5.0,99,629,97,,1,0,0,2
+src/v5/soul-market-policy.js,src/core/v5/soul-market-policy.ts,5.0,100,423,86,,35,0,0,0
+src/v5/soul-market-services.js,src/core/v5/soul-market-services.ts,5.0,100,98,59,,2,0,0,1
+src/v5/star-map-graph.js,src/core/v5/star-map-graph.ts,5.0,99,592,97,,2,0,0,0
+src/v5/sticker-delivery.js,src/core/v5/sticker-delivery.ts,5.0,99,548,132,,5,0,0,0
+src/v5/sticker-official-packs.js,src/core/v5/sticker-official-packs.ts,5.0,100,269,104,,4,0,0,0
+src/v5/sticker-operations.js,src/core/v5/sticker-operations.ts,5.0,98,716,133,,6,0,0,2
+src/v5/sticker-records.js,src/core/v5/sticker-records.ts,5.0,100,405,57,,16,0,0,2
+src/v5/tabletop-packs.js,src/core/v5/tabletop-packs.ts,5.0,100,149,56,,4,0,0,0
+src/v5/tabletop-soups-first.js,src/core/v5/tabletop-soups-first.ts,5.0,99,570,0,,1,0,0,0
+src/v5/tabletop-soups-second.js,src/core/v5/tabletop-soups-second.ts,5.0,99,507,0,,1,0,0,0
+src/v5/tabletop-storage.js,src/core/v5/tabletop-storage.ts,5.0,100,302,118,,3,0,0,4
+src/v5/tabletop-turns.js,src/core/v5/tabletop-turns.ts,5.0,98,754,104,,1,0,0,0
+src/v5/tabletop-undercover.js,src/core/v5/tabletop-undercover.ts,5.0,99,591,93,,2,0,0,0
+src/v5/trpg-builtins.js,src/core/v5/trpg-builtins.ts,5.0,100,445,0,,1,0,0,0
+src/v5/trpg-characters.js,src/core/v5/trpg-characters.ts,5.0,100,372,121,,2,0,0,0
+src/v5/trpg-checks.js,src/core/v5/trpg-checks.ts,5.0,99,497,131,,6,0,0,0
+src/v5/trpg-dice-services.js,src/core/v5/trpg-dice-services.ts,5.0,100,174,58,,5,0,0,0
+src/v5/trpg-parser.js,src/core/v5/trpg-parser.ts,5.0,99,336,136,,3,0,0,0
+src/v5/trpg-pc-cards.js,src/core/v5/trpg-pc-cards.ts,5.0,99,229,133,,2,0,0,0
+src/v5/trpg-roll-commands.js,src/core/v5/trpg-roll-commands.ts,5.0,99,567,138,,5,0,0,0
+src/v5/trpg-roll.js,src/core/v5/trpg-roll.ts,5.0,100,330,123,,5,0,0,0
+src/v5/trpg-room-commands.js,src/core/v5/trpg-room-commands.ts,5.0,99,460,135,,4,0,0,0
+src/v5/trpg-sessions.js,src/core/v5/trpg-sessions.ts,5.0,99,244,138,,2,0,0,0
+src/v5/trpg-sheet-records.js,src/core/v5/trpg-sheet-records.ts,5.0,100,404,111,,5,0,0,0
+src/v5/trpg-store-and-sheets-services.js,src/core/v5/trpg-store-and-sheets-services.ts,5.0,100,289,60,,4,0,0,1
+src/v5/tts-config.js,src/core/v5/tts-config.ts,5.0,99,516,132,,16,0,0,0
+src/v5/tts-core.js,src/core/v5/tts-core.ts,5.0,100,2,0,,37,0,0,0
+src/v5/tts-platforms.js,src/core/v5/tts-platforms.ts,5.0,100,428,91,,6,0,0,8
+src/v5/tts-providers.js,src/core/v5/tts-providers.ts,5.0,100,409,129,,4,0,0,5
+src/v5/tts-runtime.js,src/core/v5/tts-runtime.ts,5.0,100,368,71,,13,0,0,15
+src/v5/turn-rollover.js,src/core/v5/turn-rollover.ts,5.0,99,529,147,,5,0,0,4
+src/v5/update-base.js,src/core/v5/update-base.ts,5.0,99,665,92,,28,0,0,6
+src/v5/update-incremental.js,src/core/v5/update-incremental.ts,5.0,98,536,148,,5,0,0,8
+src/v5/update-io.js,src/core/v5/update-io.ts,5.0,99,551,114,,10,0,0,10
+src/v5/update-remote.js,src/core/v5/update-remote.ts,5.0,100,327,124,,2,0,0,4
+src/v5/update-tar.js,src/core/v5/update-tar.ts,5.0,100,142,94,,1,0,0,0
+src/v5/usage-diagnostics.js,src/core/v5/usage-diagnostics.ts,5.0,100,326,112,,2,0,0,1
+src/v5/vector-index.js,src/core/v5/vector-index.ts,5.0,100,221,111,,2,0,0,3
+src/v5/vector-math.js,src/core/v5/vector-math.ts,5.0,100,76,15,,6,0,0,0
+src/v5/video-cache.js,src/core/v5/video-cache.ts,5.0,99,569,122,,8,0,0,3
+src/v5/voice-ffmpeg.js,src/core/v5/voice-ffmpeg.ts,5.0,99,455,112,,6,0,0,15
+src/v5/wake-delivery.js,src/core/v5/wake-delivery.ts,5.0,100,420,138,,1,0,0,1
+src/v5/wake-intents.js,src/core/v5/wake-intents.ts,5.0,99,480,147,,9,0,0,0
+src/v5/wake-settings.js,src/core/v5/wake-settings.ts,5.0,99,527,147,,4,0,0,0
+src/v5/wallpaper-projects.js,src/core/v5/wallpaper-projects.ts,5.0,98,555,130,,3,0,0,3
+src/v5/wallpaper-sources.js,src/core/v5/wallpaper-sources.ts,5.0,99,488,87,,14,0,0,2
+src/v5/wallpaper-texture-codec.js,src/core/v5/wallpaper-texture-codec.ts,5.0,96,670,132,,5,0,0,0
+src/v5/wallpaper-textures.js,src/core/v5/wallpaper-textures.ts,5.0,99,315,117,,2,0,0,0
+src/v5/wallpaper-web-shim.js,src/core/v5/wallpaper-web-shim.ts,5.0,99,526,117,,3,0,0,1
+src/v5/wallpaper-web.js,src/core/v5/wallpaper-web.ts,5.0,99,494,121,,1,0,0,3
+src/v5/wechat-bridge.js,src/core/v5/wechat-bridge.ts,5.0,100,25,9,,14,0,0,0
+src/v5/whale-bootstrap.js,src/core/v5/whale-bootstrap.ts,5.0,98,618,3,,1,0,0,0
+src/v5/whale-context.js,src/core/v5/whale-context.ts,5.0,100,486,99,,1,0,0,0
+src/v5/whale-games.js,src/core/v5/whale-games.ts,5.0,99,454,144,,5,0,0,0
+src/v5/whale-input.js,src/core/v5/whale-input.ts,5.0,100,352,86,,5,0,0,0
+src/v5/whale-installations.js,src/core/v5/whale-installations.ts,5.0,100,358,117,,2,0,0,4
+src/v5/whale-learner.js,src/core/v5/whale-learner.ts,5.0,100,125,109,,1,0,0,3
+src/v5/whale-onebot.js,src/core/v5/whale-onebot.ts,5.0,100,332,108,,1,0,0,0
+src/v5/whale-outbox-http.js,src/core/v5/whale-outbox-http.ts,5.0,98,612,126,,1,0,0,7
+src/v5/whale-outbox-media.js,src/core/v5/whale-outbox-media.ts,5.0,99,621,129,,1,0,0,2
+src/v5/whale-reply.js,src/core/v5/whale-reply.ts,5.0,100,590,143,,4,0,0,0
+src/v5/whale-webhook.js,src/core/v5/whale-webhook.ts,5.0,100,530,122,,1,0,0,1
+src/v5/whitelist-settings.js,src/core/v5/whitelist-settings.ts,5.0,100,144,53,,4,0,0,0
+src/v5/wiki-pages.js,src/core/v5/wiki-pages.ts,5.0,100,496,101,,1,0,0,2
+src/v5/workspace-settings.js,src/core/v5/workspace-settings.ts,5.0,99,569,110,,13,0,0,3
+sidecars/wechat-bridge/v5-native.mjs,src/sidecars/wechat-bridge/v5-native.mts,5.0,98,646,110,,6,0,0,0
+sidecars/wechat-bridge/v5-protocol.mjs,src/sidecars/wechat-bridge/v5-protocol.mts,5.0,98,585,101,,8,0,0,0
+sidecars/pet/lib/host-client.mjs,src/sidecars/pet/lib/host-client.mts,5.0,100,167,45,,5,0,0,0
+sidecars/pet/renderer/v5-cards.js,src/sidecars/pet/renderer/v5-cards.ts,5.0,100,226,114,,0,0,0,0
+sidecars/pet/renderer/v5-chat.js,src/sidecars/pet/renderer/v5-chat.ts,5.0,100,340,107,,0,0,0,0
+sidecars/pet/renderer/v5-frame.js,src/sidecars/pet/renderer/v5-frame.ts,5.0,100,350,99,,0,0,0,0
+sidecars/pet/renderer/v5-motion.js,src/sidecars/pet/renderer/v5-motion.ts,5.0,100,433,127,,0,0,0,0
+sidecars/pet/renderer/v5-panel.js,src/sidecars/pet/renderer/v5-panel.ts,5.0,100,432,99,,0,0,0,0
+sidecars/pet/renderer/v5-state.js,src/sidecars/pet/renderer/v5-state.ts,5.0,100,301,88,,0,0,0,0
+public/views/v5-access-requests.js,src/public/views/v5-access-requests.ts,5.0,100,378,104,,0,0,0,0
+public/views/v5-appearance.js,src/public/views/v5-appearance.ts,5.0,97,719,141,,0,0,0,0
+public/views/v5-bili-accounts.js,src/public/views/v5-bili-accounts.ts,5.0,98,579,78,,0,0,0,0
+public/views/v5-channel-setup.js,src/public/views/v5-channel-setup.ts,5.0,100,65,52,,0,0,0,0
+public/views/v5-companion-calendar.js,src/public/views/v5-companion-calendar.ts,5.0,100,424,97,,0,0,0,0
+public/views/v5-connection-guide.js,src/public/views/v5-connection-guide.ts,5.0,100,427,86,,0,0,0,0
+public/views/v5-console-doctor.js,src/public/views/v5-console-doctor.ts,5.0,99,308,126,,0,0,0,0
+public/views/v5-douyin-controls.js,src/public/views/v5-douyin-controls.ts,5.0,100,151,27,,0,0,0,0
+public/views/v5-douyin-playback.js,src/public/views/v5-douyin-playback.ts,5.0,100,250,122,,0,0,0,0
+public/views/v5-effort-control.js,src/public/views/v5-effort-control.ts,5.0,100,205,105,,0,0,0,0
+public/views/v5-extension-capsule.js,src/public/views/v5-extension-capsule.ts,5.0,100,229,62,,0,0,0,0
+public/views/v5-extension-table.js,src/public/views/v5-extension-table.ts,5.0,100,165,120,,0,0,0,0
+public/views/v5-external-models.js,src/public/views/v5-external-models.ts,5.0,98,611,72,,0,0,0,0
+public/views/v5-fact-check-options.js,src/public/views/v5-fact-check-options.ts,5.0,98,580,78,,0,0,0,0
+public/views/v5-glass-controls.js,src/public/views/v5-glass-controls.ts,5.0,99,302,120,,0,0,0,0
+public/views/v5-glass-droplets.js,src/public/views/v5-glass-droplets.ts,5.0,98,558,109,,0,0,0,0
+public/views/v5-glass-popovers.js,src/public/views/v5-glass-popovers.ts,5.0,98,568,135,,0,0,0,0
+public/views/v5-glass-selects.js,src/public/views/v5-glass-selects.ts,5.0,100,328,110,,0,0,0,0
+public/views/v5-glass-springs.js,src/public/views/v5-glass-springs.ts,5.0,97,787,114,,0,0,0,0
+public/views/v5-glass-surface.js,src/public/views/v5-glass-surface.ts,5.0,98,604,108,,0,0,0,0
+public/views/v5-live-blocks.js,src/public/views/v5-live-blocks.ts,5.0,99,501,67,,0,0,0,0
+public/views/v5-live-sessions.js,src/public/views/v5-live-sessions.ts,5.0,99,447,87,,0,0,0,0
+public/views/v5-live-stream.js,src/public/views/v5-live-stream.ts,5.0,100,209,97,,0,0,0,0
+public/views/v5-market-browser.js,src/public/views/v5-market-browser.ts,5.0,98,684,107,,0,0,0,0
+public/views/v5-market-library.js,src/public/views/v5-market-library.ts,5.0,100,195,80,,0,0,0,0
+public/views/v5-memory-admin.js,src/public/views/v5-memory-admin.ts,5.0,96,745,122,,0,0,0,0
+public/views/v5-memory-groups.js,src/public/views/v5-memory-groups.ts,5.0,99,355,129,,0,0,0,0
+public/views/v5-memory-links.js,src/public/views/v5-memory-links.ts,5.0,99,495,85,,0,0,0,0
+public/views/v5-memory-profile.js,src/public/views/v5-memory-profile.ts,5.0,97,675,138,,0,0,0,0
+public/views/v5-memory-recall.js,src/public/views/v5-memory-recall.ts,5.0,100,465,102,,0,0,0,0
+public/views/v5-memory-records.js,src/public/views/v5-memory-records.ts,5.0,100,443,65,,0,0,0,0
+public/views/v5-model-engine.js,src/public/views/v5-model-engine.ts,5.0,100,387,95,,0,0,0,0
+public/views/v5-model-scopes.js,src/public/views/v5-model-scopes.ts,5.0,100,352,65,,0,0,0,0
+public/views/v5-music-options.js,src/public/views/v5-music-options.ts,5.0,100,248,44,,0,0,0,0
+public/views/v5-navigation-overlays.js,src/public/views/v5-navigation-overlays.ts,5.0,98,602,131,,0,0,0,0
+public/views/v5-ops-panels.js,src/public/views/v5-ops-panels.ts,5.0,97,674,126,,0,0,0,0
+public/views/v5-overview-cards.js,src/public/views/v5-overview-cards.ts,5.0,98,525,130,,0,0,0,0
+public/views/v5-overview-metrics.js,src/public/views/v5-overview-metrics.ts,5.0,100,28,27,,0,0,0,0
+public/views/v5-overview-preview.js,src/public/views/v5-overview-preview.ts,5.0,100,317,98,,0,0,0,0
+public/views/v5-owner-settings.js,src/public/views/v5-owner-settings.ts,5.0,100,288,60,,0,0,0,0
+public/views/v5-owner-status.js,src/public/views/v5-owner-status.ts,5.0,100,289,105,,0,0,0,0
+public/views/v5-pet-console.js,src/public/views/v5-pet-console.ts,5.0,95,789,133,,0,0,0,0
+public/views/v5-proactive-groups.js,src/public/views/v5-proactive-groups.ts,5.0,100,354,105,,0,0,0,0
+public/views/v5-range-motion.js,src/public/views/v5-range-motion.ts,5.0,100,432,91,,0,0,0,0
+public/views/v5-reply-speed.js,src/public/views/v5-reply-speed.ts,5.0,100,334,58,,0,0,0,0
+public/views/v5-role-composition.js,src/public/views/v5-role-composition.ts,5.0,99,488,109,,0,0,0,0
+public/views/v5-role-editor.js,src/public/views/v5-role-editor.ts,5.0,97,753,121,,0,0,0,0
+public/views/v5-role-sharing.js,src/public/views/v5-role-sharing.ts,5.0,100,445,60,,0,0,0,0
+public/views/v5-route-actions.js,src/public/views/v5-route-actions.ts,5.0,100,378,72,,0,0,0,0
+public/views/v5-route-layout.js,src/public/views/v5-route-layout.ts,5.0,99,341,138,,0,0,0,0
+public/views/v5-route-status.js,src/public/views/v5-route-status.ts,5.0,99,475,121,,0,0,0,0
+public/views/v5-session-actions.js,src/public/views/v5-session-actions.ts,5.0,100,264,101,,0,0,0,0
+public/views/v5-session-details.js,src/public/views/v5-session-details.ts,5.0,99,500,101,,0,0,0,0
+public/views/v5-session-editors.js,src/public/views/v5-session-editors.ts,5.0,100,405,63,,0,0,0,0
+public/views/v5-session-list.js,src/public/views/v5-session-list.ts,5.0,98,629,95,,0,0,0,0
+public/views/v5-sidebar-reorder.js,src/public/views/v5-sidebar-reorder.ts,5.0,97,741,127,,0,0,0,0
+public/views/v5-slang-catalog.js,src/public/views/v5-slang-catalog.ts,5.0,100,430,32,,0,0,0,0
+public/views/v5-social-activity.js,src/public/views/v5-social-activity.ts,5.0,100,287,41,,0,0,0,0
+public/views/v5-social-form.js,src/public/views/v5-social-form.ts,5.0,97,774,103,,0,0,0,0
+public/views/v5-social-hub.js,src/public/views/v5-social-hub.ts,5.0,99,480,93,,0,0,0,0
+public/views/v5-starmap-controls.js,src/public/views/v5-starmap-controls.ts,5.0,100,426,107,,0,0,0,0
+public/views/v5-sticker-cards.js,src/public/views/v5-sticker-cards.ts,5.0,100,231,116,,0,0,0,0
+public/views/v5-studio-editor.js,src/public/views/v5-studio-editor.ts,5.0,98,570,116,,0,0,0,0
+public/views/v5-tabletop-options.js,src/public/views/v5-tabletop-options.ts,5.0,100,282,89,,0,0,0,0
+public/views/v5-trpg-options.js,src/public/views/v5-trpg-options.ts,5.0,97,683,70,,0,0,0,0
+public/views/v5-update-dialog.js,src/public/views/v5-update-dialog.ts,5.0,97,628,115,,0,0,0,0
+public/views/v5-usage-chart.js,src/public/views/v5-usage-chart.ts,5.0,99,536,124,,0,0,0,0
+public/views/v5-wake-cards.js,src/public/views/v5-wake-cards.ts,5.0,99,223,129,,0,0,0,0
+public/views/v5-wake-presets.js,src/public/views/v5-wake-presets.ts,5.0,99,302,112,,0,0,0,0
+public/views/v5-wake-settings.js,src/public/views/v5-wake-settings.ts,5.0,100,344,87,,0,0,0,0
+public/views/v5-wallpaper-gallery.js,src/public/views/v5-wallpaper-gallery.ts,5.0,96,812,132,,0,0,0,0
+public/views/v5-wallpaper-storage.js,src/public/views/v5-wallpaper-storage.ts,5.0,99,449,134,,0,0,0,0
+public/views/v5-whale-launcher.js,src/public/views/v5-whale-launcher.ts,5.0,99,449,87,,0,0,0,0
