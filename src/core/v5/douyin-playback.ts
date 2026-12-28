@@ -95,7 +95,7 @@ function createStep(session: WatchSession, stopAutonomousWatch: StopWatch) {
       runtime.lastDecision = decision;
       runtime.stepsDone += 1;
 
-      const recorded = recordObservation({
+      const recordWatchObservation = () => (recordObservation({
         url: obs?.state?.canonicalUrl || obs?.state?.url || '',
         title: obs?.state?.title || obs?.state?.pageTitle || '',
         author: obs?.state?.author || '',
@@ -103,7 +103,8 @@ function createStep(session: WatchSession, stopAutonomousWatch: StopWatch) {
         topic: decision.topic,
         signal: decision.signal,
         comment: decision.comment,
-      });
+      }));
+      const recorded = recordWatchObservation();
 
       if (
         decision.worthSharing &&

@@ -180,10 +180,7 @@ async function prepareDigestVideo(input: Awaited<ReturnType<typeof readDigestMet
     const cachedFileExists = Boolean(cachedEntry?.filePath && fs.existsSync(cachedEntry.filePath));
     const cachedDurationAllowed = !(maxVideoSec > 0 && (durationSec <= 0 || durationSec > maxVideoSec));
     const cachedIsNative = cachedFileExists && cachedEntry!.transcoded !== true && cachedDurationAllowed;
-    if (cachedIsNative) {
-      videoFilePath = String(cachedEntry!.filePath);
-      videoReusedFromCache = true;
-    } else {
+    const prepareLiveVideo = async () => {
       try {
         const liveFfmpegPath = syncLiveFfmpegPathFromDisk(ctx.cfg, ctx.ROOT);
         const extraRoot = String(ctx.cfg?.wechat?.whaleWebhook?.managedLauncher?.installDir || '').trim();
@@ -233,7 +230,11 @@ async function prepareDigestVideo(input: Awaited<ReturnType<typeof readDigestMet
           videoSkippedReason = String(err?.message ?? err).slice(0, 160);
         }
       }
-    }
+    };
+    if (cachedIsNative) {
+      videoFilePath = String(cachedEntry!.filePath);
+      videoReusedFromCache = true;
+    } else { await prepareLiveVideo(); }
   }
 
   if (wantVideo && videoFilePath && maxVideoSec > 0) {

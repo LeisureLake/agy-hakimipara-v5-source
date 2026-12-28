@@ -336,44 +336,47 @@ export function buildGlobalCommandCatalog({
           ? entry.commands.map((c) => ({ cmd: c, desc: entry.description || '', scope: 'all' }))
           : [];
     const visibleCmds: Command[] = [];
-    for (const c of rawMenuCmds) {
-      const cmdStr = String(c?.cmd || '').trim();
-      if (!cmdStr) continue;
-      if (c.ownerOnly === true && !isOwner) continue;
-      if (!includeAllScopes && !scopeMatches(c.scope, kind)) continue;
-      const triggers = splitDeclaredMenuTriggers(cmdStr);
-      const effectiveTriggers = triggers.length > 0 ? triggers : [cmdStr];
-      const rec = toRecommendedSlash(cmdStr, entry.id);
-      const aliases = [];
-      const compatBase = effectiveTriggers.join(' / ');
-      if (rec && rec !== compatBase) aliases.push(compatBase);
-      const triggerKeys = [
-        ...new Set(
-          [
-            ...effectiveTriggers.map((t) => stripLeadingPrefix(t).toLowerCase()),
-            ...effectiveTriggers.map((t) =>
-              stripLeadingPrefix(toSingleRecommendedSlash(t, entry.id)).toLowerCase(),
-            ),
-            stripLeadingPrefix(cmdStr).toLowerCase(),
-          ].filter(Boolean),
-        ),
-      ];
-      visibleCmds.push({
-        cmd: cmdStr,
-        triggers: effectiveTriggers,
-        primaryTrigger: effectiveTriggers[0] || cmdStr,
-        recommended: rec || cmdStr,
-        triggerKeys,
-        aliases,
-        usage: String(c.usage || rec || cmdStr).trim(),
-        desc: String(c.desc || entry.description || '').trim(),
-        scope: c.scope || 'all',
-        ownerOnly: c.ownerOnly === true,
-        sourceId: entry.id,
-        sourceName: entry.name || entry.id,
-        group: entry.menuGroup || (entry.builtin ? '内置功能' : entry.moduleLabel || '扩展插件'),
-      });
-    }
+    const appendMenuEntries = () => {
+      for (const c of rawMenuCmds) {
+        const cmdStr = String(c?.cmd || '').trim();
+        if (!cmdStr) continue;
+        if (c.ownerOnly === true && !isOwner) continue;
+        if (!includeAllScopes && !scopeMatches(c.scope, kind)) continue;
+        const triggers = splitDeclaredMenuTriggers(cmdStr);
+        const effectiveTriggers = triggers.length > 0 ? triggers : [cmdStr];
+        const rec = toRecommendedSlash(cmdStr, entry.id);
+        const aliases = [];
+        const compatBase = effectiveTriggers.join(' / ');
+        if (rec && rec !== compatBase) aliases.push(compatBase);
+        const triggerKeys = [
+          ...new Set(
+            [
+              ...effectiveTriggers.map((t) => stripLeadingPrefix(t).toLowerCase()),
+              ...effectiveTriggers.map((t) =>
+                stripLeadingPrefix(toSingleRecommendedSlash(t, entry.id)).toLowerCase(),
+              ),
+              stripLeadingPrefix(cmdStr).toLowerCase(),
+            ].filter(Boolean),
+          ),
+        ];
+        visibleCmds.push({
+          cmd: cmdStr,
+          triggers: effectiveTriggers,
+          primaryTrigger: effectiveTriggers[0] || cmdStr,
+          recommended: rec || cmdStr,
+          triggerKeys,
+          aliases,
+          usage: String(c.usage || rec || cmdStr).trim(),
+          desc: String(c.desc || entry.description || '').trim(),
+          scope: c.scope || 'all',
+          ownerOnly: c.ownerOnly === true,
+          sourceId: entry.id,
+          sourceName: entry.name || entry.id,
+          group: entry.menuGroup || (entry.builtin ? '内置功能' : entry.moduleLabel || '扩展插件'),
+        });
+      }
+    };
+    appendMenuEntries();
     if (visibleCmds.length === 0) continue;
     modules.push({
       id: entry.id,

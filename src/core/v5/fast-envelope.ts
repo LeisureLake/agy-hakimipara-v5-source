@@ -417,13 +417,18 @@ export function extractSafeSentencePrefix(
     i += 1;
   }
 
-  if (allowClauseSplit && decoded.length >= minClauseChars + minClauseTrailingChars) {
+  if (!allowClauseSplit) return '';
+  return findClauseBoundary(decoded, minClauseChars, Math.min(maxFirstChars, maxClauseChars), minClauseTrailingChars);
+}
+
+function findClauseBoundary(decoded: string, minClauseChars: number, limit: number, minClauseTrailingChars: number) {
+  if (decoded.length >= minClauseChars + minClauseTrailingChars) {
     let pDepth = 0;
     let bDepth = 0;
     let cDepth = 0;
     let qDepth = 0;
     let sQuote = false;
-    const clauseLimit = Math.min(decoded.length, Math.min(maxFirstChars, maxClauseChars) + 2);
+    const clauseLimit = Math.min(decoded.length, limit + 2);
     for (let j = 0; j < clauseLimit; j += 1) {
       const ch = decoded[j];
       if (ch === '(' || ch === '（') pDepth += 1;
@@ -445,7 +450,7 @@ export function extractSafeSentencePrefix(
         !sQuote
       ) {
         const runEnd = j + 1;
-        if (runEnd >= minClauseChars && runEnd <= Math.min(maxFirstChars, maxClauseChars)) {
+        if (runEnd >= minClauseChars && runEnd <= limit) {
           const trailingTrimmed = decoded.slice(runEnd).trimStart();
           if (
             trailingTrimmed.length >= minClauseTrailingChars &&

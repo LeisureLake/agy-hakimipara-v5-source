@@ -45,6 +45,7 @@ import {
   parseOneBotMessage,
   plainImageSuffix,
   readPlainImage,
+  readOutgoingImage,
 } from '../../sidecars/wechat-bridge/v5-protocol.mjs';
 export type { Chat, Incoming, Driver };
 export {
@@ -670,20 +671,33 @@ class WeChatOneBotBridge {
       if (!rec) {
         throw new Error(`未找到数字 ID ${targetId} 对应的微信会话（需先收到该会话消息建立映射）`);
       }
-      const readExport = this.plainImageDir
-        ? (ref: string) => readPlainImage(this.plainImageDir, ref)
-        : undefined;
-      const { text, images } = parseOneBotMessage(params.message, this.tempDir, readExport, () => {
-        throw Error('微信图片未获授权、不可用或格式不支持。请提供已授权的本地普通图片或内联数据。');
-      });
+      let skipped = 0;
+      const { text, images } = parseOneBotMessage(
+        params.message,
+        this.tempDir,
+        ref => readOutgoingImage(this.plainImageDir, ref),
+        () => { skipped += 1; },
+      );
+      if (skipped && !text) throw Error('微信图片不可用或格式不支持，且无文字可发送，消息未发送');
       if (!text && !images.length) return { message_id: ++this.msgSeq };
-      const res = await this.driver.sendMessage(rec.name || rec.key, text, images, {
+      const send = () => this.driver.sendMessage(rec.name || rec.key, text, images, {
         isGroup,
         chatKey: rec.key,
         accountName: rec.accountId || this.driver.accountName || '',
         windowId: rec.windowId || '',
       });
 
+      const warn = (outcome: string) => {
+        if (skipped) this.log('[wechat-bridge] 跳过 ' + skipped + ' 张不可用或格式不支持的图片，文字' + outcome);
+      };
+      let res;
+      try {
+        res = await send();
+      } catch (err) {
+        warn('发送失败');
+        throw err;
+      }
+      warn('已提交给驱动');
       return { message_id: Number(res?.message_id) || ++this.msgSeq };
     }
 

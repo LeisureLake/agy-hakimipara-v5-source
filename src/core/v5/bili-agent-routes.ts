@@ -280,13 +280,14 @@ async function postBiliAgentSendDm({
 }: AgentRequest) {
   const caller = resolveBiliCaller();
   const externalReply = req.headers['x-hakimi-external-turn'] === '1';
-  if (
-    externalReply &&
+  const isUnauthorizedExternalReply = () => (externalReply &&
     (!caller?.valid ||
       !['bili-owner-dm', 'bili-friend-dm'].includes(caller.kind) ||
       !caller.mid ||
       !bCfg.enabled ||
-      !bCfg.listenDm)
+      !bCfg.listenDm));
+  if (
+    isUnauthorizedExternalReply()
   ) {
     sendJson({ ok: false, error: '备用模型只可回复已授权的当前 B 站私信' }, 403);
     return true;

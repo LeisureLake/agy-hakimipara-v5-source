@@ -130,60 +130,63 @@ function createTriggerEvaluator(ports: TriggerPorts) {
     }
     const scCfg = cfg.socialV2?.smartChime;
     const hasSmartChime = !!scCfg && typeof scCfg === 'object' && !Array.isArray(scCfg);
-    const nowMs = Date.now();
-    if (hasSmartChime && isInNightQuietHours(nowMs, scCfg)) return null;
-    const lowerPlain = String(plainContent ?? '').toLowerCase();
-    const activeNicks = getSelfNickCandidates(key);
+    const evaluateMessageTriggers = () => {
+      const nowMs = Date.now();
+      if (hasSmartChime && isInNightQuietHours(nowMs, scCfg)) return null;
+      const lowerPlain = String(plainContent ?? '').toLowerCase();
+      const activeNicks = getSelfNickCandidates(key);
 
-    const { matchNameMention, matchKeyword } = buildMatchers(tr, activeNicks, lowerPlain);
-    const quotaBrakeState = evaluateQuotaBrake({
-      stateDir: STATE_DIR || cfg?.stateDir || '',
-      config: cfg?.socialV2?.wake?.quotaBrake ?? null,
-      nowMs,
-    });
-    if (tr.anyMessage) {
-      if (matchNameMention()) {
+      const { matchNameMention, matchKeyword } = buildMatchers(tr, activeNicks, lowerPlain);
+      const quotaBrakeState = evaluateQuotaBrake({
+        stateDir: STATE_DIR || cfg?.stateDir || '',
+        config: cfg?.socialV2?.wake?.quotaBrake ?? null,
+        nowMs,
+      });
+      if (tr.anyMessage) {
+        if (matchNameMention()) {
+          recordCatchReplyParticipant(st, speakerUid, nowMs);
+          return 'nameMention';
+        }
+        const kwReason = matchKeyword();
+        if (kwReason) return kwReason;
+        if (quotaBrakeState.active) return null;
+        return 'anyMessage';
+      }
+      const parsedGrp = parsePlatformKey(key);
+      const isOwnerSpeaker =
+        typeof isOwnerUser === 'function'
+          ? Boolean(isOwnerUser(speakerUid, parsedGrp?.platform || 'qq'))
+          : cfg.ownerQQ != null && String(cfg.ownerQQ).trim() !== '' && speakerUid === String(cfg.ownerQQ).trim();
+      const rhythmGuard = hasSmartChime
+        ? evaluateGroupRhythmGuardrails({
+            st,
+            config: scCfg,
+            isOwner: isOwnerSpeaker,
+            isChimeAttempt: false,
+            now: nowMs,
+          })
+        : { allowed: true, blockedReason: null };
+      if (rhythmGuard.blockedReason !== 'burst_cap' && matchNameMention()) {
         recordCatchReplyParticipant(st, speakerUid, nowMs);
         return 'nameMention';
       }
+      if (rhythmGuard.blockedReason !== 'burst_cap' && evaluateCatchReplyFollowup(st, speakerUid, event, effectiveSelfId, nowMs)) {
+        return 'direct:followup';
+      }
+      if (!rhythmGuard.allowed) return null;
       const kwReason = matchKeyword();
       if (kwReason) return kwReason;
-      if (quotaBrakeState.active) return null;
-      return 'anyMessage';
-    }
-    const parsedGrp = parsePlatformKey(key);
-    const isOwnerSpeaker =
-      typeof isOwnerUser === 'function'
-        ? Boolean(isOwnerUser(speakerUid, parsedGrp?.platform || 'qq'))
-        : cfg.ownerQQ != null && String(cfg.ownerQQ).trim() !== '' && speakerUid === String(cfg.ownerQQ).trim();
-    const rhythmGuard = hasSmartChime
-      ? evaluateGroupRhythmGuardrails({
-          st,
-          config: scCfg,
-          isOwner: isOwnerSpeaker,
-          isChimeAttempt: false,
-          now: nowMs,
-        })
-      : { allowed: true, blockedReason: null };
-    if (rhythmGuard.blockedReason !== 'burst_cap' && matchNameMention()) {
-      recordCatchReplyParticipant(st, speakerUid, nowMs);
-      return 'nameMention';
-    }
-    if (rhythmGuard.blockedReason !== 'burst_cap' && evaluateCatchReplyFollowup(st, speakerUid, event, effectiveSelfId, nowMs)) {
-      return 'direct:followup';
-    }
-    if (!rhythmGuard.allowed) return null;
-    const kwReason = matchKeyword();
-    if (kwReason) return kwReason;
-    if (tr.question && isDirectedAtAi(plainContent)) return 'question';
-    if (Array.isArray(tr.speakerIds) && tr.speakerIds.length) {
-      if (speakerUid && tr.speakerIds.some((id) => String(id) === speakerUid)) {
-        const senderLabel = sanitizeDisplayName(event?.sender?.card || event?.sender?.nickname) || speakerUid;
-        return `speaker:${senderLabel}`;
+      if (tr.question && isDirectedAtAi(plainContent)) return 'question';
+      if (Array.isArray(tr.speakerIds) && tr.speakerIds.length) {
+        if (speakerUid && tr.speakerIds.some((id) => String(id) === speakerUid)) {
+          const senderLabel = sanitizeDisplayName(event?.sender?.card || event?.sender?.nickname) || speakerUid;
+          return `speaker:${senderLabel}`;
+        }
       }
-    }
-    if (quotaBrakeState.active) return null;
-    return chimeChance(ports, key, st, tr, plainContent, nowMs, isOwnerSpeaker, sessionOv, scCfg, hasSmartChime);
+      if (quotaBrakeState.active) return null;
+      return chimeChance(ports, key, st, tr, plainContent, nowMs, isOwnerSpeaker, sessionOv, scCfg, hasSmartChime);
+    };
+    return evaluateMessageTriggers();
   }
   return evaluateWakeTriggerV2;
 }

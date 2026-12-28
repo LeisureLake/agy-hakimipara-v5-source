@@ -227,12 +227,12 @@ export async function executeHostLookupAsync({
     }
   }
 
-  const lines = [];
+  const lines: string[] = [];
   let matchedTier = 'none';
-  if (typeof webLookupFn === 'function' && query) {
+  const runWebLookup = async (activeWebLookupFn: NonNullable<typeof webLookupFn>) => {
     try {
       const webMode = lType === 'slang' || lType === 'meme' || isMemeLikeWeb ? 'slang' : 'web';
-      const webRes = await webLookupFn(query, { mode: webMode, maxResults: 4 });
+      const webRes = await activeWebLookupFn(query, { mode: webMode, maxResults: 4 });
       matchedTier = String(webRes?.matchedTier || (lines.length > 0 ? 'full_meme' : 'none'));
       const items = Array.isArray(webRes) ? webRes : Array.isArray(webRes?.results) ? webRes.results : [];
       for (const item of items.slice(0, 4)) {
@@ -252,7 +252,8 @@ export async function executeHostLookupAsync({
     } catch (cause) {
       fallbackChannel.publish('v2-hybrid-speedup:fallback:executeHostLookupAsync.webLookupFn', cause);
     }
-  }
+  };
+  if (typeof webLookupFn === 'function' && query) { await runWebLookup(webLookupFn); }
 
   let bodyText =
     lines.length > 0

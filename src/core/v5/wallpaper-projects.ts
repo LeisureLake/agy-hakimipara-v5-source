@@ -181,68 +181,71 @@ export function inspectWeProjectDir(
     if (!scenePkgAbs && !previewAbs && !primaryAbs) return null;
   }
 
-  const statTarget = primaryAbs || scenePkgAbs || previewAbs || projPath;
-  let fileSize = 0;
-  let updatedAt = 0;
-  try {
-    const st = fs.statSync(statTarget);
-    fileSize = st.size || 0;
-    updatedAt = Math.round(st.mtimeMs || 0);
-  } catch (cause) {
-    fallbackChannel.publish('wallpaper-engine:lookup:inspectWeProjectDir.statSync', cause);
-  }
-
-  const baseId = folderId || path.basename(projectDir);
-  const id = idPrefix ? `${idPrefix}-${baseId}` : baseId;
-  const title =
-    String(proj.title || baseId)
-      .trim()
-      .slice(0, 160) || baseId;
-  const tags = Array.isArray(proj.tags)
-    ? proj.tags
-        .map((t) => String(t || '').trim())
-        .filter(Boolean)
-        .slice(0, 16)
-    : [];
-  const rawProps =
-    proj?.general?.properties && typeof proj.general.properties === 'object' ? proj.general.properties : {};
-  const wireProps: Data = {};
-  for (const [k, v] of Object.entries(rawProps)) {
-    if (v && typeof v === 'object' && 'value' in v) {
-      wireProps[k] = v.value;
+  const inspectPrimaryAsset = () => {
+    const statTarget = primaryAbs || scenePkgAbs || previewAbs || projPath;
+    let fileSize = 0;
+    let updatedAt = 0;
+    try {
+      const st = fs.statSync(statTarget);
+      fileSize = st.size || 0;
+      updatedAt = Math.round(st.mtimeMs || 0);
+    } catch (cause) {
+      fallbackChannel.publish('wallpaper-engine:lookup:inspectWeProjectDir.statSync', cause);
     }
-  }
-  const schemeColor = weColorToHex(rawProps?.schemecolor?.value ?? proj.schemecolor);
-  const slideIntervalSec =
-    kind === 'slideshow'
-      ? mapSlideSwitchIntervalSec(proj?.preset?.imageswitchtimes ?? rawProps?.imageswitchtimes?.value)
-      : 0;
 
-  return {
-    id,
-    title,
-    kind,
-    source,
-    workshopId: source === 'workshop' ? String(baseId) : '',
-    tags,
-    schemeColor,
-    fileSize,
-    slideCount: kind === 'slideshow' ? slidesAbs.length : 0,
-    slideIntervalSec,
-    hasPreview: Boolean(
-      previewAbs || (kind === 'image' && primaryAbs) || (kind === 'slideshow' && slidesAbs[0]!),
-    ),
-    updatedAt,
-    wireProps,
-    _fs: {
-      projectDir: fs.realpathSync(projectDir),
-      primaryAbs,
-      previewAbs: previewAbs || (kind === 'image' ? primaryAbs : kind === 'slideshow' ? slidesAbs[0]! : ''),
-      slidesAbs,
-      scenePkgAbs,
-      webEntryRel,
-    },
+    const baseId = folderId || path.basename(projectDir);
+    const id = idPrefix ? `${idPrefix}-${baseId}` : baseId;
+    const title =
+      String(proj.title || baseId)
+        .trim()
+        .slice(0, 160) || baseId;
+    const tags = Array.isArray(proj.tags)
+      ? proj.tags
+          .map((t) => String(t || '').trim())
+          .filter(Boolean)
+          .slice(0, 16)
+      : [];
+    const rawProps =
+      proj?.general?.properties && typeof proj.general.properties === 'object' ? proj.general.properties : {};
+    const wireProps: Data = {};
+    for (const [k, v] of Object.entries(rawProps)) {
+      if (v && typeof v === 'object' && 'value' in v) {
+        wireProps[k] = v.value;
+      }
+    }
+    const schemeColor = weColorToHex(rawProps?.schemecolor?.value ?? proj.schemecolor);
+    const slideIntervalSec =
+      kind === 'slideshow'
+        ? mapSlideSwitchIntervalSec(proj?.preset?.imageswitchtimes ?? rawProps?.imageswitchtimes?.value)
+        : 0;
+
+    return {
+      id,
+      title,
+      kind,
+      source,
+      workshopId: source === 'workshop' ? String(baseId) : '',
+      tags,
+      schemeColor,
+      fileSize,
+      slideCount: kind === 'slideshow' ? slidesAbs.length : 0,
+      slideIntervalSec,
+      hasPreview: Boolean(
+        previewAbs || (kind === 'image' && primaryAbs) || (kind === 'slideshow' && slidesAbs[0]!),
+      ),
+      updatedAt,
+      wireProps,
+      _fs: {
+        projectDir: fs.realpathSync(projectDir),
+        primaryAbs,
+        previewAbs: previewAbs || (kind === 'image' ? primaryAbs : kind === 'slideshow' ? slidesAbs[0]! : ''),
+        slidesAbs,
+        scenePkgAbs,
+        webEntryRel,
+      },
+    };
   };
+  return inspectPrimaryAsset();
 }
 
 function makeHashId(prefix: string, absPath: string) {

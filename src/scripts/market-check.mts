@@ -59,7 +59,7 @@ function collectCodeFiles(dir: string, out: string[] = []) {
 export async function checkExtensionPackageDir(extDir: string) {
   const dirName = path.basename(extDir);
   const errors = [];
-  const warnings = [];
+  const warnings: string[] = [];
 
   for (const reqFile of ['extension.json', 'README.md', 'LICENSE']) {
     if (!fs.existsSync(path.join(extDir, reqFile))) {
@@ -88,7 +88,7 @@ export async function checkExtensionPackageDir(extDir: string) {
   let modNorm = normalizeExtensionModule('');
   let declaredCaps: string[] = [];
 
-  if (manifest && typeof manifest === 'object') {
+  const auditManifest = () => {
     if (!ID_RE.test(String(manifest.id || ''))) {
       errors.push(
         `extension.json id 无效（要求小写字母开头，仅含小写字母/数字/-，2~40 字符）：${manifest.id}`,
@@ -133,7 +133,8 @@ export async function checkExtensionPackageDir(extDir: string) {
         }
       }
     }
-  }
+  };
+  if (manifest && typeof manifest === 'object') { auditManifest(); }
 
   // 静态源码审计：反混淆 + 能力声明匹配
   const codeFiles = collectCodeFiles(extDir);

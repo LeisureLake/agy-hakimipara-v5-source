@@ -150,12 +150,7 @@ function sanitizeSafeResId(value: unknown) {
  * @param {unknown} segData
  * @returns {{ isMultiMsg: boolean, forwardId: string, text: string, url: string }}
  */
-export function parseQqJsonCard(segData: Input) {
-  const rawStr = parseRaw(segData, 'json');
-  if (!rawStr || Buffer.byteLength(rawStr, 'utf8') > MAX_CARD_BYTES) {
-    return { isMultiMsg: false, forwardId: '', text: '[卡片消息]', url: '' };
-  }
-
+function parseCardObject(rawStr: string) {
   let obj: Fields | null = null;
   for (const candidate of [rawStr.trim(), unescapeCqAndHtml(rawStr).trim()]) {
     if (!candidate) continue;
@@ -169,6 +164,16 @@ export function parseQqJsonCard(segData: Input) {
       fallbackChannel.publish('qq-card-parser:lookup:parseQqJsonCard.parse', cause);
     }
   }
+  return obj;
+}
+
+export function parseQqJsonCard(segData: Input) {
+  const rawStr = parseRaw(segData, 'json');
+  if (!rawStr || Buffer.byteLength(rawStr, 'utf8') > MAX_CARD_BYTES) {
+    return { isMultiMsg: false, forwardId: '', text: '[卡片消息]', url: '' };
+  }
+
+  const obj = parseCardObject(rawStr);
   if (!obj) {
     return { isMultiMsg: false, forwardId: '', text: '[卡片消息]', url: '' };
   }
@@ -217,87 +222,93 @@ export function parseQqJsonCard(segData: Input) {
   let url = '';
   let audioUrl = '';
 
-  for (const key of ['detail_1', 'news', 'music', 'video', 'detail', 'trimmed']) {
-    const sub = meta[key];
-    if (!isObject(sub)) continue;
-    if (key === 'detail_1') {
-      source = source || cleanCardField(sub.title || sub.appid || '', 50);
-      title = title || cleanCardField(sub.desc || sub.prompt || '', 150);
-    } else {
-      source = source || cleanCardField(sub.tag || sub.source || sub.app_name || '', 50);
-      title = title || cleanCardField(sub.title || sub.name || '', 150);
-      desc = desc || cleanCardField(sub.desc || sub.summary || sub.singer || '', 150);
-    }
-    if (!url) {
-      for (const uKey of [
-        'qqdocurl',
-        'jumpUrl',
-        'jump_url',
-        'url',
-        'targetUrl',
-        'docurl',
-        'web_url',
-        'share_url',
-      ]) {
-        const cleanU = sanitizeCardHttpUrl(sub[uKey]);
-        if (cleanU) {
-          url = cleanU;
-          break;
+  const collectDetailFields = () => {
+    for (const key of ['detail_1', 'news', 'music', 'video', 'detail', 'trimmed']) {
+      const sub = meta[key];
+      if (!isObject(sub)) continue;
+      if (key === 'detail_1') {
+        source = source || cleanCardField(sub.title || sub.appid || '', 50);
+        title = title || cleanCardField(sub.desc || sub.prompt || '', 150);
+      } else {
+        source = source || cleanCardField(sub.tag || sub.source || sub.app_name || '', 50);
+        title = title || cleanCardField(sub.title || sub.name || '', 150);
+        desc = desc || cleanCardField(sub.desc || sub.summary || sub.singer || '', 150);
+      }
+      if (!url) {
+        for (const uKey of [
+          'qqdocurl',
+          'jumpUrl',
+          'jump_url',
+          'url',
+          'targetUrl',
+          'docurl',
+          'web_url',
+          'share_url',
+        ]) {
+          const cleanU = sanitizeCardHttpUrl(sub[uKey]);
+          if (cleanU) {
+            url = cleanU;
+            break;
+          }
+        }
+      }
+      if (!audioUrl) {
+        for (const aKey of ['musicUrl', 'audio', 'playUrl', 'src']) {
+          const cleanA = sanitizeCardHttpUrl(sub[aKey]);
+          if (cleanA) {
+            audioUrl = cleanA;
+            break;
+          }
         }
       }
     }
-    if (!audioUrl) {
-      for (const aKey of ['musicUrl', 'audio', 'playUrl', 'src']) {
-        const cleanA = sanitizeCardHttpUrl(sub[aKey]);
-        if (cleanA) {
-          audioUrl = cleanA;
-          break;
-        }
-      }
-    }
-  }
-  const biliCardUrl = extractBiliUrlFromCardObject(obj);
-  if (
-    biliCardUrl &&
-    (!url ||
-      !/bilibili\.com\/video\/|b23\.tv\/|bili2233\.cn\//i.test(url) ||
-      (/bilibili\.com\/video\//i.test(biliCardUrl) && !/bilibili\.com\/video\//i.test(url)))
-  ) {
-    url = biliCardUrl;
-  }
-  if (!url && audioUrl) url = audioUrl;
-
-  if (!title && prompt) {
-    title = prompt.replace(/^\[(?:分享|小程序|QQ小程序|链接|音乐|视频)[^\]]*\]\s*/i, '').trim() || prompt;
-  }
-  if (desc && desc === title) desc = '';
-
-  const isMusicCard =
-    view === 'music' ||
-    Boolean(meta.music && typeof meta.music === 'object') ||
-    Boolean(audioUrl) ||
-    /网易云音乐|QQ音乐|酷狗音乐|酷我音乐|汽水音乐|163cn|songDetail|playsong/i.test(
-      `${source} ${url} ${prompt}`,
-    );
-
-  const bits = [];
-  if (source) bits.push(`来源: ${source}`);
-  if (title) bits.push(`标题: ${title}`);
-  if (desc) bits.push(`摘要: ${desc}`);
-  if (url) bits.push(`链接: ${url}`);
-  if (audioUrl && audioUrl !== url) bits.push(`音源直链: ${audioUrl}`);
-
-  if (bits.length === 0) {
-    return { isMultiMsg: false, forwardId: '', text: '[卡片消息]', url: '', audioUrl: '' };
-  }
-  const tag = isMusicCard ? '音乐分享' : '分享卡片';
-  return {
-    isMultiMsg: false,
-    forwardId: '',
-    text: `[${tag} | ${bits.join(' | ')}]`,
-    url,
-    audioUrl,
   };
+  collectDetailFields();
+  const finalizeParsedCard = () => {
+    const biliCardUrl = extractBiliUrlFromCardObject(obj);
+    if (
+      biliCardUrl &&
+      (!url ||
+        !/bilibili\.com\/video\/|b23\.tv\/|bili2233\.cn\//i.test(url) ||
+        (/bilibili\.com\/video\//i.test(biliCardUrl) && !/bilibili\.com\/video\//i.test(url)))
+    ) {
+      url = biliCardUrl;
+    }
+    if (!url && audioUrl) url = audioUrl;
+
+    if (!title && prompt) {
+      title = prompt.replace(/^\[(?:分享|小程序|QQ小程序|链接|音乐|视频)[^\]]*\]\s*/i, '').trim() || prompt;
+    }
+    if (desc && desc === title) desc = '';
+
+    const isMusicCard =
+      view === 'music' ||
+      Boolean(meta.music && typeof meta.music === 'object') ||
+      Boolean(audioUrl) ||
+      /网易云音乐|QQ音乐|酷狗音乐|酷我音乐|汽水音乐|163cn|songDetail|playsong/i.test(
+        `${source} ${url} ${prompt}`,
+      );
+
+    const bits = [];
+    if (source) bits.push(`来源: ${source}`);
+    if (title) bits.push(`标题: ${title}`);
+    if (desc) bits.push(`摘要: ${desc}`);
+    if (url) bits.push(`链接: ${url}`);
+    if (audioUrl && audioUrl !== url) bits.push(`音源直链: ${audioUrl}`);
+
+    if (bits.length === 0) {
+      return { isMultiMsg: false, forwardId: '', text: '[卡片消息]', url: '', audioUrl: '' };
+    }
+    const tag = isMusicCard ? '音乐分享' : '分享卡片';
+    return {
+      isMultiMsg: false,
+      forwardId: '',
+      text: `[${tag} | ${bits.join(' | ')}]`,
+      url,
+      audioUrl,
+    };
+  };
+  return finalizeParsedCard();
 }
 
 function extractXmlAttr(tagText: string, attrName: string) {

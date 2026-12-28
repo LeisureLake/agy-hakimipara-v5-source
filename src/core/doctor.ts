@@ -549,45 +549,48 @@ async function checkEngine({
           ? engineReadyOverride
           : Boolean(discoveredLsEndpoint || agyBinExists || extInfo?.fallbackReady || skipNetworkProbes);
 
-      pushCheck(checks, {
-        id: 'antigravity_engine',
-        title: 'Antigravity 客户端版本兼容性与推理引擎',
-        status: !engineReady
-          ? boundBridgePort > 0
-            ? 'fail'
-            : 'warn'
-          : !lsVerCompat || (cbOpen && !quotaFallbackOn) || isoMissingCliAuth
-            ? 'warn'
-            : 'ok',
-        detail: [
-          discoveredLsEndpoint
-            ? `Client LS 在线 (${discoveredLsEndpoint.address}${lsVerRaw ? ` · v${lsVerRaw}${lsVerCompat ? ' 兼容' : ' 版本偏旧'}` : ''})`
-            : agyLiveStatus?.backend === 'client-ls' && engineReady
-              ? 'Client LS 内置通道已连接'
-              : '桌面 Client LS 未检出',
-          agyBinExists ? `agy CLI 就绪` : '独立 CLI 免装模式',
-          isoNow.enabled
-            ? `目录隔离(${isoCreds?.interactiveOnly ? '交互式登录，状态未知' : isoCreds?.hasCredentials ? '凭据就绪' : '待同步凭据'})`
-            : '',
-          extInfo?.autoFallbackOnQuota
-            ? `429备用API(${extInfo.fallbackReady ? `${extInfo.effectiveFallbackProvider}就绪` : '待配Key'})`
-            : '',
-          cbOpen ? (quotaFallbackOn ? '⚡ 429 冷却期间已由备用 API 无感接管' : '⚠️ 429 熔断冷却中') : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        advice: !engineReady
-          ? '请保持 Google Antigravity 桌面客户端开启，或前往「模型与思考」配置独立 agy CLI / OpenAI 兼容与 Gemini API。'
-          : !lsVerCompat
-            ? `检测到客户端 LS 版本 v${lsVerRaw} 偏旧，建议更新 Antigravity 客户端以获得稳定的连接池与 MCP 兼容性。`
-            : isoMissingCliAuth
-              ? '已开启独立 botAgyHome 隔离目录但缺少 CLI 登录凭据，请点击「同步桌面端登录凭据」。'
-              : cbOpen && !quotaFallbackOn
-                ? '上游触发 429 限流保护，可开启「额度耗尽自动切换备用 API」实现零中断续聊。'
-                : '',
-        quickAction:
-          !engineReady || isoMissingCliAuth ? { type: 'jump', page: 'models', label: '🧠 引擎设置' } : null,
-      });
+      const recordClientHealth = () => {
+        pushCheck(checks, {
+          id: 'antigravity_engine',
+          title: 'Antigravity 客户端版本兼容性与推理引擎',
+          status: !engineReady
+            ? boundBridgePort > 0
+              ? 'fail'
+              : 'warn'
+            : !lsVerCompat || (cbOpen && !quotaFallbackOn) || isoMissingCliAuth
+              ? 'warn'
+              : 'ok',
+          detail: [
+            discoveredLsEndpoint
+              ? `Client LS 在线 (${discoveredLsEndpoint.address}${lsVerRaw ? ` · v${lsVerRaw}${lsVerCompat ? ' 兼容' : ' 版本偏旧'}` : ''})`
+              : agyLiveStatus?.backend === 'client-ls' && engineReady
+                ? 'Client LS 内置通道已连接'
+                : '桌面 Client LS 未检出',
+            agyBinExists ? `agy CLI 就绪` : '独立 CLI 免装模式',
+            isoNow.enabled
+              ? `目录隔离(${isoCreds?.interactiveOnly ? '交互式登录，状态未知' : isoCreds?.hasCredentials ? '凭据就绪' : '待同步凭据'})`
+              : '',
+            extInfo?.autoFallbackOnQuota
+              ? `429备用API(${extInfo.fallbackReady ? `${extInfo.effectiveFallbackProvider}就绪` : '待配Key'})`
+              : '',
+            cbOpen ? (quotaFallbackOn ? '⚡ 429 冷却期间已由备用 API 无感接管' : '⚠️ 429 熔断冷却中') : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          advice: !engineReady
+            ? '请保持 Google Antigravity 桌面客户端开启，或前往「模型与思考」配置独立 agy CLI / OpenAI 兼容与 Gemini API。'
+            : !lsVerCompat
+              ? `检测到客户端 LS 版本 v${lsVerRaw} 偏旧，建议更新 Antigravity 客户端以获得稳定的连接池与 MCP 兼容性。`
+              : isoMissingCliAuth
+                ? '已开启独立 botAgyHome 隔离目录但缺少 CLI 登录凭据，请点击「同步桌面端登录凭据」。'
+                : cbOpen && !quotaFallbackOn
+                  ? '上游触发 429 限流保护，可开启「额度耗尽自动切换备用 API」实现零中断续聊。'
+                  : '',
+          quickAction:
+            !engineReady || isoMissingCliAuth ? { type: 'jump', page: 'models', label: '🧠 引擎设置' } : null,
+        });
+      };
+      recordClientHealth();
     }
   }
 

@@ -380,7 +380,7 @@ export function decodeGifFirstFrameToPng(
       pos = skipGifSubBlocks(buf, pos);
       continue;
     }
-    if (block === 0x2c) {
+    const readFirstFrame = () => {
       if (pos + 9 > buf.length) return null;
       const left = buf.readUInt16LE(pos);
       const top = buf.readUInt16LE(pos + 2);
@@ -460,7 +460,8 @@ export function decodeGifFirstFrameToPng(
         edge = Math.max(160, Math.round(edge * 0.68));
       }
       return null;
-    }
+    };
+    if (block === 0x2c) { return readFirstFrame(); }
     break;
   }
   return null;

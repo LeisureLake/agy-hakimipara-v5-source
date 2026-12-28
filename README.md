@@ -35,7 +35,7 @@ npm run start:standalone
 
 ### 功能边界
 
-- 桌宠和客户端使用宿主明确授权的本地连接。宿主可调用 `setClientLsHost({ address, fetchImpl })`，传入按优先级排序的列表可指定多窗口，传入 null 撤销。宿主显式提供自定义传输回调和配置目录时，可按注册文件名及修改时间选择窗口。窗口标签只发送给该回调，不读取注册文件内容，不建立未授权的网络连接。未连接时桌宠离线，客户端可选 CLI 模式。
+- 桌宠和客户端使用宿主明确授权的本地连接。宿主可调用 `setClientLsHost({ address, fetchImpl })`，传入按优先级排序的列表可指定多窗口，传入 null 撤销。宿主显式提供自定义传输回调和配置目录时，可按注册文件名及修改时间选择窗口。窗口标签只发送给该回调，不建立未授权的网络连接。默认桌面配置只看文件名与修改时间。自定义传输显式提供独立的非默认配置目录时，额外从本目录下的窗口元数据中提取版本号用于兼容旧客户端，不传递其他字段。未识别版本时等待空闲再归档。未连接时桌宠离线，客户端可选 CLI 模式。
 - AGY 隔离目录支持白名单同步桌面端登录态与凭据文件（含 Windows `.pbtxt` 状态文件），自动剥离 `settings.json` 中的 `mcpServers`、`hooks`、`plugins`、`extensions` 等第三方字段，并排除 `hooks.json`、第三方插件、`brain/` 与 `daemon/`。控制台会提示隔离目录内已有的插件和钩子文件，宿主仍可通过 `setAgyLoginStatusProvider` 显式覆盖登录状态，也支持终端引导交互式登录。
 - 微信桥支持自定义启动器、`readMedia` 授权回调、`WECHAT_PLAIN_IMAGE_DIR`（或 `--plain-image-dir`）明文导出目录，以及 Windows 本地 `MsgAttach` 的 `.dat` 单字节 XOR 原图/缩略图分级唯一匹配。原生 UIA 脚本调用使用 `-ExecutionPolicy Bypass`，无法唯一匹配时保留 `[图片]` 占位符。
 - 视频支持公开媒体、网页公开声明的 `VideoObject.contentUrl`、微博公开帖子/转发视频与 `1034:fid`（含 `t.cn` 短链、访客 `SUB` Cookie 与超体积清晰度回退）、小红书公开页 `masterUrl`、抖音公开分享页 `_ROUTER_DATA`、B 站 `b23.tv`/公开单文件视频、X/Twitter `api.fxtwitter.com` 与显式解析器。非解包登录页重定向与内网地址继续触发 `SSRF_BLOCKED`。
@@ -95,8 +95,8 @@ compat 保存 4.9.10 的 8b8878e 基线和本地十个文件的修复。baseline
 | 微信桌面桥 | [独立入口](src/core/v5/wechat-bridge.ts)负责 Windows 与 macOS 驱动、OneBot 通信、ID 映射、消息回执和模拟驱动 | 原版仍为默认值，保留原有图片处理能力 |
 | AGY 独立目录 | [路径校验](src/core/v5/agy-home-paths.ts)与[启动环境](src/core/v5/agy-home-runtime.ts)负责配置选择、隔离进程和交互式登录 | 已有凭据的检查及同步 |
 | 客户端会话 | [模型目录、配额及会话](src/core/v5/client-session.ts)负责并发合并、启动、归档和轮询 | 自动发现、底层 RPC 与内置传输层的解析前缓存 |
-| 视频 | [公开链接处理](src/core/v5/public-video.ts)负责网页提取、直链、下载、转码和缓存 | 特定平台链接仍交给原版。新的公开链接路径不自动调用外部下载器 |
-| 语音 | [调度与音频处理](src/core/v5/tts-core.ts)负责九种其他引擎、缓存、取消和语音服务回调 | 未指定宿主回调时，Edge 使用旧版服务 |
+| 视频 | [公开链接处理](src/core/v5/public-video.ts)负责网页提取、直链、下载、转码和缓存 | 公开页面可使用注入解析器或受限的本地 yt-dlp 元数据解析，拒绝访问时停止 |
+| 语音 | [调度与音频处理](src/core/v5/tts-core.ts)负责九种其他引擎、缓存、取消和语音服务回调 | 未指定宿主回调时，Edge 选项使用已配置的 Azure Speech，允许时可回退到系统音色 |
 
 #### 验证微信桌面桥
 
@@ -113,7 +113,7 @@ node .runtime/src/v5/wechat-bridge.js --check-env --mode mock
 - 桌宠沿用桌面宿主提供的本机地址和连接参数，无需改写配置文件。
 - 会话宿主可通过 `createClientSessionApi` 提供授权连接和 RPC 接口。内置客户端的重复轨迹直接复用已解析结果。
 - 公开媒体可通过 `extractPublicVideo` 的 `resolver` 参数指定解析器。下载与缓存仍执行大小、时长与目标地址检查。
-- 调用 `synthesizeSpeech` 或 `prewarmSpeechSynthesis` 时可通过 `edgeProvider` 传入语音 SDK 回调。回调接收文本、声音、语速、音调与取消信号，返回音频字节。不同回调的缓存互相隔离，原有配置和缓存键保持不变。
+- 调用 `synthesizeSpeech` 或 `prewarmSpeechSynthesis` 时可通过 `edgeProvider` 传入语音 SDK 回调。回调接收文本、声音、语速、音调与取消信号，返回音频字节。也可用同进程的 `attachEdgeSpeechProvider(provider)` 注册宿主服务，调用返回的清理函数解除注册。用 `edgeSpeechStatus()` 查看来源（host、azure 或 unconfigured），服务连通性仍以试听为准。不同回调和回退策略的缓存隔离，更新后原有 Edge 短句缓存会重新合成。
 
 完整模式仍使用基线运行清单、静态资源及相关依赖。测试仅使用临时目录、模拟服务或离线样本，未用生产数据进行升级回滚，也未进行真实账号联调、发布和长时间运行验证。
 

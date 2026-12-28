@@ -696,24 +696,25 @@ window.renderExtensionCapsulePage = function renderExtensionCapsulePage(extId, {
     <button type="button" class="small is-subtle-danger" data-ext-cap-remove="${id}" data-ext-local="${ext.source === 'market' ? '0' : '1'}">卸载</button>`;
 
   const guideState = ext.hasSetupGuide ? extGuideCache.get(ext.id) : null;
-  const guideHtml = ext.hasSetupGuide
-    ? `<div data-ext-guide-slot="${id}">${renderSetupGuideHtml(ext, guideState || { loading: ext.enabled && !ext.loadFailed })}</div>`
-    : '';
+  const renderCapsuleDetails = () => {
+    const guideHtml = ext.hasSetupGuide
+      ? `<div data-ext-guide-slot="${id}">${renderSetupGuideHtml(ext, guideState || { loading: ext.enabled && !ext.loadFailed })}</div>`
+      : '';
 
-  const bodyControls = ext.loadFailed
-    ? `<div class="lg-callout-banner is-warn u-mt-8">加载错误：${esc(ext.lastError || '未知错误')}</div>`
-    : ext.enabled
-      ? `<div class="ext-capsule-sections">
+    const bodyControls = ext.loadFailed
+      ? `<div class="lg-callout-banner is-warn u-mt-8">加载错误：${esc(ext.lastError || '未知错误')}</div>`
+      : ext.enabled
+        ? `<div class="ext-capsule-sections">
             ${guideHtml}
             ${buildExtensionSettingsHtml(ext, { idPrefix: 'ext_cap_cfg_' })}
             ${buildExtensionActionsHtml(ext)}
             ${buildExtensionCommandHtml(ext)}
             <div class="meta" data-ext-debug-out="${id}" style="white-space:pre-wrap;word-break:break-word"></div>
           </div>`
-      : `<div class="u-mt-10">${renderMarketEmptyState({ icon: 'sparkle', title: '当前扩展处于停用状态', hint: '点击右上角「启用」按钮即可热加载并恢复功能', compact: true })}</div>`;
+        : `<div class="u-mt-10">${renderMarketEmptyState({ icon: 'sparkle', title: '当前扩展处于停用状态', hint: '点击右上角「启用」按钮即可热加载并恢复功能', compact: true })}</div>`;
 
-  const headIcon = resolveMarketPluginVisualIcon(ext, ext.source === 'local' ? 'terminal' : 'puzzle');
-  pageEl.innerHTML = `
+    const headIcon = resolveMarketPluginVisualIcon(ext, ext.source === 'local' ? 'terminal' : 'puzzle');
+    pageEl.innerHTML = `
     <div class="ext-capsule-head">
       <div style="min-width:0;flex:1">
         <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
@@ -742,23 +743,25 @@ window.renderExtensionCapsulePage = function renderExtensionCapsulePage(extId, {
     </div>
     ${bodyControls}`;
 
-  bindExtensionCapsuleActions(pageEl, clean);
-  bindExtensionDetailControls(pageEl, {
-    onAfterAction: async () => {
-      if (ext.hasSetupGuide) await fetchExtensionSetupGuide(ext.id, { force: true });
-    },
-  });
-  const guideSlot = pageEl.querySelector(`[data-ext-guide-slot="${cssAttrEsc(ext.id)}"]`);
-  if (guideSlot) {
-    bindSetupGuideEvents(guideSlot);
-  }
-  if (ext.hasSetupGuide && ext.enabled && !ext.loadFailed && (forceGuide || !guideState)) {
-    void fetchExtensionSetupGuide(ext.id, { force: forceGuide });
-  }
-  if (hasOnTick && !ext.loadFailed)
-    loadExtSched(() => {
-      if (currentConsolePage === `ext:${clean}`) window.renderExtensionCapsulePage?.(clean);
+    bindExtensionCapsuleActions(pageEl, clean);
+    bindExtensionDetailControls(pageEl, {
+      onAfterAction: async () => {
+        if (ext.hasSetupGuide) await fetchExtensionSetupGuide(ext.id, { force: true });
+      },
     });
+    const guideSlot = pageEl.querySelector(`[data-ext-guide-slot="${cssAttrEsc(ext.id)}"]`);
+    if (guideSlot) {
+      bindSetupGuideEvents(guideSlot);
+    }
+    if (ext.hasSetupGuide && ext.enabled && !ext.loadFailed && (forceGuide || !guideState)) {
+      void fetchExtensionSetupGuide(ext.id, { force: forceGuide });
+    }
+    if (hasOnTick && !ext.loadFailed)
+      loadExtSched(() => {
+        if (currentConsolePage === `ext:${clean}`) window.renderExtensionCapsulePage?.(clean);
+      });
+  };
+  renderCapsuleDetails();
 };
 
 function bindExtensionCapsuleActions(pageEl: HTMLElement, clean: string) {

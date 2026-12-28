@@ -157,7 +157,7 @@ export function selectReusableCandidates(tasks:RoutingTask[] = [], {
 
   const latestWithConv = sameScope.find((t) => String(t.conversationId || '').trim());
 
-  if (normRef) {
+  const selectSameScopeCandidate = () => {
     const exact = sameScope.find((t) => String(t.taskId || '').toUpperCase() === normRef)
       || sameScope.find((t) => String(t.rootTaskId || '').toUpperCase() === normRef && (String(t.conversationId || '').trim() || t.status === 'running'));
     if (!exact) return [];
@@ -184,7 +184,8 @@ export function selectReusableCandidates(tasks:RoutingTask[] = [], {
         ? [...threadHead.taintReasons]
         : (threadHead.taintReasons instanceof Set ? [...threadHead.taintReasons] : []),
     }];
-  }
+  };
+  if (normRef) { return selectSameScopeCandidate(); }
 
   const seenConvIds = new Set();
   const out = [];

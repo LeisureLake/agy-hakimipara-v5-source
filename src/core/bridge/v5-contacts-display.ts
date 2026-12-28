@@ -13,7 +13,7 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
     const parsed = parsePlatformKey(key);
     if (!parsed) return {};
     seedWechatEntityIdsFromIdMap();
-    if (parsed.kind === 'group') {
+    const resolveGroupDisplay = () => {
       const gid = parsed.id;
       let gNameRaw = parsed.explicit ? contacts.groupPlatformMap?.get(contactCompositeKey(parsed.platform, gid)) : contacts.groupMap?.get(gid);
       if (!gNameRaw && parsed.explicit && !cache.contactPauses[parsed.platform as Platform]?.groups) {
@@ -35,7 +35,8 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
       }
       const groupName = sanitizeDisplayName(gNameRaw || '', 50);
       return groupName ? { displayName: groupName, groupName } : {};
-    }
+    };
+    if (parsed.kind === 'group') { return resolveGroupDisplay(); }
     if (parsed.kind === 'private') {
       const uid = parsed.id;
       const fInfo = parsed.explicit ? contacts.friendPlatformMap?.get(contactCompositeKey(parsed.platform, uid)) : contacts.friendMap?.get(uid);

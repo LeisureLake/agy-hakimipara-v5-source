@@ -297,43 +297,47 @@ async function loadV2Config(options: V2SaveOptions = {}) {
       }
     }
     syncV2PresetCards(activeEcoPreset);
-    fillStickerAndVoiceFields(c);
-    const rc = c.repeatChain || {};
-    const lf = c.longForward || {};
-    const qf = c.qqFace || {};
-    const lmf = c.context?.longMessageFold || {};
-    const gw = c.groupWelcome || {};
-    const rcEl = document.getElementById('v2RepeatChainEnabled') as HTMLInputElement | null;
-    const rcThreshEl = document.getElementById('v2RepeatChainThreshold') as HTMLInputElement | null;
-    const rcMaxCharsEl = document.getElementById('v2RepeatChainMaxChars') as HTMLInputElement | null;
-    const rcAllowAtOnlyEl = document.getElementById('v2RepeatChainAllowInAtOnly') as HTMLInputElement | null;
-    const lfEl = document.getElementById('v2LongForwardEnabled') as HTMLInputElement | null;
-    const qfEl = document.getElementById('v2QqFaceEnabled') as HTMLInputElement | null;
-    const lmfEl = document.getElementById('v2LongMessageFoldEnabled') as HTMLInputElement | null;
-    const gwEl = document.getElementById('v2GroupWelcomeEnabled') as HTMLInputElement | null;
-    const gwModeEl = document.getElementById('v2GroupWelcomeMode') as HTMLInputElement | null;
-    const gwTplEl = document.getElementById('v2GroupWelcomeTemplate') as HTMLInputElement | null;
-    if (rcEl) rcEl.checked = rc.enabled !== false;
-    if (rcThreshEl) rcThreshEl.value = String(Math.min(10, Math.max(2, Math.round(Number(rc.threshold) || 3))));
-    if (rcMaxCharsEl)
-      rcMaxCharsEl.value = String(Math.min(400, Math.max(10, Math.round(Number(rc.maxChars) || 40))));
-    if (rcAllowAtOnlyEl) rcAllowAtOnlyEl.checked = rc.allowInAtOnly === true;
-    if (lfEl) lfEl.checked = lf.enabled !== false;
-    if (qfEl) qfEl.checked = qf.enabled === true;
-    if (lmfEl) lmfEl.checked = lmf.enabled !== false;
-    if (gwEl) gwEl.checked = gw.enabled === true;
-    if (gwModeEl) gwModeEl.value = gw.mode === 'ai' ? 'ai' : 'template';
-    if (gwTplEl) gwTplEl.value = gw.template || '欢迎 {name} 进群玩呀~';
-    if (typeof window !== 'undefined') window.__v2HydratingForm = false;
-    updateV2PromptOverheadCard();
-    void fetchV2MeasuredPromptAudit();
-    renderV2FeatureHub();
-    void refreshV2HubSlangCfg();
-    if (typeof refreshReminders === 'function') void refreshReminders();
-    v2ConfigLoadedOnce = true;
+    finishSocialFormHydration(c);
   } catch {
     if (typeof window !== 'undefined') window.__v2HydratingForm = false;
   }
+}
+
+function finishSocialFormHydration(c: OvConfig) {
+  fillStickerAndVoiceFields(c);
+  const rc = c.repeatChain || {};
+  const lf = c.longForward || {};
+  const qf = c.qqFace || {};
+  const lmf = c.context?.longMessageFold || {};
+  const gw = c.groupWelcome || {};
+  const rcEl = document.getElementById('v2RepeatChainEnabled') as HTMLInputElement | null;
+  const rcThreshEl = document.getElementById('v2RepeatChainThreshold') as HTMLInputElement | null;
+  const rcMaxCharsEl = document.getElementById('v2RepeatChainMaxChars') as HTMLInputElement | null;
+  const rcAllowAtOnlyEl = document.getElementById('v2RepeatChainAllowInAtOnly') as HTMLInputElement | null;
+  const lfEl = document.getElementById('v2LongForwardEnabled') as HTMLInputElement | null;
+  const qfEl = document.getElementById('v2QqFaceEnabled') as HTMLInputElement | null;
+  const lmfEl = document.getElementById('v2LongMessageFoldEnabled') as HTMLInputElement | null;
+  const gwEl = document.getElementById('v2GroupWelcomeEnabled') as HTMLInputElement | null;
+  const gwModeEl = document.getElementById('v2GroupWelcomeMode') as HTMLInputElement | null;
+  const gwTplEl = document.getElementById('v2GroupWelcomeTemplate') as HTMLInputElement | null;
+  if (rcEl) rcEl.checked = rc.enabled !== false;
+  if (rcThreshEl) rcThreshEl.value = String(Math.min(10, Math.max(2, Math.round(Number(rc.threshold) || 3))));
+  if (rcMaxCharsEl)
+    rcMaxCharsEl.value = String(Math.min(400, Math.max(10, Math.round(Number(rc.maxChars) || 40))));
+  if (rcAllowAtOnlyEl) rcAllowAtOnlyEl.checked = rc.allowInAtOnly === true;
+  if (lfEl) lfEl.checked = lf.enabled !== false;
+  if (qfEl) qfEl.checked = qf.enabled === true;
+  if (lmfEl) lmfEl.checked = lmf.enabled !== false;
+  if (gwEl) gwEl.checked = gw.enabled === true;
+  if (gwModeEl) gwModeEl.value = gw.mode === 'ai' ? 'ai' : 'template';
+  if (gwTplEl) gwTplEl.value = gw.template || '欢迎 {name} 进群玩呀~';
+  if (typeof window !== 'undefined') window.__v2HydratingForm = false;
+  updateV2PromptOverheadCard();
+  void fetchV2MeasuredPromptAudit();
+  renderV2FeatureHub();
+  void refreshV2HubSlangCfg();
+  if (typeof refreshReminders === 'function') void refreshReminders();
+  v2ConfigLoadedOnce = true;
 }
 
 function readRepeatSettings() {
@@ -387,7 +391,7 @@ function summarizeToolArgs(tool: unknown, args: string | ToolInput) {
     parts.push(`${k}=${v}`);
   };
   const t = String(tool || '');
-  if (t.includes('qq_set_wake_config')) {
+  const summarizeConfigChange = () => {
     const cfg = obj.config && typeof obj.config === 'object' ? obj.config : obj;
     push('mode', cfg.mode);
     push('infinite', cfg.infinite);
@@ -407,7 +411,8 @@ function summarizeToolArgs(tool: unknown, args: string | ToolInput) {
     if (tr.anyMessage) trigs.push('anyMessage');
     if (Number(tr.probability) > 0) trigs.push('概率:' + tr.probability);
     if (trigs.length) push('triggers', trigs.join('|'));
-  } else if (t.includes('qq_wait_for_messages')) {
+  };
+  if (t.includes('qq_set_wake_config')) { summarizeConfigChange(); } else if (t.includes('qq_wait_for_messages')) {
     push('timeoutMs', obj.timeoutMs != null ? obj.timeoutMs : '默认30000');
     push('minNewMessages', obj.minNewMessages != null ? obj.minNewMessages : 1);
     push('quietMs', obj.quietMs != null ? obj.quietMs : '默认8000');
@@ -744,7 +749,7 @@ const V2_HUB_FEATURES: HubFeature[] = [
     name: 'AI 语音条合成 (TTS)',
     cost: 'low',
     short: '把回复合成为 QQ 语音条（点齿轮调音色与自动概率）',
-    desc: '默认内置免费 Edge-TTS，开启时同步激活发语音权限，让猫猫把口语念成 QQ 语音条发出（支持豆包 / Fish Audio Drama 3 / Gemini / BreezeBlue / GPT-SoVITS）。',
+    desc: 'Edge-TTS 需要宿主语音服务或 Azure Speech，开启时同步激活发语音权限，让猫猫把口语念成 QQ 语音条发出（支持豆包 / Fish Audio Drama 3 / Gemini / BreezeBlue / GPT-SoVITS）。',
     el: 'v2TtsEnabled',
     body: (on) =>
       on

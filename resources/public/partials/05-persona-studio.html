@@ -572,12 +572,12 @@
         <h2><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>声线与语音 (TTS)</h2>
         <span class="pill" id="v2TtsStatusPill"><span class="lg-status-dot is-idle" aria-hidden="true"></span>未启用 · Edge-TTS</span>
       </div>
-      <p class="meta">为角色配置合成声线并在线试听，将口语短句转为 QQ 语音条发出。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看支持引擎" data-tip="默认内置免费 Edge-TTS，同时支持火山豆包、Fish Audio Drama 3、Gemini 3.8 TTS、Google Cloud、BreezeBlue 与本地 GPT-SoVITS。">?</span></p>
+      <p class="meta">为角色配置合成声线并在线试听，将口语短句转为 QQ 语音条发出。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看支持引擎" data-tip="Edge-TTS 需要宿主语音服务或 Azure Speech，同时支持火山豆包、Fish Audio Drama 3、Gemini 3.8 TTS、Google Cloud、BreezeBlue 与本地 GPT-SoVITS。">?</span></p>
       <div class="setting-list u-mt-8">
         <label class="setting-row u-pointer">
           <div class="setting-row-info">
             <span class="setting-row-title">启用 AI 语音条合成（<code>qq_speak</code>）</span>
-            <div class="setting-row-desc">开启后允许猫猫把口语短句直接念成 QQ 语音条发出（零 Python 依赖，默认 Edge-TTS 开箱即用）。</div>
+            <div class="setting-row-desc">开启后允许猫猫把口语短句直接念成 QQ 语音条发出（零 Python 依赖，可选择本机系统语音）。</div>
           </div>
           <div class="setting-row-ctrl"><input type="checkbox" id="v2TtsEnabled"></div>
         </label>
@@ -635,7 +635,7 @@
       <div class="row u-mt-8">
         <label class="u-flex-1">语音引擎</label>
         <select class="u-flex-2" id="v2TtsEngine">
-          <option value="edge">Edge-TTS（免费免 Key · 推荐默认）</option>
+          <option value="edge">Edge-TTS（需要宿主服务或 Azure Speech）</option>
           <option value="doubao">豆包语音 · 火山引擎（高拟真情感 · 需 Key）</option>
           <option value="system">系统自带语音（Windows / macOS 离线兜底）</option>
           <option value="gemini">Gemini 3.8 Flash TTS（高拟真情感 · 需 Key）</option>
@@ -648,6 +648,7 @@
         </select>
       </div>
       <div id="v2TtsEdgePanel">
+        <p class="meta">请先试听。未接入语音服务时，允许回退会使用系统音色，关闭回退或绑定严格角色音色时将报告错误。</p>
         <div class="row">
           <label class="u-flex-1">Edge-TTS 音色</label>
           <select class="u-flex-2" id="v2TtsEdgeVoice">

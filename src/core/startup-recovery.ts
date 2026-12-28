@@ -47,42 +47,45 @@ export function runStartupRecoveryAudit({
   log = () => {},
 }: RecoveryOptions = {}) {
   const graceMs = Math.max(60_000, Number(missedReminderGraceMs) || DEFAULT_MISSED_REMINDER_GRACE_MS);
-  const recoveredMissedReminders = [];
+  const recoveredMissedReminders: { id: string; key: string; message: string; overdueSec: number }[] = [];
   const expiredStaleReminders = [];
   const interruptedTasks = [];
 
   // 1) 扫描挂起提醒
   if (reminderStore && typeof reminderStore.list === 'function') {
     const items = reminderStore.list() || [];
-    for (const r of items) {
-      if (!r || r.enabled === false || r.completed === true) continue;
-      const fireAt = Number(r.nextFireAt ?? r.fireAt ?? 0);
-      if (!Number.isFinite(fireAt) || fireAt <= 0 || fireAt > nowMs) continue;
-      const overdueMs = nowMs - fireAt;
-      if (overdueMs <= graceMs) {
-        recoveredMissedReminders.push({
-          id: String(r.id || ''),
-          key: String(r.key || r.sessionKey || ''),
-          message: String(r.message || '').slice(0, 80),
-          overdueSec: Math.round(overdueMs / 1000),
-        });
-      } else if (String(r.scheduleType || r.type || '').toLowerCase() === 'once') {
-        expiredStaleReminders.push(String(r.id || ''));
-        if (typeof reminderStore.remove === 'function') {
-          try {
-            reminderStore.remove(r.id);
-          } catch (cause) {
-            fallbackChannel.publish('startup-recovery:cleanup:runStartupRecoveryAudit.remove', cause);
-          }
-        } else if (typeof reminderStore.disable === 'function') {
-          try {
-            reminderStore.disable(r.id);
-          } catch (cause) {
-            fallbackChannel.publish('startup-recovery:fallback:runStartupRecoveryAudit.disable', cause);
+    const auditPendingReminders = () => {
+      for (const r of items) {
+        if (!r || r.enabled === false || r.completed === true) continue;
+        const fireAt = Number(r.nextFireAt ?? r.fireAt ?? 0);
+        if (!Number.isFinite(fireAt) || fireAt <= 0 || fireAt > nowMs) continue;
+        const overdueMs = nowMs - fireAt;
+        if (overdueMs <= graceMs) {
+          recoveredMissedReminders.push({
+            id: String(r.id || ''),
+            key: String(r.key || r.sessionKey || ''),
+            message: String(r.message || '').slice(0, 80),
+            overdueSec: Math.round(overdueMs / 1000),
+          });
+        } else if (String(r.scheduleType || r.type || '').toLowerCase() === 'once') {
+          expiredStaleReminders.push(String(r.id || ''));
+          if (typeof reminderStore.remove === 'function') {
+            try {
+              reminderStore.remove(r.id);
+            } catch (cause) {
+              fallbackChannel.publish('startup-recovery:cleanup:runStartupRecoveryAudit.remove', cause);
+            }
+          } else if (typeof reminderStore.disable === 'function') {
+            try {
+              reminderStore.disable(r.id);
+            } catch (cause) {
+              fallbackChannel.publish('startup-recovery:fallback:runStartupRecoveryAudit.disable', cause);
+            }
           }
         }
       }
-    }
+    };
+    auditPendingReminders();
   }
 
   // 2) 扫描未完成孤儿任务

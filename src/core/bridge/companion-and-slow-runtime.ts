@@ -569,14 +569,15 @@ async function browseReplies(round: BrowseRound) {
   } = round;
   const { qzoneClient, getSelfUserId, browseAux, judge } = engine;
   // #280: 追踪近期互动动态的新评论并进行有限轮次楼中楼二次回复（默认关闭，零额外请求）
-  if (
-    aux &&
+  const canReplyToComments = () => (aux &&
     qCfg.replyToCommentsEnabled === true &&
     !paused() &&
     livePolicy()?.replyToCommentsEnabled &&
     qzoneClient.getLedgerSummary(nowMs).interactions < qCfg.dailyInteractLimit &&
     typeof qzoneClient.getTrackedFeeds === 'function' &&
-    typeof qzoneClient.listFeedComments === 'function'
+    typeof qzoneClient.listFeedComments === 'function');
+  if (
+    canReplyToComments()
   ) {
     run.stage = '处理楼中楼回复';
     const selfUinStr = String(getSelfUserId?.() || '').replace(/\D/g, '');
@@ -596,28 +597,24 @@ async function browseReplies(round: BrowseRound) {
         run.error = `拉取楼中楼评论失败（${describeBrowseError(cmtRes)}）`;
       }
       if (('paused' in cmtRes && cmtRes.paused) || paused()) return summary(true);
-      if (
-        !cmtRes?.ok ||
-        !('comments' in cmtRes) ||
-        !Array.isArray(cmtRes.comments) ||
-        cmtRes.comments.length === 0
-      )
-        continue;
+      const comments = cmtRes?.ok && "comments" in cmtRes ? cmtRes.comments : null;
+      if (!Array.isArray(comments) || comments.length === 0) continue;
       let feedReplies = Number(item.replyCount) || 0;
-      for (const cmt of cmtRes.comments) {
+      for (const cmt of comments) {
         if (feedReplies >= qCfg.maxRepliesPerFeed) break;
         if (qzoneClient.getLedgerSummary(nowMs).interactions >= qCfg.dailyInteractLimit) break;
         const cid = String(cmt?.commentId || '').trim();
         const cUin = String(cmt?.uin || '').replace(/\D/g, '');
-        if (!cid || !cUin || (selfUinStr && cUin === selfUinStr)) continue;
+        const shouldSkipComment = () => (!cid || !cUin || (selfUinStr && cUin === selfUinStr));
+        if (shouldSkipComment()) continue;
         if (
           qzoneClient.hasRepliedComment?.(cid, nowMs) ||
           qzoneClient.hasBrowseReply?.(item.tid, item.hostUin, cid, browseAs, nowMs)
         )
           continue;
-        const targetsSelf =
+        const targetsSelf = () =>
           item.isSelfFeed || (selfUinStr && String(cmt.replyToUin || '').replace(/\D/g, '') === selfUinStr);
-        if (!targetsSelf) continue;
+        if (!targetsSelf()) continue;
         if (
           !isQzoneFriendAllowed(cUin, qCfg, selfUinStr) ||
           !livePolicy(cUin, selfUinStr)?.replyToCommentsEnabled
@@ -672,7 +669,7 @@ async function browseReplies(round: BrowseRound) {
           { browseAs, replyId: cid },
         );
         recordBrowseAction(run, reply, 'reply_comment', repOut, check.text);
-        if (repOut?.ok) {
+        const updateCommentThread = () => {
           if (cmt.parentCommentId && cmt.parentCommentId !== cid) {
             qzoneClient.markCommentReplied?.(cid, item.tid, item.hostUin, false, nowMs);
           }
@@ -685,7 +682,8 @@ async function browseReplies(round: BrowseRound) {
             commentId: cid,
             content: check.text,
           });
-        }
+        };
+        if (repOut?.ok) { updateCommentThread(); }
         if (repOut?.paused || paused()) return summary(true);
       }
     }

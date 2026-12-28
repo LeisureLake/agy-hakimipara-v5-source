@@ -671,29 +671,32 @@ function renderCrossGroupMemory({
       pickedMsgs = rel.slice(-msgLimit);
     }
 
-    for (const msg of pickedMsgs) {
-      let who = g.kind === 'owner_dm' ? g.selfWho : '你(群里)';
-      if (!msg.isSelf) {
-        if (g.kind === 'owner_dm') {
-          const baseName = compactOneLine(sanitize(msg.sender || g.peerFallback), 18) || g.peerFallback;
-          who = `${baseName}[主人]`;
-        } else {
-          const baseName = compactOneLine(sanitize(msg.sender || '群友'), 18) || '群友';
-          const uid = String(msg.userId ?? msg.senderId ?? '').trim();
-          const isMsgOwner = Boolean(
-            msg.isOwner || (uid && (uid === resolvedOwnerUid || ownerUidSet.has(uid))),
-          );
-          const isTargetSelf = Boolean(uid && uid === targetUid);
-          let roleTag = '';
-          if (isTargetSelf && isMsgOwner) roleTag = '[主人/当前私聊对象]';
-          else if (isTargetSelf) roleTag = '[当前私聊对象]';
-          else if (isMsgOwner) roleTag = '[主人]';
-          who = uid ? `${baseName}(${uid})${roleTag}` : `${baseName}${roleTag}`;
+    const appendSelectedMessages = () => {
+      for (const msg of pickedMsgs) {
+        let who = g.kind === 'owner_dm' ? g.selfWho : '你(群里)';
+        if (!msg.isSelf) {
+          if (g.kind === 'owner_dm') {
+            const baseName = compactOneLine(sanitize(msg.sender || g.peerFallback), 18) || g.peerFallback;
+            who = `${baseName}[主人]`;
+          } else {
+            const baseName = compactOneLine(sanitize(msg.sender || '群友'), 18) || '群友';
+            const uid = String(msg.userId ?? msg.senderId ?? '').trim();
+            const isMsgOwner = Boolean(
+              msg.isOwner || (uid && (uid === resolvedOwnerUid || ownerUidSet.has(uid))),
+            );
+            const isTargetSelf = Boolean(uid && uid === targetUid);
+            let roleTag = '';
+            if (isTargetSelf && isMsgOwner) roleTag = '[主人/当前私聊对象]';
+            else if (isTargetSelf) roleTag = '[当前私聊对象]';
+            else if (isMsgOwner) roleTag = '[主人]';
+            who = uid ? `${baseName}(${uid})${roleTag}` : `${baseName}${roleTag}`;
+          }
         }
+        const body = compactOneLine(sanitize(msg.plain || msg.text || ''), 64);
+        if (body) subLines.push(`  - ${who}：${body}`);
       }
-      const body = compactOneLine(sanitize(msg.plain || msg.text || ''), 64);
-      if (body) subLines.push(`  - ${who}：${body}`);
-    }
+    };
+    appendSelectedMessages();
 
     if (subLines.length > 1) {
       blocks.push(subLines.join('\n'));

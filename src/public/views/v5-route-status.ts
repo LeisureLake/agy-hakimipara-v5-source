@@ -112,67 +112,70 @@ function renderSidebarServiceMonitor(status: RouteBridgeStatus | null) {
   const isDirectOpenAi = isOpenAi && !quotaFallback;
   const isDirectGeminiApi = isGeminiApi && !quotaFallback;
   const isThresholdFb = quotaFallback && String(agy.quotaFallbackReason || '') === 'threshold';
-  const fbPctSuffix =
-    agy.quotaPercent !== null && agy.quotaPercent !== undefined && Number.isFinite(Number(agy.quotaPercent))
-      ? ` (${Number(agy.quotaPercent)}%)`
-      : '';
-  const useClientLs = isAgy && !quotaFallback && agyMode === 'client-ls';
-  const ready = status.dshReady !== undefined ? Boolean(status.dshReady) : Boolean(status.dshConnected);
-  const engineReady = isAgy
-    ? agy.engineReady !== undefined
-      ? Boolean(agy.engineReady)
-      : isOpenAi
-        ? Boolean(agy.externalApi?.openaiReady ?? agy.externalApi?.hasOpenaiApiKey)
-        : isGeminiApi
-          ? Boolean(agy.externalApi?.geminiReady ?? agy.externalApi?.hasGeminiApiKey)
-          : useClientLs
-            ? Boolean(agy.clientLsConnected)
-            : agy.binaryExists !== undefined
-              ? Boolean(agy.binaryExists)
-              : ready
-    : ready;
-  const activeTurns = Number.isFinite(Number(agy.activeTurns)) ? Number(agy.activeTurns) : 0;
-  const engName = isAgy
-    ? isDirectOpenAi
-      ? 'OpenAI API'
-      : isDirectGeminiApi
-        ? 'Gemini API'
+  const renderServiceBudget = () => {
+    const fbPctSuffix =
+      agy.quotaPercent !== null && agy.quotaPercent !== undefined && Number.isFinite(Number(agy.quotaPercent))
+        ? ` (${Number(agy.quotaPercent)}%)`
+        : '';
+    const useClientLs = isAgy && !quotaFallback && agyMode === 'client-ls';
+    const ready = status.dshReady !== undefined ? Boolean(status.dshReady) : Boolean(status.dshConnected);
+    const engineReady = isAgy
+      ? agy.engineReady !== undefined
+        ? Boolean(agy.engineReady)
+        : isOpenAi
+          ? Boolean(agy.externalApi?.openaiReady ?? agy.externalApi?.hasOpenaiApiKey)
+          : isGeminiApi
+            ? Boolean(agy.externalApi?.geminiReady ?? agy.externalApi?.hasGeminiApiKey)
+            : useClientLs
+              ? Boolean(agy.clientLsConnected)
+              : agy.binaryExists !== undefined
+                ? Boolean(agy.binaryExists)
+                : ready
+      : ready;
+    const activeTurns = Number.isFinite(Number(agy.activeTurns)) ? Number(agy.activeTurns) : 0;
+    const engName = isAgy
+      ? isDirectOpenAi
+        ? 'OpenAI API'
+        : isDirectGeminiApi
+          ? 'Gemini API'
+          : quotaFallback
+            ? agy.quotaFallbackBackend === 'gemini-api'
+              ? 'Gemini API'
+              : 'OpenAI API'
+            : useClientLs
+              ? 'AGY 内置'
+              : 'AGY CLI'
+      : '推理引擎';
+    const engState = engineReady ? 'ok' : 'err';
+    const engVal = engineReady
+      ? activeTurns > 0
+        ? `${quotaFallback ? (isThresholdFb ? '接管中' : '兜底中') : '思考中'} (${activeTurns})`
         : quotaFallback
-          ? agy.quotaFallbackBackend === 'gemini-api'
-            ? 'Gemini API'
-            : 'OpenAI API'
-          : useClientLs
-            ? 'AGY 内置'
-            : 'AGY CLI'
-    : '推理引擎';
-  const engState = engineReady ? 'ok' : 'err';
-  const engVal = engineReady
-    ? activeTurns > 0
-      ? `${quotaFallback ? (isThresholdFb ? '接管中' : '兜底中') : '思考中'} (${activeTurns})`
-      : quotaFallback
-        ? isThresholdFb
-          ? `阈值接管${fbPctSuffix}`
-          : '429 兜底中'
-        : '运行中'
-    : '未就绪';
-  setSidebarMonitorRow('smRowEngine', 'smDotEngine', 'smNameEngine', 'smValEngine', engName, engState, engVal);
+          ? isThresholdFb
+            ? `阈值接管${fbPctSuffix}`
+            : '429 兜底中'
+          : '运行中'
+      : '未就绪';
+    setSidebarMonitorRow('smRowEngine', 'smDotEngine', 'smNameEngine', 'smValEngine', engName, engState, engVal);
 
-  // 3. Bridge 桥接运行状态与运行时长
-  const uptimeSec = status.observability?.uptimeSec;
-  syncBridgeUptimeClock(uptimeSec);
-  const liveSec = getLiveBridgeUptimeSec();
-  const bridgeVal = liveSec != null ? formatObsUptime(liveSec) : '运行中';
-  setSidebarMonitorRow('smRowBridge', 'smDotBridge', 'smNameBridge', 'smValBridge', 'Bridge', 'ok', bridgeVal);
+    // 3. Bridge 桥接运行状态与运行时长
+    const uptimeSec = status.observability?.uptimeSec;
+    syncBridgeUptimeClock(uptimeSec);
+    const liveSec = getLiveBridgeUptimeSec();
+    const bridgeVal = liveSec != null ? formatObsUptime(liveSec) : '运行中';
+    setSidebarMonitorRow('smRowBridge', 'smDotBridge', 'smNameBridge', 'smValBridge', 'Bridge', 'ok', bridgeVal);
 
-  // 顶部总览结论
-  const states = [obState, engState, 'ok'];
-  if (states.includes('err')) {
-    setSidebarMonitorPill('err', '异常');
-  } else if (states.includes('warn')) {
-    setSidebarMonitorPill('warn', '告警');
-  } else {
-    setSidebarMonitorPill('ok', '正常');
-  }
+    // 顶部总览结论
+    const states = [obState, engState, 'ok'];
+    if (states.includes('err')) {
+      setSidebarMonitorPill('err', '异常');
+    } else if (states.includes('warn')) {
+      setSidebarMonitorPill('warn', '告警');
+    } else {
+      setSidebarMonitorPill('ok', '正常');
+    }
+  };
+  renderServiceBudget();
 }
 
 let lastOverviewCostFetchAt = 0;
@@ -259,60 +262,63 @@ function renderBackendConnection(status: RouteBridgeStatus, isAgy: boolean) {
               : agy.binaryExists !== undefined
                 ? Boolean(agy.binaryExists)
                 : ready;
-    const activeTurns = Number.isFinite(Number(agy.activeTurns)) ? Number(agy.activeTurns) : currentActiveTurns;
-    updateLiveActiveBadge(activeTurns);
-    const fallbackEffort = quotaFallback && isOpenAi ? externalEffortLabel(extCfg) : '';
-    if (activeModelDisplay)
-      updateLiveModelChip(
-        activeModelDisplay,
-        fallbackEffort || (isOpenAi || isGeminiApi ? 'none' : agy.defaultEffort),
-      );
-    const activeEngineShort = isDirectOpenAi
-      ? 'OpenAI API'
-      : isDirectGeminiApi
-        ? 'Gemini API'
-        : quotaFallback
-          ? `${isThresholdFb ? '阈值接管' : '429 兜底'} · ${activeModelDisplay}`
-          : useClientLs
-            ? '客户端引擎'
-            : 'AGY CLI';
-    const provEl = document.getElementById('dshProviderText') as RouteControl;
-    if (provEl) provEl.textContent = activeEngineShort;
-    if (!agyReady) {
-      connection.textContent = isOpenAi
-        ? 'OpenAI API 未配置'
-        : isGeminiApi
-          ? 'Gemini API 未配置'
-          : useClientLs
-            ? '客户端引擎未连接'
-            : 'AGY CLI 未就绪';
-      connection.className = 'status-badge offline';
-    } else if (activeTurns > 0) {
-      connection.textContent = `${activeEngineShort} 思考中 (${activeTurns})`;
-      connection.className = 'status-badge online';
-    } else {
-      const pctText =
-        agy.quotaPercent !== null &&
-        agy.quotaPercent !== undefined &&
-        Number.isFinite(Number(agy.quotaPercent)) &&
-        Number(agy.quotaThresholdPercent) > 0
-          ? ` (剩余 ${Number(agy.quotaPercent)}% · 阈值 ${Number(agy.quotaThresholdPercent)}%)`
-          : '';
-      connection.textContent = isDirectOpenAi
-        ? 'OpenAI 兼容 API 就绪'
+    const renderActiveTurns = () => {
+      const activeTurns = Number.isFinite(Number(agy.activeTurns)) ? Number(agy.activeTurns) : currentActiveTurns;
+      updateLiveActiveBadge(activeTurns);
+      const fallbackEffort = quotaFallback && isOpenAi ? externalEffortLabel(extCfg) : '';
+      if (activeModelDisplay)
+        updateLiveModelChip(
+          activeModelDisplay,
+          fallbackEffort || (isOpenAi || isGeminiApi ? 'none' : agy.defaultEffort),
+        );
+      const activeEngineShort = isDirectOpenAi
+        ? 'OpenAI API'
         : isDirectGeminiApi
-          ? 'Gemini 官方 API 就绪'
+          ? 'Gemini API'
           : quotaFallback
-            ? isThresholdFb
-              ? `阈值接管中 · ${activeModelDisplay}${pctText}`
-              : `额度兜底中 · ${activeModelDisplay}`
+            ? `${isThresholdFb ? '阈值接管' : '429 兜底'} · ${activeModelDisplay}`
             : useClientLs
-              ? '客户端引擎就绪'
-              : 'AGY CLI (Ultra) 就绪';
-      connection.className = 'status-badge online';
-    }
-    if (currentConsolePage === 'live' && !document.hidden && typeof ensureLiveStream === 'function')
-      ensureLiveStream();
+              ? '客户端引擎'
+              : 'AGY CLI';
+      const provEl = document.getElementById('dshProviderText') as RouteControl;
+      if (provEl) provEl.textContent = activeEngineShort;
+      if (!agyReady) {
+        connection.textContent = isOpenAi
+          ? 'OpenAI API 未配置'
+          : isGeminiApi
+            ? 'Gemini API 未配置'
+            : useClientLs
+              ? '客户端引擎未连接'
+              : 'AGY CLI 未就绪';
+        connection.className = 'status-badge offline';
+      } else if (activeTurns > 0) {
+        connection.textContent = `${activeEngineShort} 思考中 (${activeTurns})`;
+        connection.className = 'status-badge online';
+      } else {
+        const pctText =
+          agy.quotaPercent !== null &&
+          agy.quotaPercent !== undefined &&
+          Number.isFinite(Number(agy.quotaPercent)) &&
+          Number(agy.quotaThresholdPercent) > 0
+            ? ` (剩余 ${Number(agy.quotaPercent)}% · 阈值 ${Number(agy.quotaThresholdPercent)}%)`
+            : '';
+        connection.textContent = isDirectOpenAi
+          ? 'OpenAI 兼容 API 就绪'
+          : isDirectGeminiApi
+            ? 'Gemini 官方 API 就绪'
+            : quotaFallback
+              ? isThresholdFb
+                ? `阈值接管中 · ${activeModelDisplay}${pctText}`
+                : `额度兜底中 · ${activeModelDisplay}`
+              : useClientLs
+                ? '客户端引擎就绪'
+                : 'AGY CLI (Ultra) 就绪';
+        connection.className = 'status-badge online';
+      }
+      if (currentConsolePage === 'live' && !document.hidden && typeof ensureLiveStream === 'function')
+        ensureLiveStream();
+    };
+    renderActiveTurns();
   } else {
     connection.textContent = ready ? '推理引擎已连接' : '推理引擎未连接';
     connection.className = 'status-badge ' + (ready ? 'online' : 'offline');
@@ -356,89 +362,92 @@ function updateOverview(status: RouteBridgeStatus, _modeLabel: string) {
     wxWsEl.textContent = String(status.wechat.wsUrl);
   }
   if (typeof evaluateObQuotaRisk === 'function') evaluateObQuotaRisk();
-  const banner = document.getElementById('onboardingQuickBanner') as RouteControl;
-  if (banner) {
-    const hasAllow =
-      (status.allowGroups || []).length > 0 || (status.allowPrivate || []).length > 0 || Boolean(status.ownerQQ);
-    const obConn = Boolean(obStatus && obStatus.connected);
-    const needGuide = !(obConn && hasAllow);
-    if (banner.dataset) banner.dataset.shouldShow = needGuide ? '1' : '0';
-    banner.hidden = currentConsolePage !== 'overview' || !needGuide;
-    const bannerBtn = document.getElementById('onboardingBannerBtn') as HTMLButtonElement;
-    if (!obConn) {
-      (document.getElementById('onboardingBannerTitle') as RouteControl).textContent =
-        '🔌 第一步：接入你的 OneBot v11 机器人（NapCat / LLOneBot / Lagrange）';
-      (document.getElementById('onboardingBannerDesc') as RouteControl).textContent = status.reverseWsUrl
-        ? `推荐直接在机器人客户端添加反向 WebSocket 地址：${status.reverseWsUrl}，或点击右侧按钮进入向导配置。`
-        : '点击右侧按钮打开可视化接入向导，支持反向/正向 WebSocket 热切换与一键测试。';
-      if (bannerBtn) {
-        bannerBtn.dataset.view = 'onboarding';
-        bannerBtn.textContent = '打开接入向导 →';
-      }
-    } else if (!hasAllow) {
-      (document.getElementById('onboardingBannerTitle') as RouteControl).textContent =
-        '✅ OneBot 机器人已连上！还差最后一步：勾选白名单群或管理员 QQ';
-      (document.getElementById('onboardingBannerDesc') as RouteControl).textContent =
-        '为安全起见默认不响应未授权群聊，点击右侧按钮直接勾选要让猫猫进驻的 QQ 群。';
-      if (bannerBtn) {
-        bannerBtn.dataset.view = 'sessions';
-        bannerBtn.dataset.target = 'section-sessions';
-        bannerBtn.textContent = '前往勾选白名单 →';
+  const applyOverviewStatus = () => {
+    const banner = document.getElementById('onboardingQuickBanner') as RouteControl;
+    if (banner) {
+      const hasAllow =
+        (status.allowGroups || []).length > 0 || (status.allowPrivate || []).length > 0 || Boolean(status.ownerQQ);
+      const obConn = Boolean(obStatus && obStatus.connected);
+      const needGuide = !(obConn && hasAllow);
+      if (banner.dataset) banner.dataset.shouldShow = needGuide ? '1' : '0';
+      banner.hidden = currentConsolePage !== 'overview' || !needGuide;
+      const bannerBtn = document.getElementById('onboardingBannerBtn') as HTMLButtonElement;
+      if (!obConn) {
+        (document.getElementById('onboardingBannerTitle') as RouteControl).textContent =
+          '🔌 第一步：接入你的 OneBot v11 机器人（NapCat / LLOneBot / Lagrange）';
+        (document.getElementById('onboardingBannerDesc') as RouteControl).textContent = status.reverseWsUrl
+          ? `推荐直接在机器人客户端添加反向 WebSocket 地址：${status.reverseWsUrl}，或点击右侧按钮进入向导配置。`
+          : '点击右侧按钮打开可视化接入向导，支持反向/正向 WebSocket 热切换与一键测试。';
+        if (bannerBtn) {
+          bannerBtn.dataset.view = 'onboarding';
+          bannerBtn.textContent = '打开接入向导 →';
+        }
+      } else if (!hasAllow) {
+        (document.getElementById('onboardingBannerTitle') as RouteControl).textContent =
+          '✅ OneBot 机器人已连上！还差最后一步：勾选白名单群或管理员 QQ';
+        (document.getElementById('onboardingBannerDesc') as RouteControl).textContent =
+          '为安全起见默认不响应未授权群聊，点击右侧按钮直接勾选要让猫猫进驻的 QQ 群。';
+        if (bannerBtn) {
+          bannerBtn.dataset.view = 'sessions';
+          bannerBtn.dataset.target = 'section-sessions';
+          bannerBtn.textContent = '前往勾选白名单 →';
+        }
       }
     }
-  }
-  const ovRole = document.getElementById('metricOverviewRole') as RouteControl;
-  const ovRoleHint = document.getElementById('metricOverviewRoleHint') as RouteControl;
-  if (ovRole) ovRole.textContent = status.role || '默认人格';
-  if (ovRoleHint) {
-    const stateText = status.roleMode === 'silent' ? '已静默' : '发言中';
-    ovRoleHint.textContent = `${stateText} · 切换角色 ↗`;
-  }
-  if (currentConsolePage === 'overview' || lastOverviewCostFetchAt === 0) {
-    void refreshOverviewCostMetric();
-  }
-  if (currentConsolePage === 'overview' || __ovExtrasFetchAt === 0) {
-    void refreshOverviewExtras(status);
-  }
-  (document.getElementById('accessSummary') as RouteControl).textContent =
-    '管理员 ' +
-    (status.ownerQQ || '未设置') +
-    ' · ' +
-    (status.allowGroups || []).length +
-    ' 个白名单群 · ' +
-    (status.allowPrivate || []).length +
-    ' 位白名单好友';
-  (document.getElementById('lastUpdated') as RouteControl).textContent =
-    '状态同步于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
-  (document.getElementById('connectionAlert') as RouteControl).hidden = true;
-  const silent = status.roleMode === 'silent';
-  const silentToggle = document.getElementById('silentToggle') as HTMLInputElement;
-  if (silentToggle) silentToggle.checked = silent;
-  const silentSeg = document.getElementById('ovSilentSeg') as RouteControl;
-  if (silentSeg) {
-    const mode = silent ? 'silent' : 'active';
-    silentSeg.querySelectorAll<SegmentTrack>('[data-silent-mode]').forEach((btn) => {
-      const on = btn.getAttribute('data-silent-mode') === mode;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    if (typeof window.mountLiquidSegmented === 'function' && !silentSeg.__lgSeg) {
-      window.mountLiquidSegmented(silentSeg, {
-        itemSelector: '[data-silent-mode]',
-        activeClass: 'is-active',
-        onPick: (btn) => {
-          if (btn && !btn.classList.contains('is-active')) btn.click();
-        },
+    const ovRole = document.getElementById('metricOverviewRole') as RouteControl;
+    const ovRoleHint = document.getElementById('metricOverviewRoleHint') as RouteControl;
+    if (ovRole) ovRole.textContent = status.role || '默认人格';
+    if (ovRoleHint) {
+      const stateText = status.roleMode === 'silent' ? '已静默' : '发言中';
+      ovRoleHint.textContent = `${stateText} · 切换角色 ↗`;
+    }
+    if (currentConsolePage === 'overview' || lastOverviewCostFetchAt === 0) {
+      void refreshOverviewCostMetric();
+    }
+    if (currentConsolePage === 'overview' || __ovExtrasFetchAt === 0) {
+      void refreshOverviewExtras(status);
+    }
+    (document.getElementById('accessSummary') as RouteControl).textContent =
+      '管理员 ' +
+      (status.ownerQQ || '未设置') +
+      ' · ' +
+      (status.allowGroups || []).length +
+      ' 个白名单群 · ' +
+      (status.allowPrivate || []).length +
+      ' 位白名单好友';
+    (document.getElementById('lastUpdated') as RouteControl).textContent =
+      '状态同步于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    (document.getElementById('connectionAlert') as RouteControl).hidden = true;
+    const silent = status.roleMode === 'silent';
+    const silentToggle = document.getElementById('silentToggle') as HTMLInputElement;
+    if (silentToggle) silentToggle.checked = silent;
+    const silentSeg = document.getElementById('ovSilentSeg') as RouteControl;
+    if (silentSeg) {
+      const mode = silent ? 'silent' : 'active';
+      silentSeg.querySelectorAll<SegmentTrack>('[data-silent-mode]').forEach((btn) => {
+        const on = btn.getAttribute('data-silent-mode') === mode;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
       });
+      if (typeof window.mountLiquidSegmented === 'function' && !silentSeg.__lgSeg) {
+        window.mountLiquidSegmented(silentSeg, {
+          itemSelector: '[data-silent-mode]',
+          activeClass: 'is-active',
+          onPick: (btn) => {
+            if (btn && !btn.classList.contains('is-active')) btn.click();
+          },
+        });
+      }
+      silentSeg.__lgSeg?.sync?.();
     }
-    silentSeg.__lgSeg?.sync?.();
-  }
-  const silentStateText = document.getElementById('silentStateText') as RouteControl;
-  if (silentStateText) {
-    silentStateText.textContent = silent ? '已静默' : '正常接话';
-    silentStateText.classList.toggle('is-silent', silent);
-  }
-  renderSidebarServiceMonitor(status);
+    const silentStateText = document.getElementById('silentStateText') as RouteControl;
+    if (silentStateText) {
+      silentStateText.textContent = silent ? '已静默' : '正常接话';
+      silentStateText.classList.toggle('is-silent', silent);
+    }
+    renderSidebarServiceMonitor(status);
+  };
+  applyOverviewStatus();
 }
 function setConnectionError(error: unknown) {
   (document.getElementById('statusText') as RouteControl).className = 'status-badge offline';

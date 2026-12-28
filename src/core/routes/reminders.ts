@@ -89,86 +89,97 @@ export function createReminderRoutes(ctx: Context) {
       return true;
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/reminders/trigger') {
-      if (!requireAdmin(req, sendJson)) return true;
-      const body = await readBody();
-      const hit = reminderStore.get(body?.id);
-      if (!hit) {
-        sendJson({ ok: false, error: '未找到该定时提醒' }, 404);
-        return true;
-      }
-      if (typeof ctx.triggerReminderNow !== 'function') {
-        sendJson({ ok: false, error: '提醒触发器未就绪' }, 503);
-        return true;
-      }
-      const resTrig = await ctx.triggerReminderNow(hit, { manual: true });
-      if (!resTrig?.ok) {
-        const msg =
-          resTrig?.error ||
-          (resTrig?.reason === 'not_allowed'
-            ? '目标会话不在当前运行模式白名单内'
-            : resTrig?.reason === 'paused'
-              ? 'AI 已暂停'
-              : '触发闹钟失败');
-        const sc = resTrig?.reason === 'paused' || resTrig?.reason === 'not_allowed' ? 409 : 503;
-        sendJson({ ok: false, error: msg, ...(resTrig || {}) }, sc);
-        return true;
-      }
-      sendJson({ ok: true, ...(resTrig || {}) });
-      return true;
-    }
-
-    // ── 智能体 MCP 端点 ────────────────────────────────────────────────────
-    if (req.method === 'GET' && url.pathname === '/api/socialV2/reminders') {
-      const key = String(url.searchParams.get('key') || '').trim();
-      if (!requireAgentKey(req, key, sendJson)) return true;
-      sendJson({ ok: true, key, reminders: reminderStore.list({ key }) });
-      return true;
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/reminders/add') {
-      const body = await readBody();
-      const key = String(body?.key || '').trim();
-      if (!requireAgentKey(req, key, sendJson)) return true;
-      const resAdd = reminderStore.add({
-        key,
-        scheduleType: body?.scheduleType || 'daily',
-        time: body?.time,
-        date: body?.date,
-        message: body?.message,
-        speakVoice: Boolean(body?.speakVoice),
-        createdBy: 'agent',
-      });
-      if (!resAdd.ok) {
-        sendJson({ ok: false, error: resAdd.error }, resAdd.status || 400);
-        return true;
-      }
-      ctx.log?.(
-        `[reminder] AI 为 ${resAdd.reminder.key} 设定闹钟 [${resAdd.reminder.scheduleType} ${resAdd.reminder.time}] ${resAdd.reminder.message.slice(0, 40)}`,
-      );
-      ctx.appendActivity?.(
-        `${resAdd.reminder.key} 设定闹钟 ${resAdd.reminder.time}：${resAdd.reminder.message.slice(0, 50)}`,
-      );
-      sendJson({ ok: true, reminder: resAdd.reminder, reminders: reminderStore.list({ key }) });
-      return true;
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/reminders/remove') {
-      const body = await readBody();
-      const key = String(body?.key || '').trim();
-      if (!requireAgentKey(req, key, sendJson)) return true;
-      const resDel = reminderStore.remove(body?.id, { key });
-      if (!resDel.ok) {
-        sendJson({ ok: false, error: resDel.error }, resDel.status || 404);
-        return true;
-      }
-      ctx.log?.(`[reminder] AI 删除 ${key} 闹钟 (${body?.id})`);
-      sendJson({ ok: true, removedId: body?.id, reminders: reminderStore.list({ key }) });
-      return true;
-    }
-
-    return false;
+    return handleReminderMutation(ctx, reminderStore, req, url, { readBody, sendJson }, { requireAdmin, requireAgentKey });
   };
+}
+
+async function handleReminderMutation(
+  ctx: Context,
+  reminderStore: Store,
+  req: IncomingMessage,
+  url: URL,
+  { readBody, sendJson }: Pick<Tools, 'readBody' | 'sendJson'>,
+  { requireAdmin, requireAgentKey }: ReturnType<typeof reminderGuards>,
+) {
+    if (req.method === 'POST' && url.pathname === '/api/reminders/trigger') {
+    if (!requireAdmin(req, sendJson)) return true;
+    const body = await readBody();
+    const hit = reminderStore.get(body?.id);
+    if (!hit) {
+      sendJson({ ok: false, error: '未找到该定时提醒' }, 404);
+      return true;
+    }
+    if (typeof ctx.triggerReminderNow !== 'function') {
+      sendJson({ ok: false, error: '提醒触发器未就绪' }, 503);
+      return true;
+    }
+    const resTrig = await ctx.triggerReminderNow(hit, { manual: true });
+    if (!resTrig?.ok) {
+      const msg =
+        resTrig?.error ||
+        (resTrig?.reason === 'not_allowed'
+          ? '目标会话不在当前运行模式白名单内'
+          : resTrig?.reason === 'paused'
+            ? 'AI 已暂停'
+            : '触发闹钟失败');
+      const sc = resTrig?.reason === 'paused' || resTrig?.reason === 'not_allowed' ? 409 : 503;
+      sendJson({ ok: false, error: msg, ...(resTrig || {}) }, sc);
+      return true;
+    }
+    sendJson({ ok: true, ...(resTrig || {}) });
+    return true;
+  }
+
+  // ── 智能体 MCP 端点 ────────────────────────────────────────────────────
+  if (req.method === 'GET' && url.pathname === '/api/socialV2/reminders') {
+    const key = String(url.searchParams.get('key') || '').trim();
+    if (!requireAgentKey(req, key, sendJson)) return true;
+    sendJson({ ok: true, key, reminders: reminderStore.list({ key }) });
+    return true;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/socialV2/reminders/add') {
+    const body = await readBody();
+    const key = String(body?.key || '').trim();
+    if (!requireAgentKey(req, key, sendJson)) return true;
+    const resAdd = reminderStore.add({
+      key,
+      scheduleType: body?.scheduleType || 'daily',
+      time: body?.time,
+      date: body?.date,
+      message: body?.message,
+      speakVoice: Boolean(body?.speakVoice),
+      createdBy: 'agent',
+    });
+    if (!resAdd.ok) {
+      sendJson({ ok: false, error: resAdd.error }, resAdd.status || 400);
+      return true;
+    }
+    ctx.log?.(
+      `[reminder] AI 为 ${resAdd.reminder.key} 设定闹钟 [${resAdd.reminder.scheduleType} ${resAdd.reminder.time}] ${resAdd.reminder.message.slice(0, 40)}`,
+    );
+    ctx.appendActivity?.(
+      `${resAdd.reminder.key} 设定闹钟 ${resAdd.reminder.time}：${resAdd.reminder.message.slice(0, 50)}`,
+    );
+    sendJson({ ok: true, reminder: resAdd.reminder, reminders: reminderStore.list({ key }) });
+    return true;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/socialV2/reminders/remove') {
+    const body = await readBody();
+    const key = String(body?.key || '').trim();
+    if (!requireAgentKey(req, key, sendJson)) return true;
+    const resDel = reminderStore.remove(body?.id, { key });
+    if (!resDel.ok) {
+      sendJson({ ok: false, error: resDel.error }, resDel.status || 404);
+      return true;
+    }
+    ctx.log?.(`[reminder] AI 删除 ${key} 闹钟 (${body?.id})`);
+    sendJson({ ok: true, removedId: body?.id, reminders: reminderStore.list({ key }) });
+    return true;
+  }
+
+  return false;
 }
 
 function reminderGuards(ctx: Context) {

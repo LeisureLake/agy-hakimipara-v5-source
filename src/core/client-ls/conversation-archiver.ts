@@ -1,5 +1,5 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Endpoint, ArchiveOptions, Discover, ClientRpc } from '../client-ls-maintenance.js';
+import type { Endpoint, ArchiveOptions, Discover, ClientRpc, Info } from '../client-ls-maintenance.js';
 type Options = ArchiveOptions & {
   allowDeleteFallback?: boolean;
   homeDir?: string;
@@ -88,10 +88,24 @@ export function shouldRefreshMcpOnToolError(outputText = '') {
 function createAnnotationWriter(callClientLsRpc: ClientRpc) {
   async function idleForArchive(endpoint: Endpoint, conversationId: string, fetchImpl: typeof fetch) {
     try {
-      const info = await callClientLsRpc(endpoint, 'product.v1.ConversationService/GetConversation',
-        { conversationId }, 3000, fetchImpl);
-      const states = [info.state?.runState, info.conversation?.state?.runState].filter(s => s !== undefined);
-      return states.length > 0 && states.every(s => s === 'RUN_STATE_IDLE');
+      if (!UNSUPPORTED_CONV_SERVICE_ADDRS.has(endpoint.address)) {
+        try {
+          const info = await callClientLsRpc(endpoint, 'product.v1.ConversationService/GetConversation',
+            { conversationId }, 3000, fetchImpl);
+          const states = [info.state?.runState, info.conversation?.state?.runState].filter(s => s !== undefined);
+          return states.length > 0 && states.every(s => s === 'RUN_STATE_IDLE');
+        } catch (cause) {
+          if (!isUnsupportedConvServiceError(cause)) throw cause;
+          UNSUPPORTED_CONV_SERVICE_ADDRS.add(endpoint.address);
+        }
+      }
+      // Legacy clients expose only the cascade service. Require an explicit IDLE
+      // there too, even for a post-turn retry or an unconfirmed cancellation.
+      const info: Info & { status?: string; trajectory?: { status?: string } } = await callClientLsRpc(
+        endpoint, 'exa.language_server_pb.LanguageServerService/GetCascadeTrajectory',
+        { cascadeId: conversationId }, 3000, fetchImpl);
+      const states = [info.status, info.trajectory?.status].filter(s => s !== undefined);
+      return states.length > 0 && states.every(s => s === 'CASCADE_RUN_STATUS_IDLE');
     } catch (cause) {
       fallbackChannel.publish('client-ls:archive:idle-check', cause);
       return false;
@@ -114,7 +128,8 @@ function createAnnotationWriter(callClientLsRpc: ClientRpc) {
     const annotations = buildAnnotations(archived, title, tags);
     let lastErr = '';
 
-    if (!UNSUPPORTED_CONV_SERVICE_ADDRS.has(endpoint.address)) {
+    const tryConversation = !UNSUPPORTED_CONV_SERVICE_ADDRS.has(endpoint.address);
+    if (tryConversation) {
       try {
         const updRes = await callClientLsRpc(
           endpoint,
@@ -136,7 +151,7 @@ function createAnnotationWriter(callClientLsRpc: ClientRpc) {
     }
 
     // The first RPC can outlive this turn. Validate state and ownership again before fallback.
-    if (guarded && !(await idleForArchive(endpoint, cid, fetchImpl))) return blocked;
+    if (tryConversation && guarded && !(await idleForArchive(endpoint, cid, fetchImpl))) return blocked;
     if (!valid()) return { ok: false, superseded: true };
     try {
       await callClientLsRpc(

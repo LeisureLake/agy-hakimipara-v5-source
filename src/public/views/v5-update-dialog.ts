@@ -286,7 +286,7 @@ class UpdateDialog {
     this.applyBtn.textContent = remDisp
       ? `🚀 立即升级至 ${chanPrefix}v${remDisp} 并热重启`
       : `🚀 立即升级至最新 ${chanPrefix}版本并热重启`;
-    if (this.bannerEl) {
+    const notifyAvailableUpdate = (activeBannerEl: NonNullable<typeof this.bannerEl>) => {
       const isDismissed = this.readDismissedUpdateKey() === this.currentRemoteUpdateKey;
       if (this.bannerTitleEl) {
         this.bannerTitleEl.textContent = isBetaChan
@@ -306,7 +306,7 @@ class UpdateDialog {
           : '';
         this.bannerDescEl.textContent = `${summary}${datePart}（独立数据目录白名单与猫猫记忆 100% 保留）`;
       }
-      this.bannerEl.hidden = isDismissed;
+      activeBannerEl.hidden = isDismissed;
       if (
         !isDismissed &&
         this.lastToastedUpdateKey !== this.currentRemoteUpdateKey &&
@@ -321,7 +321,8 @@ class UpdateDialog {
               : `🚀 发现 GitHub 新提交 (${rem.shortSha || '最新'})，点击顶部横幅或右上角按钮即可一键热更新！`,
         );
       }
-    }
+    };
+    if (this.bannerEl) { notifyAvailableUpdate(this.bannerEl); }
     if (!silent) {
       this.statusMsgEl.textContent = isBetaChan
         ? `🧪 发现 Beta 尝鲜更新 ${remDisp ? `v${remDisp} ` : ''}(${rem.shortSha || ''})：${rem.commitMessage || '点击下方按钮即可一键升级尝鲜'}`

@@ -143,7 +143,7 @@ function renderWechatDualPanel(data: WechatUiReply, { fillForm = false } = {}) {
     }
   }
 
-  if (fillForm || !wxDualFormLoaded) {
+  const loadDualChannelState = () => {
     const firstDualLoad = !wxDualFormLoaded;
     wxDualFormLoaded = true;
     const enabledEl = wechatFormControl('wxDualEnabled');
@@ -192,7 +192,8 @@ function renderWechatDualPanel(data: WechatUiReply, { fillForm = false } = {}) {
       const legacyDet = wechatFormControl('wxLegacy39BridgeDetails');
       if (legacyDet) legacyDet.open = true;
     }
-  }
+  };
+  if (fillForm || !wxDualFormLoaded) { loadDualChannelState(); }
   if (whale) {
     renderWhaleWechatPanel(whale, { fillForm });
   }

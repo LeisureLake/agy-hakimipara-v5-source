@@ -87,6 +87,30 @@ function write(file: string, content: string | Buffer) {
   }
 }
 
+// A rename is atomic only within one volume. Keep the journal untouched until the
+// destination sibling is flushed, and retain .old until every target has settled.
+export function replaceLocal(target: string, bytes: string | Buffer, beforeSwap?: () => void) {
+  const tmp = path.join(path.dirname(target), '.hakimi-swap-' + randomUUID() + '.tmp');
+  try {
+    write(tmp, bytes);
+    beforeSwap?.();
+    fs.renameSync(tmp, target);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+function installStaged(staged: string, target: string) {
+  try {
+    fs.renameSync(staged, target);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+    // Removing the .new name marks this target as eligible for rollback, even
+    // after a crash between the two renames. Neither rename crosses volumes.
+    replaceLocal(target, fs.readFileSync(staged), () => fs.renameSync(staged, staged + '.applying'));
+  }
+}
+
 function removeJournal(journal: string) {
   // A completed transaction must never be rolled back because cleanup was interrupted.
   const retired = journal + '.done-' + randomUUID();
@@ -110,9 +134,7 @@ function rollback(root: string, config: string, journal: string, entries: Entry[
     }
     const backup = path.join(journal, i + '.old');
     if (!fs.lstatSync(backup).isFile()) throw Error('迁移备份异常，请保留目录：' + journal);
-    const temp = path.join(journal, randomUUID());
-    write(temp, fs.readFileSync(backup));
-    fs.renameSync(temp, target);
+    replaceLocal(target, fs.readFileSync(backup));
   }
   removeJournal(journal);
 }
@@ -133,12 +155,22 @@ function withMigrationLock<T>(root: string, operation: () => T) {
   }
 }
 
-export function recoverMigration(root: string, config = path.join(root, 'config.json')) {
+export function recoverMigration(root: string, config?: string) {
   if (!root || !fs.lstatSync(path.join(root, journalName), { throwIfNoEntry: false })) return;
   withMigrationLock(root, () => recoverPending(root, config));
 }
 
-function recoverPending(root: string, config: string) {
+// A journal may identify a renamed JSON configuration in the same data
+// directory. Any external target must be explicitly supplied by the caller.
+function recoveryConfig(root: string, expected: string | undefined, recorded: unknown) {
+  if (expected !== undefined) return path.resolve(expected);
+  if (typeof recorded !== 'string' || path.dirname(recorded) !== path.resolve(root)) return null;
+  const name = path.basename(recorded);
+  if (!/^[^.:/\\][^:/\\]*\.json$/iu.test(name) || name.toLowerCase() === 'slang.json') return null;
+  return path.resolve(root, name);
+}
+
+function recoverPending(root: string, expected?: string) {
   if (!root) return;
   const journal = path.join(root, journalName);
   assertDirectory(journal);
@@ -148,8 +180,9 @@ function recoverPending(root: string, config: string) {
     config: string;
     entries: Entry[];
   };
+  const config = recoveryConfig(root, expected, plan.config);
   if (
-    plan.config !== path.resolve(config) ||
+    !config || plan.config !== config ||
     !Number.isSafeInteger(plan.pid) ||
     plan.pid <= 0 ||
     !Array.isArray(plan.entries) ||
@@ -217,7 +250,7 @@ function commitLocked(root: string, config: string, files: PendingFile[]) {
     for (const [i, entry] of entries.entries()) {
       const target = filePath(root, entry.name, config);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.renameSync(path.join(journal, i + '.new'), target);
+      installStaged(path.join(journal, i + '.new'), target);
     }
     removeJournal(journal);
   } catch (err) {

@@ -1,6 +1,7 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { readdirSync, lstatSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readdirSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { resolveGeminiRootDirs } from '../client-ls/transcript-and-trajectory.js';
 import { performance } from 'node:perf_hooks';
 import { loadMonitor } from '../load-monitor.js';
@@ -67,10 +68,10 @@ function normalizeAddress(address: string) {
 }
 
 // Preserve window labels from an explicitly supplied profile for a custom transport.
-// The contents of registration files are private. Use filenames and dates only.
 // These labels can only be dispatched via client-ls:, never by the HTTP transport.
+type WindowLabel = { address: string; stamp: number; path: string };
 function profileLabels(home: string) {
-  const labels = new Map<string, number>();
+  const labels = new Map<string, WindowLabel>();
   for (const root of resolveGeminiRootDirs(home, { includeEnv: false })) {
     const dir = join(root, 'antigravity', 'daemon');
     try {
@@ -83,7 +84,8 @@ function profileLabels(home: string) {
         if (!id || id > 65535) continue;
         const stamp = lstatSync(join(dir, file.name), { throwIfNoEntry: false })?.mtimeMs;
         const key = '127.0.0.1:' + id;
-        if (stamp !== undefined) labels.set(key, Math.max(stamp, labels.get(key) ?? 0));
+        if (stamp !== undefined && stamp > (labels.get(key)?.stamp ?? -Infinity))
+          labels.set(key, { address: key, stamp, path: join(dir, file.name) });
       }
     } catch (cause) {
       /* A missing profile can still use a caller-supplied single transport. */
@@ -91,7 +93,35 @@ function profileLabels(home: string) {
       fallbackChannel.publish('v5.host-rpc:lookup:profileLabels.lstatSync', cause);
     }
   }
-  return [...labels].sort((a, b) => b[1] - a[1]).map(([address]) => address);
+  return [...labels.values()].sort((a, b) => b.stamp - a.stamp);
+}
+
+function inside(root: string, file: string) {
+  const path = relative(root, file);
+  return !isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep);
+}
+
+// Only a custom transport with its own profile can supply legacy version metadata.
+// Never open the desktop profile, follow links outside that profile, or expose other fields.
+function customProfileVersion(home: string, file: string) {
+  try {
+    const custom = realpathSync.native(home);
+    const desktop = realpathSync.native(homedir());
+    if (!relative(desktop, custom)) return;
+    const path = realpathSync.native(file);
+    if (!inside(custom, path) || inside(join(desktop, '.gemini'), path)) return;
+    const configured = process.env.ANTIGRAVITY_GEMINI_DIR;
+    if (configured && inside(resolve(configured), path)) return;
+    const stat = lstatSync(path);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 16384) return;
+    const payload: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    if (!isObject(payload)) return;
+    const value = payload.lsVersion ?? payload.version ?? payload.ideVersion;
+    if (typeof value === 'string' && /^\d+\.\d+(?:\.\d+)?(?:[-+][\w.-]+)?$/.test(value)) return value;
+  } catch {
+    // Invalid or unreadable metadata is an unknown version. Never log file contents.
+    return;
+  }
 }
 type ProfileChoice = { home: string; until: number; result: Promise<Endpoint | null> };
 export function createHostRpc(initial: HostSelection = null) {
@@ -308,7 +338,7 @@ function createDiscovery(
         const choice: ProfileChoice = {
           home,
           until: Infinity,
-          result: chooseProfile(explicit, labels),
+          result: chooseProfile(explicit, home, labels),
         };
         choices.set(explicit, choice);
         try {
@@ -327,29 +357,55 @@ function createDiscovery(
     }
     return null;
   }
-  async function chooseProfile(host: Host, labels: string[]) {
-    // Reserve one of four concurrent requests for the conversation service.
-    const parallel = 3;
+  async function chooseProfile(host: Host, home: string, labels: WindowLabel[]) {
+    // As in 4.9.10, only consult older batches if every workspace in this batch failed.
+    const parallel = 4;
     for (let i = 0; i < labels.length; i += parallel) {
-      const checks = labels.slice(i, i + parallel).map((address) => {
-        const endpoint = Object.freeze({ address, source: 'injected-transport' });
+      const batch = labels.slice(i, i + parallel);
+      // Reserve a slot for the listing RPC. Probe the fourth window only
+      // when the first three cannot establish a preferred endpoint.
+      const initial = batch.slice(0, 3);
+      const reserve = batch[3];
+      const workspace = async ({ address, path }: WindowLabel) => {
+        const lsVersion = customProfileVersion(home, path);
+        const endpoint = Object.freeze({ address, source: 'injected-transport', ...(lsVersion ? { lsVersion } : {}) });
         owner.set(endpoint, host);
-        return validateWorkspace(endpoint, host.request);
+        return validateWorkspace(endpoint, host.request, 1200);
+      };
+      let live = 0, remaining = initial.length;
+      let ready!: () => void;
+      const enough = new Promise<void>((resolve) => { ready = resolve; });
+      const checks = initial.map(async label => {
+        const validated = await workspace(label);
+        if (validated) live++;
+        remaining--;
+        if (live === 2 || !remaining) ready();
+        return validated;
       });
-      for (const check of checks) {
-        const ep = await check;
+      await enough;
+      if (getInjected().get(host.request) !== host) return null;
+      if (reserve && live < 2) {
+        const extra = await workspace(reserve);
+        if (extra) live++;
+        checks.push(Promise.resolve(extra));
+      }
+      let fallback: Endpoint | null = null;
+      for (let index = 0; index < batch.length; index++) {
+        const ep = await (checks[index] ?? workspace(batch[index]!));
         if (getInjected().get(host.request) !== host) return null;
         if (!ep) continue;
-        if (labels.length > 1) {
-          try {
-            await dispatch(ep, conversations + 'ListConversations', { pageSize: 1 }, 4000, host.request);
-          } catch (error) {
-            // Older clients may support workspace and chat without a listing API.
-            if (!(error instanceof HostRpcError && error.status === 404)) continue;
-          }
+        if (live === 1) return ep;
+        fallback ??= ep;
+        try {
+          const list = await dispatch(ep, conversations + 'ListConversations', { pageSize: 1 }, 1200, host.request);
+          if (getInjected().get(host.request) !== host) return null;
+          if (Array.isArray(list.conversations)) return ep;
+        } catch {
+          // A workspace-only client is a fallback when no candidate has a working listing API.
+          if (getInjected().get(host.request) !== host) return null;
         }
-        return ep;
       }
+      if (fallback) return fallback;
     }
     return null;
   }
@@ -365,9 +421,9 @@ function createDiscovery(
     });
     return state.pending;
   }
-  async function validateWorkspace(ep: Endpoint, request: typeof fetch) {
+  async function validateWorkspace(ep: Endpoint, request: typeof fetch, timeout = 4000) {
     try {
-      const workspace = await dispatch(ep, service + 'GetWorkspaceInfos', {}, 4000, request);
+      const workspace = await dispatch(ep, service + 'GetWorkspaceInfos', {}, timeout, request);
       if (
         Object.hasOwn(workspace, 'raw') ||
         !(

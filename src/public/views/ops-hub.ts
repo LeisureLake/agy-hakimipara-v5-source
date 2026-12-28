@@ -37,6 +37,8 @@ type OpsResult = MarketResponse & {
   bundle?: { legacyRoleWarnings?: string[]; strippedFields?: string[] };
   retainedFields?: number;
   backupId?: string;
+  damagedConfig?: boolean;
+  damagedConfigBackup?: string;
   appliedRoles?: number;
   appliedSlang?: boolean;
 };
@@ -385,7 +387,7 @@ class OpsMarketDetails {
         );
       }
     }
-    const ribbonCells = [
+    const buildMarketRibbons = () => ([
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">排行榜</span><strong class="market-ribbon-v">${rankNum > 0 ? `#${rankNum}` : '新上架'}</strong><span class="market-ribbon-s">${dl > 0 ? `↓ ${dl} 次下载` : escHtml(item.moduleLabel || '商店扩展')}</span></div>`,
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">模型开销</span><strong class="market-ribbon-v${isZeroToken ? ' is-safe' : ''}">${isZeroToken ? '0-Token' : '按需'}</strong><span class="market-ribbon-s">${isZeroToken ? '纯本地省流' : '智能协同'}</span></div>`,
       trigger.cmd
@@ -394,7 +396,8 @@ class OpsMarketDetails {
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">权限安全</span><strong class="market-ribbon-v${caps.length === 0 ? ' is-safe' : ''}">${caps.length === 0 ? '零风险' : `${caps.length} 项`}</strong><span class="market-ribbon-s">${caps.length === 0 ? '无敏感权限' : '见下方隐私声明'}</span></div>`,
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">开发者</span><strong class="market-ribbon-v is-compact">${escHtml(item.author || '社区作者')}</strong><span class="market-ribbon-s">${escHtml(item.license || 'MIT')} 协议</span></div>`,
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">版本</span><strong class="market-ribbon-v">v${escHtml(verDisplay)}</strong><span class="market-ribbon-s">${item.update ? `可升 v${escHtml(item.version)}` : installed ? '已安装' : '最新版本'}</span></div>`,
-    ];
+    ]);
+    const ribbonCells = buildMarketRibbons();
     const galleryHtml = this.renderMarketPreview(item, { commands, trigger, tone, tags, isZeroToken });
     const capRows = caps.length
       ? caps

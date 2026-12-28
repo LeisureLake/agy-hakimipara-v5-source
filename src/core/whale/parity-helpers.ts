@@ -787,8 +787,8 @@ function readForwardMessages(
       .trim()
       .slice(0, 2000);
     const ts = Number(n?.time ?? n?.timestamp) || Math.floor(Date.now() / 1000);
-    const segments = [];
-    const rawParts = [];
+    const segments: {type: string; data: Fields}[] = [];
+    const rawParts: string[] = [];
     if (txt) {
       segments.push({ type: 'text', data: { text: txt } });
       rawParts.push(txt);
@@ -832,66 +832,69 @@ function readForwardMessages(
       }
     }
 
-    const vidInputs = [
-      ...(Array.isArray(n?.videos) ? n.videos : []),
-      ...(n?.video && typeof n.video === 'object' ? [n.video] : []),
-    ].slice(0, 2);
-    for (const vidEntry of vidInputs) {
-      const buf = stateDir
-        ? readBufferFromMediaInput(vidEntry, { isLoopback, maxBytes: MAX_INBOUND_VIDEO_BYTES })
-        : null;
-      const extUrl = String(vidEntry?.url ?? vidEntry?.src ?? '').trim();
-      if (buf) {
-        const cacheDir = ensureMediaCacheDir(stateDir);
-        const sha = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 20);
-        const ext = inferExtFromMimeOrMagic(buf, vidEntry?.mime || vidEntry?.mimeType || '', '.mp4');
-        const fullPath = atomicWriteBuffer(path.join(cacheDir, `wx_video_${sha}${ext}`), buf);
-        const fileHref = pathToFileURL(fullPath).href;
-        segments.push({ type: 'video', data: { file: fullPath, url: fileHref } });
-        rawParts.push('[视频]');
-      } else if (SAFE_EXTERNAL_HTTP_RE.test(extUrl) || (isLoopback && /^file:\/\//i.test(extUrl))) {
-        segments.push({ type: 'video', data: { file: extUrl, url: extUrl } });
-        rawParts.push('[视频]');
+    const collectVideoSources = () => {
+      const vidInputs = [
+        ...(Array.isArray(n?.videos) ? n.videos : []),
+        ...(n?.video && typeof n.video === 'object' ? [n.video] : []),
+      ].slice(0, 2);
+      for (const vidEntry of vidInputs) {
+        const buf = stateDir
+          ? readBufferFromMediaInput(vidEntry, { isLoopback, maxBytes: MAX_INBOUND_VIDEO_BYTES })
+          : null;
+        const extUrl = String(vidEntry?.url ?? vidEntry?.src ?? '').trim();
+        if (buf) {
+          const cacheDir = ensureMediaCacheDir(stateDir);
+          const sha = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 20);
+          const ext = inferExtFromMimeOrMagic(buf, vidEntry?.mime || vidEntry?.mimeType || '', '.mp4');
+          const fullPath = atomicWriteBuffer(path.join(cacheDir, `wx_video_${sha}${ext}`), buf);
+          const fileHref = pathToFileURL(fullPath).href;
+          segments.push({ type: 'video', data: { file: fullPath, url: fileHref } });
+          rawParts.push('[视频]');
+        } else if (SAFE_EXTERNAL_HTTP_RE.test(extUrl) || (isLoopback && /^file:\/\//i.test(extUrl))) {
+          segments.push({ type: 'video', data: { file: extUrl, url: extUrl } });
+          rawParts.push('[视频]');
+        }
       }
-    }
 
-    const hasNestedFwd =
-      _depth < 3 &&
-      ((n?.forward &&
-        typeof n.forward === 'object' &&
-        ((Array.isArray(n.forward.messages) && n.forward.messages.length > 0) ||
-          (Array.isArray(n.forward.items) && n.forward.items.length > 0))) ||
-        (Array.isArray(n?.forward_messages) && n.forward_messages.length > 0));
-    if (hasNestedFwd) {
-      const nestedRes = ingestWhaleInboundForward({
-        body: {
-          forward: n.forward,
-          forward_messages: n.forward_messages,
-          forward_id: n.forward_id,
-        },
-        sessionKey,
-        whaleForwardStore,
-        seenForwardIds,
-        stateDir,
-        isLoopback,
-        _depth: _depth + 1,
-      });
-      if (nestedRes?.forwardId) {
-        segments.push({ type: 'forward', data: { id: nestedRes.forwardId } });
-        rawParts.push('[转发]');
+      const hasNestedFwd =
+        _depth < 3 &&
+        ((n?.forward &&
+          typeof n.forward === 'object' &&
+          ((Array.isArray(n.forward.messages) && n.forward.messages.length > 0) ||
+            (Array.isArray(n.forward.items) && n.forward.items.length > 0))) ||
+          (Array.isArray(n?.forward_messages) && n.forward_messages.length > 0));
+      if (hasNestedFwd) {
+        const nestedRes = ingestWhaleInboundForward({
+          body: {
+            forward: n.forward,
+            forward_messages: n.forward_messages,
+            forward_id: n.forward_id,
+          },
+          sessionKey,
+          whaleForwardStore,
+          seenForwardIds,
+          stateDir,
+          isLoopback,
+          _depth: _depth + 1,
+        });
+        if (nestedRes?.forwardId) {
+          segments.push({ type: 'forward', data: { id: nestedRes.forwardId } });
+          rawParts.push('[转发]');
+        }
       }
-    }
 
-    if (segments.length === 0) {
-      segments.push({ type: 'text', data: { text: '[消息]' } });
-      rawParts.push('[消息]');
-    }
-    return {
-      sender: { user_id: uid, nickname: nick },
-      time: ts > 1e12 ? Math.floor(ts / 1000) : ts,
-      message: segments,
-      raw_message: rawParts.join(' '),
+      if (segments.length === 0) {
+        segments.push({ type: 'text', data: { text: '[消息]' } });
+        rawParts.push('[消息]');
+      }
+      return {
+        sender: { user_id: uid, nickname: nick },
+        time: ts > 1e12 ? Math.floor(ts / 1000) : ts,
+        message: segments,
+        raw_message: rawParts.join(' '),
+      };
     };
+    return collectVideoSources();
   });
   return messages;
 }

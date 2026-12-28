@@ -78,7 +78,7 @@ function expandIpv6Groups(rawIp: string) {
   return nums;
 }
 
-export function isPrivateIp(ip: string) {
+export function isPrivateIp(ip: string): boolean {
   let h = String(ip || '')
     .toLowerCase()
     .replace(/^\[|\]$/g, '');
@@ -120,53 +120,57 @@ export function isPrivateIp(ip: string) {
     if (!groups) return true;
     // RFC 6666 Discard-Only (100::/64)
     if (groups[0]! === 0x0100 && groups[1]! === 0 && groups[2]! === 0 && groups[3]! === 0) return true;
-    // Teredo 隧道 (2001::/32)：可封装任意内网地址或反射，禁止公网抓取
-    if (groups[0]! === 0x2001 && groups[1]! === 0x0000) return true;
-    // 6to4 隧道 (2002::/16)：无论是否经过 RFC 5952 零压缩，展开后精准提取内嵌 IPv4
-    if (groups[0]! === 0x2002) {
-      const num = (groups[1]! << 16) + groups[2]!;
-      const ipv4 = `${(num >>> 24) & 255}.${(num >>> 16) & 255}.${(num >>> 8) & 255}.${num & 255}`;
-      if (isPrivateIp(ipv4)) return true;
-    }
-    // 统一展开检查 IPv4-compatible (::/96)、IPv4-mapped (::ffff:0:0/96)、
-    // IPv4-translated (::ffff:0:0:0/96) 与 NAT64 well-known (64:ff9b::/96)，彻底免疫 RFC 5952 零压缩绕过
-    const isIpv4Compat =
-      groups[0]! === 0 &&
-      groups[1]! === 0 &&
-      groups[2]! === 0 &&
-      groups[3]! === 0 &&
-      groups[4]! === 0 &&
-      groups[5]! === 0;
-    const isIpv4Mapped =
-      groups[0]! === 0 &&
-      groups[1]! === 0 &&
-      groups[2]! === 0 &&
-      groups[3]! === 0 &&
-      groups[4]! === 0 &&
-      groups[5]! === 0xffff;
-    const isIpv4Trans =
-      groups[0]! === 0 &&
-      groups[1]! === 0 &&
-      groups[2]! === 0 &&
-      groups[3]! === 0 &&
-      groups[4]! === 0xffff &&
-      groups[5]! === 0;
-    const isNat64Wk =
-      groups[0]! === 0x0064 &&
-      groups[1]! === 0xff9b &&
-      groups[2]! === 0 &&
-      groups[3]! === 0 &&
-      groups[4]! === 0 &&
-      groups[5]! === 0;
-    if (isIpv4Compat || isIpv4Mapped || isIpv4Trans || isNat64Wk) {
-      const num = (groups[6]! << 16) + groups[7]!;
-      const ipv4 = `${(num >>> 24) & 255}.${(num >>> 16) & 255}.${(num >>> 8) & 255}.${num & 255}`;
-      return isPrivateIp(ipv4);
-    }
-    const embedded = parseEmbeddedIpv4(h);
-    if (embedded) return isPrivateIp(embedded);
-    return false;
+    return classifyEmbeddedAddress(groups, h);
   }
 
   return true;
+}
+
+function classifyEmbeddedAddress(groups: number[], h: string): boolean {
+  // Teredo 隧道 (2001::/32)：可封装任意内网地址或反射，禁止公网抓取
+    if (groups[0]! === 0x2001 && groups[1]! === 0x0000) return true;
+  // 6to4 隧道 (2002::/16)：无论是否经过 RFC 5952 零压缩，展开后精准提取内嵌 IPv4
+  if (groups[0]! === 0x2002) {
+    const num = (groups[1]! << 16) + groups[2]!;
+    const ipv4 = `${(num >>> 24) & 255}.${(num >>> 16) & 255}.${(num >>> 8) & 255}.${num & 255}`;
+    if (isPrivateIp(ipv4)) return true;
+  }
+  // 统一展开检查 IPv4-compatible (::/96)、IPv4-mapped (::ffff:0:0/96)、
+  // IPv4-translated (::ffff:0:0:0/96) 与 NAT64 well-known (64:ff9b::/96)，彻底免疫 RFC 5952 零压缩绕过
+  const isIpv4Compat =
+    groups[0]! === 0 &&
+    groups[1]! === 0 &&
+    groups[2]! === 0 &&
+    groups[3]! === 0 &&
+    groups[4]! === 0 &&
+    groups[5]! === 0;
+  const isIpv4Mapped =
+    groups[0]! === 0 &&
+    groups[1]! === 0 &&
+    groups[2]! === 0 &&
+    groups[3]! === 0 &&
+    groups[4]! === 0 &&
+    groups[5]! === 0xffff;
+  const isIpv4Trans =
+    groups[0]! === 0 &&
+    groups[1]! === 0 &&
+    groups[2]! === 0 &&
+    groups[3]! === 0 &&
+    groups[4]! === 0xffff &&
+    groups[5]! === 0;
+  const isNat64Wk =
+    groups[0]! === 0x0064 &&
+    groups[1]! === 0xff9b &&
+    groups[2]! === 0 &&
+    groups[3]! === 0 &&
+    groups[4]! === 0 &&
+    groups[5]! === 0;
+  if (isIpv4Compat || isIpv4Mapped || isIpv4Trans || isNat64Wk) {
+    const num = (groups[6]! << 16) + groups[7]!;
+    const ipv4 = `${(num >>> 24) & 255}.${(num >>> 16) & 255}.${(num >>> 8) & 255}.${num & 255}`;
+    return isPrivateIp(ipv4);
+  }
+  const embedded = parseEmbeddedIpv4(h);
+  if (embedded) return isPrivateIp(embedded);
+  return false;
 }

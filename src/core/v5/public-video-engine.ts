@@ -1,3 +1,6 @@
+import { resolvePublicWeiboStatus } from './public-weibo.js';
+export { collectWeiboStatusDescriptor } from './public-weibo.js';
+import { publicVideoFallback, type FallbackOptions } from './public-video-fallback.js';
 import { channel } from 'node:diagnostics_channel';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -12,7 +15,8 @@ function reportVideoFailure(label: string, error: unknown) {
 }
 
 import {
-  publicWeiboStreams,
+  absolute,
+  cleanText,
   DEFAULT_MAX_EXTRACT_VIDEO_BYTES,
   extractFirstVideoCandidateUrl,
   isSsrfBlockedError,
@@ -23,7 +27,6 @@ import {
   ssrfSafeRequest,
   validatePublicTargetUrl,
   videoTooLarge,
-  type RequestHooks,
   type VideoFetch,
 } from './public-video-request.js';
 export { ssrfSafeRequest, validatePublicTargetUrl } from './public-video-request.js';
@@ -42,9 +45,10 @@ const CACHE_NAME = /^ext_[0-9a-f]{20}\.(?:mp4|mov|webm|flv|ts|json)$/i;
 const DIRECT = /\.(?:mp4|m4v|mov|webm|flv|ts)(?:[?#]|$)/i;
 type Metadata = { title: string; author: string; durationSec: number; platform: string };
 type CacheMeta = Metadata & { ext: string; container: string; sourceUrl: string; savedAt: number };
-export type MediaDescriptor = Partial<Metadata> & { urls: readonly string[] };
+import type { MediaDescriptor } from './social-video-format.js';
+export type { MediaDescriptor } from './social-video-format.js';
 export type PublicMediaResolver = (url: URL, page: number) => Promise<MediaDescriptor | null>;
-export interface PublicVideoOptions extends RequestHooks {
+export interface PublicVideoOptions extends FallbackOptions {
   stateDir?: string;
   maxVideoBytes?: number;
   maxDurationSec?: number;
@@ -55,37 +59,6 @@ export interface PublicVideoOptions extends RequestHooks {
   signal?: AbortSignal;
 }
 
-function decode(value: string) {
-  return value
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
-}
-function cleanText(value: string) {
-  return decode(value.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ''))
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 120);
-}
-function absolute(raw: string, base: string) {
-  try {
-    const url = new URL(
-      decode(
-        raw
-          .trim()
-          .replace(/\\u002F/gi, '/')
-          .replace(/\\\//g, '/'),
-      ),
-      base,
-    );
-    if (!/^https?:$/.test(url.protocol) || /\.m3u8$/i.test(url.pathname)) return '';
-    return url.href;
-  } catch {
-    return '';
-  }
-}
 // Only public VideoObject.contentUrl metadata. Never execute page scripts or follow embed URLs.
 function linkedVideo(html: string, base: string): MediaDescriptor | null {
   const tags = /<script\b([^<>]{0,4096})>/gi;
@@ -436,20 +409,6 @@ async function publicBiliVideo(
   return { ...metadata, urls };
 }
 
-type WeiboStatus = Record<string, unknown> & {
-  raw_text?: string;
-  text?: string;
-  user?: { screen_name?: string };
-  page_info?: {
-    content2?: string;
-    page_title?: string;
-    object_id?: string;
-    urls?: Record<string, unknown>;
-    media_info?: Record<string, unknown>;
-  };
-  retweeted_status?: WeiboStatus;
-};
-
 function extractWeiboPostIds(rawUrl: string): { fid: string; statusId: string } {
   let u: URL;
   try {
@@ -475,35 +434,6 @@ function extractWeiboPostIds(rawUrl: string): { fid: string; statusId: string } 
   const userPost = /^\/(?:\d+|u\/\d+)\/([0-9A-Za-z]{6,24})(?:\/|$)/.exec(u.pathname)?.[1];
   if (userPost && !/^(?:profile|home|fans|follow)$/i.test(userPost)) return { fid: '', statusId: userPost };
   return { fid: '', statusId: '' };
-}
-
-export function collectWeiboStatusDescriptor(status: WeiboStatus | undefined): MediaDescriptor | { fid: string } | null {
-  if (!status || typeof status !== 'object' || status.is_pay || status.is_drm) return null;
-  let fid = '';
-  for (const post of [status, status.retweeted_status]) {
-    if (!post || typeof post !== 'object') continue;
-    const streams = publicWeiboStreams(post, (value) => {
-      const raw = value.trim();
-      if (!/^(?:https?:)?\/\//i.test(raw)) return '';
-      return absolute(raw, 'https://weibo.com/');
-    });
-    if (!streams) continue;
-    if (streams.fid) {
-      fid ||= streams.fid;
-      continue;
-    }
-    const title = cleanText(
-      String(post.raw_text || post.text || post.page_info?.content2 || post.page_info?.page_title || ''),
-    );
-    return {
-      platform: 'weibo',
-      title,
-      author: String(post.user?.screen_name || '').trim(),
-      durationSec: streams.durationSec,
-      urls: streams.urls,
-    };
-  }
-  return fid ? { fid } : null;
 }
 
 type GuestCookieEntry = { cookie: string; expiresAt: number };
@@ -658,6 +588,7 @@ async function publicWeiboVideo(url: URL, opts: PublicVideoOptions): Promise<Med
   let ids = extractWeiboPostIds(workingUrl);
   if (/(?:^|\.)(?:t\.cn|sinaurl\.cn)$/i.test(url.hostname) || (!ids.fid && !ids.statusId)) {
     const head = await ssrfSafeRequest(workingUrl, { ...opts, maxBytes: 512 * 1024 });
+    if (head.statusCode !== 200) throw new Error('微博公开内容不可用 (HTTP ' + head.statusCode + ')');
     workingUrl = head.finalUrl || workingUrl;
     ids = extractWeiboPostIds(workingUrl);
     if (!ids.fid && !ids.statusId && head.buffer.length > 0) {
@@ -676,21 +607,9 @@ async function publicWeiboVideo(url: URL, opts: PublicVideoOptions): Promise<Med
     }
   }
   if (ids.statusId) {
-    const response = await ssrfSafeRequest(
-      'https://m.weibo.cn/statuses/show?id=' + encodeURIComponent(ids.statusId),
-      {
-        ...opts,
-        maxBytes: 2 * 1024 * 1024,
-        followRedirects: false,
-      },
-    );
-    if (response.statusCode !== 200) throw new Error('微博公开内容不可用 (HTTP ' + response.statusCode + ')');
-    const payload: { ok?: number; data?: WeiboStatus } = JSON.parse(response.buffer.toString('utf8'));
-    if (payload?.ok === 0 || !payload?.data) throw new Error('未提供可用的公开微博视频');
-    const desc = collectWeiboStatusDescriptor(payload.data);
-    if (desc && 'urls' in desc) return desc;
-    if (desc?.fid) ids = { ...ids, fid: desc.fid };
-    if (!ids.fid) throw new Error('公开微博未提供可用的视频地址');
+    const desc = await resolvePublicWeiboStatus(ids.statusId, opts);
+    if ('urls' in desc) return desc;
+    ids = { ...ids, fid: desc.fid };
   }
   if (ids.fid) {
     const byFid = await resolveWeiboByFid(ids.fid, opts);
@@ -834,6 +753,7 @@ async function fetchMedia(
   opts: PublicVideoOptions,
   maxBytes: number,
   maxSec: number,
+  cacheDir: string,
 ) {
   const download = async (target: string) => {
     const reply = await ssrfSafeRequest(target, { ...opts, maxBytes, timeoutMs: 60_000 });
@@ -859,10 +779,12 @@ async function fetchMedia(
     }
     seen.add(url.href);
     seen.add(first.finalUrl);
-    descriptor = parsePublicMediaHtml(
-      first.buffer.toString('utf8', 0, Math.min(12 * 1024 * 1024, first.buffer.length)),
-      first.finalUrl,
-    );
+    const html = first.buffer.toString('utf8', 0, Math.min(12 * 1024 * 1024, first.buffer.length));
+    descriptor = parsePublicMediaHtml(html, first.finalUrl);
+    if (!descriptor && first.statusCode === 200 && !opts.resolver) {
+      const fallback = await publicVideoFallback(html, url.href, first.finalUrl, cacheDir, opts, maxBytes, maxSec);
+      if (fallback) return fallback;
+    }
   }
   if (!descriptor) throw new Error('未能从该链接提取到有效视频流（站点可能需要登录或不含公开 MP4 视频）');
   const metadata: Metadata = {
@@ -908,7 +830,7 @@ export async function extractPublicVideo(input: string, opts: PublicVideoOptions
     pruneExtractedVideoCache(dir);
     const hit = readCache(prefix, url.href, limit, maxSec);
     if (hit) return hit;
-    const { buffer, metadata } = await fetchMedia(url, page, opts, limit, maxSec);
+    const { buffer, metadata } = await fetchMedia(url, page, opts, limit, maxSec, dir);
     return writeCache(prefix, url.href, buffer, metadata, opts, limit, maxSec);
   });
 }

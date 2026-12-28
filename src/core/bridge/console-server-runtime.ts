@@ -729,58 +729,61 @@ function agentAccess(
     sendJson({ ok: false, error: '二代模式已关闭，当前不允许执行 v2 工具' }, 403);
     return;
   }
-  if (
-    req.headers['x-agent-token'] &&
-    url.pathname.startsWith('/api/socialV2/') &&
-    currentMode !== 'reserved2' &&
-    !closedAgentMedia &&
-    !biliSharedMemPass
-  ) {
-    sendJson({ ok: false, error: '该接口仅 reserved2 模式可用' }, 403);
-    return;
-  }
-  if (req.headers['x-agent-token'] && !biliSharedMemPass) {
-    const qKey = url.searchParams.has('key') ? String(url.searchParams.get('key') || '').trim() : '';
-    const ident = resolveAgentTokenIdentity(String(req.headers['x-agent-token']));
-    if (ident?.key) {
-      const canonIdent = canonicalV2Key(ident.key) || ident.key;
-      const rawLease = activeTurnReadOnlyLeases.get(canonIdent);
-      const validLease = rawLease && rawLease.expiresAt > Date.now() ? rawLease : null;
-      if (rawLease && !validLease) activeTurnReadOnlyLeases.delete(canonIdent);
-      const scCheck = evaluateScopedMcpAccess({
-        boundKey: ident.key,
-        requestedKey: qKey || ident.key,
-        toolName: url.pathname,
-        scopedReadOnlyMcp: cfg.socialV2?.fastPath?.scopedReadOnlyMcp ?? 'auto',
-        denyWritesWithoutLease: cfg.socialV2?.fastPath?.denyWritesWithoutLease !== false,
-        turnPolicy: validLease,
-        canonicalizeKey: (k) => canonicalV2Key(k) ?? '',
-      });
-      if (!scCheck.allowed) {
-        sendJson({ ok: false, error: scCheck.reason, code: scCheck.code }, scCheck.status);
-        return;
+  const authorizeAgentRequest = () => {
+    if (
+      req.headers['x-agent-token'] &&
+      url.pathname.startsWith('/api/socialV2/') &&
+      currentMode !== 'reserved2' &&
+      !closedAgentMedia &&
+      !biliSharedMemPass
+    ) {
+      sendJson({ ok: false, error: '该接口仅 reserved2 模式可用' }, 403);
+      return;
+    }
+    if (req.headers['x-agent-token'] && !biliSharedMemPass) {
+      const qKey = url.searchParams.has('key') ? String(url.searchParams.get('key') || '').trim() : '';
+      const ident = resolveAgentTokenIdentity(String(req.headers['x-agent-token']));
+      if (ident?.key) {
+        const canonIdent = canonicalV2Key(ident.key) || ident.key;
+        const rawLease = activeTurnReadOnlyLeases.get(canonIdent);
+        const validLease = rawLease && rawLease.expiresAt > Date.now() ? rawLease : null;
+        if (rawLease && !validLease) activeTurnReadOnlyLeases.delete(canonIdent);
+        const scCheck = evaluateScopedMcpAccess({
+          boundKey: ident.key,
+          requestedKey: qKey || ident.key,
+          toolName: url.pathname,
+          scopedReadOnlyMcp: cfg.socialV2?.fastPath?.scopedReadOnlyMcp ?? 'auto',
+          denyWritesWithoutLease: cfg.socialV2?.fastPath?.denyWritesWithoutLease !== false,
+          turnPolicy: validLease,
+          canonicalizeKey: (k) => canonicalV2Key(k) ?? '',
+        });
+        if (!scCheck.allowed) {
+          sendJson({ ok: false, error: scCheck.reason, code: scCheck.code }, scCheck.status);
+          return;
+        }
       }
     }
-  }
-  if (
-    req.headers['x-agent-token'] &&
-    (adminOnlyV2Paths.includes(url.pathname) ||
-      url.pathname.startsWith('/api/memory-v2/') ||
-      (url.pathname === '/api/socialV2/feedback' && req.method === 'GET') ||
-      (url.pathname === '/api/socialV2/tool-log' && req.method === 'GET'))
-  ) {
-    sendJson({ ok: false, error: '该接口仅控制台可用' }, 403);
-    return;
-  }
-  if (
-    req.headers['x-agent-token'] &&
-    (url.pathname === '/api/stickers' || url.pathname.startsWith('/api/stickers/'))
-  ) {
-    sendJson({ ok: false, error: '该接口仅控制台可用' }, 403);
-    return;
-  }
+    if (
+      req.headers['x-agent-token'] &&
+      (adminOnlyV2Paths.includes(url.pathname) ||
+        url.pathname.startsWith('/api/memory-v2/') ||
+        (url.pathname === '/api/socialV2/feedback' && req.method === 'GET') ||
+        (url.pathname === '/api/socialV2/tool-log' && req.method === 'GET'))
+    ) {
+      sendJson({ ok: false, error: '该接口仅控制台可用' }, 403);
+      return;
+    }
+    if (
+      req.headers['x-agent-token'] &&
+      (url.pathname === '/api/stickers' || url.pathname.startsWith('/api/stickers/'))
+    ) {
+      sendJson({ ok: false, error: '该接口仅控制台可用' }, 403);
+      return;
+    }
 
-  return { closedAgentMedia };
+    return { closedAgentMedia };
+  };
+  return authorizeAgentRequest();
 }
 function allowOperations({
   req,

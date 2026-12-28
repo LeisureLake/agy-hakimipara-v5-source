@@ -8,9 +8,9 @@ export type Endpoint = { address: string; source?: unknown };
  */
 export function shouldDeferArchiveUntilIdle(endpoint: Partial<Endpoint> & { version?: unknown; lsVersion?: unknown; ideVersion?: unknown }) {
   const raw = String(endpoint?.lsVersion || endpoint?.version || endpoint?.ideVersion || '').trim();
-  const m = /^(\d+)\.(\d+)/.exec(raw);
+  const m = /^(\d+)\.(\d+)(?:\.\d+)?(?:[-+][\w.-]+)?$/.exec(raw);
   // Desktop hosts may omit version metadata. Archiving a running turn can cancel it.
-  if (!m) return endpoint?.source === 'explicit-host';
+  if (!m) return endpoint?.source === 'explicit-host' || endpoint?.source === 'injected-transport';
   const major = Number(m[1]);
   const minor = Number(m[2]);
   return major > 2 || (major === 2 && minor >= 41);

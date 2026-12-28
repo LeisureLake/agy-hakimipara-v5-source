@@ -562,60 +562,63 @@ export function evaluateRegistration(
     }
   }
 
-  if ((isGroupSelf || forceGroupProfile) && effectiveProfile !== 'full') {
-    if (GROUP_FORBIDDEN_TOOLS.has(name)) {
-      return { allowed: false, reason: 'groupForbidden', profile: effectiveProfile };
-    }
-  }
-
-  if (effectiveProfile === 'client_ls_slim') {
-    if (CLIENT_LS_SLIM_REDUNDANT_TOOLS.has(name)) {
-      return { allowed: false, reason: 'clientLsSlimRedundant', profile: effectiveProfile };
-    }
-    if (name === 'qq_wait_for_messages' && !preSleepWaitEnabled) {
-      return { allowed: false, reason: 'clientLsSlimNoPreSleep', profile: effectiveProfile };
-    }
-    if ((name === 'qq_roll_dice' || name === 'qq_trpg_sheet') && !trpgEnabled) {
-      return { allowed: false, reason: 'clientLsSlimTrpgOff', profile: effectiveProfile };
-    }
-    if (String(name || '').startsWith('douyin_') && !douyinActive) {
-      return { allowed: false, reason: 'clientLsSlimDouyinIdle', profile: effectiveProfile };
-    }
-    if (CLIENT_LS_SLIM_BILI_AUTH_TOOLS.has(name) && !biliEnabled) {
-      return { allowed: false, reason: 'clientLsSlimBiliOff', profile: effectiveProfile };
-    }
-    if (CLIENT_LS_SLIM_BILI_AUTH_TOOLS.has(name) && !biliAuthActive) {
-      return { allowed: false, reason: 'clientLsSlimBiliUnauthed', profile: effectiveProfile };
-    }
-    if (String(name || '').startsWith('ncm_') && !ncmActive) {
-      return { allowed: false, reason: 'clientLsSlimNcmIdle', profile: effectiveProfile };
-    }
-  }
-
-  if (effectiveProfile === 'group_readonly') {
-    if (GROUP_READONLY_WRITE_TEXT_TOOLS.has(name)) {
-      return { allowed: false, reason: 'scopedReadOnlyTextWrite', profile: effectiveProfile };
-    }
-    const rawCats = String(allowedCategories || '').trim();
-    if (rawCats && rawCats !== '*' && GROUP_ACTION_TOOL_CATEGORY.has(name)) {
-      const allowedSet =
-        rawCats.toLowerCase() === 'none'
-          ? new Set()
-          : new Set(
-              rawCats
-                .split(',')
-                .map((item) => item.trim())
-                .filter(Boolean),
-            );
-      const toolCat = GROUP_ACTION_TOOL_CATEGORY.get(name);
-      const isCatAllowed = allowedSet.has(toolCat) || (toolCat === 'imageSend' && allowedSet.has('imageGen'));
-      if (!isCatAllowed) {
-        return { allowed: false, reason: `scopedCategory:${toolCat}`, profile: effectiveProfile };
+  const evaluateClientPolicy = () => {
+    if ((isGroupSelf || forceGroupProfile) && effectiveProfile !== 'full') {
+      if (GROUP_FORBIDDEN_TOOLS.has(name)) {
+        return { allowed: false, reason: 'groupForbidden', profile: effectiveProfile };
       }
     }
-  }
 
-  return { allowed: true, reason: '', profile: effectiveProfile };
+    if (effectiveProfile === 'client_ls_slim') {
+      if (CLIENT_LS_SLIM_REDUNDANT_TOOLS.has(name)) {
+        return { allowed: false, reason: 'clientLsSlimRedundant', profile: effectiveProfile };
+      }
+      if (name === 'qq_wait_for_messages' && !preSleepWaitEnabled) {
+        return { allowed: false, reason: 'clientLsSlimNoPreSleep', profile: effectiveProfile };
+      }
+      if ((name === 'qq_roll_dice' || name === 'qq_trpg_sheet') && !trpgEnabled) {
+        return { allowed: false, reason: 'clientLsSlimTrpgOff', profile: effectiveProfile };
+      }
+      if (String(name || '').startsWith('douyin_') && !douyinActive) {
+        return { allowed: false, reason: 'clientLsSlimDouyinIdle', profile: effectiveProfile };
+      }
+      if (CLIENT_LS_SLIM_BILI_AUTH_TOOLS.has(name) && !biliEnabled) {
+        return { allowed: false, reason: 'clientLsSlimBiliOff', profile: effectiveProfile };
+      }
+      if (CLIENT_LS_SLIM_BILI_AUTH_TOOLS.has(name) && !biliAuthActive) {
+        return { allowed: false, reason: 'clientLsSlimBiliUnauthed', profile: effectiveProfile };
+      }
+      if (String(name || '').startsWith('ncm_') && !ncmActive) {
+        return { allowed: false, reason: 'clientLsSlimNcmIdle', profile: effectiveProfile };
+      }
+    }
+
+    if (effectiveProfile === 'group_readonly') {
+      if (GROUP_READONLY_WRITE_TEXT_TOOLS.has(name)) {
+        return { allowed: false, reason: 'scopedReadOnlyTextWrite', profile: effectiveProfile };
+      }
+      const rawCats = String(allowedCategories || '').trim();
+      if (rawCats && rawCats !== '*' && GROUP_ACTION_TOOL_CATEGORY.has(name)) {
+        const allowedSet =
+          rawCats.toLowerCase() === 'none'
+            ? new Set()
+            : new Set(
+                rawCats
+                  .split(',')
+                  .map((item) => item.trim())
+                  .filter(Boolean),
+              );
+        const toolCat = GROUP_ACTION_TOOL_CATEGORY.get(name);
+        const isCatAllowed = allowedSet.has(toolCat) || (toolCat === 'imageSend' && allowedSet.has('imageGen'));
+        if (!isCatAllowed) {
+          return { allowed: false, reason: `scopedCategory:${toolCat}`, profile: effectiveProfile };
+        }
+      }
+    }
+
+    return { allowed: true, reason: '', profile: effectiveProfile };
+  };
+  return evaluateClientPolicy();
 }
 
 export function normalizeWakeFields(config: Fields, foldArgumentAliases: (args: Fields, aliases: Aliases) => Fields) {

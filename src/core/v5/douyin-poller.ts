@@ -112,43 +112,46 @@ function createContactResolver({ state }: WatchSession) {
         };
       }
     }
-    for (const friendKey of cfg.allowedFriends) {
-      const keyUid = extractDouyinSecUid(friendKey);
-      if (keyUid && cleanUid && keyUid === cleanUid) {
-        return {
-          allowed: true,
-          whitelistKey: friendKey,
-          targetName: target || '',
-          secUid: keyUid,
-          conversationId: cleanConv,
-          convType: classifyDouyinConversationId(cleanConv),
-        };
+    const resolveFriendTarget = () => {
+      for (const friendKey of cfg.allowedFriends) {
+        const keyUid = extractDouyinSecUid(friendKey);
+        if (keyUid && cleanUid && keyUid === cleanUid) {
+          return {
+            allowed: true,
+            whitelistKey: friendKey,
+            targetName: target || '',
+            secUid: keyUid,
+            conversationId: cleanConv,
+            convType: classifyDouyinConversationId(cleanConv),
+          };
+        }
+        const b = bindings[friendKey];
+        if (!b) continue;
+        if (
+          (cleanUid && b.secUid && cleanUid === b.secUid) ||
+          (target && b.currentName && target === b.currentName) ||
+          (cleanConv && b.conversationId && cleanConv === b.conversationId)
+        ) {
+          return {
+            allowed: true,
+            whitelistKey: friendKey,
+            targetName: target || b.currentName || friendKey,
+            secUid: cleanUid || b.secUid || '',
+            conversationId: cleanConv || b.conversationId || '',
+            convType: classifyDouyinConversationId(cleanConv || b.conversationId) || b.convType || '',
+          };
+        }
       }
-      const b = bindings[friendKey];
-      if (!b) continue;
-      if (
-        (cleanUid && b.secUid && cleanUid === b.secUid) ||
-        (target && b.currentName && target === b.currentName) ||
-        (cleanConv && b.conversationId && cleanConv === b.conversationId)
-      ) {
-        return {
-          allowed: true,
-          whitelistKey: friendKey,
-          targetName: target || b.currentName || friendKey,
-          secUid: cleanUid || b.secUid || '',
-          conversationId: cleanConv || b.conversationId || '',
-          convType: classifyDouyinConversationId(cleanConv || b.conversationId) || b.convType || '',
-        };
-      }
-    }
-    return {
-      allowed: false,
-      whitelistKey: '',
-      targetName: target,
-      secUid: cleanUid,
-      conversationId: cleanConv,
-      convType: '',
+      return {
+        allowed: false,
+        whitelistKey: '',
+        targetName: target,
+        secUid: cleanUid,
+        conversationId: cleanConv,
+        convType: '',
+      };
     };
+    return resolveFriendTarget();
   }
 
   return resolveWhitelistedTarget;

@@ -156,17 +156,10 @@ function mergePeerProfile(
       )
       .get(peerUid, peerWcFlag, peerWcFlag);
     if (peerProf) {
-      if (!prof) {
-        prof = {
-          ...peerProf,
-          nickname: peerProf.nickname || profLink?.label || uid,
-          dm_nickname: isPrivate ? peerProf.dm_nickname || '' : '',
-          dm_relation: isPrivate ? peerProf.dm_relation || '' : '',
-          dm_summary: isPrivate ? peerProf.dm_summary || '' : '',
-        };
-      } else {
+      type ExistingProfile = NonNullable<typeof prof>;
+    const updatePeerAffinity = (prof: ExistingProfile) => {
         const useLocked = prof.affinity_locked ? prof : peerProf.affinity_locked ? peerProf : null;
-        prof = {
+        return {
           ...prof,
           nickname: prof.nickname || peerProf.nickname || profLink?.label || uid,
           summary: prof.summary || peerProf.summary || '',
@@ -214,7 +207,16 @@ function mergePeerProfile(
               ? peerProf.emotion_imprint_json || '{}'
               : prof.emotion_imprint_json,
         };
-      }
+      };
+      if (!prof) {
+        prof = {
+          ...peerProf,
+          nickname: peerProf.nickname || profLink?.label || uid,
+          dm_nickname: isPrivate ? peerProf.dm_nickname || '' : '',
+          dm_relation: isPrivate ? peerProf.dm_relation || '' : '',
+          dm_summary: isPrivate ? peerProf.dm_summary || '' : '',
+        };
+      } else { prof = updatePeerAffinity(prof); }
     }
   }
 

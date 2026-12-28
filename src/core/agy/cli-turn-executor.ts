@@ -53,6 +53,10 @@ export async function executeCliTurnWithSlot(this: CliHost, session: AgSession, 
     return this._runTurnViaClientLs(session, job);
   }
 
+  return runSelectedCli.call(this, session, job, isRetryWithoutConversation);
+}
+
+async function runSelectedCli(this: CliHost, session: AgSession, job: AgJob, isRetryWithoutConversation: boolean) {
   const sessionId = session.sessionId;
   const turnNumber = isRetryWithoutConversation ? session.turnSeq : (session.turnSeq = (session.turnSeq || 0) + 1);
   const turnId = `t-${sessionId}-${turnNumber}-${Date.now().toString(36)}`;
@@ -82,7 +86,7 @@ export async function executeCliTurnWithSlot(this: CliHost, session: AgSession, 
     }
   }
   const ctx = createCliTurn.call(this, session, job, isRetryWithoutConversation, sessionId, turnNumber, turnId, turnModel);
-  const { stream, turnState, startedAt, usedConversationId } = ctx;
+  const { turnState } = ctx;
   const handlers = createCliStream.call(this, ctx);
   const stopRecalledTurn = () => {
     turnState.aborted = true;
@@ -100,6 +104,11 @@ export async function executeCliTurnWithSlot(this: CliHost, session: AgSession, 
   } finally {
     job.recallSignal?.removeEventListener('abort', stopRecalledTurn);
   }
+  return settleCliResult.call(this, ctx, exitCode, isRetryWithoutConversation);
+}
+
+async function settleCliResult(this: CliHost, ctx: CliTurn, exitCode: number | null, isRetryWithoutConversation: boolean) {
+  const { stream, turnState, startedAt, usedConversationId, sessionId, turnModel, session, job } = ctx;
   const durationSeconds =
     stream.turnDurationOverride !== null
       ? stream.turnDurationOverride
@@ -111,19 +120,21 @@ export async function executeCliTurnWithSlot(this: CliHost, session: AgSession, 
   const resultErrorText = String(stream.finalResult?.error?.message || stream.finalResult?.error || stream.stderrText.trim() || '');
 
   // If CLI rejected an unavailable/retired model (e.g., gemini-3.8-flash-* or tier-restricted model), probe real models & retry once.
-  if (
+  const safeToRetry = () =>
     !isRetryWithoutConversation &&
     !turnState.aborted &&
     !stream.timedOut &&
     stream.emittedToolCalls.size === 0 &&
     !stream.emittedAnyAssistantText &&
-    (exitCode !== 0 || (resultStatus && resultStatus !== 'SUCCESS')) &&
+    (exitCode !== 0 || (resultStatus && resultStatus !== 'SUCCESS'));
+  if (
+    safeToRetry() &&
     /unknown model|invalid.*model|model.*not (?:found|available|supported)/i.test(resultErrorText)
   ) {
     try {
       const fetched = await this.fetchAvailableModels({ force: true });
       const nextModel = pickBestAvailableAgyModel(turnModel, fetched?.models || []);
-      if (nextModel && nextModel !== turnModel) {
+      if (safeToRetry() && nextModel && nextModel !== turnModel) {
         this.log(`[agy-client] CLI 报告模型 "${turnModel}" 不可用，已自动切换为当前账号可用模型 "${nextModel}" 重试`);
         this.defaultModel = nextModel;
         session.model = nextModel;
@@ -137,13 +148,8 @@ export async function executeCliTurnWithSlot(this: CliHost, session: AgSession, 
     }
   }
   if (
-    !isRetryWithoutConversation &&
-    !turnState.aborted &&
-    !stream.timedOut &&
+    safeToRetry() &&
     usedConversationId &&
-    stream.emittedToolCalls.size === 0 &&
-    !stream.emittedAnyAssistantText &&
-    (exitCode !== 0 || (resultStatus && resultStatus !== 'SUCCESS')) &&
     /conversation.*not found|invalid conversation|unknown conversation/i.test(resultErrorText)
   ) {
     this.log(`[agy-client] 会话 ${sessionId} 的 conversationId (${usedConversationId}) 已失效，自动新建对话重试`);

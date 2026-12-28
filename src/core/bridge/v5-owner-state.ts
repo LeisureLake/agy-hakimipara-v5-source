@@ -438,49 +438,52 @@ function createRecentContext(
       const nowMs = Date.now();
       const recentGroupWindowMs = 6 * 3600_000;
       const snippetWindowMs = 2 * 3600_000;
-      for (const [gKey, gSt] of socialV2.conversations.entries()) {
-        if (!gSt || !isGroupSessionKey(gKey)) continue;
-        const msgs = Array.isArray(gSt.recentMessages) ? gSt.recentMessages.slice(-20) : [];
-        let groupOwnerLastAt = 0;
-        let groupOwnerLastText = '';
-        let groupAiNearOwnerAt = 0;
-        for (const m of msgs) {
-          if (!m) continue;
-          const ts = Number(m.time || m.at) || 0;
-          if (!ts || nowMs - ts > recentGroupWindowMs) continue;
-          if (m.isOwner) {
-            if (ts > groupOwnerLastAt) {
-              groupOwnerLastAt = ts;
-              groupOwnerLastText = String(m.plain || m.text || '')
-                .trim()
-                .slice(0, 60);
-            }
-          } else if (m.isSelf && groupOwnerLastAt > 0 && Math.abs(ts - groupOwnerLastAt) <= 15 * 60_000) {
-            if (ts > groupAiNearOwnerAt) groupAiNearOwnerAt = ts;
-          }
-        }
-        if (groupOwnerLastAt > lastOwnerAt) lastOwnerAt = groupOwnerLastAt;
-        if (groupOwnerLastAt > lastOwnerGroupActiveAt) {
-          lastOwnerGroupActiveAt = groupOwnerLastAt;
-          lastOwnerGroupSnippet = groupOwnerLastText;
-        }
-        if (groupAiNearOwnerAt > lastAiAt) lastAiAt = groupAiNearOwnerAt;
-        if (groupOwnerLastAt > 0 && nowMs - groupOwnerLastAt <= snippetWindowMs) {
-          for (const m of msgs.slice(-6)) {
-            if (!m || (!m.isOwner && !m.isSelf)) continue;
+      const collectGroupHistory = () => {
+        for (const [gKey, gSt] of socialV2.conversations.entries()) {
+          if (!gSt || !isGroupSessionKey(gKey)) continue;
+          const msgs = Array.isArray(gSt.recentMessages) ? gSt.recentMessages.slice(-20) : [];
+          let groupOwnerLastAt = 0;
+          let groupOwnerLastText = '';
+          let groupAiNearOwnerAt = 0;
+          for (const m of msgs) {
+            if (!m) continue;
             const ts = Number(m.time || m.at) || 0;
-            if (!ts || nowMs - ts > snippetWindowMs) continue;
-            const rawText = String(m.plain || m.text || '').trim();
-            if (!rawText) continue;
-            combined.push({
-              ...m,
-              text: `[群聊] ${rawText}`,
-              plain: `[群聊] ${rawText}`,
-              time: ts,
-            });
+            if (!ts || nowMs - ts > recentGroupWindowMs) continue;
+            if (m.isOwner) {
+              if (ts > groupOwnerLastAt) {
+                groupOwnerLastAt = ts;
+                groupOwnerLastText = String(m.plain || m.text || '')
+                  .trim()
+                  .slice(0, 60);
+              }
+            } else if (m.isSelf && groupOwnerLastAt > 0 && Math.abs(ts - groupOwnerLastAt) <= 15 * 60_000) {
+              if (ts > groupAiNearOwnerAt) groupAiNearOwnerAt = ts;
+            }
+          }
+          if (groupOwnerLastAt > lastOwnerAt) lastOwnerAt = groupOwnerLastAt;
+          if (groupOwnerLastAt > lastOwnerGroupActiveAt) {
+            lastOwnerGroupActiveAt = groupOwnerLastAt;
+            lastOwnerGroupSnippet = groupOwnerLastText;
+          }
+          if (groupAiNearOwnerAt > lastAiAt) lastAiAt = groupAiNearOwnerAt;
+          if (groupOwnerLastAt > 0 && nowMs - groupOwnerLastAt <= snippetWindowMs) {
+            for (const m of msgs.slice(-6)) {
+              if (!m || (!m.isOwner && !m.isSelf)) continue;
+              const ts = Number(m.time || m.at) || 0;
+              if (!ts || nowMs - ts > snippetWindowMs) continue;
+              const rawText = String(m.plain || m.text || '').trim();
+              if (!rawText) continue;
+              combined.push({
+                ...m,
+                text: `[群聊] ${rawText}`,
+                plain: `[群聊] ${rawText}`,
+                time: ts,
+              });
+            }
           }
         }
-      }
+      };
+      collectGroupHistory();
     }
     const lastChatTime = Math.max(Number(op.lastChatTime) || 0, lastOwnerAt, lastAiAt);
     combined.sort((a, b) => (Number(a?.time || a?.at) || 0) - (Number(b?.time || b?.at) || 0));

@@ -316,7 +316,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
       const out = mgr.restoreSnapshot(id, path.join(ctx.ROOT, 'config.json'));
       reloadCfgInPlace(ctx, out.config);
       ctx?.appendActivity?.(`[ops] 已回滚配置至快照 ${id}`);
-      sendJson({ ok: true, id: out.id, summary: out.summary });
+      sendJson({ ok: true, id: out.id, summary: out.summary, damagedConfigBackup: out.damagedConfigBackup });
     } catch (caught) {
       const err = caught as RouteFailure;
       sendJson({ ok: false, error: String(err?.message ?? err) }, 400);
@@ -361,6 +361,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
         applyRoles: body?.applyRoles !== false,
         applySlang: body?.applySlang !== false,
         mergeSecretsFromCurrent: body?.mergeSecretsFromCurrent !== false,
+        recoverDamagedConfig: body?.recoverDamagedConfig === true,
       });
       if (res.appliedConfig) {
         const nextCfg = readJsonSafely(path.join(ctx.ROOT, 'config.json'));
@@ -372,7 +373,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
       sendJson(res);
     } catch (caught) {
       const err = caught as RouteFailure;
-      sendJson({ ok: false, error: String(err?.message ?? err) }, 400);
+      sendJson({ ok: false, error: String(err?.message ?? err), damagedConfig: err?.code === 'DAMAGED_CONFIG' }, 400);
     }
     return true;
   }

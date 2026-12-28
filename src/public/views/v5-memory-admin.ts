@@ -39,25 +39,28 @@ function applySqliteMemoryOverviewData(
   const v20Cnt = memNode('memTabV20Cnt');
   const wCnt = memNode('memTabWikiCnt');
   const dCnt = memNode('memTabDlqCnt');
-  if (uCnt) uCnt.textContent = String(totalVisibleProfiles);
-  if (aCnt) aCnt.textContent = String(totalVisibleProfiles);
-  if (fCnt) fCnt.textContent = String(c.l1 || 0);
-  if (cCnt) {
-    cCnt.textContent = String(c.conflicts || 0);
-    cCnt.classList.toggle('is-warn', (c.conflicts || 0) > 0);
-  }
-  if (eCnt) eCnt.textContent = String(c.l0 || 0);
-  if (sCnt) sCnt.textContent = String((totalVisibleProfiles || 0) + (c.l1 || 0));
-  if (v20Cnt) {
-    const totalV20 =
-      c.v20Total ?? (Number(c.selfFacts) || 0) + (Number(c.openPromises) || 0) + (Number(c.specialDays) || 0);
-    v20Cnt.textContent = String(totalV20);
-  }
-  if (wCnt && c.wikiPages !== undefined) wCnt.textContent = String(c.wikiPages || 0);
-  if (dCnt && c.dlqPending !== undefined) {
-    dCnt.textContent = String(c.dlqPending || 0);
-    dCnt.classList.toggle('is-warn', (c.dlqPending || 0) > 0);
-  }
+  const updateUsageCounters = () => {
+    if (uCnt) uCnt.textContent = String(totalVisibleProfiles);
+    if (aCnt) aCnt.textContent = String(totalVisibleProfiles);
+    if (fCnt) fCnt.textContent = String(c.l1 || 0);
+    if (cCnt) {
+      cCnt.textContent = String(c.conflicts || 0);
+      cCnt.classList.toggle('is-warn', (c.conflicts || 0) > 0);
+    }
+    if (eCnt) eCnt.textContent = String(c.l0 || 0);
+    if (sCnt) sCnt.textContent = String((totalVisibleProfiles || 0) + (c.l1 || 0));
+    if (v20Cnt) {
+      const totalV20 =
+        c.v20Total ?? (Number(c.selfFacts) || 0) + (Number(c.openPromises) || 0) + (Number(c.specialDays) || 0);
+      v20Cnt.textContent = String(totalV20);
+    }
+    if (wCnt && c.wikiPages !== undefined) wCnt.textContent = String(c.wikiPages || 0);
+    if (dCnt && c.dlqPending !== undefined) {
+      dCnt.textContent = String(c.dlqPending || 0);
+      dCnt.classList.toggle('is-warn', (c.dlqPending || 0) > 0);
+    }
+  };
+  updateUsageCounters();
 
   const perf = memNode('memRecallPerf');
   const stats = r.recallPerformance;

@@ -150,37 +150,40 @@ export function matchesCustomPreset(
   if ((pa.enabled === true) !== (cpPa.enabled === true)) return false;
   if ((pa.ownerPrivateEnabled === true) !== (cpPa.ownerPrivateEnabled === true)) return false;
   if (!approxEq(stk.sendProbability ?? 1, cpStk.sendProbability ?? 1)) return false;
-  if ((w.participationHintEnabled !== false) !== (cpW.participationHintEnabled !== false)) return false;
-  if ((w.proactiveHintEnabled !== false) !== (cpW.proactiveHintEnabled !== false)) return false;
-  if (
-    cpV2.smartChime &&
-    typeof cpV2.smartChime === 'object' &&
-    cpV2.smartChime.chimeProbability !== undefined
-  ) {
-    if (!approxEq(v2Cfg.smartChime?.chimeProbability ?? 0.2, cpV2.smartChime.chimeProbability)) return false;
-  }
-  if (cpV2.repeatChain && typeof cpV2.repeatChain === 'object' && cpV2.repeatChain.enabled !== undefined) {
-    if ((v2Cfg.repeatChain?.enabled !== false) !== (cpV2.repeatChain.enabled !== false)) return false;
-  }
-  if (cpV2.longForward && typeof cpV2.longForward === 'object' && cpV2.longForward.enabled !== undefined) {
-    if ((v2Cfg.longForward?.enabled !== false) !== (cpV2.longForward.enabled !== false)) return false;
-  }
-  if (cpV2.groupWelcome && typeof cpV2.groupWelcome === 'object' && cpV2.groupWelcome.enabled !== undefined) {
-    if ((v2Cfg.groupWelcome?.enabled === true) !== (cpV2.groupWelcome.enabled === true)) return false;
-  }
-  if (slang && typeof slang === 'object' && customPreset.slang && typeof customPreset.slang === 'object') {
-    for (const k of ['autoExtract', 'autoResearch', 'autoConfirm']) {
-      if (customPreset.slang[k] !== undefined && (slang[k] === true) !== (customPreset.slang[k] === true))
-        return false;
+  const matchesWakeFilters = () => {
+    if ((w.participationHintEnabled !== false) !== (cpW.participationHintEnabled !== false)) return false;
+    if ((w.proactiveHintEnabled !== false) !== (cpW.proactiveHintEnabled !== false)) return false;
+    if (
+      cpV2.smartChime &&
+      typeof cpV2.smartChime === 'object' &&
+      cpV2.smartChime.chimeProbability !== undefined
+    ) {
+      if (!approxEq(v2Cfg.smartChime?.chimeProbability ?? 0.2, cpV2.smartChime.chimeProbability)) return false;
     }
-  }
-  if (
-    Number.isFinite(Number(maxConcurrentTurns)) &&
-    Number.isFinite(Number(customPreset.maxConcurrentTurns))
-  ) {
-    if (Number(maxConcurrentTurns) !== Number(customPreset.maxConcurrentTurns)) return false;
-  }
-  return true;
+    if (cpV2.repeatChain && typeof cpV2.repeatChain === 'object' && cpV2.repeatChain.enabled !== undefined) {
+      if ((v2Cfg.repeatChain?.enabled !== false) !== (cpV2.repeatChain.enabled !== false)) return false;
+    }
+    if (cpV2.longForward && typeof cpV2.longForward === 'object' && cpV2.longForward.enabled !== undefined) {
+      if ((v2Cfg.longForward?.enabled !== false) !== (cpV2.longForward.enabled !== false)) return false;
+    }
+    if (cpV2.groupWelcome && typeof cpV2.groupWelcome === 'object' && cpV2.groupWelcome.enabled !== undefined) {
+      if ((v2Cfg.groupWelcome?.enabled === true) !== (cpV2.groupWelcome.enabled === true)) return false;
+    }
+    if (slang && typeof slang === 'object' && customPreset.slang && typeof customPreset.slang === 'object') {
+      for (const k of ['autoExtract', 'autoResearch', 'autoConfirm']) {
+        if (customPreset.slang[k] !== undefined && (slang[k] === true) !== (customPreset.slang[k] === true))
+          return false;
+      }
+    }
+    if (
+      Number.isFinite(Number(maxConcurrentTurns)) &&
+      Number.isFinite(Number(customPreset.maxConcurrentTurns))
+    ) {
+      if (Number(maxConcurrentTurns) !== Number(customPreset.maxConcurrentTurns)) return false;
+    }
+    return true;
+  };
+  return matchesWakeFilters();
 }
 
 /**

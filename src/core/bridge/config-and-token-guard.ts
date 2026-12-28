@@ -264,6 +264,26 @@ function extractMediaFromSegments(segments: { type: string; data?: Row }[]) {
       emojiPackageId: String(d.emoji_package_id ?? d.emojiPackageId ?? ''),
       emojiKey: String(d.key ?? ''),
     };
+    const appendFileSegment = () => {
+      const fname = String(d.name ?? d.file ?? '').trim();
+      if (/\.(?:mp4|webm|mov|mkv|avi)$/i.test(fname)) {
+        media.push({
+          kind: 'video',
+          file: String(d.file ?? ''),
+          url: String(d.url ?? ''),
+          fileId: String(d.file_id ?? d.fileId ?? ''),
+          summary: sanitizeMediaSummary(fname),
+        });
+      } else if (/\.(?:mp3|wav|ogg|flac|m4a|aac|amr)$/i.test(fname)) {
+        media.push({
+          kind: 'audio',
+          file: String(d.file ?? ''),
+          url: String(d.url ?? ''),
+          fileId: String(d.file_id ?? d.fileId ?? ''),
+          summary: sanitizeMediaSummary(fname),
+        });
+      }
+    };
     if (seg.type === 'image') {
       media.push({
         kind: 'image',
@@ -305,26 +325,7 @@ function extractMediaFromSegments(segments: { type: string; data?: Row }[]) {
         fileId: String(d.file_id ?? d.fileId ?? ''),
         summary: sanitizeMediaSummary(d.summary || d.text || ''),
       });
-    } else if (seg.type === 'file') {
-      const fname = String(d.name ?? d.file ?? '').trim();
-      if (/\.(?:mp4|webm|mov|mkv|avi)$/i.test(fname)) {
-        media.push({
-          kind: 'video',
-          file: String(d.file ?? ''),
-          url: String(d.url ?? ''),
-          fileId: String(d.file_id ?? d.fileId ?? ''),
-          summary: sanitizeMediaSummary(fname),
-        });
-      } else if (/\.(?:mp3|wav|ogg|flac|m4a|aac|amr)$/i.test(fname)) {
-        media.push({
-          kind: 'audio',
-          file: String(d.file ?? ''),
-          url: String(d.url ?? ''),
-          fileId: String(d.file_id ?? d.fileId ?? ''),
-          summary: sanitizeMediaSummary(fname),
-        });
-      }
-    }
+    } else if (seg.type === 'file') { appendFileSegment(); }
   }
   return media;
 }

@@ -252,6 +252,12 @@ function bindOpsDrawer(panels: OpsPanels) {
   return loadSessionWorkspaceIntoDrawer;
 }
 
+function showDamagedConfigBackup(node: HTMLElement | null, result: OpsResult) {
+  if (node && result.damagedConfigBackup)
+    node.textContent += '。损坏配置的原始字节已保存在状态目录的 config-snapshots/' + result.damagedConfigBackup +
+      '。此文件可能含私密数据，请妥善保管。';
+}
+
 function bindSnapshotTools({ escHtml, safeApi, notify }: OpsServices) {
   const { loadConfigSnapshots } = createSnapshotList({ escHtml, safeApi });
 
@@ -270,6 +276,7 @@ function bindSnapshotTools({ escHtml, safeApi, notify }: OpsServices) {
       const r = await safeApi('/api/ops/config-snapshots/restore', 'POST', { id });
       if (r?.ok) {
         if (msgEl) msgEl.textContent = `✅ 已回滚至快照 ${id}，建议刷新相关页面查看最新配置`;
+        showDamagedConfigBackup(msgEl, r);
         notify('✅ 配置已回滚到历史快照');
         void loadConfigSnapshots();
       } else if (msgEl) {
@@ -305,6 +312,7 @@ function bindSnapshotTools({ escHtml, safeApi, notify }: OpsServices) {
       const warnings = r.bundle.legacyRoleWarnings;
       if (msgEl && warnings?.length)
         msgEl.textContent += '。4.9.10 导入或再次导出时可能遗漏以下角色卡，请单独备份：' + warnings.join('、');
+      if (msgEl) msgEl.textContent += '。换机包不含会话。降级前请离线备份 roles 和 state，以保留私聊压缩记录。';
       notify(warnings?.length ? '已导出，请查看旧版兼容提示' : '✅ 迁移包已导出');
     } catch (err) {
       if (msgEl) msgEl.textContent = `❌ 导出失败：${(err as { message?: string } | null)?.message ?? err}`;
@@ -324,16 +332,17 @@ function bindSnapshotTools({ escHtml, safeApi, notify }: OpsServices) {
       if (!applySlang) delete bundle.slang;
       if (new Blob([JSON.stringify(bundle)]).size > 32 * 1024 * 1024)
         throw new Error('网页迁移包超过 32 MiB，请取消勾选角色卡或黑话词库后重试，并单独备份未导入的数据，或用离线迁移工具导入');
-      const r = await safeApi('/api/ops/migration/import', 'POST', {
-        bundle,
-        applyConfig: true,
-        applyRoles,
-        applySlang,
-        mergeSecretsFromCurrent: true,
-      });
+      const payload = { bundle, applyConfig: true, applyRoles, applySlang, mergeSecretsFromCurrent: true };
+      let r = await safeApi('/api/ops/migration/import', 'POST', payload);
+      if (r.damagedConfig && window.confirm(
+        '当前配置已损坏，无法合并本机密钥与路径。确认保留原始字节后使用迁移包覆盖配置？取消后可先恢复历史快照。',
+      )) {
+        r = await safeApi('/api/ops/migration/import', 'POST', { ...payload, recoverDamagedConfig: true });
+      }
       if (!r?.ok) throw new Error(r?.error || '导入失败');
       if (msgEl)
         msgEl.textContent = `✅ 导入完成（保留本机配置 ${r.retainedFields ?? 0} 项 · ${r.backupId ? '原配置已备份' : '未生成原配置快照'} · 角色卡 ${r.appliedRoles || 0} 份 · 黑话${r.appliedSlang ? '已更新' : '未变'}）`;
+      showDamagedConfigBackup(msgEl, r);
       notify('✅ 迁移包导入成功');
       void loadConfigSnapshots();
     } catch (err) {

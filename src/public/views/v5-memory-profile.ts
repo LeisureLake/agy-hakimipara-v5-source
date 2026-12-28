@@ -568,42 +568,47 @@ function drawStarLabels({ ctx, isDark }: StarCanvas, nodeDrawList: StarDrawList,
     return true;
   };
 
-  const nodeLabelCandidates = [];
-  for (const item of nodeDrawList) {
-    const { nd, isHovered, isSelected, isSearchHit, dimmed } = item;
-    if (!nd.label) continue;
-    const isCoreMember =
-      nd.type === 'member' && (nd.isOwner || (Number(nd.affinity) || 0) >= 35 || (Number(nd.msgCount) || 0) >= 12);
-    const showLabel =
-      nd.type === 'group' ||
-      isHovered ||
-      isSelected ||
-      isSearchHit ||
-      isCoreMember ||
-      (nd.type === 'member' && scale >= 0.84) ||
-      ((nd.type === 'fact' || nd.type === 'wiki') && scale >= 1.35 && !dimmed);
-    if (!showLabel) continue;
-    const isFocused = isHovered || isSelected || isSearchHit;
-    const prio = isFocused
-      ? 4000
-      : nd.type === 'group'
-        ? 3000
-        : nd.type === 'member'
-          ? (nd.isOwner ? 2000 : 1000) +
-            Math.max(0, Number(nd.affinity) || 0) * 5 +
-            Math.min(200, Number(nd.msgCount) || 0)
-          : 100;
-    const baseR = Number(nd.radius) || 6;
-    const curMult = Number.isFinite(nd._renderScale) ? nd._renderScale! : isHovered || isSelected ? 1.22 : 1;
-    nodeLabelCandidates.push({
-      nd,
-      isFocused,
-      dimmed,
-      prio,
-      baseR,
-      r: baseR * curMult,
-    });
-  }
+
+  const paintLabels = () => {
+    const nodeLabelCandidates = [];
+    for (const item of nodeDrawList) {
+      const { nd, isHovered, isSelected, isSearchHit, dimmed } = item;
+      if (!nd.label) continue;
+      const isCoreMember =
+        nd.type === 'member' && (nd.isOwner || (Number(nd.affinity) || 0) >= 35 || (Number(nd.msgCount) || 0) >= 12);
+      const showLabel =
+        nd.type === 'group' ||
+        isHovered ||
+        isSelected ||
+        isSearchHit ||
+        isCoreMember ||
+        (nd.type === 'member' && scale >= 0.84) ||
+        ((nd.type === 'fact' || nd.type === 'wiki') && scale >= 1.35 && !dimmed);
+      if (!showLabel) continue;
+      const isFocused = isHovered || isSelected || isSearchHit;
+      const prio = isFocused
+        ? 4000
+        : nd.type === 'group'
+          ? 3000
+          : nd.type === 'member'
+            ? (nd.isOwner ? 2000 : 1000) +
+              Math.max(0, Number(nd.affinity) || 0) * 5 +
+              Math.min(200, Number(nd.msgCount) || 0)
+            : 100;
+      const baseR = Number(nd.radius) || 6;
+      const curMult = Number.isFinite(nd._renderScale) ? nd._renderScale! : isHovered || isSelected ? 1.22 : 1;
+      nodeLabelCandidates.push({
+        nd,
+        isFocused,
+        dimmed,
+        prio,
+        baseR,
+        r: baseR * curMult,
+      });
+    }
+  return nodeLabelCandidates;
+  };
+  const nodeLabelCandidates = paintLabels();
   nodeLabelCandidates.sort((a, b) => b.prio - a.prio);
 
   for (const item of nodeLabelCandidates) {

@@ -68,6 +68,8 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ['src', 'v5', 'client-session.js'],
   ['src', 'v5', 'host-rpc.js'],
   ['src', 'v5', 'public-video.js'],
+  ['src', 'v5', 'public-video-fallback.js'],
+  ['src', 'v5', 'public-weibo.js'],
   ['src', 'bridge', 'v5-assembly-state.js'],
   ['src', 'bridge', 'v5-mux-session-state.js'],
   ...v5Files(

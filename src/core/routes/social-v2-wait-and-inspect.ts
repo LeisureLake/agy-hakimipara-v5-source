@@ -80,39 +80,42 @@ export function createWaitAndInspectRoutes(ctx: InspectContext) {
       return getSocialV2ActiveMembers(call);
     if (req.method === 'GET' && url.pathname === '/api/socialV2/group-members')
       return getSocialV2GroupMembers(call);
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/memory-append')
-      return postSocialV2MemoryAppend(call);
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/memory-update')
-      return postSocialV2MemoryUpdate(call);
-    if (req.method === 'GET' && url.pathname === '/api/socialV2/memory') return getSocialV2Memory(call);
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/memory-remove')
-      return postSocialV2MemoryRemove(call);
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/memory-clear')
-      return postSocialV2MemoryClear(call);
-    if (req.method === 'GET' && url.pathname === '/api/socialV2/slang/query')
-      return getSocialV2SlangQuery(call);
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/slang/submit')
-      return postSocialV2SlangSubmit(call);
-    if (req.method === 'POST' && url.pathname === '/api/authorize/read') return postAuthorizeRead(call);
-    if (req.method === 'GET' && url.pathname === '/api/images/message') return getImagesMessage(call);
-    if (
-      req.method === 'GET' &&
-      (url.pathname === '/api/images/video' || url.pathname === '/api/images/audio')
-    )
-      return getImagesVideoOrAudio(call);
-    if (req.method === 'POST' && url.pathname === '/api/images/video-note') return postImagesVideoNote(call);
-    if (
-      req.method === 'POST' &&
-      (url.pathname === '/api/send/group' ||
-        url.pathname === '/api/send/private' ||
-        url.pathname === '/api/send/reply')
-    )
-      return postSendGroupOrPrivateOrReply(call);
-    if (req.method === 'GET' && url.pathname === '/api/socialV2/schedule-view')
-      return getSocialV2ScheduleView(call);
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/schedule-adjust')
-      return postSocialV2ScheduleAdjust(call);
-    return false;
+    const handleInspectionRequest = () => {
+      if (req.method === 'POST' && url.pathname === '/api/socialV2/memory-append')
+        return postSocialV2MemoryAppend(call);
+      if (req.method === 'POST' && url.pathname === '/api/socialV2/memory-update')
+        return postSocialV2MemoryUpdate(call);
+      if (req.method === 'GET' && url.pathname === '/api/socialV2/memory') return getSocialV2Memory(call);
+      if (req.method === 'POST' && url.pathname === '/api/socialV2/memory-remove')
+        return postSocialV2MemoryRemove(call);
+      if (req.method === 'POST' && url.pathname === '/api/socialV2/memory-clear')
+        return postSocialV2MemoryClear(call);
+      if (req.method === 'GET' && url.pathname === '/api/socialV2/slang/query')
+        return getSocialV2SlangQuery(call);
+      if (req.method === 'POST' && url.pathname === '/api/socialV2/slang/submit')
+        return postSocialV2SlangSubmit(call);
+      if (req.method === 'POST' && url.pathname === '/api/authorize/read') return postAuthorizeRead(call);
+      if (req.method === 'GET' && url.pathname === '/api/images/message') return getImagesMessage(call);
+      if (
+        req.method === 'GET' &&
+        (url.pathname === '/api/images/video' || url.pathname === '/api/images/audio')
+      )
+        return getImagesVideoOrAudio(call);
+      if (req.method === 'POST' && url.pathname === '/api/images/video-note') return postImagesVideoNote(call);
+      if (
+        req.method === 'POST' &&
+        (url.pathname === '/api/send/group' ||
+          url.pathname === '/api/send/private' ||
+          url.pathname === '/api/send/reply')
+      )
+        return postSendGroupOrPrivateOrReply(call);
+      if (req.method === 'GET' && url.pathname === '/api/socialV2/schedule-view')
+        return getSocialV2ScheduleView(call);
+      if (req.method === 'POST' && url.pathname === '/api/socialV2/schedule-adjust')
+        return postSocialV2ScheduleAdjust(call);
+      return false;
+    };
+    return handleInspectionRequest();
   };
 }
 export { MULTI_IMAGE_INLINE_MCP_BYTES, limitMcpWait, type InspectContext };

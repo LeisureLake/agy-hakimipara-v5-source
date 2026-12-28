@@ -273,13 +273,7 @@ function createMessageSender(state: Pick<Outbox,
     for (const seg of segList) {
       if (!seg || typeof seg !== 'object') continue;
       const data = (typeof seg.data === 'object' && seg.data !== null ? seg.data : {}) as Fields;
-      if (seg.type === 'text') {
-        const t = String(data.text ?? '');
-        if (t) textChunks.push(t);
-      } else if (seg.type === 'reply') {
-        const rid = String(data.id ?? '').trim();
-        if (rid) quoteMsgId = sentOutboxMsgMap.get(rid)?.realMsgId || rid;
-      } else if (seg.type === 'at' && isGroup) {
+      const appendMention = () => {
         const atUid = String(data.qq ?? '').trim();
         if (atUid && atUid !== 'all') {
           const memberRec = /^\d+$/.test(atUid)
@@ -290,7 +284,14 @@ function createMessageSender(state: Pick<Outbox,
           if (wxid && !mentions.includes(wxid)) mentions.push(wxid);
           if (!atName) atName = obs?.card || obs?.nickname || memberRec?.name || atUid;
         }
-      } else if (seg.type === 'image') {
+      };
+      if (seg.type === 'text') {
+        const t = String(data.text ?? '');
+        if (t) textChunks.push(t);
+      } else if (seg.type === 'reply') {
+        const rid = String(data.id ?? '').trim();
+        if (rid) quoteMsgId = sentOutboxMsgMap.get(rid)?.realMsgId || rid;
+      } else if (seg.type === 'at' && isGroup) { appendMention(); } else if (seg.type === 'image') {
         const imgBuf = decodeOneBotImageFileRef(String(data.file ?? ''));
         enqueueStickerOrImageBuffer({
           target: rec,

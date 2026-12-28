@@ -442,75 +442,78 @@ function prepareManifest(
       String(patch?.license ?? base.license ?? loadedRec?.license ?? inferred.license ?? 'MIT')
         .trim()
         .slice(0, 32) || 'MIT';
-    const nextHomepage = String(
-      patch?.homepage ?? base.homepage ?? loadedRec?.homepage ?? inferred.homepage ?? '',
-    )
-      .trim()
-      .slice(0, 200);
-    const nextCapsuleLabel =
-      String(patch?.capsuleLabel ?? base.capsuleLabel ?? loadedRec?.capsuleLabel ?? nextName)
+    const finalizeManifest = () => {
+      const nextHomepage = String(
+        patch?.homepage ?? base.homepage ?? loadedRec?.homepage ?? inferred.homepage ?? '',
+      )
         .trim()
-        .slice(0, 40) || nextName;
-    const nextTags =
-      patch?.tags !== undefined
-        ? (Array.isArray(patch.tags) ? patch.tags : String(patch.tags || '').split(/[,，\s]+/))
-            .map((t) =>
-              String(t || '')
-                .trim()
-                .slice(0, 24),
-            )
-            .filter(Boolean)
-            .slice(0, 10)
-        : Array.isArray(base.tags) && base.tags.length
-          ? base.tags
-          : [modNorm.moduleLabel];
+        .slice(0, 200);
+      const nextCapsuleLabel =
+        String(patch?.capsuleLabel ?? base.capsuleLabel ?? loadedRec?.capsuleLabel ?? nextName)
+          .trim()
+          .slice(0, 40) || nextName;
+      const nextTags =
+        patch?.tags !== undefined
+          ? (Array.isArray(patch.tags) ? patch.tags : String(patch.tags || '').split(/[,，\s]+/))
+              .map((t) =>
+                String(t || '')
+                  .trim()
+                  .slice(0, 24),
+              )
+              .filter(Boolean)
+              .slice(0, 10)
+          : Array.isArray(base.tags) && base.tags.length
+            ? base.tags
+            : [modNorm.moduleLabel];
 
-    const baseCaps = normalizeCapabilities(
-      Array.isArray(patch?.capabilities)
-        ? patch.capabilities
-        : base.capabilities || loadedRec?.capabilities || [],
-    );
-    const nextCaps = autoFix ? normalizeCapabilities([...baseCaps, ...scan.capabilities]) : baseCaps;
-
-    manifest = {
-      ...base,
-      id: cleanId,
-      name: nextName,
-      version: nextVer,
-      description: nextDesc,
-      module: modNorm.module,
-      capsuleId: String(base.capsuleId || loadedRec?.capsuleId || cleanId)
-        .trim()
-        .slice(0, 64),
-      capsuleLabel: nextCapsuleLabel,
-      tags: nextTags,
-      author: nextAuthor,
-      license: nextLicense,
-      homepage: nextHomepage,
-      api: Number(base.api ?? 1) || 1,
-      minPluginVersion: String(base.minPluginVersion || '3.1.5'),
-      requires: Array.isArray(base.requires) ? base.requires : [],
-      capabilities: nextCaps,
-    };
-    delete manifest.placeholder;
-
-    fileMap.set('extension.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'));
-    if (autoFix && !fileMap.has('README.md')) {
-      fileMap.set('README.md', Buffer.from(generateDefaultReadme(manifest), 'utf8'));
-    }
-    if (autoFix && !fileMap.has('LICENSE')) {
-      fileMap.set('LICENSE', Buffer.from(generateDefaultMitLicense(nextAuthor), 'utf8'));
-    }
-    // 若入口源码中硬编码了旧 version，与新 manifest.version 同步避免 market-check 报错
-    if (entryName && inferred.version && inferred.version !== manifest.version) {
-      const syncedCode = entryCode.replace(
-        /(\bversion\s*:\s*['"`])([^'"`\r\n]+)(['"`])/,
-        `$1${manifest.version}$3`,
+      const baseCaps = normalizeCapabilities(
+        Array.isArray(patch?.capabilities)
+          ? patch.capabilities
+          : base.capabilities || loadedRec?.capabilities || [],
       );
-      if (syncedCode !== entryCode) {
-        fileMap.set(entryName, Buffer.from(syncedCode, 'utf8'));
+      const nextCaps = autoFix ? normalizeCapabilities([...baseCaps, ...scan.capabilities]) : baseCaps;
+
+      manifest = {
+        ...base,
+        id: cleanId,
+        name: nextName,
+        version: nextVer,
+        description: nextDesc,
+        module: modNorm.module,
+        capsuleId: String(base.capsuleId || loadedRec?.capsuleId || cleanId)
+          .trim()
+          .slice(0, 64),
+        capsuleLabel: nextCapsuleLabel,
+        tags: nextTags,
+        author: nextAuthor,
+        license: nextLicense,
+        homepage: nextHomepage,
+        api: Number(base.api ?? 1) || 1,
+        minPluginVersion: String(base.minPluginVersion || '3.1.5'),
+        requires: Array.isArray(base.requires) ? base.requires : [],
+        capabilities: nextCaps,
+      };
+      delete manifest.placeholder;
+
+      fileMap.set('extension.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'));
+      if (autoFix && !fileMap.has('README.md')) {
+        fileMap.set('README.md', Buffer.from(generateDefaultReadme(manifest), 'utf8'));
       }
-    }
+      if (autoFix && !fileMap.has('LICENSE')) {
+        fileMap.set('LICENSE', Buffer.from(generateDefaultMitLicense(nextAuthor), 'utf8'));
+      }
+      // 若入口源码中硬编码了旧 version，与新 manifest.version 同步避免 market-check 报错
+      if (entryName && inferred.version && inferred.version !== manifest.version) {
+        const syncedCode = entryCode.replace(
+          /(\bversion\s*:\s*['"`])([^'"`\r\n]+)(['"`])/,
+          `$1${manifest.version}$3`,
+        );
+        if (syncedCode !== entryCode) {
+          fileMap.set(entryName, Buffer.from(syncedCode, 'utf8'));
+        }
+      }
+    };
+    finalizeManifest();
   }
   return manifest;
 }

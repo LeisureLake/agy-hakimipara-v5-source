@@ -229,7 +229,7 @@ function filterCatalogCards(
     }
 
     const adoption = inspectLocalAdoptionState(String(card.id || ''), String(card.version || ''));
-    items.push({
+    const createCatalogEntry = () => ({
       key: String(card.key || `characters/${card.id}`),
       id: String(card.id || ''),
       tier: card.tier === 'official' ? 'official' : 'community',
@@ -271,6 +271,7 @@ function filterCatalogCards(
       updatedAt: String(card.updatedAt || card.createdAt || ''),
       adoption,
     });
+    items.push(createCatalogEntry());
   }
   return items;
 }

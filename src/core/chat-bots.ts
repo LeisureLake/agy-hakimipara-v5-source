@@ -771,24 +771,25 @@ async function processReply(
       })
       .finally(dirty);
   }
+  const buildReplyContext = () => ({
+    channelMessage: proactive ? null : channelMessage(sessionKey, row.text),
+    channelId,
+    threadId: m.thread,
+    isGroup: m.group,
+    loadImage:
+      !proactive && config.images && m.loadImage
+        ? () => m.loadImage!(AbortSignal.any([signal, AbortSignal.timeout(15000)]))
+        : null,
+    sessionKey: owner ? sessionKey + '~owner~' + owner : sessionKey,
+    owner,
+    row,
+    proactive,
+    senderId: String(m.user),
+    senderName: m.name,
+    text,
+  });
   const result = await reply(
-    {
-      channelMessage: proactive ? null : channelMessage(sessionKey, row.text),
-      channelId,
-      threadId: m.thread,
-      isGroup: m.group,
-      loadImage:
-        !proactive && config.images && m.loadImage
-          ? () => m.loadImage!(AbortSignal.any([signal, AbortSignal.timeout(15000)]))
-          : null,
-      sessionKey: owner ? sessionKey + '~owner~' + owner : sessionKey,
-      owner,
-      row,
-      proactive,
-      senderId: String(m.user),
-      senderName: m.name,
-      text,
-    },
+    buildReplyContext(),
     { token: config.token, injectSharedMemoryPublic: false },
   );
   if (!result.ok) {

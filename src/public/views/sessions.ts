@@ -328,44 +328,47 @@ function collectSessionTargets(draftGroups: Set<string>, draftPrivate: Set<strin
     const plat = tok.platform === 'wechat' ? 'wechat' : 'qq';
     ensureRow(`${plat}:group:${tok.rawId}`);
   }
-  for (const uid of draftPrivate) {
-    const tok = parseWhitelistDraftToken(uid, 'private');
-    if (!tok || (tok.explicitKind && tok.explicitKind !== 'private')) continue;
-    const plat = tok.platform === 'wechat' ? 'wechat' : 'qq';
-    ensureRow(`${plat}:private:${tok.rawId}`);
-  }
-  for (const gid of draftDenyGroups) {
-    const tok = parseWhitelistDraftToken(gid, 'group');
-    if (!tok || (tok.explicitKind && tok.explicitKind !== 'group')) continue;
-    ensureRow(`${tok.platform === 'wechat' ? 'wechat' : 'qq'}:group:${tok.rawId}`);
-  }
-  for (const uid of draftDenyPrivate) {
-    const tok = parseWhitelistDraftToken(uid, 'private');
-    if (!tok || (tok.explicitKind && tok.explicitKind !== 'private')) continue;
-    ensureRow(`${tok.platform === 'wechat' ? 'wechat' : 'qq'}:private:${tok.rawId}`);
-  }
-  for (const adm of draftAdmins) {
-    if (/^\d+$/.test(adm)) ensureRow(`qq:private:${adm}`);
-  }
-  if (obLoadedGroupsMeta instanceof Map) {
-    for (const [gid, g] of obLoadedGroupsMeta.entries()) {
-      const gidStr = String(gid || '').trim();
-      const plat = g?.platform === 'wechat' || gidStr.startsWith('wechat:') ? 'wechat' : 'qq';
-      const cleanId = gidStr.replace(/^(?:qq|wechat):(?:group:)?/i, '');
-      const res = ensureRow(`${plat}:group:${cleanId}`);
-      if (res) res.row.groupMeta = g;
+  const appendDraftTargets = () => {
+    for (const uid of draftPrivate) {
+      const tok = parseWhitelistDraftToken(uid, 'private');
+      if (!tok || (tok.explicitKind && tok.explicitKind !== 'private')) continue;
+      const plat = tok.platform === 'wechat' ? 'wechat' : 'qq';
+      ensureRow(`${plat}:private:${tok.rawId}`);
     }
-  }
-  if (typeof obLoadedFriendsMeta !== 'undefined' && obLoadedFriendsMeta instanceof Map) {
-    for (const [uid, f] of obLoadedFriendsMeta.entries()) {
-      const uidStr = String(uid || '').trim();
-      const plat = f?.platform === 'wechat' || uidStr.startsWith('wechat:') ? 'wechat' : 'qq';
-      const cleanId = uidStr.replace(/^(?:qq|wechat):(?:private:)?/i, '');
-      const res = ensureRow(`${plat}:private:${cleanId}`);
-      if (res) res.row.friendMeta = f;
+    for (const gid of draftDenyGroups) {
+      const tok = parseWhitelistDraftToken(gid, 'group');
+      if (!tok || (tok.explicitKind && tok.explicitKind !== 'group')) continue;
+      ensureRow(`${tok.platform === 'wechat' ? 'wechat' : 'qq'}:group:${tok.rawId}`);
     }
-  }
-  return map;
+    for (const uid of draftDenyPrivate) {
+      const tok = parseWhitelistDraftToken(uid, 'private');
+      if (!tok || (tok.explicitKind && tok.explicitKind !== 'private')) continue;
+      ensureRow(`${tok.platform === 'wechat' ? 'wechat' : 'qq'}:private:${tok.rawId}`);
+    }
+    for (const adm of draftAdmins) {
+      if (/^\d+$/.test(adm)) ensureRow(`qq:private:${adm}`);
+    }
+    if (obLoadedGroupsMeta instanceof Map) {
+      for (const [gid, g] of obLoadedGroupsMeta.entries()) {
+        const gidStr = String(gid || '').trim();
+        const plat = g?.platform === 'wechat' || gidStr.startsWith('wechat:') ? 'wechat' : 'qq';
+        const cleanId = gidStr.replace(/^(?:qq|wechat):(?:group:)?/i, '');
+        const res = ensureRow(`${plat}:group:${cleanId}`);
+        if (res) res.row.groupMeta = g;
+      }
+    }
+    if (typeof obLoadedFriendsMeta !== 'undefined' && obLoadedFriendsMeta instanceof Map) {
+      for (const [uid, f] of obLoadedFriendsMeta.entries()) {
+        const uidStr = String(uid || '').trim();
+        const plat = f?.platform === 'wechat' || uidStr.startsWith('wechat:') ? 'wechat' : 'qq';
+        const cleanId = uidStr.replace(/^(?:qq|wechat):(?:private:)?/i, '');
+        const res = ensureRow(`${plat}:private:${cleanId}`);
+        if (res) res.row.friendMeta = f;
+      }
+    }
+    return map;
+  };
+  return appendDraftTargets();
 }
 
 function syncContextGuardSlidersUi() {

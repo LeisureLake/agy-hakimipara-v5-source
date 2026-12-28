@@ -57,6 +57,16 @@ export function renderWakeReason(services: Pick<WakeServices,
   } = turn;
 
   let resultPrompt = '';
+  const describeMusicEvent = () => {
+    const ev = pendingNcmEventByKey.get(key) || null;
+    pendingNcmEventByKey.delete(key);
+    const rm = ev?.room || ncmTogether.getState()?.room || {};
+    const card = ev?.cachedCard || (rm.songId ? ncmTogether.getSongCard(rm.songId) : null);
+    const cacheGuide = card
+      ? `该曲目已命中 Song ID(${rm.songId}) 永久听感卡片缓存（曲风：${card.style || '未知'}；氛围：${card.mood || '未知'}；摘要：${card.summary || card.highlights || '已缓存'}），无需再拉取音频（0 音频消耗），可直接用 ncm_room_status(${ncmToolArgs}) / ncm_get_lyrics(${ncmToolArgs}) 看当前秒数歌词并决定是否和主人聊两句。`
+      : `该曲目 Song ID(${rm.songId || '未知'}) 尚未缓存听感卡片，可调用 ncm_analyze_track(songId="${rm.songId || ''}", ${ncmToolArgs}) 拉取收听音频并用 read_file 原生收听，随后调用 ncm_analyze_track(action="save_card", songId="${rm.songId || ''}", card=听感卡片, ${ncmToolArgs}) 永久保存卡片。`;
+    resultPrompt = `${effBase}【唤醒 · 网易云一起听切歌同步】${key}\n当前房间正在播放：《${rm.name || '未知曲目'}》 - ${rm.artist || '未知歌手'}（Song ID: ${rm.songId || '未知'}）。\n${cacheGuide}\n你有真正想分享的听感再自然发消息；若只想安静陪听不打断，直接仅输出单个句号「。」结束本轮。`;
+  };
   if (reason === 'bootstrap') {
     if (!preSleepEnabled) {
       resultPrompt = `${effBase}【引导唤醒】你已接入 QQ 会话 ${key}（二代混合极速模式）。\n上方已给出你的角色设定与状态，下方已附带【本次消息快照】：若无需看图/查历史，可直接单轮输出 <cat-reply seq="快照readThroughSeq">回复内容</cat-reply>（或调用 qq_send_message 带 throughSeq）一步完成回复与收尾；若无需回应，直接输出 <cat-silent seq="快照readThroughSeq"/>（或调用 qq_mark_read）结束回合。`;
@@ -133,16 +143,7 @@ export function renderWakeReason(services: Pick<WakeServices,
       ? `；本机当前曲目：《${ev.track.title}》${ev.track.artist ? ` - ${ev.track.artist}` : ''}`
       : '';
     resultPrompt = `${effBase}【唤醒 · 网易云客观事件】${key}\n客观事实：当前北京时间 ${bjFmt(Date.now())}；上次与主人聊天时间 ${st.lastIncomingAt ? bjFmt(st.lastIncomingAt) : '无近期记录'}；主人刚刚于北京时间 ${bjFmt(ev?.openedAt || Date.now())} 打开了本机网易云音乐客户端（当前尚未在一起听房间中${trackFact}）。\n请结合当前作息时段、上次聊天语境（例如是否刚说过晚安或正在忙碌）以及你的人设自主决定是否主动发消息（或调用 ncm_room_join(${ncmToolArgs}) 创建一起听房间邀请主人）；若判断不宜打扰，直接仅输出单个句号「。」安静结束本轮。`;
-  } else if (/^(?:ncmTrackChange|ncm_track_change|ncmInviteAuto|ncm_invite_auto)\b/i.test(reason)) {
-    const ev = pendingNcmEventByKey.get(key) || null;
-    pendingNcmEventByKey.delete(key);
-    const rm = ev?.room || ncmTogether.getState()?.room || {};
-    const card = ev?.cachedCard || (rm.songId ? ncmTogether.getSongCard(rm.songId) : null);
-    const cacheGuide = card
-      ? `该曲目已命中 Song ID(${rm.songId}) 永久听感卡片缓存（曲风：${card.style || '未知'}；氛围：${card.mood || '未知'}；摘要：${card.summary || card.highlights || '已缓存'}），无需再拉取音频（0 音频消耗），可直接用 ncm_room_status(${ncmToolArgs}) / ncm_get_lyrics(${ncmToolArgs}) 看当前秒数歌词并决定是否和主人聊两句。`
-      : `该曲目 Song ID(${rm.songId || '未知'}) 尚未缓存听感卡片，可调用 ncm_analyze_track(songId="${rm.songId || ''}", ${ncmToolArgs}) 拉取收听音频并用 read_file 原生收听，随后调用 ncm_analyze_track(action="save_card", songId="${rm.songId || ''}", card=听感卡片, ${ncmToolArgs}) 永久保存卡片。`;
-    resultPrompt = `${effBase}【唤醒 · 网易云一起听切歌同步】${key}\n当前房间正在播放：《${rm.name || '未知曲目'}》 - ${rm.artist || '未知歌手'}（Song ID: ${rm.songId || '未知'}）。\n${cacheGuide}\n你有真正想分享的听感再自然发消息；若只想安静陪听不打断，直接仅输出单个句号「。」结束本轮。`;
-  } else if (directText) {
+  } else if (/^(?:ncmTrackChange|ncm_track_change|ncmInviteAuto|ncm_invite_auto)\b/i.test(reason)) { describeMusicEvent(); } else if (directText) {
     resultPrompt = `${effBase}【${useDiet ? '续聊唤醒' : '唤醒'}】${key}（${reason}）${triggeredLine}\n按角色决定是否参与。发言用 <cat-reply seq="${directSeq}">回复</cat-reply>（多条用 ||，仅回复旧消息加 reply="messageId"${stickerGate.allowed ? '，配表情可加 sticker="表情ID"' : ''}），不回应则用 <cat-silent seq="${directSeq}"/>。需要实际操作时按授权调用工具。`;
   } else if (useDiet && !preSleepEnabled && fastTagEnabled) {
     resultPrompt = `${effBase}【续聊唤醒】${key}（${reason}）${triggeredLine}\n处理下方增量消息并单轮直出 <cat-reply seq="快照readThroughSeq">回复</cat-reply>（多气泡 ||）或 <cat-silent seq="快照readThroughSeq"/>；仅指向非最新消息时传 reply。`;

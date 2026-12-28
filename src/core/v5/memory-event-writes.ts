@@ -452,66 +452,69 @@ function updateDailyAffection(
             ? curAffBase
             : Math.max(roundAffectionScore(updatedCur.affinity), finalAff)
         : roundAffectionScore(updatedCur.affinity);
-    let nextTrust = roundDimensionScore(curRow ? curRow.trust : updatedCur.trust);
-    if (getAffCfg().enabled && !isLockedNow && curAffBase >= 0 && warmCap > 0) {
-      const trustWarmCap = Math.max(0, Math.round(warmCap * 0.65));
-      const trustStreakGain = isNewDay && nextStreak >= 2 ? (nextStreak >= 7 ? 0.6 : 0.3) : 0;
-      const trustDirectGain = meaningfulMsg && isDirectToBot && nextTrust < trustWarmCap ? 0.15 : 0;
-      const totalTrustGain = trustStreakGain + trustDirectGain;
-      if (totalTrustGain > 0) {
-        const trustCap = Math.max(nextTrust, trustWarmCap + (trustStreakGain > 0 ? 8 : 0));
-        nextTrust = roundDimensionScore(Math.min(100, Math.min(trustCap, nextTrust + totalTrustGain)));
+    const commitAffectionUpdate = () => {
+      let nextTrust = roundDimensionScore(curRow ? curRow.trust : updatedCur.trust);
+      if (getAffCfg().enabled && !isLockedNow && curAffBase >= 0 && warmCap > 0) {
+        const trustWarmCap = Math.max(0, Math.round(warmCap * 0.65));
+        const trustStreakGain = isNewDay && nextStreak >= 2 ? (nextStreak >= 7 ? 0.6 : 0.3) : 0;
+        const trustDirectGain = meaningfulMsg && isDirectToBot && nextTrust < trustWarmCap ? 0.15 : 0;
+        const totalTrustGain = trustStreakGain + trustDirectGain;
+        if (totalTrustGain > 0) {
+          const trustCap = Math.max(nextTrust, trustWarmCap + (trustStreakGain > 0 ? 8 : 0));
+          nextTrust = roundDimensionScore(Math.min(100, Math.min(trustCap, nextTrust + totalTrustGain)));
+        }
       }
-    }
-    const nextNote = curRow ? String(curRow.affinity_note || '') : String(updatedCur.affinity_note || '');
-    const nextUpdatedAt = Math.max(
-      Number(curRow?.affinity_updated_at) || 0,
-      Number(updatedCur.affinity_updated_at) || 0,
-    );
-    const nextImpJson =
-      curRow?.emotion_imprint_json && curRow.emotion_imprint_json !== '{}'
-        ? curRow.emotion_imprint_json
-        : updatedCur.emotion_imprint_json || '{}';
-    const nextMsJson =
-      curRow?.milestones_json && curRow.milestones_json !== '[]'
-        ? curRow.milestones_json
-        : updatedCur.milestones_json || '[]';
-    const firstMetTs = Math.min(
-      Number(curRow?.first_met_at) > 0 ? Number(curRow?.first_met_at) : Infinity,
-      Number(updatedCur?.first_met_at) > 0 ? Number(updatedCur?.first_met_at) : Infinity,
-      now,
-    );
-    db.prepareCached(
-      `
+      const nextNote = curRow ? String(curRow.affinity_note || '') : String(updatedCur.affinity_note || '');
+      const nextUpdatedAt = Math.max(
+        Number(curRow?.affinity_updated_at) || 0,
+        Number(updatedCur.affinity_updated_at) || 0,
+      );
+      const nextImpJson =
+        curRow?.emotion_imprint_json && curRow.emotion_imprint_json !== '{}'
+          ? curRow.emotion_imprint_json
+          : updatedCur.emotion_imprint_json || '{}';
+      const nextMsJson =
+        curRow?.milestones_json && curRow.milestones_json !== '[]'
+          ? curRow.milestones_json
+          : updatedCur.milestones_json || '[]';
+      const firstMetTs = Math.min(
+        Number(curRow?.first_met_at) > 0 ? Number(curRow?.first_met_at) : Infinity,
+        Number(updatedCur?.first_met_at) > 0 ? Number(updatedCur?.first_met_at) : Infinity,
+        now,
+      );
+      db.prepareCached(
+        `
             UPDATE member_profiles
             SET affinity = ?, trust = ?, intimacy = ?, affinity_locked = ?, affinity_note = ?,
                 affinity_updated_at = ?, streak_days = ?, last_interaction_date = ?,
                 emotion_imprint_json = ?, milestones_json = ?, first_met_at = ?
             WHERE group_id = ? AND user_id = ?
           `,
-    ).run(
-      effectiveAff,
-      nextTrust,
-      nextIntimacy,
-      isLockedNow ? 1 : 0,
-      nextNote,
-      nextUpdatedAt,
-      nextStreak,
-      todayDate,
-      nextImpJson,
-      nextMsJson,
-      firstMetTs,
-      profileGid,
-      uid,
-    );
-    if (mergedUser) {
-      const freshRow = db
-        .prepareCached<ProfileRow & { first_met_at: number }>(
-          `SELECT * FROM member_profiles WHERE group_id = ? AND user_id = ?`,
-        )
-        .get(profileGid, uid);
-      if (freshRow) syncUserAffectionRows(uid, freshRow, profileGid);
-    }
+      ).run(
+        effectiveAff,
+        nextTrust,
+        nextIntimacy,
+        isLockedNow ? 1 : 0,
+        nextNote,
+        nextUpdatedAt,
+        nextStreak,
+        todayDate,
+        nextImpJson,
+        nextMsJson,
+        firstMetTs,
+        profileGid,
+        uid,
+      );
+      if (mergedUser) {
+        const freshRow = db
+          .prepareCached<ProfileRow & { first_met_at: number }>(
+            `SELECT * FROM member_profiles WHERE group_id = ? AND user_id = ?`,
+          )
+          .get(profileGid, uid);
+        if (freshRow) syncUserAffectionRows(uid, freshRow, profileGid);
+      }
+    };
+    commitAffectionUpdate();
   }
 }
 export function createEventWriter(ports: Ports) {

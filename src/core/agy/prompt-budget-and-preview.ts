@@ -420,7 +420,7 @@ export function resolveAgyBinary(configuredPath = '', { dataDir = '' } = {}) {
       }
     } catch (cause) {
       // ignore inaccessible entries
-    
+
       fallbackChannel.publish('agy.prompt-budget-and-preview:lookup:resolveAgyBinary.statSync', cause);
     }
   }
@@ -633,6 +633,43 @@ function formatSnapshotMessageForPreview(m:Fields) {
   return `${sender}：${clippedText}`;
 }
 
+function selectWakePreview(raw: string, snap: { messages?: Fields[]; recent?: Fields[] } | null) {
+  let rawReason = '';
+  const reasonLineMatch = /【(?:唤醒(?:\s*·\s*[^】]+)?|回复检查|主动机会)】[^\n]*\n原因：([^\n（]+)/.exec(raw);
+  if (raw.includes('【引导唤醒】')) rawReason = 'bootstrap';
+  else if (raw.includes('【回复检查】')) rawReason = 'replyCheck';
+  else if (raw.includes('【主动机会】') || raw.includes('【主动关怀时段')) rawReason = 'proactiveCheck';
+  else if (raw.includes('【唤醒 · 基米求真任务】')) rawReason = 'fact_check';
+  else if (raw.includes('【唤醒 · 网易云')) rawReason = 'ncm';
+  else if (raw.includes('【早安闹钟') || raw.includes('【约定提醒')) rawReason = 'ownerEventAlarm';
+  else if (reasonLineMatch) rawReason = reasonLineMatch[1]!.trim();
+
+  const tag = mapWakeReasonToPreviewTag(rawReason);
+  const seqMatch = /@seq(\d+)/i.exec(rawReason);
+  const trigSeq = seqMatch ? Number(seqMatch[1]) : 0;
+  const unreadIncoming = Array.isArray(snap?.messages)
+    ? snap.messages.filter((m) => m && !m.isSelf && !m.self)
+    : [];
+  const recentIncoming = Array.isArray(snap?.recent)
+    ? snap.recent.filter((m) => m && !m.isSelf && !m.self)
+    : [];
+
+  let picked:Fields[] = [];
+  if (unreadIncoming.length > 0) {
+    if (trigSeq > 0) {
+      const hitIdx = unreadIncoming.findIndex((m) => Number(m.seq) === trigSeq);
+      if (hitIdx >= 0) {
+        const start = Math.max(0, Math.min(hitIdx, unreadIncoming.length - 3));
+        picked = unreadIncoming.slice(start, Math.max(hitIdx + 1, start + 3)).slice(-3);
+      }
+    }
+    if (picked.length === 0) picked = unreadIncoming.slice(-3);
+  } else if (recentIncoming.length > 0 && !['proactive', 'timeout', 'replyCheck', 'alarm', 'ncm'].includes(tag)) {
+    picked = recentIncoming.slice(-1);
+  }
+  return { tag, picked, unreadIncoming };
+}
+
 /**
  * 提取供「实时围观」顶部触发卡片直接展示的精简触发消息摘要，
  * 剥离【当前时间】、【当前角色】、【角色卡】、【你的身份】、【会话令牌】等固定重复前缀。
@@ -680,40 +717,7 @@ export function summarizePromptForLivePreview(promptText:unknown, explicitPrevie
         fallbackChannel.publish('agy.prompt-budget-and-preview:lookup:summarizePromptForLivePreview.parse', cause);
       }
     }
-    let rawReason = '';
-    const reasonLineMatch = /【(?:唤醒(?:\s*·\s*[^】]+)?|回复检查|主动机会)】[^\n]*\n原因：([^\n（]+)/.exec(raw);
-    if (raw.includes('【引导唤醒】')) rawReason = 'bootstrap';
-    else if (raw.includes('【回复检查】')) rawReason = 'replyCheck';
-    else if (raw.includes('【主动机会】') || raw.includes('【主动关怀时段')) rawReason = 'proactiveCheck';
-    else if (raw.includes('【唤醒 · 基米求真任务】')) rawReason = 'fact_check';
-    else if (raw.includes('【唤醒 · 网易云')) rawReason = 'ncm';
-    else if (raw.includes('【早安闹钟') || raw.includes('【约定提醒')) rawReason = 'ownerEventAlarm';
-    else if (reasonLineMatch) rawReason = reasonLineMatch[1]!.trim();
-
-    const tag = mapWakeReasonToPreviewTag(rawReason);
-    const seqMatch = /@seq(\d+)/i.exec(rawReason);
-    const trigSeq = seqMatch ? Number(seqMatch[1]) : 0;
-    const unreadIncoming = Array.isArray(snap?.messages)
-      ? snap.messages.filter((m) => m && !m.isSelf && !m.self)
-      : [];
-    const recentIncoming = Array.isArray(snap?.recent)
-      ? snap.recent.filter((m) => m && !m.isSelf && !m.self)
-      : [];
-
-    let picked:Fields[] = [];
-    if (unreadIncoming.length > 0) {
-      if (trigSeq > 0) {
-        const hitIdx = unreadIncoming.findIndex((m) => Number(m.seq) === trigSeq);
-        if (hitIdx >= 0) {
-          const start = Math.max(0, Math.min(hitIdx, unreadIncoming.length - 3));
-          picked = unreadIncoming.slice(start, Math.max(hitIdx + 1, start + 3)).slice(-3);
-        }
-      }
-      if (picked.length === 0) picked = unreadIncoming.slice(-3);
-    } else if (recentIncoming.length > 0 && !['proactive', 'timeout', 'replyCheck', 'alarm', 'ncm'].includes(tag)) {
-      picked = recentIncoming.slice(-1);
-    }
-
+    const { tag, picked, unreadIncoming } = selectWakePreview(raw, snap);
     const lines = picked.map(formatSnapshotMessageForPreview).filter(Boolean);
     if (lines.length > 0) {
       const extraCount = unreadIncoming.length > picked.length ? `（另有 ${unreadIncoming.length - picked.length} 条未读）` : '';

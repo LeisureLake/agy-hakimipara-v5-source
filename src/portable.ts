@@ -28,5 +28,5 @@ const view = resolve('dist/public/views/external-reasoning.js');
 const script = readFileSync(view, 'utf8');
 await build({
   stdin: { contents: "import { reasoningPolicy } from './reasoning-policy.js';\n" + script, resolveDir: media },
-  bundle: true, platform: 'browser', target: 'es2022', format: 'iife', outfile: view,
+  bundle: true, platform: 'browser', target: 'es2022', format: 'iife', minifySyntax: true, outfile: view,
 });

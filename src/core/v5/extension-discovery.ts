@@ -252,7 +252,7 @@ async function loadDirectory(fn: string, discovery: LocalDiscovery) {
   if (!entry) return;
   const { fullPath, dirFull, manifest, marketSource, entryFile, extId } = entry;
   const { log, prevStats, disabledIds, nextMap } = discovery;
-  if (disabledIds.has(extId) || disabledIds.has(fn)) {
+  const reuseOrLoadPlugin = () => {
     const prev = prevStats.get(extId) || prevStats.get(fn);
     const modNorm = normalizeExtensionModule(manifest?.module);
     nextMap.set(extId, {
@@ -297,7 +297,8 @@ async function loadDirectory(fn: string, discovery: LocalDiscovery) {
       loadFailed: false,
     });
     return;
-  }
+  };
+  if (disabledIds.has(extId) || disabledIds.has(fn)) { return reuseOrLoadPlugin(); }
 
   try {
     const stamp = computeDirStamp(dirFull);

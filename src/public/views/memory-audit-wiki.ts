@@ -316,7 +316,7 @@ function renderFactRowHtml(f: MemoryFact, { allowArchive = true } = {}) {
     : isNoInject
       ? '<span class="mem-kind-pill apple-badge-indigo" title="永久保留、永不自动清理，且绝不自动注入对话上下文（0 Token）">📌 永久不注入</span>'
       : '';
-  return `<div class="mem-fact-item" data-fact-id="${f.id}">
+  const factCardHtml = () => (`<div class="mem-fact-item" data-fact-id="${f.id}">
     <div class="mem-fact-main">
       <div style="flex:1;min-width:0">
         <div><span class="mem-cat-pill">${esc(f.category || '其他')}</span>${kindPill}${noInjectPill}${f.visibility === 'dm' ? '<span class="mem-remark-badge">私聊</span> ' : ''}${esc(f.content)}</div>
@@ -356,7 +356,8 @@ function renderFactRowHtml(f: MemoryFact, { allowArchive = true } = {}) {
       <button type="button" class="small primary" data-fact-save="${f.id}">保存条目</button>
     </div>`
     }
-  </div>`;
+  </div>`);
+  return factCardHtml();
 }
 
 let memRecallsReqSeq = 0;

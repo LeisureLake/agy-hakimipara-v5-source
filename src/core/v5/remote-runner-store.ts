@@ -148,64 +148,67 @@ function restoreRegistry({ stateFilePath, tasksById, recentTaskIds, multiturnSes
       counter.taskSeq = raw.taskSeq;
     }
     const items = Array.isArray(raw.tasks) ? raw.tasks : [];
-    for (const item of items) {
-      if (!item || typeof item !== 'object') continue;
-      const tid = normalizeTaskIdToken(item.taskId);
-      const originKey = String(item.originKey || '').trim();
-      const taskText = String(item.taskText || '').trim();
-      if (!tid || !originKey || !taskText) continue;
-      const num = Number(tid.slice(1));
-      if (Number.isSafeInteger(num) && num > counter.taskSeq) counter.taskSeq = num;
-      const createdAt = Number(item.createdAt) || now;
-      const finishedAt = Number(item.finishedAt) || 0;
-      const activityTs = finishedAt || Number(item.lastActivityAt) || createdAt;
-      if (now - activityTs > maxHistoryAgeMs) continue;
-      const rawStatus = String(item.status || 'completed');
-      const status = rawStatus === 'running' ? 'interrupted' : rawStatus;
-      const taintReasons = new Set<string>(
-        Array.isArray(item.taintReasons)
-          ? item.taintReasons
-              .map((r: unknown) => String(r || '').trim())
-              .filter(Boolean)
-              .slice(0, MAX_TAINT_REASONS)
-          : [],
-      );
-      const rec: Task = {
-        taskId: tid,
-        taskToken: '',
-        originKey,
-        platform: String(item.platform || detectPlatformFromKey(originKey)),
-        userId: String(item.userId ?? ''),
-        taskText,
-        rootTaskId: String(item.rootTaskId || tid),
-        parentTaskId: String(item.parentTaskId || ''),
-        subject: String(item.subject || shortGoal(taskText)),
-        routingReason: String(item.routingReason || ''),
-        reusedConversation: Boolean(item.reusedConversation),
-        archiveConversation: Boolean(item.archiveConversation),
-        model: String(item.model || 'pro'),
-        status,
-        phase: status,
-        taintReasons,
-        standbySource: String(item.standbySource || 'persisted'),
-        conversationId: String(item.conversationId || '').trim(),
-        createdAt,
-        lastActivityAt: activityTs,
-        firstBubbleAt: Number(item.firstBubbleAt) || 0,
-        finishedAt: finishedAt || activityTs,
-        tokenExpiresAt: 0,
-        revoked: true,
-        sentToOriginViaTool: Number(item.sentToOriginViaTool) || 0,
-        error: String(item.error || ''),
-        timings: null,
-        waitPriorPromise: null,
-        settledChain: null,
-        turnState: { aborted: false, cancelClientLs: null, wakeQueue: null },
-        promise: null,
-      };
-      tasksById.set(tid, rec);
-      if (!recentTaskIds.includes(tid)) recentTaskIds.push(tid);
-    }
+    const loadRegistryItems = () => {
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const tid = normalizeTaskIdToken(item.taskId);
+        const originKey = String(item.originKey || '').trim();
+        const taskText = String(item.taskText || '').trim();
+        if (!tid || !originKey || !taskText) continue;
+        const num = Number(tid.slice(1));
+        if (Number.isSafeInteger(num) && num > counter.taskSeq) counter.taskSeq = num;
+        const createdAt = Number(item.createdAt) || now;
+        const finishedAt = Number(item.finishedAt) || 0;
+        const activityTs = finishedAt || Number(item.lastActivityAt) || createdAt;
+        if (now - activityTs > maxHistoryAgeMs) continue;
+        const rawStatus = String(item.status || 'completed');
+        const status = rawStatus === 'running' ? 'interrupted' : rawStatus;
+        const taintReasons = new Set<string>(
+          Array.isArray(item.taintReasons)
+            ? item.taintReasons
+                .map((r: unknown) => String(r || '').trim())
+                .filter(Boolean)
+                .slice(0, MAX_TAINT_REASONS)
+            : [],
+        );
+        const rec: Task = {
+          taskId: tid,
+          taskToken: '',
+          originKey,
+          platform: String(item.platform || detectPlatformFromKey(originKey)),
+          userId: String(item.userId ?? ''),
+          taskText,
+          rootTaskId: String(item.rootTaskId || tid),
+          parentTaskId: String(item.parentTaskId || ''),
+          subject: String(item.subject || shortGoal(taskText)),
+          routingReason: String(item.routingReason || ''),
+          reusedConversation: Boolean(item.reusedConversation),
+          archiveConversation: Boolean(item.archiveConversation),
+          model: String(item.model || 'pro'),
+          status,
+          phase: status,
+          taintReasons,
+          standbySource: String(item.standbySource || 'persisted'),
+          conversationId: String(item.conversationId || '').trim(),
+          createdAt,
+          lastActivityAt: activityTs,
+          firstBubbleAt: Number(item.firstBubbleAt) || 0,
+          finishedAt: finishedAt || activityTs,
+          tokenExpiresAt: 0,
+          revoked: true,
+          sentToOriginViaTool: Number(item.sentToOriginViaTool) || 0,
+          error: String(item.error || ''),
+          timings: null,
+          waitPriorPromise: null,
+          settledChain: null,
+          turnState: { aborted: false, cancelClientLs: null, wakeQueue: null },
+          promise: null,
+        };
+        tasksById.set(tid, rec);
+        if (!recentTaskIds.includes(tid)) recentTaskIds.push(tid);
+      }
+    };
+    loadRegistryItems();
     if (Array.isArray(raw.multiturnSessions)) {
       for (const ms of raw.multiturnSessions) {
         if (!ms || typeof ms !== 'object' || !ms.active) continue;

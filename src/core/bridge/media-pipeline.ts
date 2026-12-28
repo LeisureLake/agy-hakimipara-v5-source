@@ -420,64 +420,67 @@ function createAvFetch(
       }
     }
 
-    if (bot && rpcCandidates.length) {
-      for (const candidate of rpcCandidates) {
-        if (signal?.aborted) return { error: '请求已取消', aborted: true };
-        try {
-          const gf = await bot.call(
-            'get_file',
-            {
-              file: candidate,
-              ...(safeFileId ? { file_id: safeFileId } : {}),
-            },
-            { timeoutMs: Math.min(15000, avTimeoutMs) },
-          );
-          const accepted = acceptAvCandidate(await tryFileOrBase64FromRpcObj(gf));
-          if (accepted) return accepted;
-        } catch (cause) {
-          fallbackChannel.publish('bridge.media-pipeline:fallback:fetchOneBotAvBuffer.call', cause);
+    const fetchRpcMedia = async () => {
+      if (bot && rpcCandidates.length) {
+        for (const candidate of rpcCandidates) {
+          if (signal?.aborted) return { error: '请求已取消', aborted: true };
+          try {
+            const gf = await bot.call(
+              'get_file',
+              {
+                file: candidate,
+                ...(safeFileId ? { file_id: safeFileId } : {}),
+              },
+              { timeoutMs: Math.min(15000, avTimeoutMs) },
+            );
+            const accepted = acceptAvCandidate(await tryFileOrBase64FromRpcObj(gf));
+            if (accepted) return accepted;
+          } catch (cause) {
+            fallbackChannel.publish('bridge.media-pipeline:fallback:fetchOneBotAvBuffer.call', cause);
+          }
         }
       }
-    }
 
-    const numMid = Number(messageId);
-    if (bot && Number.isSafeInteger(numMid) && !signal?.aborted) {
-      try {
-        const rawMsg = await bot.getMessage(numMid);
-        const extracted = extractMediaFromSegments(rawMsg?.message ?? []).filter((m) => m.kind === media?.kind);
-        for (const item of extracted) {
-          if (signal?.aborted) return { error: '请求已取消', aborted: true };
-          const loc = acceptAvCandidate(tryReadLocal(item.file) || tryReadLocal(item.url));
-          if (loc) return loc;
-          if (isAudio) {
-            for (const itemRef of toSafeRpcRefs(item.file, item.fileId)) {
-              if (rpcCandidates.includes(itemRef) || signal?.aborted) continue;
+      const numMid = Number(messageId);
+      if (bot && Number.isSafeInteger(numMid) && !signal?.aborted) {
+        try {
+          const rawMsg = await bot.getMessage(numMid);
+          const extracted = extractMediaFromSegments(rawMsg?.message ?? []).filter((m) => m.kind === media?.kind);
+          for (const item of extracted) {
+            if (signal?.aborted) return { error: '请求已取消', aborted: true };
+            const loc = acceptAvCandidate(tryReadLocal(item.file) || tryReadLocal(item.url));
+            if (loc) return loc;
+            if (isAudio) {
+              for (const itemRef of toSafeRpcRefs(item.file, item.fileId)) {
+                if (rpcCandidates.includes(itemRef) || signal?.aborted) continue;
+                try {
+                  const rec = await bot.call('get_record', { file: itemRef, out_format: 'mp3' }, { timeoutMs: Math.min(12000, avTimeoutMs) });
+                  const accepted = acceptAvCandidate(await tryFileOrBase64FromRpcObj(rec));
+                  if (accepted) return accepted;
+                } catch (cause) {
+                  fallbackChannel.publish('bridge.media-pipeline:fallback:fetchOneBotAvBuffer.call', cause);
+                }
+              }
+            }
+            if (item.url && /^https?:\/\//i.test(item.url) && !signal?.aborted) {
               try {
-                const rec = await bot.call('get_record', { file: itemRef, out_format: 'mp3' }, { timeoutMs: Math.min(12000, avTimeoutMs) });
-                const accepted = acceptAvCandidate(await tryFileOrBase64FromRpcObj(rec));
+                const fetched = await safeFetchBuffer(item.url, rawCap, avFetchOpts);
+                const accepted = acceptAvCandidate(fetched?.buffer?.length ? { buffer: fetched.buffer } : null);
                 if (accepted) return accepted;
               } catch (cause) {
-                fallbackChannel.publish('bridge.media-pipeline:fallback:fetchOneBotAvBuffer.call', cause);
+                fallbackChannel.publish('bridge.media-pipeline:fallback:fetchOneBotAvBuffer.safeFetchBuffer', cause);
               }
             }
           }
-          if (item.url && /^https?:\/\//i.test(item.url) && !signal?.aborted) {
-            try {
-              const fetched = await safeFetchBuffer(item.url, rawCap, avFetchOpts);
-              const accepted = acceptAvCandidate(fetched?.buffer?.length ? { buffer: fetched.buffer } : null);
-              if (accepted) return accepted;
-            } catch (cause) {
-              fallbackChannel.publish('bridge.media-pipeline:fallback:fetchOneBotAvBuffer.safeFetchBuffer', cause);
-            }
-          }
+        } catch (cause) {
+          fallbackChannel.publish('bridge.media-pipeline:fallback:fetchOneBotAvBuffer.getMessage', cause);
         }
-      } catch (cause) {
-        fallbackChannel.publish('bridge.media-pipeline:fallback:fetchOneBotAvBuffer.getMessage', cause);
       }
-    }
 
-    if (context.silkFallback) return context.silkFallback;
-    return { error: 'OneBot 网关未提供可读取的音视频下载链接或本地文件' };
+      if (context.silkFallback) return context.silkFallback;
+      return { error: 'OneBot 网关未提供可读取的音视频下载链接或本地文件' };
+    };
+    return await fetchRpcMedia();
   }
   return { fetchOneBotAvBuffer };
 }

@@ -209,7 +209,9 @@ function importInitialData(
       }
 
       if (groupId && st.memberImpressions && typeof st.memberImpressions === 'object') {
-        for (const [targetKey, imp] of Object.entries(st.memberImpressions)) {
+        const impressions = st.memberImpressions;
+      const importMemberData = () => {
+          for (const [targetKey, imp] of Object.entries(impressions)) {
           const targetName = String(targetKey || '').trim();
           if (!targetName || !imp || typeof imp !== 'object') continue;
           const resolvedUid = nameToUid.get(targetName) || targetName;
@@ -238,6 +240,8 @@ function importInitialData(
             }
           }
         }
+        };
+        importMemberData();
       }
 
       const topics = Array.isArray(st.activeTopics) ? st.activeTopics : [];

@@ -7,6 +7,7 @@ import {
   exportRoles,
   recoverMigration,
   readMigration,
+  replaceLocal,
 } from './v5/migration-files.js';
 type Tree = Record<string, unknown>;
 type Bundle = {
@@ -26,6 +27,7 @@ type Transfer = {
   appliedRoles: number;
   appliedSlang: boolean;
   backupId: string;
+  damagedConfigBackup?: string;
   retainedFields: number;
   summary?: ReturnType<typeof extractConfigSummary>;
 };
@@ -36,6 +38,7 @@ type Filter = {
 };
 type Options = {
   dataDir?: string;
+  configPath?: string;
   stateDir?: string;
   maxSnapshots?: number;
   getAppVersion?: () => string;
@@ -76,26 +79,37 @@ function hashText(text: string) {
     .slice(0, 16);
 }
 
-function atomicWriteTextLocal(filePath: string, content: string) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = filePath + '.' + crypto.randomUUID() + '.tmp';
+function readConfig(file: string) {
+  const bytes = fs.readFileSync(file);
   try {
-    fs.writeFileSync(tmp, content, { flag: 'wx', mode: 0o600, flush: true });
-    fs.renameSync(tmp, filePath);
-  } finally {
-    fs.rmSync(tmp, { force: true });
+    const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    const parsed: unknown = JSON.parse(raw);
+    if (isPlainObject(parsed)) return { raw, parsed, bytes };
+  } catch (error) {
+    if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error;
   }
+  return { raw: null, parsed: null, bytes };
 }
 
-function safeReadJson(filePath: string) {
+function safeReadJson(file: string) {
   try {
-    if (!fs.existsSync(filePath)) return null;
-    const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
-    const parsed = JSON.parse(raw);
-    return isPlainObject(parsed) ? { raw, parsed } : null;
+    const data = readConfig(file);
+    return data.parsed ? { raw: data.raw, parsed: data.parsed } : null;
   } catch {
     return null;
   }
+}
+
+// Damaged JSON is not a restorable snapshot. Keep exact bytes in a separate
+// file, outside the normal pruning set, before any explicit replacement.
+function quarantineConfig(dir: string, bytes: Buffer) {
+  if (!dir) throw Error('未指定损坏配置备份目录');
+  const name = 'damaged-' + crypto.randomUUID() + '.bin';
+  const file = path.join(dir, name);
+  fs.mkdirSync(dir, { recursive: true });
+  replaceLocal(file, bytes);
+  if (!fs.readFileSync(file).equals(bytes)) throw Error('损坏配置备份校验失败，已停止写入');
+  return name;
 }
 
 function extractConfigSummary(cfgObj: unknown) {
@@ -224,6 +238,7 @@ function mergeEmptyProtectedFields(incoming: unknown, current: unknown, result: 
 
 function createSnapshotStore({
   dataDir = '',
+  configPath: specifiedConfig,
   stateDir = '',
   maxSnapshots = 5,
   getAppVersion = () => '',
@@ -233,9 +248,11 @@ function createSnapshotStore({
   const absStateDir = stateDir ? path.resolve(stateDir) : absDataDir ? path.join(absDataDir, 'state') : '';
   const snapDir = absStateDir ? path.join(absStateDir, 'config-snapshots') : '';
   const cap = Math.min(20, Math.max(1, Math.round(Number(maxSnapshots) || 5)));
-  const defaultConfigPath = absDataDir ? path.join(absDataDir, 'config.json') : '';
+  const defaultConfigPath = specifiedConfig
+    ? path.resolve(specifiedConfig)
+    : absDataDir ? path.join(absDataDir, 'config.json') : '';
 
-  recoverMigration(absDataDir);
+  recoverMigration(absDataDir || (defaultConfigPath && path.dirname(defaultConfigPath)), specifiedConfig || undefined);
 
   function ensureSnapDir() {
     if (!snapDir) return false;
@@ -268,7 +285,7 @@ function createSnapshotStore({
 
   function captureBeforeWrite(configPath = defaultConfigPath, reason = 'auto') {
     try {
-      if (!ensureSnapDir() || !configPath || !fs.existsSync(configPath)) return null;
+      if (!configPath || !ensureSnapDir()) return null;
       const cur = safeReadJson(configPath);
       if (!cur) return null;
       const curHash = hashText(cur.raw);
@@ -300,7 +317,7 @@ function createSnapshotStore({
         config: cur.parsed,
       };
       const serialized = `${JSON.stringify(record, null, 2)}\n`;
-      atomicWriteTextLocal(path.join(snapDir, fileName), serialized);
+      replaceLocal(path.join(snapDir, fileName), serialized);
       pruneOldSnapshots();
       return {
         id,
@@ -320,7 +337,6 @@ function createSnapshotStore({
   }
 
   function listSnapshots() {
-    if (!snapDir || !fs.existsSync(snapDir)) return [];
     const out = [];
     for (const fileName of readSnapshotFilesSorted()) {
       const fp = path.join(snapDir, fileName);
@@ -351,11 +367,22 @@ function createSnapshotRestore({
   absDataDir,
   getAppVersion,
 }: ReturnType<typeof createSnapshotStore>) {
-  function protectCurrent(configPath: string, reason: string) {
-    if (!fs.existsSync(configPath)) return '';
+  function protectCurrent(configPath: string, reason: string, allowDamaged: boolean) {
+    const stat = fs.lstatSync(configPath, { throwIfNoEntry: false });
+    if (!stat) return { backupId: '', current: {} };
+    if (!stat.isFile()) throw Error('配置路径不是普通文件');
+    const current = readConfig(configPath);
+    if (!current.parsed) {
+      if (!allowDamaged)
+        throw Object.assign(Error('现有配置损坏，导入已停止。请先恢复有效快照，或显式选择隔离损坏配置后导入'), {
+          code: 'DAMAGED_CONFIG',
+        });
+      return { backupId: '', current: {}, damagedConfigBackup: quarantineConfig(snapDir, current.bytes) };
+    }
     const backup = captureBeforeWrite(configPath, reason);
-    if (!backup?.id) throw Error('当前配置快照保存失败，已停止写入，请检查配置文件和快照目录');
-    return backup.id;
+    if (!backup?.id || backup.hash !== hashText(current.raw))
+      throw Error('当前配置快照保存失败，已停止写入，请检查配置文件和快照目录');
+    return { backupId: backup.id, current: current.parsed };
   }
   function restoreSnapshot(id: string, configPath = defaultConfigPath) {
     if (!configPath) throw Error('未指定配置路径');
@@ -377,11 +404,12 @@ function createSnapshotRestore({
       throw new Error('未找到指定配置快照或快照已损坏');
     }
     // 回滚前先保留当前状态保护快照
-    protectCurrent(configPath, 'before_restore');
+    const { damagedConfigBackup } = protectCurrent(configPath, 'before_restore', true);
     publish([{ target: 'config', text: JSON.stringify(snap.config, null, 2) + '\n' }]);
     return {
       ok: true,
       id: cleanId,
+      ...(damagedConfigBackup ? { damagedConfigBackup } : {}),
       config: cloneJson(snap.config),
       summary: extractConfigSummary(snap.config),
     };
@@ -461,6 +489,7 @@ export function createConfigSnapshotManager(options: Options = {}) {
       applyRoles = true,
       applySlang = true,
       mergeSecretsFromCurrent = true,
+      recoverDamagedConfig = false,
     } = {},
   ) {
     const { pending, roleCount, hasSlang, config } = planImport(bundle, absDataDir, { applyConfig, applyRoles, applySlang });
@@ -478,12 +507,12 @@ export function createConfigSnapshotManager(options: Options = {}) {
     commitMigration(root, configPath, () => {
       if (!applyConfig) return pending;
       if (!configPath) throw Error('未指定配置路径');
-      const cur = safeReadJson(configPath);
-      if (!cur && fs.existsSync(configPath)) throw Error('现有配置不可读取，导入已停止');
+      const backup = protectCurrent(configPath, 'before_import', recoverDamagedConfig === true);
+      result.backupId = backup.backupId;
+      if (backup.damagedConfigBackup) result.damagedConfigBackup = backup.damagedConfigBackup;
       const nextCfg = mergeSecretsFromCurrent
-        ? mergeEmptyProtectedFields(cloneJson(config), cur?.parsed || {}, result)
+        ? mergeEmptyProtectedFields(cloneJson(config), backup.current, result)
         : cloneJson(config);
-      result.backupId = protectCurrent(configPath, 'before_import');
       pending.push({ target: 'config', text: JSON.stringify(nextCfg, null, 2) + '\n' });
       result.summary = extractConfigSummary(nextCfg);
       result.appliedConfig = true;

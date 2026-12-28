@@ -254,10 +254,6 @@ function processPlanner(input: Thinking, entry: TranscriptEntry, stepNo: number,
     onToolCall,
     pendingToolBatch,
     toolTimeoutFor,
-    noteFirstText,
-    streamedResponseByStep,
-    onTextDelta,
-    onAssistantStep,
   } = input;
   output.sawPlannerSuccess = true;
   output.lastSystemError = '';
@@ -308,6 +304,11 @@ function processPlanner(input: Thinking, entry: TranscriptEntry, stepNo: number,
     });
   }
 
+  recordAssistantOutput(input, entry, stepNo, source);
+}
+
+function recordAssistantOutput(input: Thinking, entry: TranscriptEntry, stepNo: number, source: string) {
+  const { output, noteFirstText, streamedResponseByStep, onTextDelta, onAssistantStep } = input;
   const inTok = Number(entry.input_tokens) || 0;
   const cacheTok = Number(entry.cache_read_tokens) || 0;
   const outTok = Number(entry.output_tokens) || 0;

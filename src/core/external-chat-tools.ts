@@ -620,8 +620,41 @@ function executePlatformTool(session: Session, toolName: string, args: Fields) {
   return { ok: false, error: `未知工具: ${toolName}` };
 }
 
-function executeMediaTool(session: Session, toolName: string, args: Fields) {
+function editSticker(session: Session, toolName: 'qq_sticker_note' | 'qq_collect_sticker', args: Fields) {
   const { tools: filteredTools, callBridgeApi, cleanSessionKey } = session;
+  if (!filteredTools.some((tool) => tool.name === toolName)) {
+    return { ok: false, error: '当前会话未启用此表情工具' };
+  }
+  const cleanText = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 200) : '');
+  const fields: Fields = {};
+  if (Array.isArray(args.tags))
+    fields.tags = args.tags
+      .filter((t) => typeof t === 'string')
+      .slice(0, 12)
+      .map(cleanText)
+      .filter(Boolean);
+  if (cleanText(args.usage)) fields.usage = cleanText(args.usage);
+  if (toolName === 'qq_sticker_note') {
+    const stickerId = cleanText(args.stickerId);
+    if (!stickerId) return { ok: false, error: '缺少 stickerId' };
+    if (cleanText(args.note)) fields.note = cleanText(args.note);
+    if (!Object.keys(fields).length) return { ok: false, error: '未指定新的备注、标签或用法' };
+    return callBridgeApi('/api/socialV2/sticker-note', { method: 'POST', body: { key: cleanSessionKey, stickerId, ...fields } });
+  }
+  const messageId = typeof args.messageId === 'number' ? String(args.messageId) : cleanText(args.messageId);
+  if (!messageId) return { ok: false, error: '缺少当前会话的 messageId 或序号' };
+  if (typeof args.imageIndex === 'number' && Number.isInteger(args.imageIndex) && args.imageIndex >= 0 && args.imageIndex <= 20)
+    fields.imageIndex = args.imageIndex;
+  if (cleanText(args.remark)) fields.remark = cleanText(args.remark);
+  return callBridgeApi('/api/socialV2/collect-sticker', {
+    method: 'POST',
+    timeoutMs: 90_000,
+    body: { key: cleanSessionKey, messageId, ...fields },
+  });
+}
+
+function executeMediaTool(session: Session, toolName: string, args: Fields) {
+  const { callBridgeApi, cleanSessionKey } = session;
   if (toolName === 'qq_list_stickers') {
     const q = new URLSearchParams({ key: cleanSessionKey, compact: '1' });
     if (args?.query) q.set('query', String(args.query).slice(0, 200));
@@ -638,37 +671,8 @@ function executeMediaTool(session: Session, toolName: string, args: Fields) {
     });
   }
 
-  if (toolName === 'qq_sticker_note' || toolName === 'qq_collect_sticker') {
-    if (!filteredTools.some((tool) => tool.name === toolName)) {
-      return { ok: false, error: '当前会话未启用此表情工具' };
-    }
-    const cleanText = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 200) : '');
-    const fields: Fields = {};
-    if (Array.isArray(args.tags))
-      fields.tags = args.tags
-        .filter((t) => typeof t === 'string')
-        .slice(0, 12)
-        .map(cleanText)
-        .filter(Boolean);
-    if (cleanText(args.usage)) fields.usage = cleanText(args.usage);
-    if (toolName === 'qq_sticker_note') {
-      const stickerId = cleanText(args.stickerId);
-      if (!stickerId) return { ok: false, error: '缺少 stickerId' };
-      if (cleanText(args.note)) fields.note = cleanText(args.note);
-      if (!Object.keys(fields).length) return { ok: false, error: '未指定新的备注、标签或用法' };
-      return callBridgeApi('/api/socialV2/sticker-note', { method: 'POST', body: { key: cleanSessionKey, stickerId, ...fields } });
-    }
-    const messageId = typeof args.messageId === 'number' ? String(args.messageId) : cleanText(args.messageId);
-    if (!messageId) return { ok: false, error: '缺少当前会话的 messageId 或序号' };
-    if (typeof args.imageIndex === 'number' && Number.isInteger(args.imageIndex) && args.imageIndex >= 0 && args.imageIndex <= 20)
-      fields.imageIndex = args.imageIndex;
-    if (cleanText(args.remark)) fields.remark = cleanText(args.remark);
-    return callBridgeApi('/api/socialV2/collect-sticker', {
-      method: 'POST',
-      timeoutMs: 90_000,
-      body: { key: cleanSessionKey, messageId, ...fields },
-    });
-  }
+  if (toolName === 'qq_sticker_note' || toolName === 'qq_collect_sticker')
+    return editSticker(session, toolName, args);
 
   if (toolName === 'qq_extract_and_send_video') {
     const targetUrl = String(args?.url || args?.videoUrl || '').trim();

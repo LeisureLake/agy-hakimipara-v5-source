@@ -603,7 +603,7 @@ export function auditExtensionFileEntries(
 ) {
   const fileMap = fileEntries instanceof Map ? fileEntries : new Map(fileEntries);
   const errors = [];
-  const warnings = [];
+  const warnings: string[] = [];
   const missingFiles = [];
 
   for (const reqFile of ['extension.json', 'README.md', 'LICENSE']) {
@@ -633,29 +633,29 @@ export function auditExtensionFileEntries(
   let modNorm = normalizeExtensionModule(manifest?.module || '');
   const declaredCaps: string[] = [];
 
-  if (manifest && typeof manifest === 'object') {
-    if (!ID_RE.test(String(manifest.id || ''))) {
+  const validatePackageManifest = (activeManifest: NonNullable<typeof manifest>) => {
+    if (!ID_RE.test(String(activeManifest.id || ''))) {
       errors.push(
-        `extension.json id 无效（要求小写字母开头，仅含小写字母/数字/-，2~40 字符）：${manifest.id}`,
+        `extension.json id 无效（要求小写字母开头，仅含小写字母/数字/-，2~40 字符）：${activeManifest.id}`,
       );
-    } else if (extId && manifest.id !== extId) {
-      errors.push(`extension.json id (${manifest.id}) 必须与插件目录名 (${extId}) 一致`);
+    } else if (extId && activeManifest.id !== extId) {
+      errors.push(`extension.json id (${activeManifest.id}) 必须与插件目录名 (${extId}) 一致`);
     }
-    if (rejectTestPlaceholder && isTestPlaceholderExtension(manifest.id || extId, manifest)) {
-      errors.push(`测试占位插件 (${manifest.id || extId}) 禁止提交到官方 MOD 仓库`);
+    if (rejectTestPlaceholder && isTestPlaceholderExtension(activeManifest.id || extId, activeManifest)) {
+      errors.push(`测试占位插件 (${activeManifest.id || extId}) 禁止提交到官方 MOD 仓库`);
     }
-    if (!String(manifest.name || '').trim()) errors.push('extension.json 缺少 name');
-    if (!SEMVER_RE.test(String(manifest.version || ''))) {
-      errors.push(`extension.json version 须为 x.y.z 语义化版本格式：${manifest.version}`);
+    if (!String(activeManifest.name || '').trim()) errors.push('extension.json 缺少 name');
+    if (!SEMVER_RE.test(String(activeManifest.version || ''))) {
+      errors.push(`extension.json version 须为 x.y.z 语义化版本格式：${activeManifest.version}`);
     }
-    if (!String(manifest.description || '').trim()) errors.push('extension.json 缺少 description');
-    if (!String(manifest.author || '').trim()) errors.push('extension.json 缺少 author');
-    if (!String(manifest.license || '').trim()) errors.push('extension.json 缺少 license');
-    if (!Number.isInteger(Number(manifest.api)) || Number(manifest.api) < 1) {
-      errors.push(`extension.json api 须为正整数：${manifest.api}`);
+    if (!String(activeManifest.description || '').trim()) errors.push('extension.json 缺少 description');
+    if (!String(activeManifest.author || '').trim()) errors.push('extension.json 缺少 author');
+    if (!String(activeManifest.license || '').trim()) errors.push('extension.json 缺少 license');
+    if (!Number.isInteger(Number(activeManifest.api)) || Number(activeManifest.api) < 1) {
+      errors.push(`extension.json api 须为正整数：${activeManifest.api}`);
     }
 
-    const rawMod = String(manifest.module || '').trim();
+    const rawMod = String(activeManifest.module || '').trim();
     if (!rawMod) {
       errors.push('extension.json 缺少必填字段 module（daily / behavior / channels / ops）');
     } else {
@@ -665,10 +665,10 @@ export function auditExtensionFileEntries(
       }
     }
 
-    if (!Array.isArray(manifest.capabilities)) {
+    if (!Array.isArray(activeManifest.capabilities)) {
       errors.push('extension.json 缺少 capabilities 数组（无额外权限请填 []）');
     } else {
-      for (const cap of manifest.capabilities) {
+      for (const cap of activeManifest.capabilities) {
         const clean = String(cap || '').trim();
         if (!Object.hasOwn(EXTENSION_CAPABILITIES, clean)) {
           errors.push(`未知能力声明 capabilities: "${clean}"`);
@@ -677,7 +677,8 @@ export function auditExtensionFileEntries(
         }
       }
     }
-  }
+  };
+  if (manifest && typeof manifest === 'object') { validatePackageManifest(manifest); }
 
   const scan = detectCapabilitiesInFiles(fileMap);
   const declaredSet = new Set(declaredCaps);

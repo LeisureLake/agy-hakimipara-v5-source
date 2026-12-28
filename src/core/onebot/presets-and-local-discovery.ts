@@ -441,7 +441,7 @@ function readNetwork({ parsed, baseName, file, wantReverse, mtimeMs }: ConfigSou
       null;
     const httpSrv = enabledHttpSrv || (wsServers.length === 0 ? httpServers[0] : null);
 
-    if (wsSrv || httpSrv) {
+    const describeWebsocketServer = () => {
       const wsHost = !wsSrv?.host || wsSrv.host === '0.0.0.0' ? '127.0.0.1' : wsSrv.host;
       const wsPort = Number(wsSrv?.port) || 3001;
       const wsPath = wsSrv?.path && wsSrv.path !== '/' ? String(wsSrv.path) : '';
@@ -467,7 +467,8 @@ function readNetwork({ parsed, baseName, file, wantReverse, mtimeMs }: ConfigSou
         fileName: path.basename(file),
         mtimeMs,
       };
-    }
+    };
+    if (wsSrv || httpSrv) { return describeWebsocketServer(); }
 
     // 检测到 NapCat / SnowLuma v4 network 结构但尚未添加任何可用网络节点：禁止穿透到 flat 兜底误判成 SnowLuma。
     const fwUnconf = isNapCatSchema && !/snowluma/i.test(file) ? 'NapCatQQ' : 'SnowLuma / OneBot';

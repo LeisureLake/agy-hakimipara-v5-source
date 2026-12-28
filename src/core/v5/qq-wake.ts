@@ -64,8 +64,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
   let deltaAnchorRecent = 2;
   const only = wakeState.unread?.length === 1 ? wakeState.unread[0] : null;
   const fast = cfg.socialV2?.fastPath;
-  const privateBudget =
-    fast?.enabled !== false &&
+  const canUseFastSnapshot = () => (fast?.enabled !== false &&
     !providerActive &&
     !opts.retry &&
     !opts.lookupContinuation &&
@@ -85,7 +84,9 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
     only.plain === only.text &&
     (!only.tail || only.tail === only.text)
       ? classifyTurnComplexity(only.plain)
-      : null;
+      : null);
+  const privateBudget =
+    canUseFastSnapshot();
   if (
     privateBudget &&
     useDeltaSeenFilter &&

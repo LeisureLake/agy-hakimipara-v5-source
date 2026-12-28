@@ -101,6 +101,24 @@ export type EdgeSpeechProvider = (
   }>,
 ) => Promise<Uint8Array>;
 
+let hostSpeech: { provider: EdgeSpeechProvider } | undefined;
+
+/** One registration per host. Disposing an old registration cannot detach a newer one. */
+export function attachEdgeSpeechProvider(provider: EdgeSpeechProvider) {
+  if (typeof provider !== 'function') throw new TypeError('需要语音合成函数');
+  const registration = { provider };
+  hostSpeech = registration;
+  return () => {
+    if (hostSpeech === registration) hostSpeech = undefined;
+  };
+}
+
+export function edgeSpeechStatus(provider = hostSpeech?.provider) {
+  if (provider) return 'host';
+  const region = process.env.AZURE_SPEECH_REGION?.trim() || '';
+  return /^[a-z][a-z0-9]{1,47}$/i.test(region) && process.env.AZURE_SPEECH_KEY?.trim() ? 'azure' : 'unconfigured';
+}
+
 const providerIds = new WeakMap<EdgeSpeechProvider, string>();
 function providerKey(provider: EdgeSpeechProvider) {
   let key = providerIds.get(provider);
@@ -250,7 +268,7 @@ function createEngineRunner(
     } else {
       throw new Error(`不支持的 TTS 引擎: ${cfg.engine}`);
     }
-    if (r?.buffer) {
+    if (r?.buffer && used === cfg.engine) {
       rememberRecentTtsSynthBuffer(synthDedupKey, {
         buffer: r.buffer,
         ext: r.ext || '.mp3',
@@ -295,10 +313,12 @@ export function speechCacheKey(
   cleanText: string,
   roleName = '',
   instructions = '',
-  edgeProvider?: EdgeSpeechProvider,
+  edgeProvider = hostSpeech?.provider,
 ) {
   return buildShortPhraseTtsCacheKey({
-    engine: cfg.engine === 'edge' && edgeProvider ? 'edge:' + providerKey(edgeProvider) : cfg.engine,
+    engine: cfg.engine === 'edge'
+      ? ['edge', edgeProvider ? providerKey(edgeProvider) : edgeSpeechStatus(), cfg.fallbackToSystem].join(':')
+      : cfg.engine,
     voice: JSON.stringify(engineSettings(cfg)),
     rate: cfg.rate,
     pitch: cfg.pitch,
@@ -309,7 +329,7 @@ export function speechCacheKey(
 }
 
 export async function synthesizeSpeech({
-  edgeProvider,
+  edgeProvider = hostSpeech?.provider,
   text = '',
   config = {},
   roleName = '',
@@ -406,7 +426,7 @@ export async function synthesizeSpeech({
   }
 
   if (signal?.aborted) throw createTtsAbortError(signal);
-  if (shortCacheKey && result?.buffer) {
+  if (shortCacheKey && result?.buffer && engineUsed === cfg.engine) {
     storeShortPhraseTtsCache(shortCacheKey, {
       buffer: result.buffer,
       ext: result.ext || '.mp3',
@@ -511,7 +531,7 @@ export function createAzureSpeechProvider({
 
 export async function synthesizeEdgeTts(
   text: string,
-  { voice, rate, pitch, signal = null, edgeProvider }: VoiceOptions = {},
+  { voice, rate, pitch, signal = null, edgeProvider = hostSpeech?.provider }: VoiceOptions = {},
 ) {
   signal?.throwIfAborted();
   const config = normalizeTtsConfig({ voice, rate, pitch });

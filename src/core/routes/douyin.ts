@@ -393,15 +393,16 @@ async function postDouyinAction({
       typeof douyinCdp.capturePreviewFrame === 'function'
     ) {
       const frame = await douyinCdp.capturePreviewFrame().catch(() => null);
-      if (frame?.previewBase64) {
+      const decorateActionResult = (activeFrame: NonNullable<typeof frame>) => {
         result = {
           ...(result && typeof result === 'object' ? result : {}),
-          ...(frame.state && typeof frame.state === 'object' ? frame.state : {}),
-          previewBase64: frame.previewBase64,
-          mimeType: frame.mimeType || 'image/jpeg',
-          capturedAt: frame.capturedAt,
+          ...(activeFrame.state && typeof activeFrame.state === 'object' ? activeFrame.state : {}),
+          previewBase64: activeFrame.previewBase64,
+          mimeType: activeFrame.mimeType || 'image/jpeg',
+          capturedAt: activeFrame.capturedAt,
         };
-      }
+      };
+      if (frame?.previewBase64) { decorateActionResult(frame); }
     }
     const watch = action === 'frame' ? getAdminWatchSnapshot() : douyinWatch.getWatchSnapshot();
     sendJson({ ok: true, action, result, watch });

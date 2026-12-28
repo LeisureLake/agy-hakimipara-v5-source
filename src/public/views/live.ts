@@ -208,17 +208,7 @@ function extractLiveSpokenEntries(toolName: unknown, rawArgs: LiveArgs) {
     }
   }
   if (!args || typeof args !== 'object') args = {};
-  if (
-    name === 'qq_send_burst' ||
-    name === 'qq_send_message' ||
-    name === 'qq_send_group_message' ||
-    name === 'qq_send_private_message' ||
-    name === 'qq_reply' ||
-    name === 'bili_send_dm' ||
-    name === 'bili_reply_comment' ||
-    name === 'douyin_comment_video' ||
-    name === 'douyin_reply_dm'
-  ) {
+  const collectSpokenMessages = () => {
     const out = [];
     let msgList = args.messages;
     if (typeof msgList === 'string') {
@@ -254,7 +244,18 @@ function extractLiveSpokenEntries(toolName: unknown, rawArgs: LiveArgs) {
       out.push(`🖼️ 附带表情：${stickerTag}`);
     }
     return out.length ? out : ['（发送文字回复）'];
-  }
+  };
+  if (
+    name === 'qq_send_burst' ||
+    name === 'qq_send_message' ||
+    name === 'qq_send_group_message' ||
+    name === 'qq_send_private_message' ||
+    name === 'qq_reply' ||
+    name === 'bili_send_dm' ||
+    name === 'bili_reply_comment' ||
+    name === 'douyin_comment_video' ||
+    name === 'douyin_reply_dm'
+  ) { return collectSpokenMessages(); }
   if (name === 'qq_speak') {
     const text = String(args.text || '').trim();
     return [text ? `🔊 语音：${text}` : '🔊 发送语音条'];
@@ -838,7 +839,7 @@ async function refreshLiveStatus() {
   try {
     applyLiveSnapshot(await api('/api/live/status'));
   } catch {
-  
+
     globalThis.noteFallback?.('live:fallback:refreshLiveStatus.applyLiveSnapshot');
   } finally {
     liveStatusInFlight = false;

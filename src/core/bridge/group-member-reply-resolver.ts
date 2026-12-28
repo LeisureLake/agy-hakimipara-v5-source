@@ -523,44 +523,47 @@ function createReplyReader(
       )
         return null;
       if (!raw) return scope ? null : remember(null);
-      if (kind === 'group') {
-        const rawGroup = raw.group_id ?? raw.groupId;
-        if (rawGroup == null || String(rawGroup) !== String(convId)) {
-          return remember(null);
+      const resolveReplyTarget = async () => {
+        if (kind === 'group') {
+          const rawGroup = raw.group_id ?? raw.groupId;
+          if (rawGroup == null || String(rawGroup) !== String(convId)) {
+            return remember(null);
+          }
+        } else {
+          const rawUser = raw.user_id ?? raw.userId ?? raw.sender?.user_id;
+          const rawGroup = raw.group_id ?? raw.groupId;
+          if (rawGroup != null || rawUser == null) {
+            return remember(null);
+          }
+          if (String(rawUser) !== String(convId) && !(selfId != null && String(rawUser) === String(selfId))) {
+            return remember(null);
+          }
         }
-      } else {
-        const rawUser = raw.user_id ?? raw.userId ?? raw.sender?.user_id;
-        const rawGroup = raw.group_id ?? raw.groupId;
-        if (rawGroup != null || rawUser == null) {
-          return remember(null);
+        const sender = sanitizeDisplayName(raw.sender?.card || raw.sender?.nickname) || String(raw.sender?.user_id ?? raw.user_id ?? '未知');
+        const text = await segmentsToText(raw.message ?? [], {
+          resolveAtName: kind === 'group' ? (scope?.resolveAtName ?? ((qq) => resolveGroupMemberName(convId, qq, platform))) : null,
+          includeReply: false,
+        });
+        if (scope && !scope.active()) return null;
+        const senderUserId = raw.sender?.user_id ?? raw.user_id ?? null;
+        const replyForwardIds = extractForwardIds(raw.message ?? [])
+          .map(sanitizeForwardId)
+          .filter(Boolean);
+        const replyMedia = extractMediaFromSegments(raw.message ?? []);
+        // 实时入站由 appendSocialV2Message 在按序入库时登记，迟到或被撤回的引用不可登记。
+        if (!scope && replyForwardIds.length) {
+          rememberSeenForwardIds(sKey, replyForwardIds);
         }
-        if (String(rawUser) !== String(convId) && !(selfId != null && String(rawUser) === String(selfId))) {
-          return remember(null);
-        }
-      }
-      const sender = sanitizeDisplayName(raw.sender?.card || raw.sender?.nickname) || String(raw.sender?.user_id ?? raw.user_id ?? '未知');
-      const text = await segmentsToText(raw.message ?? [], {
-        resolveAtName: kind === 'group' ? (scope?.resolveAtName ?? ((qq) => resolveGroupMemberName(convId, qq, platform))) : null,
-        includeReply: false,
-      });
-      if (scope && !scope.active()) return null;
-      const senderUserId = raw.sender?.user_id ?? raw.user_id ?? null;
-      const replyForwardIds = extractForwardIds(raw.message ?? [])
-        .map(sanitizeForwardId)
-        .filter(Boolean);
-      const replyMedia = extractMediaFromSegments(raw.message ?? []);
-      // 实时入站由 appendSocialV2Message 在按序入库时登记，迟到或被撤回的引用不可登记。
-      if (!scope && replyForwardIds.length) {
-        rememberSeenForwardIds(sKey, replyForwardIds);
-      }
-      const info = {
-        sender: String(sender ?? ''),
-        text: String(text ?? '').slice(0, 200),
-        userId: senderUserId != null ? String(senderUserId) : null,
-        forwardIds: replyForwardIds,
-        media: replyMedia,
+        const info = {
+          sender: String(sender ?? ''),
+          text: String(text ?? '').slice(0, 200),
+          userId: senderUserId != null ? String(senderUserId) : null,
+          forwardIds: replyForwardIds,
+          media: replyMedia,
+        };
+        return remember(info);
       };
-      return remember(info);
+      return await resolveReplyTarget();
     } catch (error) {
       if (scope && !scope.active()) return null;
       log('解析引用消息失败:', (error as { message?: unknown } | null)?.message ?? error);

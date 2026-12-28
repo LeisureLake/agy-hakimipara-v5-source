@@ -448,28 +448,31 @@ async function appendMedia(
 
     if (vidSettled.status === 'fulfilled') {
       const mediaVideos = Array.isArray(vidSettled.value?.videos) ? vidSettled.value.videos : [];
-      for (const v of mediaVideos) {
-        const sumTag = v?.summary ? ` (${v.summary})` : '';
-        if (v?.ok && v.mode === 'grid' && v.data && v.mimeType) {
-          const fbTag = v.fallbackReason ? `，原生降级：${v.fallbackReason}` : '';
-          content.push({ type: 'image', mimeType: v.mimeType, data: v.data });
-          videoTexts.push(`[转发内视频${v.index != null ? ' ' + v.index : ''}${sumTag} 九宫格画面 (${Math.round((v.bytes || 0) / 1024)}KB${fbTag})]`);
-        } else if (v?.ok && v.filePath) {
-          const clipHint =
-            v.clipMode === 'head-tail-15m' ? '，已自动拼接头尾各15分钟' : v.clipMode === 'head-tail-5m' ? '，已自动拼接头尾各5分钟' : '';
-          const saveHint = v.videoKey
-            ? `；看完后可调 qq_get_message_video(key=${JSON.stringify(key)}, messageId=${JSON.stringify(String(id))}, videoKey=${JSON.stringify(v.videoKey)}, saveNote="画面要点/台词/梗点与观感", token=...) 保存3天看片笔记`
-            : '';
-          videoTexts.push(
-            `[转发内视频${v.index != null ? ' ' + v.index : ''}${sumTag} 已就绪 (${v.mimeType || 'video/mp4'}, ${Math.round((v.bytes || 0) / 1024)}KB${clipHint})] 请立即调用 read_file(Path=${JSON.stringify(v.filePath)}) 原生观看视频画面与声音${saveHint}！`,
-          );
-        } else if (v?.ok && v.alreadyWatched && !v.filePath) {
-          const noteLine = v.watchNote ? ` — 看片笔记：${v.watchNote}` : '';
-          videoTexts.push(`[转发内视频${v.index != null ? ' ' + v.index : ''}${sumTag} 命中3天看片缓存（免重看省 token）${noteLine}]`);
-        } else {
-          videoTexts.push(`[转发内视频${v.index != null ? ' ' + v.index : ''}${sumTag}（获取失败：${v?.error || '未知原因'}）]`);
+      const appendVideoSegments = () => {
+        for (const v of mediaVideos) {
+          const sumTag = v?.summary ? ` (${v.summary})` : '';
+          if (v?.ok && v.mode === 'grid' && v.data && v.mimeType) {
+            const fbTag = v.fallbackReason ? `，原生降级：${v.fallbackReason}` : '';
+            content.push({ type: 'image', mimeType: v.mimeType, data: v.data });
+            videoTexts.push(`[转发内视频${v.index != null ? ' ' + v.index : ''}${sumTag} 九宫格画面 (${Math.round((v.bytes || 0) / 1024)}KB${fbTag})]`);
+          } else if (v?.ok && v.filePath) {
+            const clipHint =
+              v.clipMode === 'head-tail-15m' ? '，已自动拼接头尾各15分钟' : v.clipMode === 'head-tail-5m' ? '，已自动拼接头尾各5分钟' : '';
+            const saveHint = v.videoKey
+              ? `；看完后可调 qq_get_message_video(key=${JSON.stringify(key)}, messageId=${JSON.stringify(String(id))}, videoKey=${JSON.stringify(v.videoKey)}, saveNote="画面要点/台词/梗点与观感", token=...) 保存3天看片笔记`
+              : '';
+            videoTexts.push(
+              `[转发内视频${v.index != null ? ' ' + v.index : ''}${sumTag} 已就绪 (${v.mimeType || 'video/mp4'}, ${Math.round((v.bytes || 0) / 1024)}KB${clipHint})] 请立即调用 read_file(Path=${JSON.stringify(v.filePath)}) 原生观看视频画面与声音${saveHint}！`,
+            );
+          } else if (v?.ok && v.alreadyWatched && !v.filePath) {
+            const noteLine = v.watchNote ? ` — 看片笔记：${v.watchNote}` : '';
+            videoTexts.push(`[转发内视频${v.index != null ? ' ' + v.index : ''}${sumTag} 命中3天看片缓存（免重看省 token）${noteLine}]`);
+          } else {
+            videoTexts.push(`[转发内视频${v.index != null ? ' ' + v.index : ''}${sumTag}（获取失败：${v?.error || '未知原因'}）]`);
+          }
         }
-      }
+      };
+      appendVideoSegments();
     } else if (pickedVideos.length) {
       const reason = vidSettled.reason?.message ?? String(vidSettled.reason || '未知原因');
       videoTexts.push(`[转发内视频（获取失败：${reason}）]`);
