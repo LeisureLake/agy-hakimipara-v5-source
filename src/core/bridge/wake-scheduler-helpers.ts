@@ -1,7 +1,21 @@
+export function isDirectedWakeReason(reason: string) {
+  return [
+    'fact_check',
+    'fact_check_auto',
+    'private',
+    'atMention',
+    'nameMention',
+    'poke',
+    'direct',
+    'idiom_analyze',
+    'trpg_crit',
+    'tabletop_host',
+  ].includes(String(reason ?? '').split(':')[0]!);
+}
+
 export {
   WAKE_PRIORITY,
   wakePriorityV2,
-  isDirectedWakeReason,
   recordCatchReplyParticipant,
   evaluateCatchReplyFollowup,
   isTimerWakeReason,

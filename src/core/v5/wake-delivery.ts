@@ -11,12 +11,11 @@ import { isPrivateSessionKey } from '../platform-key.js';
 import { mergeBuiltinHeartExtraPrompts } from '../memory/hakimi-heart-core.js';
 
 import {
-  isDirectedWakeReason,
   isTimerWakeReason,
   capturePokeTrigger,
   executeControlledPokeBackV2,
 } from './wake-scheduler-helpers.js';
-import type { createWakeTriggerAndDigestHelpers } from './scheduler-trigger.js';
+
 
 import type { Ports, Retry, WakeAssemblyServices } from './wake-types.js';
 
@@ -34,7 +33,11 @@ function messageOf(e: unknown) {
 }
 type WakeState = ReturnType<Ports['getSocialV2State']>;
 type OwnerCheck = (key: string) => boolean;
-type WakeRateLimit = ReturnType<typeof createWakeTriggerAndDigestHelpers>['wakeRateLimitV2'];
+type WakeRateLimit = (key: string, reason: string, st: WakeState, now: number) => {
+  waitMs: number;
+  isDirectWake: boolean;
+};
+type WakePolicy = { isDirectedWakeReason(reason: string): boolean };
 type WakeRequest = {
   key: string;
   reason: string;
@@ -189,7 +192,7 @@ async function finishWake(
   deps: Pick<Ports,
   | 'pendingWakeKeys' | 'saveSocialV2State' | 'wakeReasonSeq' | 'rollbackFactCheckAutoCooldown' | 'clearPendingFactCheckCooldown'
   | 'armPendingWakeLease' | 'disarmPendingWakeLease' | 'deliverPrompt' | 'log'
->,
+> & WakePolicy,
   runtime: () => Runtime,
   wakeRateLimitV2: WakeRateLimit,
   onQueued: (key: string, reason: string) => void,
@@ -225,7 +228,7 @@ async function finishWake(
         st.rateLimitRetryTimer = null;
         if (
           !isTimerWakeReason(reason) &&
-          !isDirectedWakeReason(reason) &&
+          !deps.isDirectedWakeReason(reason) &&
           !(Array.isArray(st.unread) && st.unread.length > 0)
         ) {
           log(`[reserved2] 限频重试前发现未读已清空，跳过 ${key}（${reason}）`);
@@ -332,10 +335,10 @@ export function createWakeDelivery(
   | 'socialV2' | 'ensureOwnerProactiveState' | 'sqliteMemory' | 'companionState' | 'isOwnerQqSessionKey'
   | 'pendingWakeKeys' | 'deliverPrompt' | 'disarmPendingWakeLease' | 'armPendingWakeLease' | 'wakeReasonSeq'
   | 'clearPendingFactCheckCooldown'
->,
+> & WakePolicy,
   runtime: () => Runtime,
   checkOwnerChat: (key: string) => boolean,
-  wakeRateLimitV2: ReturnType<typeof createWakeTriggerAndDigestHelpers>['wakeRateLimitV2'],
+  wakeRateLimitV2: WakeRateLimit,
   onQueued: (key: string, reason: string) => void,
 ) {
   const {
@@ -438,8 +441,9 @@ export function createWakeDelivery(
   };
 }
 
-export function wakeDeliveryPorts(parts: WakeAssemblyServices) {
+export function wakeDeliveryPorts(parts: WakeAssemblyServices, isDirectedWakeReason: WakePolicy['isDirectedWakeReason']) {
   return {
+    isDirectedWakeReason,
     ...(parts.wakeServices.STATE_DIR !== undefined ? { STATE_DIR: parts.wakeServices.STATE_DIR } : {}),
     cfg: parts.wakeServices.cfg,
     extensionManager: parts.wakeServices.extensionManager,

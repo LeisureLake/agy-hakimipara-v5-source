@@ -38,7 +38,7 @@ import {
   shouldRollbackImageQuota,
 } from './social-v2-wechat-file.js';
 
-import { getImageDimensions, mimeFromBuffer, mimeFromUrl } from '../v5/media-formats.js';
+import { getImageDimensions, mimeFromBuffer, mimeFromUrl } from '../bridge/media-pipeline.js';
 
 import { SENSITIVE_RE } from '../sensitive.js';
 

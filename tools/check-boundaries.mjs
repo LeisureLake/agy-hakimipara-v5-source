@@ -44,8 +44,12 @@ for (const file of sources) {
     problems.push(file + ' must stay independent of infrastructure');
   for (const d of deps) {
     const layer = d.split('/')[0];
-    // bridge.ts composes both adapters. No other sibling or lower layer may import them.
-    if (Object.hasOwn(inward, layer) && file !== 'bridge.ts' && !file.startsWith(layer + '/')) {
+    // The original public media path is shared by the HTTP and QQ adapters.
+    // It may use lower-level libraries only. No other adapter edge is allowed.
+    const mediaApi = 'bridge/media-pipeline.ts';
+    const publicMedia = file === 'routes/social-v2-media.ts' && d === 'bridge/media-pipeline.js';
+    const sameLayer = file !== mediaApi && file.startsWith(layer + '/');
+    if (Object.hasOwn(inward, layer) && file !== 'bridge.ts' && !sameLayer && !publicMedia) {
       inward[layer]++;
       problems.push(file + ' imports ' + d);
     }

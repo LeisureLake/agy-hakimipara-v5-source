@@ -245,21 +245,6 @@ export function wakePriorityV2(reason: string) {
   return (WAKE_PRIORITY as Readonly<Record<string, number>>)[base] ?? 0;
 }
 
-export function isDirectedWakeReason(reason: string) {
-  return [
-    'fact_check',
-    'fact_check_auto',
-    'private',
-    'atMention',
-    'nameMention',
-    'poke',
-    'direct',
-    'idiom_analyze',
-    'trpg_crit',
-    'tabletop_host',
-  ].includes(String(reason ?? '').split(':')[0]!);
-}
-
 const CATCH_REPLY_WINDOW_MS = 180_000;
 const CATCH_REPLY_MAX_PARTICIPANTS = 6;
 const CATCH_REPLY_MAX_ROUNDS = 5;

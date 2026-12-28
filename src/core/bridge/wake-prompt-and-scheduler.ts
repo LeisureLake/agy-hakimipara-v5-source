@@ -668,7 +668,7 @@ export type AssembleWakeContextResult = ReturnType<typeof assembleWakeContext>;
 
 function startWakeRuntime(parts: WakeAssemblyServices, services: WakeServices, runtime: () => Runtime) {
   const { checkOwnerChat, wakeRateLimitV2, log } = services;
-  const deliverWake = createWakeDelivery(wakeDeliveryPorts(parts), runtime, checkOwnerChat, wakeRateLimitV2, (key, reason) => {
+  const deliverWake = createWakeDelivery(wakeDeliveryPorts(parts, isDirectedWakeReason), runtime, checkOwnerChat, wakeRateLimitV2, (key, reason) => {
     log(`[reserved2] 唤醒已入队 ${key}（${reason}），等待推理引擎就绪后补投`);
   });
   async function sendWakePromptV2(

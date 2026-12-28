@@ -1,3 +1,4 @@
+// Shared media API. Keep the published import path independent of all bridge and route services.
 import {
   appendFace,
   appendImage,
@@ -20,7 +21,7 @@ import {
   isSafeLocalMediaPath,
   isSafeOneBotAvRpcRef,
   computeAdaptiveInlineMediaLimits,
-} from './v5-media-formats.js';
+} from '../v5/media-formats.js';
 export {
   type Media,
   type MediaPipelineOptions,
@@ -35,7 +36,7 @@ export {
   emojiCdnCandidates,
   emojiIdFromFileName,
   isSafeLocalMediaPath,
-} from './v5-media-formats.js';
+} from '../v5/media-formats.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';

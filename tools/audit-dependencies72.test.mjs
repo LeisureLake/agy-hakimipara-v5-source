@@ -23,8 +23,12 @@ test('installed ESM graph has no cycles or reverse adapter imports, including li
           edges.add(target);
         }
         const layer = target.split('/')[0];
-        if (['bridge', 'routes'].includes(layer) && file !== 'bridge.js')
-          assert.equal(file.split('/')[0], layer, file + ' imports ' + target);
+        if (['bridge', 'routes'].includes(layer) && file !== 'bridge.js') {
+          assert.notEqual(file, 'bridge/media-pipeline.js', 'shared media implementation depends on an adapter');
+          if (file === 'routes/social-v2-media.js' && layer === 'bridge')
+            assert.equal(target, 'bridge/media-pipeline.js');
+          else assert.equal(file.split('/')[0], layer, file + ' imports ' + target);
+        }
         assert.doesNotMatch(target, /^\.\.\/(?:public|desktop|tests|scripts)\//);
       }
       ts.forEachChild(node, visit);
