@@ -1,0 +1,2865 @@
+{
+  "tag": {
+    "stamp": "2026-12-28T10:08:49.282Z",
+    "commit": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+    "registry": "0169d308a15d46ef653d45cd5d1766f4657e8663",
+    "eol": [
+      "scripts/test-reply-p0.mjs",
+      "package.json"
+    ],
+    "mismatched": [
+      {
+        "file": "scripts/test-p2-architecture-and-behavior.mjs",
+        "tag": "fbfef86e0ec04d53faa9b3922e7e106d59d18882a629ab1b1093eccecba55154",
+        "local": "66a38ff8f747935b9f2728410417463601fdc5201850a74a40a66687aabac969"
+      },
+      {
+        "file": "scripts/test-second-batch-p3.mjs",
+        "tag": "9bab0fec3d8ca9fb01e2aae137f6dfde6d44deeb9ead17fb82f3826deecc8e98",
+        "local": "b83f484b0f2f0bd037fc84ee2e5f035c5e852cc1b8aef9bc85ea8ac76fc7c8f5"
+      },
+      {
+        "file": "scripts/test-whale-4x-speedup-and-bugfixes.mjs",
+        "tag": "81c3cfc56303686402b352fb0a717501eff723ba6114f15aaae9ab47ff33fb11",
+        "local": "00d91f912ff22d34a8e210a5a11dfac50cec78a6514dcf2d8928f3148daebcb7"
+      }
+    ],
+    "fixtureHashes": {
+      "scripts/fixtures/demo-greet-plugin.mjs": "b16c7a64ead14fb0f67c286fe346f4cd05386843bad9429f0b0a84e137bc4112",
+      "scripts/fixtures/perf7-turn.mjs": "afbd6fea0e1b430f3d9ec3282ac0c2e73e4b0522fa76ddde4ea2b6ccb30965b1",
+      "scripts/fixtures/probe-sandbox-ext.mjs": "e8fe4d9a6d366f882edc00a9d877261b18c7f4874e9378f40f7d1b1fda9a2b39",
+      "scripts/fixtures/prompt-replay-cases.json": "ac271971200a784faba8cd65e0abd4bcc6b82b853806efe31d9585a68cabcb9b",
+      "scripts/fixtures/social-conversation-replay.json": "944e51434ccf9a957d555d272c88610cdc50e50285d1ac29cb2378c4bece86cf",
+      "scripts/helpers/console-view-vm.mjs": "9be9bf0800ed70cf6a9088cf10c6f2d5a059457d1f562dc8540aac72efdb620b",
+      "scripts/helpers/read-bridge-source.mjs": "b116bc09ff072be6436d346700f8b66d388faf2cd8e42917af6a6c5f089efc8e",
+      "scripts/helpers/split-source-test-shim.mjs": "7d211416f65fab0ee0f9fd74e89720e81a26348f0a80dc0dbc5fb9f42eb8da11"
+    },
+    "passed": 196,
+    "skipped": 0,
+    "results": [
+      {
+        "file": "scripts/test-owner-context.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 295,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "src/core/session-router.test.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 100,
+        "counts": {
+          "tests": 33,
+          "pass": 33,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-guard-swarm.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1505,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-onebot-client.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 11615,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-trpg-dice.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 123,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-fact-check.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 86,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-wechat-bridge.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 11772,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-md-to-plain.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 73,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v2-wait.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 72,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-qq-model-view.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 608,
+        "counts": {
+          "tests": 11,
+          "pass": 11,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-forward.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 84,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-role-card.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 109,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-neutral-default-persona.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 463,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-optional-chat-tool-intents.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 339,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-token-usage.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 218,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-agy-client.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 6367,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-bili-native-video-cache.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 911,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-bili-client.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 13909,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-affection-system.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 521,
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-companion-state.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 159,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-group-style-and-rrf.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 208,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-tts-engine.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 316,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-onebot-launcher.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 503,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-shared-memory.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 350,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-bm25-and-cards.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 180,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-generic-adapter.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 148,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-first-batch.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 191,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3017,
+        "counts": {
+          "tests": 37,
+          "pass": 37,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-douyin.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 15845,
+        "counts": {
+          "tests": 42,
+          "pass": 42,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p2.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1431,
+        "counts": {
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p3.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3078,
+        "counts": {
+          "tests": 22,
+          "pass": 22,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3506,
+        "counts": {
+          "tests": 16,
+          "pass": 16,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p6.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1629,
+        "counts": {
+          "tests": 17,
+          "pass": 17,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-second-batch-p5.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2927,
+        "counts": {
+          "tests": 30,
+          "pass": 30,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue123-permissions-hydration.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 114,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue115-context-guard.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 191,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-stepwise-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1464,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v2-hybrid-architecture.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1810,
+        "counts": {
+          "tests": 23,
+          "pass": 23,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch1.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1188,
+        "counts": {
+          "tests": 13,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch2.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1391,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 693,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch3.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1813,
+        "counts": {
+          "tests": 16,
+          "pass": 16,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch6.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2117,
+        "counts": {
+          "tests": 19,
+          "pass": 19,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch5.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 6883,
+        "counts": {
+          "tests": 33,
+          "pass": 33,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-speedup-batch7.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 5538,
+        "counts": {
+          "tests": 29,
+          "pass": 29,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-native-remote-task.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 795,
+        "counts": {
+          "tests": 13,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-join-requests-and-group-admin.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 292,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-open-issues-34-39.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 4863,
+        "counts": {
+          "tests": 59,
+          "pass": 59,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-official-sticker-packs.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 670,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta-updater.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 4034,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-bug-audit-fixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 396,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-live-fast-reply-and-proxy-translate.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2018,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-studio-and-perf-fixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2134,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-cat-memory-upgrades.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3391,
+        "counts": {
+          "tests": 14,
+          "pass": 14,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-qzone-and-douyin-at.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 306,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-qzone-browse-resilience.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 546,
+        "counts": {
+          "tests": 25,
+          "pass": 25,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-qzone-browse-history.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 614,
+        "counts": {
+          "tests": 22,
+          "pass": 22,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-per-session-model.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2115,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-group-episodes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 573,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-custom-presets.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 306,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-mcp-session-token.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 4864,
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-desktop-pet.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 7020,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-mcp-console-handshake.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3181,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-dual-platform-owner-and-links.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 563,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-slang-extraction-window.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 120,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issues-46-47-and-slang-datadir.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 989,
+        "counts": {
+          "tests": 18,
+          "pass": 18,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-wallpaper-prism.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2358,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-extension-publisher.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3353,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-market-frontend.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 121,
+        "counts": {
+          "tests": 19,
+          "pass": 19,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-sidebar-nav.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 89,
+        "counts": {
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-30-openai-gemini-backend.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 710,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-external-session-sticker-bili.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 174,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-extension-market.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 6805,
+        "counts": {
+          "tests": 27,
+          "pass": 27,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta86-round2-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1979,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-beta86-full-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3149,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-56-57-58.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 299,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta86-speed-and-stability.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1890,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-beta88-phase2-arch-and-speed.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2765,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta89-phase3-arch-and-speed.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1150,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta90-phase4-arch-and-speed.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 502,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v401-proxy-ssrf-pet-and-media-limits.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 300,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-beta87-arch-and-delivery-speed.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 5757,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-admin-model-command.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 307,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v402-ui-presets-pet-and-cache.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 348,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v403-ci-and-group-lurk-energy.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 854,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v404-message-delivery-speedup.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1213,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-cat-memory-v20-batch1.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 606,
+        "counts": {
+          "tests": 11,
+          "pass": 11,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-autonomy-v20-batch2.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 229,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v20-four-gems-batch3.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 536,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-pr63-layout-flash-and-pet-updater.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3198,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-perf-08-12.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 263,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v20-frontend-batch4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 301,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v2-unified-autosave-presets.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 284,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v405-issues-65-66-67-and-bili.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 732,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v406-soul-market-and-role-frontmatter.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2054,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v406-soul-cocreate-optimistic-lock-and-share.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3276,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v406-soul-bond-diary-pet-and-discussions.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2359,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-wechat-contact-pagination.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 457,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-contact-cache-console.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 92,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-trpg-sealdice-core.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 493,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v411-whale-wechat-webhook.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2165,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-tabletop-games.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 517,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-client-ls-offloaded-image-read.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 131,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-trpg-weizaima-parity.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 460,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v411-whale-phase2-and-multi-image.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2894,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-whale-4x-speedup-and-bugfixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1217,
+        "counts": {
+          "tests": 13,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v411-beta-vision-wallpaper-theme-archive.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 243,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-69-plugin-avatar-and-subagent-send.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1478,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-wechat-vision-and-openai-image-compat.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 694,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-plugin-reload-bridge-restart.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 6771,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v414-wallpaper-ui-memory-archive.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 400,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-generic-extension-panel-and-prompt.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 500,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v413-all-fixes-speedup-and-arch.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2695,
+        "counts": {
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v416-market-and-autovoice.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1372,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v417-small-model-hub-and-sidebar-customizer.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 302,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-wmi-multiref-ffmpeg-and-antigravity-stop.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 520,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue85-self-update-lock.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 491,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue92-tool-stall.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 710,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue90-runtime-init.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1959,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue92-history.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1031,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v417-unread-bili-theme-wallpaper.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 425,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-social-conversation-replay.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 394,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-proactive-topic-preview.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 432,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-generic-extension-scheduler.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 412,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-personality-growth.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 474,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-hakimi-heart.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 935,
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-chat-bots.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 636,
+        "counts": {
+          "tests": 21,
+          "pass": 21,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-release-441.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 220,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-bili-media-preview.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 274,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-release-443.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 267,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-idiom-analyzer.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 267,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-imagegen-guard-and-prompt-profile.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 351,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v449-fixes-and-bili-bindings.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 315,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-168-extension-history.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 414,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v450-prs-and-issues.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 657,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-tabletop-per-game-and-prefixless.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 108,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-issue-155-rotated-archive-cleanup.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 256,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-extension-menu-metadata.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 308,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v452-meme-and-bugfixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 449,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-remote-task-routing.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 430,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-local-native-video-cache.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1044,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v455-audio-voice-and-resend.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 762,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v454-tts-and-desktop-auth.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1973,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-165-multiuser-resend.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 135,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-204-meme-suspect-notices.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 92,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-205-ext-history-sqlite.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 609,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-207-voice-intent.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 113,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v456-p0-p1-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2276,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v456-p2-optimizations.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 245,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-social-video-extractor.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 980,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-per-group-wake-persistence.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 360,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-sticker-dedup-and-pet-persona-sync.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 932,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-214-tts-dynamic-tone.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 456,
+        "counts": {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v456-audit-and-first-output-stall.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2555,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issues-218-219-220.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 668,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-sidecar-host-and-entrypoints.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 267,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-long-image-and-forward-pagination.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 4364,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-mcp-console-compactor.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2133,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issues-229-230-231.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2428,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-issues-236-237-238-239.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 494,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-reply-delivery.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1756,
+        "counts": {
+          "tests": 20,
+          "pass": 20,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-memory-flush-and-private-consolidate.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 962,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-bili-digest-forward.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 840,
+        "counts": {
+          "tests": 13,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-forward-multi-video-hardening.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1089,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v458-group-card-and-qzone-image.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 848,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-issue-255-global-help-and-commands.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 496,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-auto-release-notes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 124,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v456-audit-batch2-fixes-and-perf.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2843,
+        "counts": {
+          "tests": 7,
+          "pass": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-v462-audit-bugfixes-and-speedup.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2151,
+        "counts": {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-qq-faces.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 172,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v462-phase2-issue254-and-speedups.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2124,
+        "counts": {
+          "tests": 9,
+          "pass": 9,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-repeat-chain-at-only-and-wechat.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 192,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-issues-271-279.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 1484,
+        "counts": {
+          "tests": 28,
+          "pass": 28,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-console-ops-and-slim.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2180,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-reply-p0.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 409,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-console-p1.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 90,
+        "counts": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-semantic-aux-fallbacks.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3718,
+        "counts": {
+          "tests": 40,
+          "pass": 40,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p2-architecture-and-behavior.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 370,
+        "counts": {
+          "tests": 10,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p2-intake.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 2717,
+        "counts": {
+          "tests": 15,
+          "pass": 15,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p3-load.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 149,
+        "counts": {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 307,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p4-next-level.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 181,
+        "counts": {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-e2e-console-smoke.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 460,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-slang-v2.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 157,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v480-hotfixes.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 552,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-upstream-proposal-20.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 278,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p5-batch4.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 80,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p5-batch5.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 174,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p5-batch6.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 284,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p5-heart-v3.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 79,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v491-issues-and-ui.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 95,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-v492-soak-and-recovery.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 267,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p3-cancellation.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3270,
+        "counts": {
+          "tests": 4,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-p6-0-wiring.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 417,
+        "counts": {}
+      },
+      {
+        "file": "scripts/test-p6-1-4-5.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 150,
+        "counts": {
+          "tests": 12,
+          "pass": 12,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      {
+        "file": "scripts/test-builtin-hakimi-heart.mjs",
+        "code": 0,
+        "signal": null,
+        "timedOut": false,
+        "durationMs": 3480,
+        "counts": {}
+      }
+    ]
+  },
+  "checks": {
+    "check": 164,
+    "runtime": 33,
+    "unit": 418,
+    "pass3-extra": 114,
+    "faults": 36,
+    "profile-subset": 30,
+    "extensions": 5,
+    "rounds": 1
+  },
+  "originalFilesVerified": 206,
+  "maintenance": {
+    "files": 925,
+    "emptyCatches": 0,
+    "functionsOver150": 0,
+    "sourceFilesOver1000": 0,
+    "filesWithFunctionOver1000": 0,
+    "atLeast95": 925
+  },
+  "clientAndStorageCases": [
+    "✔ follow-up / lost response: connection closed",
+    "✔ follow-up / lost response: unknown transport error",
+    "✔ follow-up / lost response: timeout",
+    "✔ follow-up / lost response: 502",
+    "✔ fresh / lost response: connection closed",
+    "✔ fresh / lost response: unknown transport error",
+    "✔ fresh / lost response: timeout",
+    "✔ fresh / lost response: 502",
+    "✔ fallback / lost response: connection closed",
+    "✔ fallback / lost response: unknown transport error",
+    "✔ fallback / lost response: timeout",
+    "✔ fallback / lost response: 502",
+    "✔ standby / lost response: connection closed",
+    "✔ standby / lost response: unknown transport error",
+    "✔ standby / lost response: timeout",
+    "✔ standby / lost response: 502",
+    "✔ retry / lost response: connection closed",
+    "✔ retry / lost response: unknown transport error",
+    "✔ retry / lost response: timeout",
+    "✔ retry / lost response: 502",
+    "✔ rotation archive checks state: RUN_STATE_RUNNING",
+    "✔ rotation archive checks state: RUN_STATE_WAITING",
+    "✔ rotation archive checks state: missing",
+    "✔ rotation archive checks state: disconnected",
+    "✔ rotation archive checks state: RUN_STATE_IDLE",
+    "✔ archive fallback pauses when a new turn starts between RPCs",
+    "✔ failed idle archive cannot delete a desktop conversation",
+    "✔ successful create with missing id cannot trigger replay",
+    "✔ retry safety after unconfirmed cancellation / RUN_STATE_RUNNING",
+    "✔ retry safety after unconfirmed cancellation / RUN_STATE_WAITING",
+    "✔ retry safety after unconfirmed cancellation / RUN_STATE_IDLE",
+    "✔ retry safety after unconfirmed cancellation / missing",
+    "✔ retry safety after unconfirmed cancellation / offline",
+    "✔ desktop-cursor-backoff – 1 functions, 48 differential rows",
+    "✔ mcp-console-compactor – 3 functions, 31 differential rows",
+    "✔ group-style – 1 functions, 15 differential rows",
+    "✔ send-limits – 1 functions, 15 differential rows",
+    "✔ turn-performance – 1 functions, 16 differential rows",
+    "✔ qq-faces – 3 functions, 52 differential rows",
+    "✔ image-send-limits – 2 functions, 74 differential rows",
+    "✔ platform-key – 3 functions, 42 differential rows",
+    "✔ channel-message – 3 functions, 54 differential rows",
+    "✔ media-normalize – 3 functions, 172 differential rows",
+    "✔ image-dhash-decoder – 1 functions, 18 differential rows",
+    "✔ voice-core – 6 functions, 118 differential rows",
+    "✔ bm25-search – 7 functions, 173 differential rows",
+    "✔ prompt-profile – 3 functions, 88 differential rows",
+    "✔ meme-suspect – 2 functions, 40 differential rows",
+    "✔ role-card – 5 functions, 66 differential rows",
+    "✔ md-to-plain – 4 functions, 154 differential rows",
+    "✔ lunar-days – 3 functions, 39 differential rows",
+    "✔ model-prices – 3 functions, 138 differential rows",
+    "✔ reply-completion – 1 functions, 12 differential rows",
+    "✔ message-merge – 2 functions, 175 differential rows",
+    "✔ v2-wait – 1 functions, 35 differential rows",
+    "✔ group-intelligence – 1 functions, 35 differential rows",
+    "✔ optional-chat-tool-intents – 1 functions, 35 differential rows",
+    "✔ friend-proactive – 1 functions, 28 differential rows",
+    "✔ identity-links – 2 functions, 38 differential rows",
+    "✔ forward – 2 functions, 16 differential rows",
+    "✔ qq-card-parser – 1 functions, 9 differential rows",
+    "✔ word-graph – 1 functions, 20 differential rows",
+    "✔ sticker-lib – 1 functions, 22 differential rows",
+    "✔ tts-short-phrase-cache – 2 functions, 105 differential rows",
+    "✔ wallpaper-engine – 2 functions, 21 differential rows",
+    "✔ trpg-dice – 1 functions, 252 differential rows",
+    "✔ migration rollback and retry, mask=0, ENOSPC",
+    "✔ migration rollback and retry, mask=0, EIO",
+    "✔ migration rollback and retry, mask=0, EBUSY",
+    "✔ migration rollback and retry, mask=1, ENOSPC",
+    "✔ migration rollback and retry, mask=1, EIO",
+    "✔ migration rollback and retry, mask=1, EBUSY",
+    "✔ migration rollback and retry, mask=2, ENOSPC",
+    "✔ migration rollback and retry, mask=2, EIO",
+    "✔ migration rollback and retry, mask=2, EBUSY",
+    "✔ migration rollback and retry, mask=3, ENOSPC",
+    "✔ migration rollback and retry, mask=3, EIO",
+    "✔ migration rollback and retry, mask=3, EBUSY",
+    "✔ migration rollback and retry, mask=4, ENOSPC",
+    "✔ migration rollback and retry, mask=4, EIO",
+    "✔ migration rollback and retry, mask=4, EBUSY",
+    "✔ migration rollback and retry, mask=5, ENOSPC",
+    "✔ migration rollback and retry, mask=5, EIO",
+    "✔ migration rollback and retry, mask=5, EBUSY",
+    "✔ migration rollback and retry, mask=6, ENOSPC",
+    "✔ migration rollback and retry, mask=6, EIO",
+    "✔ migration rollback and retry, mask=6, EBUSY",
+    "✔ migration rollback and retry, mask=7, ENOSPC",
+    "✔ migration rollback and retry, mask=7, EIO",
+    "✔ migration rollback and retry, mask=7, EBUSY",
+    "✔ preflight every required recovery backup before changing any file",
+    "✔ a snapshot whose payload changed must not be reused as the only backup",
+    "✔ single atomic replacement after temporary EPERM",
+    "✔ single atomic replacement after temporary EBUSY",
+    "✔ single atomic replacement after temporary EACCES",
+    "✔ update persist failure EPERM keeps identity and permits a clean retry",
+    "✔ friend persist failure EPERM keeps identity and permits a clean retry",
+    "✔ group persist failure EPERM keeps identity and permits a clean retry",
+    "✔ update persist failure ENOSPC keeps identity and permits a clean retry",
+    "✔ friend persist failure ENOSPC keeps identity and permits a clean retry",
+    "✔ group persist failure ENOSPC keeps identity and permits a clean retry",
+    "✔ update persist failure EINVAL keeps identity and permits a clean retry",
+    "✔ friend persist failure EINVAL keeps identity and permits a clean retry",
+    "✔ group persist failure EINVAL keeps identity and permits a clean retry",
+    "✔ bridge consumers and assembly adapters have no wide service inputs",
+    "✔ explicit desktop host without a reliable version defers archive",
+    "✔ unversioned desktop archives only after IDLE on follow-up",
+    "✔ unversioned desktop archives only after IDLE on new turn",
+    "✔ every classic view has one owner for each top-level declaration",
+    "✔ HTTP and embedded startup recover 200 deterministic permutations of the complete view list",
+    "✔ standalone module closure and rejection handlers across all deployment roots",
+    "✔ full restore retains all four role files outside legacy bundle limits",
+    "✔ mismatched manifest and modified content stop restoration before creating a target",
+    "✔ refuses recursive destination and unlisted entries"
+  ],
+  "parity": {
+    "pin": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+    "modules": 33,
+    "functions": 74,
+    "rows": 2156
+  },
+  "delivery": {
+    "commit": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+    "delta": {
+      "priority": 512,
+      "delivery": 576
+    },
+    "stress": {
+      "providerAttempts": 102400,
+      "success": 101376,
+      "injectedLostAcks": 1024,
+      "peak": 32
+    },
+    "media": 28
+  },
+  "browser": [
+    "passed 390",
+    "passed 1280"
+  ],
+  "coverage": {
+    "pin": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+    "modules": 925,
+    "originalPaths": 472,
+    "added": 453,
+    "imports": 2561,
+    "dynamicLiterals": 24,
+    "tagNamedExports": 2578,
+    "browserScripts": 132,
+    "neither": 58,
+    "loaded": 737,
+    "called": 719,
+    "notLoaded": 188,
+    "errors": []
+  },
+  "firstFailure": [
+    {
+      "file": "scripts/test-v456-audit-and-first-output-stall.mjs",
+      "code": 1,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2666,
+      "counts": {
+        "tests": 7,
+        "pass": 6,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    }
+  ]
+}

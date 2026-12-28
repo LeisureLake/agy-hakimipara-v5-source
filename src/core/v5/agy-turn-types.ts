@@ -1,0 +1,102 @@
+import type { ExternalConversationStore, TurnOptions } from '../external-chat-backend.js';
+import type { SampleJob, SampleSession } from '../agy/prompt-budget-and-preview.js';
+import type { QueueEntry } from '../agy/unary-rpc-router.js';
+type Fields = Record<string, unknown>;
+export type AgState = {
+  abortThinkingGuard?: (reason?: string) => void;
+  aborted: boolean;
+  finished: boolean;
+  turnId: string;
+  turnNumber: number;
+  child: import('node:child_process').ChildProcess | null;
+  donePromise: Promise<unknown> | null;
+  cancelClientLs: (() => Promise<void>) | null;
+};
+export type AgSession = SampleSession & {
+  sessionKey?: string;
+  sessionId: string;
+  model: string;
+  effort: string;
+  turnSeq: number;
+  conversationModel: string | null;
+  activeTurn: (Partial<AgState> & { aborted: boolean; finished: boolean; cancelSlotWait?: () => void }) | null;
+  currentTool: string | null;
+  lastCacheRatio?: number;
+  lastPromptTokens: number;
+  lastBackend?: string;
+  lastRotationReason: string;
+  lastTurnId?: string;
+  rotationCount: number;
+  updatedAt: number;
+  _lastClientLsHotAt?: number;
+  _standbyBootstrapPending?: boolean;
+  _standbyCascadeConfig?: object | null;
+};
+export type AgJob = QueueEntry &
+  SampleJob & {
+    clock?: {
+      [key: string]: unknown;
+      refreshStats?: () => void;
+      standbyWaitAt?: number;
+      tools?: boolean;
+      model?: string;
+      selectAt?: number;
+      selectedAt?: number;
+      sentAt?: number;
+      textAt?: number;
+      completedAt?: number;
+      retryCount?: number;
+      backend?: string;
+      fresh?: boolean;
+    } | null;
+    wakeTiming?: Fields & { retryCount?: number };
+  };
+export type Reuse = {
+  isQuotaFallback?: boolean;
+  fallbackReason?: string;
+  reuseTurn?: { turnNumber: number; turnId: string; startedAt: number; fromBackend: string } | null;
+};
+type Standby = { cascadeId: string; createdAt: number; requestedModel?: string; cascadeConfig?: object | null };
+export interface TurnHost {
+  defaultModel: string;
+  defaultEffort: string;
+  workspaceDir: string;
+  externalApi: NonNullable<TurnOptions['extCfg']>;
+  sqliteMemory: NonNullable<TurnOptions['sqliteMemory']> | null;
+  firstOutputStallTimeoutMs: number | undefined;
+  maxThinkingChars: number;
+  maxThinkingMs: number;
+  toolStallTimeoutMs: number;
+  toolStallSlowTimeoutMs: number;
+  turnTimeoutMs: number;
+  stateFile: string;
+  perf: object;
+  _fetch: typeof fetch;
+  _homeDir: string;
+  _hasCustomSpawn: boolean;
+  _stateFileSeeded: boolean;
+  _onInlineHostLookup: NonNullable<TurnOptions['onInlineHostLookup']> | null;
+  _standbyClientLsCascades: ReadonlyMap<string, Standby>;
+  _standbyClientLsInFlight: ReadonlyMap<string, Promise<unknown>>;
+  _globalSlotWaiters: { isBackground: boolean; settled: boolean }[];
+  _externalConvStore: ExternalConversationStore;
+  _resolveSessionToken(id: string): string;
+  _resolveSessionKey(id: string): string;
+  _takeLsStandby(id: string): unknown;
+  _emitLive(data: Fields): void;
+  _emitSessionEvent(id: string, event: string, data: Fields): void;
+  _saveState(): void;
+  flushStateAsync(): Promise<unknown>;
+  log(text: string): void;
+  _canSeamlessFallbackToExternal(message: string, context: Fields): string | null;
+  _tripCircuitIfMatched(message: string): void;
+  _tripQuotaFallbackCircuit(message: string): void;
+  _runTurnViaExternalApi(session: AgSession, job: AgJob, provider: string, options: Reuse): Promise<void>;
+}
+export type ToolRecord = { callId: string; toolName: string };
+export type StallError = Error & {
+  timedOut?: boolean;
+  thinkingGuardTripped?: boolean;
+  firstOutputStallTripped?: boolean;
+  toolStallTripped?: boolean;
+};

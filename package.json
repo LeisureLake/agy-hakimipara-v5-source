@@ -1,0 +1,30 @@
+{
+  "name": "hakimipara-v5",
+  "version": "5.0.0-beta.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc && tsc -p tsconfig.browser.json && node dist/build.js",
+    "build:standalone": "npm run build -- --standalone",
+    "start:standalone": "npm run build:standalone && node dist/start.js --standalone",
+    "regression:standalone": "npm run build:standalone && node dist/original-regression.js",
+    "test:standalone": "npm run build:standalone && node dist/standalone-check.js",
+    "test": "npm run build && node --import ./dist/test-environment.js --test dist/tests/*.test.js",
+    "start": "npm run build && node dist/start.js",
+    "check:compat": "npm run build && node dist/check.js",
+    "snapshot": "tsc && node dist/import.js",
+    "baseline": "npm ci --prefix compat --no-fund --no-audit",
+    "lite": "tsc && node dist/start.js --lite"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "^22.20.8",
+    "acorn": "8.19.0",
+    "prettier": "^3.10.3",
+    "typescript": "5.9",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,551 @@
+{
+  "stamp": "2026-12-28T06:50:01.800Z",
+  "baseline": {
+    "files": 903,
+    "emptyCatches": 0,
+    "functionsOver150": 0,
+    "sourceFilesOver1000": 25,
+    "filesWithFunctionOver1000": 0,
+    "atLeast95": 903
+  },
+  "summary": {
+    "files": 925,
+    "emptyCatches": 0,
+    "functionsOver150": 0,
+    "sourceFilesOver1000": 0,
+    "filesWithFunctionOver1000": 0,
+    "atLeast95": 925
+  },
+  "srcMax": 150,
+  "jsMax": 147,
+  "distribution": {
+    "95": 15,
+    "96": 56,
+    "97": 73,
+    "98": 82,
+    "99": 187,
+    "100": 512
+  },
+  "releaseLong": 0,
+  "outputSha256": "fe693da304621953b31a5cbf1daa843c4748d3b8c88a6b900cf20c2527628b2a",
+  "sourceSha256": "a14f8c3a0b73ad675c42b44ac96b3e5265ee4d468886cc18ce3bc28263f454ce",
+  "pinned": 206,
+  "pinnedSha256": "3e26dfbf8415b6a40bd92f392d6cbfcd81662a17f02d8f3298183da27fd3b265",
+  "arch": {
+    "root": ".runtime-ts/src",
+    "files": 698,
+    "edges": 2063,
+    "entryReach": 663,
+    "topImports": [
+      [
+        "bridge.js",
+        39
+      ],
+      [
+        "bridge/v5-bridge-channels.js",
+        32
+      ],
+      [
+        "bridge/v5-bridge-bootstrap.js",
+        28
+      ],
+      [
+        "bridge/v5-bridge-delivery.js",
+        28
+      ],
+      [
+        "bridge/config-and-token-guard.js",
+        24
+      ]
+    ],
+    "cycles": [],
+    "unresolved": [],
+    "dynamic": 29,
+    "syncIO": 1445,
+    "globals": 19,
+    "assertions": 0,
+    "largeCalls": 0,
+    "topCalls": [
+      [
+        "createVoiceAndMusicRuntime",
+        29,
+        "bridge/v5-bridge-delivery.js"
+      ],
+      [
+        "createWakeAndRoleHelpers",
+        28,
+        "bridge/v5-bridge-channels.js"
+      ],
+      [
+        "createOwnerProactiveScheduler",
+        26,
+        "bridge/v5-bridge-channels.js"
+      ],
+      [
+        "createBurstAndV2Sender",
+        24,
+        "bridge/v5-bridge-delivery.js"
+      ],
+      [
+        "createSocialV2Persistence",
+        22,
+        "bridge/v5-bridge-channels.js"
+      ],
+      [
+        "createSocialV1Engine",
+        19,
+        "bridge/v5-bridge-channels.js"
+      ]
+    ],
+    "over1500": 0,
+    "largest": [
+      {
+        "path": "install-manifest.js",
+        "lines": 966
+      },
+      {
+        "path": "qq-model-view.js",
+        "lines": 925
+      },
+      {
+        "path": "role-card.js",
+        "lines": 876
+      },
+      {
+        "path": "onebot-mcp/runtime-config-and-http.js",
+        "lines": 861
+      },
+      {
+        "path": "v5/public-video.js",
+        "lines": 856
+      },
+      {
+        "path": "routes/desktop-pet.js",
+        "lines": 838
+      }
+    ]
+  },
+  "sourceTypeCycles": 0,
+  "load": {
+    "node": "v24.23.0",
+    "runs": [
+      {
+        "sessions": 100,
+        "depth": 5,
+        "messages": 10000,
+        "peak": 100,
+        "enqueueBatchMedianMs": 0.414,
+        "waitP95Ms": 3.616,
+        "waitP99Ms": 4.334
+      },
+      {
+        "sessions": 512,
+        "depth": 1,
+        "messages": 20480,
+        "peak": 512,
+        "enqueueBatchMedianMs": 0.517,
+        "waitP95Ms": 1.313,
+        "waitP99Ms": 1.465
+      },
+      {
+        "sessions": 16,
+        "depth": 32,
+        "messages": 10240,
+        "peak": 16,
+        "enqueueBatchMedianMs": 0.294,
+        "waitP95Ms": 1.984,
+        "waitP99Ms": 2.45
+      }
+    ],
+    "recoveryRounds": 5
+  },
+  "expanded": {
+    "files": 757,
+    "counts": {
+      "static": 3065,
+      "importType": 106
+    },
+    "unresolved": [],
+    "groups": []
+  },
+  "sourceTypeCyclesBefore": 59,
+  "originalComponents": [
+    [
+      "agy-client.ts",
+      "v5/agy-client-models.ts",
+      "v5/agy-client-sessions.ts",
+      "v5/agy-client-slots.ts",
+      "v5/agy-client-turns.ts",
+      "v5/agy-client-warm.ts"
+    ],
+    [
+      "bili-client.ts",
+      "v5/bili-activity.ts",
+      "v5/bili-download.ts",
+      "v5/bili-video-reader.ts"
+    ],
+    [
+      "bm25-search.ts",
+      "v5/memory-clarity.ts",
+      "v5/memory-tokens.ts"
+    ],
+    [
+      "bridge.ts",
+      "bridge/v5-bridge-bootstrap.ts",
+      "bridge/v5-bridge-channels.ts",
+      "bridge/v5-bridge-delivery.ts",
+      "bridge/v5-bridge-tools.ts",
+      "v5/assembly-state.ts"
+    ],
+    [
+      "bridge/console-server-runtime.ts",
+      "bridge/v5-console-bindings.ts",
+      "bridge/v5-console-context.ts",
+      "bridge/v5-console-pages.ts",
+      "bridge/v5-console-response.ts"
+    ],
+    [
+      "bridge/contacts-and-session-runner.ts",
+      "bridge/v5-contacts-cache.ts",
+      "bridge/v5-contacts-display.ts",
+      "bridge/v5-contacts-lifecycle.ts",
+      "bridge/v5-contacts-refresh.ts",
+      "bridge/v5-contacts-transport.ts"
+    ],
+    [
+      "bridge/mux-and-notice-runtime.ts",
+      "bridge/v5-envelope-context.ts",
+      "bridge/v5-envelope-extras.ts",
+      "bridge/v5-envelope-plan.ts",
+      "v5/mux-session-state.ts",
+      "v5/mux-streaming.ts"
+    ],
+    [
+      "bridge/social-v2-snapshot-and-notices.ts",
+      "bridge/v5-snapshot-groups.ts",
+      "bridge/v5-snapshot-history.ts",
+      "bridge/v5-snapshot-images.ts"
+    ],
+    [
+      "bridge/sticker-collect-and-notes.ts",
+      "bridge/v5-sticker-collection-store.ts",
+      "bridge/v5-sticker-dedup.ts"
+    ],
+    [
+      "bridge/v5-scheduler-contracts.ts",
+      "bridge/v5-scheduler-prebuild.ts",
+      "bridge/v5-scheduler-proactive.ts",
+      "bridge/v5-scheduler-timers.ts",
+      "bridge/v5-scheduler-trigger.ts",
+      "bridge/v5-wake-context.ts",
+      "bridge/v5-wake-media-hints.ts",
+      "bridge/v5-wake-reason.ts",
+      "bridge/v5-wake-services.ts",
+      "bridge/v5-wake-types.d.ts",
+      "bridge/wake-prompt-and-scheduler.ts",
+      "bridge/wake-scheduler-helpers.ts",
+      "bridge/wake-scheduler-runtime.ts",
+      "v5/wake-delivery.ts"
+    ],
+    [
+      "client-ls-runner.ts",
+      "v5/client-turn-guards.ts",
+      "v5/client-turn-poll.ts",
+      "v5/client-turn-result.ts",
+      "v5/client-turn-session.ts",
+      "v5/client-turn-transcript.ts"
+    ],
+    [
+      "client-ls/model-catalog-and-bootstrap.ts",
+      "v5/client-session-catalog.ts",
+      "v5/client-session-conversation.ts",
+      "v5/client-session-probes.ts",
+      "v5/client-session-support.ts",
+      "v5/client-session.ts",
+      "v5/host-rpc.ts"
+    ],
+    [
+      "command-hub.ts",
+      "v5/command-catalog.ts"
+    ],
+    [
+      "desktop-pet.ts",
+      "v5/pet-context.ts"
+    ],
+    [
+      "douyin-cdp.ts",
+      "v5/douyin-inbox.ts",
+      "v5/douyin-social.ts",
+      "v5/douyin-video.ts"
+    ],
+    [
+      "extensions-loader.ts",
+      "v5/extension-common.ts",
+      "v5/extension-execution.ts",
+      "v5/extension-management.ts"
+    ],
+    [
+      "group-enhancements.ts",
+      "v5/group-asr.ts",
+      "v5/group-interactions.ts",
+      "v5/smart-chime-config.ts"
+    ],
+    [
+      "mcp-console-app.ts",
+      "v5/console-config.ts",
+      "v5/console-tools.ts"
+    ],
+    [
+      "memory-sqlite.ts",
+      "v5/memory-archives.ts",
+      "v5/memory-event-writes.ts",
+      "v5/memory-fact-writes.ts",
+      "v5/memory-first-era.ts",
+      "v5/memory-housekeeping.ts",
+      "v5/memory-private-topics.ts",
+      "v5/memory-records.ts",
+      "v5/memory-search.ts",
+      "v5/memory-storage.ts"
+    ],
+    [
+      "memory/affection-and-profiles.ts",
+      "v5/affection-records.ts",
+      "v5/affection-storage.ts"
+    ],
+    [
+      "memory/prompt-injection.ts",
+      "v5/injection-profile.ts"
+    ],
+    [
+      "memory/self-promises-and-history.ts",
+      "v5/promise-history.ts"
+    ],
+    [
+      "memory/star-map-and-backfill.ts",
+      "v5/star-map-graph.ts"
+    ],
+    [
+      "memory/wiki-dlq-and-relations.ts",
+      "v5/wiki-pages.ts"
+    ],
+    [
+      "music-client.ts",
+      "v5/music-listen.ts",
+      "v5/music-services.ts"
+    ],
+    [
+      "ncm-together.ts",
+      "v5/ncm-library.ts",
+      "v5/ncm-playback.ts",
+      "v5/ncm-queue.ts",
+      "v5/ncm-room.ts",
+      "v5/ncm-track.ts"
+    ],
+    [
+      "onebot-client.ts",
+      "onebot/presets-and-local-discovery.ts",
+      "v5/onebot-actions.ts",
+      "v5/onebot-frames.ts",
+      "v5/onebot-lifecycle.ts",
+      "v5/onebot-messages.ts",
+      "v5/onebot-requests.ts"
+    ],
+    [
+      "onebot-mcp/contracts.d.ts",
+      "onebot-mcp/runtime-config-and-http.ts",
+      "qq-model-view.ts",
+      "runtime-paths.ts",
+      "sensitive.ts"
+    ],
+    [
+      "plugin-host-worker.mts",
+      "plugin-host.ts",
+      "v5/plugin-registry.ts"
+    ],
+    [
+      "qzone-client.ts",
+      "v5/qzone-actions.ts",
+      "v5/qzone-feed-reader.ts",
+      "v5/qzone-ledger.ts"
+    ],
+    [
+      "remote-task-runner.ts",
+      "v5/remote-runner-inbox.ts",
+      "v5/remote-runner-lifecycle.ts"
+    ],
+    [
+      "routes/bilibili.ts",
+      "v5/bili-agent-routes.ts"
+    ],
+    [
+      "routes/console-admin-transports-and-roles.ts",
+      "v5/admin-wechat.ts",
+      "v5/agy-settings.ts",
+      "v5/onebot-contacts.ts",
+      "v5/role-management.ts"
+    ],
+    [
+      "routes/console-admin.ts",
+      "v5/admin-appearance.ts",
+      "v5/admin-restart.ts",
+      "v5/role-import-and-prompts.ts",
+      "v5/whitelist-settings.ts",
+      "v5/workspace-settings.ts"
+    ],
+    [
+      "routes/desktop-pet.ts",
+      "v5/pet-chat-routes.ts"
+    ],
+    [
+      "routes/extensions-and-stickers.ts",
+      "v5/extension-controls.ts",
+      "v5/extension-market-routes.ts",
+      "v5/ref-image-routes.ts",
+      "v5/sticker-official-packs.ts",
+      "v5/sticker-operations.ts"
+    ],
+    [
+      "routes/memory-v2.ts",
+      "v5/memory-contact-routes.ts",
+      "v5/memory-edits.ts",
+      "v5/memory-link-routes.ts",
+      "v5/memory-model-routes.ts",
+      "v5/memory-recall-tools.ts"
+    ],
+    [
+      "routes/sessions-and-live.ts",
+      "v5/live-translation.ts",
+      "v5/session-catalog.ts",
+      "v5/session-controls.ts",
+      "v5/session-model-settings.ts"
+    ],
+    [
+      "routes/social-v2-core.ts",
+      "v5/message-history.ts",
+      "v5/social-prompt.ts",
+      "v5/social-send-preparation.ts"
+    ],
+    [
+      "routes/social-v2-media.ts",
+      "v5/image-delivery.ts",
+      "v5/image-generation.ts",
+      "v5/social-composition.ts",
+      "v5/social-sticker-admin.ts",
+      "v5/social-voice.ts",
+      "v5/sticker-delivery.ts"
+    ],
+    [
+      "routes/social-v2-route-helpers.ts",
+      "v5/social-affection-resolver.ts",
+      "v5/social-preset-actions.ts"
+    ],
+    [
+      "routes/social-v2-wake-and-wait.ts",
+      "v5/message-actions.ts",
+      "v5/proactive-actions.ts",
+      "v5/social-settings.ts",
+      "v5/wake-settings.ts"
+    ],
+    [
+      "routes/social-v2-wechat-file.ts",
+      "v5/bili-digest-delivery.ts",
+      "v5/bili-digest-route.ts",
+      "v5/social-video-route.ts"
+    ],
+    [
+      "routes/usage-and-system.ts",
+      "v5/usage-diagnostics.ts"
+    ],
+    [
+      "routes/wallpaper-routes.ts",
+      "v5/wallpaper-web.ts"
+    ],
+    [
+      "safe-fetch.ts",
+      "v5/fetch-addresses.ts"
+    ],
+    [
+      "semantic-backend.ts",
+      "v5/semantic-embedding.ts",
+      "v5/semantic-memory.ts",
+      "v5/semantic-provider.ts"
+    ],
+    [
+      "slang-learner.ts",
+      "v5/slang-matching.ts"
+    ],
+    [
+      "soul-market.ts",
+      "v5/soul-market-assets.ts",
+      "v5/soul-market-catalog.ts"
+    ],
+    [
+      "system-proxy.ts",
+      "v5/proxy-pool.ts"
+    ],
+    [
+      "tabletop-games.ts",
+      "v5/tabletop-storage.ts",
+      "v5/tabletop-turns.ts",
+      "v5/tabletop-undercover.ts"
+    ],
+    [
+      "trpg-dice.ts",
+      "v5/trpg-characters.ts",
+      "v5/trpg-checks.ts",
+      "v5/trpg-roll-commands.ts",
+      "v5/trpg-room-commands.ts"
+    ],
+    [
+      "trpg/store-and-sheets.ts",
+      "v5/trpg-pc-cards.ts",
+      "v5/trpg-sessions.ts",
+      "v5/trpg-sheet-records.ts"
+    ],
+    [
+      "v5/external-config.ts",
+      "v5/external-history.ts",
+      "v5/external-types.ts"
+    ],
+    [
+      "v5/qr-encoding.ts",
+      "v5/qr-output.ts",
+      "vendor/qrcode.ts"
+    ],
+    [
+      "v5/search-results.ts",
+      "web-search.ts"
+    ],
+    [
+      "v5/wallpaper-textures.ts",
+      "wallpaper/scene-compositor.ts"
+    ],
+    [
+      "v5/whale-context.ts",
+      "v5/whale-games.ts",
+      "v5/whale-input.ts",
+      "v5/whale-learner.ts",
+      "v5/whale-reply.ts",
+      "v5/whale-webhook.ts",
+      "whale-wechat-adapter.ts"
+    ],
+    [
+      "v5/whale-onebot.ts",
+      "v5/whale-outbox-http.ts",
+      "v5/whale-outbox-media.ts",
+      "whale/outbox-and-transport.ts"
+    ]
+  ],
+  "currentSourceComponents": [],
+  "maxSourceLoc": 998,
+  "declarationsSha256": "b4e80f96f202c799f0e10d602ff1a9a536622d917f3fa4a41a2753b59b687056",
+  "allTypes": {
+    "files": 1063,
+    "counts": {
+      "static": 3388,
+      "importType": 257
+    },
+    "unresolved": [],
+    "groups": []
+  }
+}

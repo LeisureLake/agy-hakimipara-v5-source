@@ -1,0 +1,317 @@
+import { releaseWake, registerWake } from '../v5/wake-ownership.js';
+import { fallbackChannel } from '../runtime-error-telemetry.js';
+import { finishReplyTurn } from '../reply-completion.js';
+import { sanitizeUntrustedText } from '../qq-model-view.js';
+import { parsePlatformKey, isPrivateSessionKey } from '../platform-key.js';
+import { detectEmptyToolPromise, buildEmptyPromiseNudgePrompt } from '../empty-promise-guard.js';
+import { loadMonitor } from '../load-monitor.js';
+import { resolveEffectiveContextGuard } from '../agy-client.js';
+import {
+  type Pending,
+  type Ended,
+  type Envelope,
+  type Ports,
+  type Settlement,
+  type Metrics,
+  errorMessage,
+  type MuxPorts,
+  resolveMuxPorts,
+} from './v5-mux-contracts.js';
+
+import { createPendingAnswers, createRecall, createRegistration, createLearner } from './v5-mux-pending.js';
+import { createRequestHandler, createToolHandler } from './v5-mux-control.js';
+import { createSlangLookup, handleFastSilentOrLookupEnvelope } from './v5-mux-lookup.js';
+import { handleLegacyOrFallbackTurnEnd } from './v5-mux-legacy.js';
+export type { Pending, Ended, Envelope };
+export { DEFAULT_MAX_SESSION_LANE_BACKLOG, createMuxStreamPumpAndAutoVoice } from './v5-mux-stream.js';
+function createRoamCleanup(ports: Pick<MuxPorts, 'biliRuntime' | 'canonicalV2Key'>) {
+  const { biliRuntime, canonicalV2Key } = ports;
+  function clearPendingRoamCover(targetKey: string) {
+    const map = biliRuntime?.pendingRoamCovers;
+    if (!(map instanceof Map) || !targetKey) return;
+    map.delete(targetKey);
+    const canon = typeof canonicalV2Key === 'function' ? canonicalV2Key(targetKey) : '';
+    if (canon) map.delete(canon);
+    const parsed = parsePlatformKey(targetKey);
+    if (parsed && (!parsed.platform || parsed.platform === 'qq')) {
+      map.delete(parsed.bareKey);
+      map.delete(`qq:${parsed.bareKey}`);
+    }
+  }
+
+  return clearPendingRoamCover;
+}
+function retryEmptyPromise(ports: Pick<MuxPorts,
+  | 'getSocialV2State' | 'pendingWakeKeys' | 'armPendingWakeLease' | 'log'
+  | 'deliverPrompt' | 'readThroughSeqV2' | 'disarmPendingWakeLease'
+>, turn: Settlement, canonDoneKey: string) {
+  const { getSocialV2State, pendingWakeKeys, armPendingWakeLease, log, deliverPrompt, readThroughSeqV2, disarmPendingWakeLease } = ports;
+  const { sendToolSucceeded, fastEnvelopeHandled, turnNonSendTools, emptyPromiseRetriedKeys, key, prevTurnStartAt } = turn;
+  const lastSelf =
+    sendToolSucceeded && !fastEnvelopeHandled && turnNonSendTools === 0 && !emptyPromiseRetriedKeys.has(canonDoneKey)
+      ? getSocialV2State(key)?.recentMessages?.at(-1)
+      : null;
+  const epSent =
+    lastSelf?.isSelf && Number(lastSelf.ts) >= prevTurnStartAt
+      ? detectEmptyToolPromise(lastSelf.plain || lastSelf.text || '', { nonSendToolCount: 0 })
+      : { matched: false as const };
+  if (epSent.matched) {
+    emptyPromiseRetriedKeys.add(canonDoneKey);
+    const ownsWake = registerWake(pendingWakeKeys, key, armPendingWakeLease);
+    log(`[reserved2] 🛡️ 检测到已发消息含未兑现承诺 (${key}, 命中="${epSent.matchedPhrase}")，自动触发单次补救续写`);
+    void deliverPrompt(
+      key,
+      buildEmptyPromiseNudgePrompt({
+        matchedPhrase: epSent.matchedPhrase,
+        mode: 'v2-after-send',
+        key,
+        readThroughSeq: readThroughSeqV2(getSocialV2State(key)),
+      }),
+      { beforeDispatch: ownsWake, silent: true, promptPreview: `[empty-promise-followup] ${epSent.matchedPhrase}` },
+    ).catch(() => {
+      if (!ownsWake()) return;
+      emptyPromiseRetriedKeys.delete(canonDoneKey);
+      releaseWake(pendingWakeKeys, key, disarmPendingWakeLease);
+    });
+    return { nudgedFollowup: true };
+  }
+  emptyPromiseRetriedKeys.delete(canonDoneKey);
+}
+function handleTurnPostWakeSettlement(ports: Pick<MuxPorts,
+  | 'getCfg' | 'getCurrentMode' | 'getSocialV2' | 'canonicalV2Key' | 'activeTurnReadOnlyLeases'
+  | 'hostLookupUsedKeys' | 'pendingWakeKeys' | 'disarmPendingWakeLease' | 'onOwnerProactiveTurnEndedV2' | 'wakeConfigUpdatedKeys'
+  | 'markReadCalledKeys' | 'wakeConfigMissCount' | 'replayPendingWakeReasonsV2' | 'ensureWakeableV2' | 'getSocialV2State'
+  | 'acknowledgeMessagesV2' | 'readThroughSeqV2' | 'saveSocialV2State' | 'log' | 'armPendingWakeLease'
+  | 'deliverPrompt' | 'buildWakeReminderPromptV2' | 'defaultWakeConfigV2'
+>, turn: Settlement) {
+  const {
+    getCfg,
+    getCurrentMode,
+    getSocialV2,
+    canonicalV2Key,
+    activeTurnReadOnlyLeases,
+    hostLookupUsedKeys,
+    pendingWakeKeys,
+    disarmPendingWakeLease,
+    onOwnerProactiveTurnEndedV2,
+    wakeConfigUpdatedKeys,
+    markReadCalledKeys,
+    wakeConfigMissCount,
+    replayPendingWakeReasonsV2,
+    ensureWakeableV2,
+    getSocialV2State,
+    acknowledgeMessagesV2,
+    readThroughSeqV2,
+    saveSocialV2State,
+    log,
+    armPendingWakeLease,
+    deliverPrompt,
+    buildWakeReminderPromptV2,
+    defaultWakeConfigV2,
+  } = ports;
+  const { key, ended, sendToolSucceeded, prevTurnStartAt, fastSilentPreBlocked, hadExplicitWakeConfig, hadExplicitMarkRead } = turn;
+  const cfg = getCfg();
+  const currentMode = getCurrentMode();
+  const socialV2 = getSocialV2();
+  if (key) {
+    const canonDoneKey = canonicalV2Key(key) || key;
+    activeTurnReadOnlyLeases.delete(canonDoneKey);
+    hostLookupUsedKeys.delete(canonDoneKey);
+    if (currentMode === 'reserved2' && ended.reason?.kind === 'completed' && cfg.socialV2?.fastPath?.emptyPromiseGuard !== false) {
+      const retry = retryEmptyPromise(ports, turn, canonDoneKey);
+      if (retry) return retry;
+    }
+  }
+  if (pendingWakeKeys.has(key)) {
+    releaseWake(pendingWakeKeys, key, disarmPendingWakeLease);
+    if (isPrivateSessionKey(key)) {
+      const ownerActuallyReplied = sendToolSucceeded && (Number(socialV2.conversations.get(key)?.lastAiReplyAt) || 0) >= prevTurnStartAt;
+      onOwnerProactiveTurnEndedV2(key, ownerActuallyReplied);
+      wakeConfigUpdatedKeys.delete(key);
+      markReadCalledKeys.delete(key);
+      wakeConfigMissCount.delete(key);
+      replayPendingWakeReasonsV2(key);
+    } else if (fastSilentPreBlocked || hadExplicitWakeConfig || hadExplicitMarkRead) {
+      ensureWakeableV2(getSocialV2State(key), { key });
+      wakeConfigUpdatedKeys.delete(key);
+      markReadCalledKeys.delete(key);
+      wakeConfigMissCount.delete(key);
+      replayPendingWakeReasonsV2(key);
+    } else if (sendToolSucceeded && cfg.socialV2?.wake?.preSleepWaitEnabled !== true) {
+      const stAuto = getSocialV2State(key);
+      acknowledgeMessagesV2(stAuto, readThroughSeqV2(stAuto));
+      ensureWakeableV2(stAuto, { key });
+      wakeConfigMissCount.delete(key);
+      saveSocialV2State({ key });
+      log(`[reserved2] ${key} 本轮已发送消息，省流模式自动确认已读收尾（免除追问提醒）`);
+      replayPendingWakeReasonsV2(key);
+    } else {
+      const currentMiss = (wakeConfigMissCount.get(key) ?? 0) + 1;
+      const maxReminders = Number(cfg.socialV2?.wake?.maxWakeConfigReminders) || 1;
+      if (currentMiss < maxReminders) {
+        wakeConfigMissCount.set(key, currentMiss);
+        const ownsWake = registerWake(pendingWakeKeys, key, armPendingWakeLease);
+        deliverPrompt(key, buildWakeReminderPromptV2(key), { beforeDispatch: ownsWake })
+          .then((result) => {
+            if (result && result.ok === false) {
+              releaseWake(pendingWakeKeys, key, disarmPendingWakeLease, ownsWake);
+            }
+          })
+          .catch((error) => {
+            releaseWake(pendingWakeKeys, key, disarmPendingWakeLease, ownsWake);
+            log(`[reserved2] ${key} 唤醒提醒投递失败: ${errorMessage(error) ?? error}`);
+          });
+        log(`[reserved2] ${key} 未设置唤醒条件，发送提醒 (${currentMiss}/${maxReminders})`);
+      } else {
+        const st = getSocialV2State(key);
+        acknowledgeMessagesV2(st, readThroughSeqV2(st));
+        const prevMaxWakePerHour = Number(st.wakeConfig?.maxWakePerHour) > 0 ? Math.min(200, Math.round(Number(st.wakeConfig.maxWakePerHour))) : 0;
+        st.wakeConfig = defaultWakeConfigV2(key);
+        if (!st.wakeConfig.maxWakePerHour && prevMaxWakePerHour > 0) st.wakeConfig.maxWakePerHour = prevMaxWakePerHour;
+        wakeConfigMissCount.delete(key);
+        saveSocialV2State({ key });
+        log(`[reserved2] ${key} 未显式收尾，已自动标读并重置为默认潜水唤醒配置`);
+        replayPendingWakeReasonsV2(key);
+      }
+    }
+  } else {
+    replayPendingWakeReasonsV2(key);
+  }
+  return { nudgedFollowup: false };
+}
+
+function createTurnCompletion({
+  ownerContext,
+  getCfg,
+  getApi,
+  saveSocialV2State,
+  getSocialV2State,
+  defaultWakeConfigV2,
+  log,
+}: {
+  ownerContext?: Ports['ownerContext'];
+  getCfg: Ports['getCfg'];
+  getApi: Ports['getApi'];
+  saveSocialV2State: Ports['saveSocialV2State'];
+  getSocialV2State: Ports['getSocialV2State'];
+  defaultWakeConfigV2: Ports['defaultWakeConfigV2'];
+  log: Ports['log'];
+}) {
+  function finalizeTurnMetricsAndRollover({
+    frame,
+    key,
+    ended,
+    streamSt,
+    fastReplyFirstSentAt,
+    fastEnvelopeHandled,
+    fastSilentPreBlocked,
+    activeRoamTurn,
+    wakeTiming,
+    receipt,
+    clock,
+    isAgyBackend,
+    elasticRollover,
+    runtimeMetrics,
+    v2TurnStartAt,
+    sendToolSucceededSessions,
+  }: Metrics) {
+    const cfg = getCfg();
+    const api = getApi();
+    const st = getSocialV2State(key);
+    if (isAgyBackend && typeof api.getSessionContextStats === 'function' && elasticRollover) {
+      const cStats = api.getSessionContextStats(frame.sessionId);
+      const effCgPost = resolveEffectiveContextGuard(cfg.agy?.contextGuard, key);
+      if (cStats?.exists && effCgPost.enabled) {
+        const stForPreWash = ownerContext?.isTargetKey?.(key)
+          ? { ...st, recentMessages: ownerContext.filterMessagesForScope(key, st.recentMessages) }
+          : st;
+        const scheduledPreWash = elasticRollover.maybeSchedulePreWash({
+          key,
+          st: stForPreWash,
+          convTurns: Number(cStats.convTurns) || 0,
+          maxTurnsPerConv: effCgPost.maxTurnsPerConv,
+          rotationCount: Number(cStats.rotationCount) || 0,
+          promptTokens: Number(cStats.lastPromptTokens) || 0,
+          maxContextTokens: effCgPost.maxContextTokens,
+          sanitize: sanitizeUntrustedText,
+        });
+        if (scheduledPreWash && typeof api.prepareStandbySession === 'function') {
+          try {
+            api.prepareStandbySession(frame.sessionId, { reason: 'turn16_prewash' });
+          } catch (cause) {
+            fallbackChannel.publish('bridge.mux-pending-and-notices:fallback:finalizeTurnMetricsAndRollover.prepareStandbySession', cause);
+          }
+        }
+      }
+    }
+    const turnStart = v2TurnStartAt.get(frame.sessionId) ?? 0;
+    const sendToolHit = sendToolSucceededSessions.has(frame.sessionId);
+    if (turnStart > 0 || sendToolHit || fastSilentPreBlocked) {
+      const actionTaken = sendToolHit || fastSilentPreBlocked || Boolean(activeRoamTurn) || (turnStart > 0 && st.lastActionAt >= turnStart);
+      if (actionTaken) {
+        st.wakeConfig.noActionCount = 0;
+      } else {
+        st.wakeConfig.noActionCount = (st.wakeConfig.noActionCount || 0) + 1;
+        const limit = Number(cfg.socialV2?.wake?.noActionLimit) || 3;
+        if (st.wakeConfig.noActionCount >= limit) {
+          log(`[reserved2] ${key} 连续 ${st.wakeConfig.noActionCount} 次唤醒无行动，重置唤醒配置`);
+          const prevMaxWakePerHour = Number(st.wakeConfig?.maxWakePerHour) > 0 ? Math.min(200, Math.round(Number(st.wakeConfig.maxWakePerHour))) : 0;
+          st.wakeConfig = defaultWakeConfigV2(key);
+          if (!st.wakeConfig.maxWakePerHour && prevMaxWakePerHour > 0) st.wakeConfig.maxWakePerHour = prevMaxWakePerHour;
+          st.bootstrapSent = true;
+          st.wakeConfig.noActionCount = 0;
+        }
+      }
+      saveSocialV2State({ key });
+    } else {
+      log(`[reserved2] ${key} 回合结束但缺少 turn/start（重连补发），跳过无行动计数`);
+    }
+    finishReplyTurn({
+      ...(receipt && { receipt }),
+      sendToolHit,
+      turnStart,
+      st,
+      ...(streamSt && { streamSt }),
+      fastReplyFirstSentAt,
+      ...(clock && { clock }),
+      key,
+      ended,
+      loadMonitor,
+      runtimeMetrics,
+      frame,
+      ...(wakeTiming && { wakeTiming }),
+      fastEnvelopeHandled,
+    });
+  }
+  return { finalizeTurnMetricsAndRollover };
+}
+
+export function createMuxPendingAndNoticeHelpers(deps: Ports) {
+  const ports = { ...deps, ...resolveMuxPorts(deps) };
+  const clearPendingRoamCover = createRoamCleanup(ports);
+  const answers = createPendingAnswers(ports);
+  const recall = createRecall(ports);
+  const registration = createRegistration(ports, answers.cancelPendingEntry);
+  const lookup = createSlangLookup(ports);
+  const turnServices = { ...ports, clearPendingRoamCover, runAsyncHostLookupForSession: lookup.runAsyncHostLookupForSession };
+  const requests = createRequestHandler({
+    getApi: ports.getApi, learnerSessions: ports.learnerSessions, log: ports.log,
+    reverse: ports.reverse, isCurrentSession: ports.isCurrentSession,
+    shouldAuditKey: ports.shouldAuditKey, sendToQQ: ports.sendToQQ,
+    registerPending: registration.registerPending, cancelPendingEntry: answers.cancelPendingEntry,
+  });
+  return {
+    clearPendingRoamCover,
+    ...answers,
+    ...recall,
+    ...registration,
+    ...lookup,
+    ...createLearner(ports),
+    handleTurnPostWakeSettlement: handleTurnPostWakeSettlement.bind(null, ports),
+    handleLegacyOrFallbackTurnEnd: handleLegacyOrFallbackTurnEnd.bind(null, turnServices),
+    ...requests,
+    ...createToolHandler(ports),
+    handleFastSilentOrLookupEnvelope: handleFastSilentOrLookupEnvelope.bind(null, turnServices),
+    ...createTurnCompletion(ports),
+  };
+}

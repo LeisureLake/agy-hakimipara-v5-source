@@ -1,0 +1,76 @@
+[
+  {
+    "from": "v4",
+    "input": [
+      "a..b.md",
+      "big.md",
+      "ok.md",
+      "日本語カナ.md"
+    ],
+    "export": [
+      "a..b.md",
+      "ok.md"
+    ],
+    "received": [
+      "ok.md"
+    ],
+    "ok": true,
+    "config": {
+      "version": "incoming",
+      "custom": [
+        1,
+        false,
+        null,
+        "示例"
+      ]
+    },
+    "slang": [
+      {
+        "word": "test"
+      }
+    ],
+    "failure": "EPERM",
+    "afterFailure": [
+      "second",
+      "updated",
+      "test"
+    ]
+  },
+  {
+    "from": "v5",
+    "input": [
+      "a..b.md",
+      "big.md",
+      "ok.md",
+      "日本語カナ.md"
+    ],
+    "export": [
+      "a..b.md",
+      "ok.md"
+    ],
+    "received": [
+      "ok.md"
+    ],
+    "ok": true,
+    "config": {
+      "version": "incoming",
+      "custom": [
+        1,
+        false,
+        null,
+        "示例"
+      ]
+    },
+    "slang": [
+      {
+        "word": "test"
+      }
+    ],
+    "failure": "EPERM",
+    "afterFailure": [
+      "second",
+      "updated",
+      "test"
+    ]
+  }
+]

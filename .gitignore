@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.runtime/
+.runtime-ts/
+.host-sandbox-local/
+.data/
+*.log
+*.sqlite*
+config.json
+.env*
+state/
+artifacts/

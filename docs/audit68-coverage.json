@@ -1,0 +1,15 @@
+{
+  "pin": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+  "modules": 925,
+  "originalPaths": 472,
+  "added": 453,
+  "imports": 2561,
+  "dynamicLiterals": 24,
+  "tagNamedExports": 2578,
+  "browserScripts": 132,
+  "neither": 58,
+  "loaded": 737,
+  "called": 719,
+  "notLoaded": 188,
+  "errors": []
+}

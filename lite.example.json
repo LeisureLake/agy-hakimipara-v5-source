@@ -1,0 +1,16 @@
+{
+  "allow": {
+    "private": [],
+    "groups": []
+  },
+  "agy": {
+    "backendMode": "openai-compat",
+    "turnTimeoutMs": 60000,
+    "externalApi": {
+      "openaiBaseUrl": "https://api.openai.com/v1",
+      "openaiModel": "gpt-4o-mini",
+      "geminiBaseUrl": "https://generativelanguage.googleapis.com",
+      "geminiModel": "gemini-2.5-flash"
+    }
+  }
+}
