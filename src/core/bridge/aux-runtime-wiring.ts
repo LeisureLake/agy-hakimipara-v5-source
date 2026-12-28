@@ -104,7 +104,7 @@ import {
   normalizeExternalApiConfig,
 } from '../external-chat-backend.js';
 import { createSemanticAuxClient } from '../semantic-backend.js';
-import { createElasticRolloverManager } from '../v2-hybrid-speedup.js';
+import { createElasticRolloverManager } from '../v5/turn-rollover.js';
 import { createDecisionTraceStore } from '../decision-trace.js';
 import { createConfigSnapshotManager } from '../config-snapshots.js';
 import { registerConfigSnapshotHook } from './bootstrap-fs-and-lock.js';

@@ -3,7 +3,7 @@ import { recordReplySuccess } from '../reply-completion.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { extractVideoFromSocialUrl } from './public-video.js';
 import { isSsrfBlockedError, probeVideoDurationSecViaFfprobe } from './social-video-format.js';

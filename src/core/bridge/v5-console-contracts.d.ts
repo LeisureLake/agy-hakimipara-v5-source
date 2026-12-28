@@ -1,4 +1,4 @@
-import type { evaluateScopedMcpAccess } from '../v2-hybrid-speedup.js';
+import type { evaluateScopedMcpAccess } from '../v5/turn-access-policy.js';
 import type { Duplex } from 'node:stream';
 import type { createMuxAndNoticeRuntime } from './mux-and-notice-runtime.js';
 import type { Entry } from '../slang-learner.js';

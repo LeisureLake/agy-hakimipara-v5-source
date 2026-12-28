@@ -1,10 +1,10 @@
 import type { buildTurnTtsPromptAndAutoVoicePlan } from '../group-enhancements.js';
 import type { buildOwnerProactiveToolGuide } from '../owner-proactive.js';
-import type { resolveTurnComposerOwnerContext, resolveTurnReadOnlyPolicy } from '../v2-hybrid-speedup.js';
+import type { resolveTurnComposerOwnerContext } from '../v5/turn-rollover.js';
+import type { resolveTurnReadOnlyPolicy, computeTurnReadOnlyLeaseMs } from '../v5/turn-access-policy.js';
 import type { canBackfillVision } from '../async-vision-backfill.js';
 import type { resolvePromptProfileFromConfig } from '../prompt-profile.js';
 import type { buildProviderPersonaBlock } from '../owner-context.js';
-import type { computeTurnReadOnlyLeaseMs } from '../v2-hybrid-speedup.js';
 import type { mergeBuiltinHeartExtraPrompts } from '../memory/hakimi-heart-core.js';
 import type { findBiliMemberBindingByGroupUser } from '../bili-client.js';
 import type { evaluateStickerTurnGate } from '../sticker-lib.js';

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { parsePlatformKey } from '../platform-key.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { DEFAULT_MAX_EXTRACT_VIDEO_BYTES, sniffVideoContainer } from '../v5/social-video-format.js';
 import {
   type Bot,

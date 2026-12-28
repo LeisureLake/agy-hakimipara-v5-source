@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { SENSITIVE_RE } from '../sensitive.js';
 import { safeQzoneImageUrl } from '../qzone-browse-history.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
 import { getBeijingDateParts } from '../douyin-watch.js';
 export type Data = Record<string, unknown>;
 export type Check = (text: string) => boolean;

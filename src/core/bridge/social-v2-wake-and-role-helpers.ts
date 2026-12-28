@@ -697,7 +697,6 @@ function createRoleHints(
     readRoleState,
     sanitizeRoleName,
     ROLES_DIR,
-    ROLE_STATE_FILE,
     getCfg,
     selectRoleText,
     getRoleInjectMaxChars,
@@ -708,7 +707,6 @@ function createRoleHints(
     | 'readRoleState'
     | 'sanitizeRoleName'
     | 'ROLES_DIR'
-    | 'ROLE_STATE_FILE'
     | 'getCfg'
     | 'selectRoleText'
     | 'getRoleInjectMaxChars'
@@ -717,7 +715,8 @@ function createRoleHints(
   >,
   { findSocialV2StateReadOnly }: Pick<ReturnType<typeof createLiveState>, 'findSocialV2StateReadOnly'>,
 ) {
-  let roleHintCache = { key: '', raw: '' };
+  // Cache only the card text. Role selection and per-session macros must stay live.
+  const roleHintCache = new Map<string, { signature: string; raw: string }>();
 
   function roleRawContent(roleNameOverride: string | null | undefined = undefined) {
     try {
@@ -728,13 +727,21 @@ function createRoleHints(
       const roleFile = path.join(ROLES_DIR, safeName + '.md');
       const resolved = path.resolve(roleFile);
       if (!resolved.startsWith(path.resolve(ROLES_DIR) + path.sep)) return '';
-      if (!fs.existsSync(resolved)) return '';
-      const stateStat = fs.existsSync(ROLE_STATE_FILE) ? fs.statSync(ROLE_STATE_FILE) : { mtimeMs: 0, size: 0 };
-      const roleStat = fs.statSync(roleFile);
-      const cacheKey = `${safeName}:${stateStat.mtimeMs}:${stateStat.size}:${roleStat.mtimeMs}:${roleStat.size}`;
-      if (roleHintCache.key === cacheKey) return roleHintCache.raw;
-      const raw = fs.readFileSync(roleFile, 'utf8');
-      roleHintCache = { key: cacheKey, raw };
+      const stat = fs.statSync(resolved, { bigint: true, throwIfNoEntry: false });
+      const cached = roleHintCache.get(resolved);
+      roleHintCache.delete(resolved);
+      if (!stat?.isFile()) return '';
+      const signature = `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}`;
+      if (cached?.signature === signature) {
+        roleHintCache.set(resolved, cached);
+        return cached.raw;
+      }
+      const raw = fs.readFileSync(resolved, 'utf8');
+      if (raw.length <= 256 * 1024) {
+        const oldest = roleHintCache.keys().next();
+        if (roleHintCache.size >= 8 && !oldest.done) roleHintCache.delete(oldest.value);
+        roleHintCache.set(resolved, { signature, raw });
+      }
       return raw;
     } catch {
       return '';
@@ -771,7 +778,7 @@ function createRoleHints(
 
   function roleHintForMode(mode: string, roleNameOverride: string | null | undefined = undefined, sessionKey: string | null = null) {
     const targetRole = roleNameOverride !== undefined ? roleNameOverride : readRoleState().role;
-    const raw = roleRawContent(roleNameOverride);
+    const raw = roleRawContent(targetRole ?? null);
     if (!raw) return '';
     const { charName, userName } = resolveRoleMacroVars(sessionKey, String(targetRole || ''), raw);
     const selected = selectRoleText(raw, mode, { charName, userName });
@@ -782,7 +789,7 @@ function createRoleHints(
 
   function resolveRoleAnchorText(roleNameOverride: string | null | undefined = undefined, sessionKey: string | null = null) {
     const targetRole = roleNameOverride !== undefined ? roleNameOverride : readRoleState().role;
-    const raw = roleRawContent(roleNameOverride);
+    const raw = roleRawContent(targetRole ?? null);
     if (!raw) return '';
     const { charName, userName, meta } = resolveRoleMacroVars(sessionKey, String(targetRole || ''), raw);
     const baseAnchor = meta.anchor || synthesizeFallbackRoleAnchor(raw, String(targetRole || ''));

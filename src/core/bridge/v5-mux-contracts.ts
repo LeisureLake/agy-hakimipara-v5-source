@@ -2,7 +2,8 @@ import type { Entry } from '../slang-learner.js';
 import type { Wake } from './social-v2-persistence.js';
 import { finishReplyTurn } from '../reply-completion.js';
 import { createTurnCollector } from '../turn-collector.js';
-import { computeTurnReadOnlyLeaseMs, executeHostLookupAsync } from '../v2-hybrid-speedup.js';
+import { computeTurnReadOnlyLeaseMs } from '../v5/turn-access-policy.js';
+import { executeHostLookupAsync } from '../v5/host-lookup.js';
 import { rememberGeneratedCallTask } from '../generated-preview.js';
 import { observeFactCheckToolCall } from '../fact-check.js';
 

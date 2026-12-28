@@ -42,7 +42,7 @@ import { getImageDimensions, mimeFromBuffer, mimeFromUrl } from '../bridge/media
 
 import { SENSITIVE_RE } from '../sensitive.js';
 
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { filterStickerEntries, formatStickerList, stickerForScope } from '../sticker-lib.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import type { Request, Response, Tools } from './http.js';

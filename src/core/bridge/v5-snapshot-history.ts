@@ -13,7 +13,7 @@ const heartHost = globalThis as typeof globalThis & {
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { notifySessionUnreadAdvancement } from '../routes/http-abort-and-error-helpers.js';
 import { hasSoupReveal } from '../tabletop-games.js';
-import { extractAndStripHakimiScoreBlocks } from '../v2-hybrid-speedup.js';
+import { extractAndStripHakimiScoreBlocks } from '../v5/turn-rollover.js';
 import { evaluateFactCheckCacheEligibility } from '../fact-check.js';
 
 export function createMessageHistory(deps: Pick<RuntimeDeps,

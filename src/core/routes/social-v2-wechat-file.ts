@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { resolveTurnImageCallerContext } from '../imagegen-guard.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import type { Fields, Request, Send } from './http.js';

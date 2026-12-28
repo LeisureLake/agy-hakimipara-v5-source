@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parsePlatformKey, isPrivateSessionKey } from '../platform-key.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { safeFetchBuffer } from '../safe-fetch.js';
 import { getImageDimensions, mimeFromBuffer } from './media-pipeline.js';
 import { escapeCqText, sleep } from './bootstrap-fs-and-lock.js';

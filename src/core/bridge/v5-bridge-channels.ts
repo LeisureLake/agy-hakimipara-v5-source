@@ -465,7 +465,29 @@ function createInboundCommands(ctx: {
   return { remoteTaskRunner, handleAdminModelCommand, joinRequestManager: ctx.stores.joinRequestManager };
 }
 
-export function wireSocial(ctx: BridgeAssembly) {
+type SocialDependencies =
+  Inputs<typeof slangStorage> &
+  Inputs<typeof slangLearning> &
+  Inputs<typeof slangConversation> &
+  {
+    files: Pick<BridgeAssembly['files'], 'ROLES_DIR' | 'ROLE_STATE_FILE' | 'ROOT' | 'STATE_DIR' | 'canonicalV2Key' |
+      'lateGetOwnerRoleFallbackContext' | 'log' | 'readRoleState' | 'rememberAgentToken' | 'resolveSessionRole' |
+      'roleInjectMaxChars'>;
+    stores: Pick<BridgeAssembly['stores'], 'ROLE_INJECT_FILE' | 'bot' | 'cfg' | 'currentMode' | 'dshReady' |
+      'findSocialV2StateReadOnly' | 'forwardMediaRefs' | 'getSocialV2State' | 'onebotHealth' | 'seenForwardIds' |
+      'socialV2' | 'wechatBot' | 'wechatHealth' | 'whaleWechatAdapter'>;
+    backend: Pick<BridgeAssembly['backend'], 'api'>;
+    companion: Pick<BridgeAssembly['companion'], 'agyDailySchedule' | 'companionState'>;
+    memory: Pick<BridgeAssembly['memory'], 'sqliteMemory'>;
+    identity: Pick<BridgeAssembly['identity'], 'getOwnerInteropContext' | 'isOwnerChatSessionKey' |
+      'isOwnerQqSessionKey' | 'ownerContext' | 'resolveOwnerWechatUid'>;
+    contacts: Pick<BridgeAssembly['contacts'], 'resolveSessionPlatform'>;
+    notices: Pick<BridgeAssembly['notices'], 'saveSocialV2State'>;
+    wake: Pick<BridgeAssembly['wake'], 'cancelProactiveCheckV2' | 'cancelReplyCheckV2' | 'isConversationBusyV2' |
+      'proactiveTargetEnabled' | 'scheduleProactiveCheckV2' | 'sendWakePromptV2' | 'setupSleepTimerV2'>;
+  };
+
+export function wireSocial(ctx: SocialDependencies) {
   const { STATE_DIR, canonicalV2Key, log, ROLES_DIR, ROLE_STATE_FILE, rememberAgentToken,
     readRoleState, resolveSessionRole, ROOT } = ctx.files;
   const { cfg, getSocialV2State, ROLE_INJECT_FILE, socialV2, seenForwardIds,
@@ -603,7 +625,31 @@ export function wireSocial(ctx: BridgeAssembly) {
   };
 }
 
-export function wireNotices(ctx: BridgeAssembly) {
+type NoticesDependencies =
+  Inputs<typeof noticeRuntime> &
+  Inputs<typeof noticeMemory> &
+  Inputs<typeof noticeOwner> &
+  Inputs<typeof noticeGroups> &
+  Inputs<typeof noticeDelivery> &
+  Inputs<typeof noticeContext> &
+  {
+    stores: Pick<BridgeAssembly['stores'], 'cfg' | 'currentMode' | 'getBotForKey' | 'memContactsCache' |
+      'messageMediaStore' | 'promptQueues' | 'qqEntityIds' | 'randInt' | 'seenForwardIds' | 'selfNickname' |
+      'selfUserId' | 'sessionTransportMap' | 'social' | 'socialV2' | 'wechatEntityIds'>;
+    files: Pick<BridgeAssembly['files'], 'INITIAL_PROMPTS_FILE' | 'SOCIAL_V2_FILE' | 'canonicalV2Key' |
+      'extractMediaFromSegments' | 'log' | 'lookupGroupName' | 'rememberAgentToken' | 'state'>;
+    companion: Pick<BridgeAssembly['companion'], 'runtimeDb' | 'slowWorkerPool'>;
+    social: Pick<BridgeAssembly['social'], 'currentRoleHint' | 'defaultWakeConfigV2' | 'ensureWakeableV2' |
+      'normalizeSpeakerIdsV2' | 'pickWakeTriggersV2' | 'refreshDefaultWakeConfigV2' | 'rememberSeenForwardIds'>;
+    outbound: Pick<BridgeAssembly['outbound'], 'deliverPrompt' | 'getSelfNickCandidates'>;
+    backend: Pick<BridgeAssembly['backend'], 'extGroupReaders' | 'mediaHintFor'>;
+    identity: Pick<BridgeAssembly['identity'], 'getResolvedIdentityLinks' | 'ownerContext'>;
+    contacts: Pick<BridgeAssembly['contacts'], 'ensureSession' | 'seedContactsCacheFromDisk'>;
+    wake: Pick<BridgeAssembly['wake'], 'scheduleProactiveCheckV2'>;
+    memory: Pick<BridgeAssembly['memory'], 'getCachedGroupMemberNameRef'>;
+  };
+
+export function wireNotices(ctx: NoticesDependencies) {
   const { cfg, socialV2, seenForwardIds, sessionTransportMap, qqEntityIds, wechatEntityIds,
     social, messageMediaStore, promptQueues, randInt, getBotForKey, memContactsCache } = ctx.stores;
   const { SOCIAL_V2_FILE, INITIAL_PROMPTS_FILE, canonicalV2Key, rememberAgentToken, log,
@@ -703,7 +749,22 @@ export function wireNotices(ctx: BridgeAssembly) {
   };
 }
 
-export function wireInbound(ctx: BridgeAssembly) {
+type InboundDependencies =
+  Inputs<typeof createInboundCommands> &
+  Inputs<typeof inboundRuntime> &
+  Inputs<typeof inboundSessions> &
+  Inputs<typeof inboundSocial> &
+  Inputs<typeof inboundKnowledge> &
+  Inputs<typeof inboundMessages> &
+  Inputs<typeof inboundMedia> &
+  Inputs<typeof inboundRoles> &
+  Inputs<typeof inboundDelivery> &
+  Inputs<typeof inboundWake> &
+  {
+    stores: Pick<BridgeAssembly['stores'], 'pending'>;
+  };
+
+export function wireInbound(ctx: InboundDependencies) {
   const { remoteTaskRunner, handleAdminModelCommand, joinRequestManager } = createInboundCommands(ctx);
 
   // ── 入站消息处理、事件多路复用与 OneBot 双通道启动 ─────────────────────────
@@ -724,7 +785,30 @@ export function wireInbound(ctx: BridgeAssembly) {
   };
 }
 
-export async function wireTransport(ctx: BridgeAssembly) {
+type TransportDependencies = {
+  stores: Pick<BridgeAssembly['stores'], 'bot' | 'cfg' | 'joinRequestManager' | 'onebotHealth' | 'onebotLauncher' |
+    'selfDisplayName' | 'selfNickname' | 'selfUserId' | 'socialV2' | 'wechatBot' | 'wechatLauncher' |
+    'whaleWechatAdapter'>;
+  files: Pick<BridgeAssembly['files'], 'allowed' | 'appendActivity' | 'hasKnownTokenFragment' | 'log'>;
+  inbound: Pick<BridgeAssembly['inbound'], 'handleIncoming' | 'handlePokeNotice' | 'recallIncoming' |
+    'remoteTaskRunner'>;
+  notices: Pick<BridgeAssembly['notices'], 'handleGroupBanNotice' | 'handleGroupDecreaseNotice' |
+    'handleGroupIncreaseNotice' | 'recordExtensionHistoryV2'>;
+  mux: Pick<BridgeAssembly['mux'], 'handleRecallNotice' | 'pumpMux'>;
+  contacts: Pick<BridgeAssembly['contacts'], 'attachWechatBotDispatch' | 'noteReceiveHealth' | 'noteUpstreamPacket' |
+    'pollOnebotStatus' | 'reportOnebotHealth' | 'resolveWechatLauncherConfig' | 'scheduleBiliWatch' |
+    'scheduleReminderWatch' | 'startOnebotWatch'>;
+  memory: Pick<BridgeAssembly['memory'], 'runtimeMetrics' | 'stability'>;
+  social: Pick<BridgeAssembly['social'], 'triggerOwnerStartupProactiveCheckV2'>;
+  identity: Pick<BridgeAssembly['identity'], 'isOwnerQqSessionKey' | 'reminderStore'>;
+  console: BridgeAssembly['console'];
+  backend: Pick<BridgeAssembly['backend'], 'extensionManager' | 'isAgyBackend'>;
+  delivery: Pick<BridgeAssembly['delivery'], 'isSessionAllowedInCurrentMode' | 'startDshWatch'>;
+  outbound: Pick<BridgeAssembly['outbound'], 'sendToQQ'>;
+  media: Pick<BridgeAssembly['media'], 'syncStickerLibrary'>;
+};
+
+export async function wireTransport(ctx: TransportDependencies) {
   const { cfg, onebotHealth, socialV2, } = ctx.stores;
   const { log, allowed, hasKnownTokenFragment, appendActivity, } = ctx.files;
   const { handleIncoming, handlePokeNotice, recallIncoming, remoteTaskRunner, } = ctx.inbound;

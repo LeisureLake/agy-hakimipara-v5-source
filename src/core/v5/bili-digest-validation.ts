@@ -3,7 +3,8 @@ import type { Fields, Request } from '../routes/http.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { normalizeBiliConfig } from '../bili-client.js';
-import { evaluateReplyGuard, hasExplicitBiliDigestIntent } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
+import { hasExplicitBiliDigestIntent } from './wake-intents.js';
 import { SENSITIVE_RE } from '../sensitive.js';
 
 const BILI_DIGEST_BV_RE = /\b(BV[0-9A-Za-z]{10})\b/;

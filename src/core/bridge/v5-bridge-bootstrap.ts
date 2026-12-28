@@ -66,7 +66,14 @@ function reportBridgeConfig(cfg: Pick<RuntimeConfig, 'allow' | 'allowAllWhenEmpt
   }
 }
 
-export function wireStores(ctx: BridgeAssembly) {
+type StoresDependencies = {
+  files: Pick<BridgeAssembly['files'], 'ROOT' | 'SLANG_FILE' | 'STATE_DIR' | 'STICKER_FILE' | 'acquireLock' |
+    'hardenStateDirAcl' | 'loadConfig' | 'loadState' | 'log'>;
+  contacts: Pick<BridgeAssembly['contacts'], 'resolveChannelBot'>;
+  social: Pick<BridgeAssembly['social'], 'getLiveState'>;
+};
+
+export function wireStores(ctx: StoresDependencies) {
   const { loadConfig, STATE_DIR, hardenStateDirAcl, acquireLock, log, loadState, SLANG_FILE, STICKER_FILE, ROOT, } = ctx.files;
   const proxyBoot = applySystemProxyToEnv(process.env, { includeNodeUseEnvProxy: true });
   const cfg = loadConfig() as RuntimeConfig;
@@ -188,7 +195,17 @@ export function wireStores(ctx: BridgeAssembly) {
   };
 }
 
-export async function wireBackend(ctx: BridgeAssembly) {
+type BackendDependencies = {
+  stores: Pick<BridgeAssembly['stores'], 'biliRuntime' | 'bot' | 'cfg' | 'currentMode' | 'findSocialV2StateReadOnly' |
+    'getSocialV2State' | 'learnerSessions' | 'messageMediaStore' | 'reverse' | 'slangLearnerSessionId' | 'socialV2'>;
+  files: Pick<BridgeAssembly['files'], 'ROOT' | 'STATE_DIR' | 'extractMediaFromSegments' | 'log' |
+    'rememberProtectedCredential' | 'state'>;
+  memory: Pick<BridgeAssembly['memory'], 'runtimeMetrics'>;
+  contacts: Pick<BridgeAssembly['contacts'], 'getBiliSessionToken'>;
+  social: Pick<BridgeAssembly['social'], 'resolveBotForMedia'>;
+};
+
+export async function wireBackend(ctx: BackendDependencies) {
   const { cfg, reverse, learnerSessions, getSocialV2State, biliRuntime, socialV2, messageMediaStore, } = ctx.stores;
   const { log, ROOT, STATE_DIR, rememberProtectedCredential, extractMediaFromSegments, } = ctx.files;
   // ── 推理引擎客户端、插件沙箱与媒体管线 ───────────────────────────────────
@@ -298,7 +315,17 @@ export async function wireBackend(ctx: BridgeAssembly) {
   };
 }
 
-export function wireIdentity(ctx: BridgeAssembly) {
+type IdentityDependencies = {
+  stores: Pick<BridgeAssembly['stores'], 'WECHAT_ID_MAP_FILE' | 'cfg' | 'currentMode' | 'getSocialV2State' |
+    'memContactsCache' | 'selfUserId' | 'wechatEntityIds'>;
+  files: Pick<BridgeAssembly['files'], 'ROOT' | 'SHARED_MEMORY_FILE' | 'STATE_DIR' | 'allowed' |
+    'lateResolveOwnerWechatUid' | 'log' | 'state'>;
+  backend: Pick<BridgeAssembly['backend'], 'provider'>;
+  notices: Pick<BridgeAssembly['notices'], 'saveSocialV2State'>;
+  delivery: Pick<BridgeAssembly['delivery'], 'isSessionAllowedInCurrentMode'>;
+};
+
+export function wireIdentity(ctx: IdentityDependencies) {
   const { cfg, memContactsCache, WECHAT_ID_MAP_FILE, wechatEntityIds, getSocialV2State, } = ctx.stores;
   const { SHARED_MEMORY_FILE, log, allowed, ROOT, STATE_DIR, } = ctx.files;
   const { provider, } = ctx.backend;

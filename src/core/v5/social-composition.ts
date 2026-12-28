@@ -3,11 +3,8 @@ import { recordReplySuccess } from '../reply-completion.js';
 import { sessionSendConfig } from '../send-limits.js';
 import { truncateText } from '../md-to-plain.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import {
-  evaluateReplyGuard,
-  extractAndStripHakimiScoreBlocks,
-  resolveTurnComposerOwnerContext,
-} from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
+import { extractAndStripHakimiScoreBlocks, resolveTurnComposerOwnerContext } from './turn-rollover.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import type { Request, Fields, Tools } from '../routes/http.js';
 import type { MediaContext, Body } from '../routes/social-v2-media-contracts.js';

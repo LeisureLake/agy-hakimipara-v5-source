@@ -10,7 +10,7 @@ import {
 } from '../client-ls-maintenance.js';
 import { executeAgyCliCompact, normalizePrivateCompactConfig } from '../agy/private-compact.js';
 import { prewarmExternalChatEndpoint, isExternalChatBackendMode } from '../external-chat-backend.js';
-import { createAsyncAtomicJsonWriter } from '../v2-hybrid-speedup.js';
+import { createAsyncAtomicJsonWriter } from './atomic-json-writer.js';
 import { normalizeContextGuardConfig, normalizeEffortValue, readJsonSafe, resolveEffectiveContextGuard } from '../agy/prompt-budget-and-preview.js';
 import type { AgyClientHost, Fields, Session, Options } from './agy-client-types.js';
 export const LIVE_STATE_WRITERS = new Map<string, ReturnType<typeof createAsyncAtomicJsonWriter>>();

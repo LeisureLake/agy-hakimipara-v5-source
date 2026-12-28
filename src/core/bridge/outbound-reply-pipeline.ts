@@ -57,7 +57,7 @@ type Sticker = {
  * 3. 提供短句（<=6 字语气词/短接话）自适应节奏缩放因子，让多气泡连发短句更干脆利落。
  */
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { stripTtsPerformanceMarkup } from '../v5/tts-core.js';
 import { extractRoleBondDiaryTags } from '../memory/role-bond-diary.js';

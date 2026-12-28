@@ -8,13 +8,12 @@ import { isExternalChatBackendMode } from '../external-chat-backend.js';
 import { truncateText } from '../md-to-plain.js';
 import { buildOwnerProactiveToolGuide, containsGoodnightKeyword } from '../owner-proactive.js';
 import { parsePlatformKey, isGroupSessionKey, isPrivateSessionKey } from '../platform-key.js';
-import {
-  buildLocalVideoTurnPromptLine, hasExplicitBiliDigestIntent, hasExplicitBiliWatchIntent } from '../v2-hybrid-speedup.js';
+import { buildLocalVideoTurnPromptLine, hasExplicitBiliDigestIntent, hasExplicitBiliWatchIntent } from '../v5/wake-intents.js';
 
 import { filterExtensionExtraPromptOnDemand } from '../prompt-profile.js';
 import { describeAge, sanitizeUntrustedText } from '../qq-model-view.js';
 
-import { detectModelRefusalOutput } from '../v2-hybrid-speedup.js';
+import { detectModelRefusalOutput } from '../v5/reply-output-guard.js';
 import { findBiliMemberBindingByGroupUser } from '../bili-client.js';
 
 import { isDirectedWakeReason } from './wake-scheduler-runtime.js';

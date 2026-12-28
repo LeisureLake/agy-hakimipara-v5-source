@@ -312,6 +312,8 @@ async function main() {
     if (arg === '--serial') {
       serial = true;
     } else if (arg === '--allow-skip') {
+      if (process.env.HAKIMI_STRICT_NO_SKIP === '1' || process.env.HAKIMI_TEST_GIT_REPO?.trim())
+        throw Error('--allow-skip is incompatible with strict or tagged regression runs');
       allowSkip = true;
     } else if (arg.startsWith('--concurrency=')) {
       const n = Number(arg.split('=')[1]);

@@ -1,0 +1,68 @@
+name: TypeScript release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: source
+    env:
+      HAKIMI_STRICT_NO_SKIP: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: LeisureLake/agy-hakimipara
+          ref: v4.9.10
+          fetch-depth: 0
+          path: agyhakimipara
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:standalone
+      - run: npm run build
+      - run: npm run check:boundaries
+      - run: node --import ./dist/test-environment.js --test "dist/tests/*.test.js"
+      - run: node --test "tools/audit-*71.test.mjs"
+      - run: node tools/bench-delivery.mjs
+      - run: npm --prefix .runtime-ts run perf:gate
+      - run: npm --prefix .runtime-ts run perf:soak -- 20
+      - if: runner.os == 'Windows'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: true
+          install: python
+      - if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: echo "POSIX_BIN=$(cygpath -w /usr/bin)" >> "$GITHUB_ENV"
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -Type Directory -Force .data/posix-py/usr | Out-Null
+          New-Item -Type Junction -Path .data/posix-py/usr/bin -Target $env:POSIX_BIN
+          npm run check:release:windows
+      - if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          export HAKIMI_TEST_GIT_REPO="$GITHUB_WORKSPACE/agyhakimipara"
+          npm --prefix .runtime-ts test
+      - run: git diff --exit-code HEAD -- src compat tools regression-hashes.json

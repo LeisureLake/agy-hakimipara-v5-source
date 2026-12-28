@@ -1,5 +1,5 @@
 import { parsePlatformKey } from '../platform-key.js';
-import { isDefaultInternalSummaryOutput } from '../v2-hybrid-speedup.js';
+import { isDefaultInternalSummaryOutput } from './reply-output-guard.js';
 import { TURN_CLOCK } from '../turn-performance.js';
 import { takeReplyTicket } from '../bridge/reply-ticket.js';
 import { beginTextReceipt } from '../runtime-metrics.js';

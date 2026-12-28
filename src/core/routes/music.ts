@@ -40,7 +40,7 @@ import { DEFAULT_MUSIC_CONFIG, normalizeMusicConfig } from '../music-client.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { parsePlatformKey, validateRouteSessionTarget } from '../platform-key.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 
 import {
   checkLoopbackRequest,

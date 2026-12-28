@@ -1,3 +1,4 @@
+import { wakeSettlementDecision } from '../v5/wake-policy.js';
 import { releaseWake, registerWake } from '../v5/wake-ownership.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { finishReplyTurn } from '../reply-completion.js';
@@ -124,20 +125,25 @@ function handleTurnPostWakeSettlement(ports: Pick<MuxPorts,
   }
   if (pendingWakeKeys.has(key)) {
     releaseWake(pendingWakeKeys, key, disarmPendingWakeLease);
-    if (isPrivateSessionKey(key)) {
+    const decision = wakeSettlementDecision({
+      privateChat: isPrivateSessionKey(key),
+      fastSilentPreBlocked, hadExplicitWakeConfig, hadExplicitMarkRead, sendToolSucceeded,
+      preSleepWaitEnabled: cfg.socialV2?.wake?.preSleepWaitEnabled === true,
+    });
+    if (decision === 'private') {
       const ownerActuallyReplied = sendToolSucceeded && (Number(socialV2.conversations.get(key)?.lastAiReplyAt) || 0) >= prevTurnStartAt;
       onOwnerProactiveTurnEndedV2(key, ownerActuallyReplied);
       wakeConfigUpdatedKeys.delete(key);
       markReadCalledKeys.delete(key);
       wakeConfigMissCount.delete(key);
       replayPendingWakeReasonsV2(key);
-    } else if (fastSilentPreBlocked || hadExplicitWakeConfig || hadExplicitMarkRead) {
+    } else if (decision === 'explicit') {
       ensureWakeableV2(getSocialV2State(key), { key });
       wakeConfigUpdatedKeys.delete(key);
       markReadCalledKeys.delete(key);
       wakeConfigMissCount.delete(key);
       replayPendingWakeReasonsV2(key);
-    } else if (sendToolSucceeded && cfg.socialV2?.wake?.preSleepWaitEnabled !== true) {
+    } else if (decision === 'acknowledge') {
       const stAuto = getSocialV2State(key);
       acknowledgeMessagesV2(stAuto, readThroughSeqV2(stAuto));
       ensureWakeableV2(stAuto, { key });

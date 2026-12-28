@@ -18,7 +18,7 @@ import { spawn as nodeSpawn, execFile as nodeExecFile } from 'node:child_process
 import { proxyAwareFetch } from './system-proxy.js';
 import { archiveClientConversationQuietly } from './client-ls-runner.js';
 import { ExternalConversationStore, normalizeExternalApiConfig } from './external-chat-backend.js';
-import { createAsyncAtomicJsonWriter } from './v2-hybrid-speedup.js';
+import { createAsyncAtomicJsonWriter } from './v5/atomic-json-writer.js';
 import {
   AGY_ACCEPTED_EFFORT_OPTIONS,
   AGY_BACKEND_MODES,

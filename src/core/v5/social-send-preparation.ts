@@ -3,7 +3,7 @@ import { recordReplySuccess } from '../reply-completion.js';
 import { sessionSendConfig } from '../send-limits.js';
 
 import { parseRouteMessagesList } from '../routes/social-v2-route-helpers.js';
-import { evaluateScopedMcpAccess } from '../v2-hybrid-speedup.js';
+import { evaluateScopedMcpAccess } from './turn-access-policy.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { hasRecentCrossChannelEcho, prepareOutboundV2Messages } from '../bridge/outbound-reply-pipeline.js';
 import type { SocialV2CoreRoutesInputs, Body, Sent, RouteError } from '../routes/social-v2-core-contracts.js';

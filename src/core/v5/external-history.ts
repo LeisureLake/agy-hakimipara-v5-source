@@ -1,7 +1,8 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseV2FastEnvelope, isDefaultInternalSummaryOutput } from '../v2-hybrid-speedup.js';
+import { parseV2FastEnvelope } from './fast-envelope.js';
+import { isDefaultInternalSummaryOutput } from './reply-output-guard.js';
 import type { History, Entry, Turn } from './external-model.js';
 const MAX_EXTERNAL_CONVERSATIONS = 64;
 const MAX_EXTERNAL_MESSAGES_PER_CONV = 36;

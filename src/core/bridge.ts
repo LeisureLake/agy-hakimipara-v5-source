@@ -15,7 +15,8 @@ import { createSqliteMemoryEngine, sanitizeDisplayName } from './memory-sqlite.j
 import { resolveCachedGroupCard } from './memory/linked-groups.js';
 import { proxyAwareFetch, } from './system-proxy.js';
 import { parsePlatformKey, } from './platform-key.js';
-import { evaluateScopedMcpAccess, isDefaultInternalSummaryOutput, } from './v2-hybrid-speedup.js';
+import { evaluateScopedMcpAccess } from './v5/turn-access-policy.js';
+import { isDefaultInternalSummaryOutput } from './v5/reply-output-guard.js';
 import { SENSITIVE_RE, } from './sensitive.js';
 import { sanitizeUntrustedText, } from './qq-model-view.js';
 import { getImageDimensions, mimeFromBuffer } from './bridge/media-pipeline.js';

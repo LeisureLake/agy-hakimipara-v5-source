@@ -5,7 +5,7 @@ import { truncateText } from '../md-to-plain.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { parsePlatformKey, isGroupSessionKey } from '../platform-key.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { resolveAudioProcessing } from '../send-voice-lib.js';
 import { normalizeTtsConfig, prewarmSpeechSynthesis, stripTtsPerformanceMarkup, synthesizeSpeech } from '../v5/tts-core.js';
 import { createAutoVoiceAbortError, hasRecentCrossChannelEcho } from './outbound-reply-pipeline.js';

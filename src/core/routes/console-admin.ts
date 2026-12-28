@@ -36,7 +36,7 @@ import { text } from '../onebot-client.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { createWallpaperRoutes } from './wallpaper-routes.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { createSlangAdminRoutes } from './slang-admin-routes.js';
 import { DEFAULT_UI_SIDEBAR, normalizeUiSidebar } from './console-admin-ui-prefs.js';
 

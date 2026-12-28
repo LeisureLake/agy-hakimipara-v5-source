@@ -5,7 +5,8 @@ import { resolveCodexBinary } from '../codex-imagegen.js';
 import { buildTurnTtsPromptAndAutoVoicePlan } from '../group-enhancements.js';
 
 import { buildSuspectedMemeTurnHint, hasConfirmedLocalSlangMatch } from '../meme-suspect.js';
-import { resolveTurnComposerOwnerContext, sniffWakePromptIntents } from '../v2-hybrid-speedup.js';
+import { resolveTurnComposerOwnerContext } from '../v5/turn-rollover.js';
+import { sniffWakePromptIntents } from '../v5/wake-intents.js';
 
 import { buildStickerContext, buildStickerStrategyHint, evaluateStickerTurnGate } from '../sticker-lib.js';
 import { evaluateKaomojiTurnGate, buildKaomojiPromptLine } from '../kaomoji-lib.js';

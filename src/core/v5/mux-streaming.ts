@@ -7,11 +7,8 @@ import { sessionSendConfig } from '../send-limits.js';
 import { canStreamIncomingReply } from '../bridge/group-member-reply-resolver.js';
 import { truncateText } from '../md-to-plain.js';
 import { parsePlatformKey } from '../platform-key.js';
-import {
-  parseV2FastEnvelope,
-  extractStreamableFastReplyPrefix,
-  evaluateReplyGuard,
-} from '../v2-hybrid-speedup.js';
+import { parseV2FastEnvelope, extractStreamableFastReplyPrefix } from './fast-envelope.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import {
   DEFAULT_KAOMOJI_CONFIG,

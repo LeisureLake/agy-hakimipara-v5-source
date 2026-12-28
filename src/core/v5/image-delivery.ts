@@ -12,7 +12,7 @@ import {
   sendImageCaptionIfAny,
   verifyGeneratedImageResend,
 } from '../generated-preview.js';
-import { sniffWakePromptIntents } from '../v2-hybrid-speedup.js';
+import { sniffWakePromptIntents } from './wake-intents.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import type { SocialV2MediaRoutesInputs, RouteError } from '../routes/social-v2-media-contracts.js';
 

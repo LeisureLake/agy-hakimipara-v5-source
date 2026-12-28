@@ -1,5 +1,6 @@
 import { isExternalChatBackendMode } from '../external-chat-backend.js';
-import { resolveTurnReadOnlyPolicy, syncWakeImageTaskLease, computeTurnReadOnlyLeaseMs } from '../v2-hybrid-speedup.js';
+import { resolveTurnReadOnlyPolicy, computeTurnReadOnlyLeaseMs } from '../v5/turn-access-policy.js';
+import { syncWakeImageTaskLease } from '../v5/wake-intents.js';
 import { looksLikeUnfinished } from '../v2-wait.js';
 import { isPrivateSessionKey } from '../platform-key.js';
 import type { PromptOptions } from './v5-wake-types.js';

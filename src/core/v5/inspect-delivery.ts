@@ -2,7 +2,7 @@ import { recordReplySuccess } from '../reply-completion.js';
 import { sessionSendConfig } from '../send-limits.js';
 import { getBeijingParts } from '../agy-daily-schedule.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { type InspectCall, type RouteError, type Body } from '../v5/inspect-contracts.js';
 

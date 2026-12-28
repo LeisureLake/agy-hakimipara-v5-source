@@ -1,6 +1,6 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { recordOperationFailure } from '../runtime-error-telemetry.js';
-import { extractSafeSentencePrefix } from '../v2-hybrid-speedup.js';
+import { extractSafeSentencePrefix } from './fast-envelope.js';
 import type { WhaleAdapterOptions } from './whale-types.js';
 
 type Shell = NonNullable<ReturnType<NonNullable<WhaleAdapterOptions['getApi']>>>;

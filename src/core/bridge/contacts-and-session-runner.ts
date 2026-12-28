@@ -1,7 +1,7 @@
 import type { ContactsOptions } from './v5-contacts-contracts.js';
 export type { RunnerOptions, Id, Platform, Scope, Pauses, Friend, Group, Snapshot, Stored, StoredIds, Contacts, Overview, SessionRow, Model, Params, Config, WechatClient, ContactsOptions } from './v5-contacts-contracts.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard, sanitizeInterceptPreview, notifyInterceptedReply } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard, sanitizeInterceptPreview, notifyInterceptedReply } from '../v5/reply-output-guard.js';
 import { createContactCache } from './v5-contacts-cache.js';
 import { createContactRefresh, createDismissalControls } from './v5-contacts-refresh.js';
 import { createSessionDisplay } from './v5-contacts-display.js';

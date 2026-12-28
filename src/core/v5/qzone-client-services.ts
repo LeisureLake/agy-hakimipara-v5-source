@@ -7,7 +7,7 @@ import { createQzoneBrowseHistory } from '../qzone-browse-history.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Data, Feed, Check, RawComment } from './qzone-content.js';
 import fs from 'node:fs';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
 import { SENSITIVE_RE } from '../sensitive.js';
 
 

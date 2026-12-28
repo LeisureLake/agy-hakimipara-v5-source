@@ -8,6 +8,8 @@
   },
   "scripts": {
     "build": "tsc && tsc -p tsconfig.browser.json && node dist/build.js",
+    "check:boundaries": "node tools/check-boundaries.mjs",
+    "check:release:windows": "node tools/verify-maintenance-release.mts --strict",
     "build:standalone": "npm run build -- --standalone",
     "start:standalone": "npm run build:standalone && node dist/start.js --standalone",
     "regression:standalone": "npm run build:standalone && node dist/original-regression.js",

@@ -12,7 +12,7 @@ import type { ToolDefinition } from './external-chat-tools.js';
 import { createExternalChatProbeMethods } from './external-chat-probe.js';
 import crypto from 'node:crypto';
 import { randomUUID } from 'node:crypto';
-import { parseV2FastEnvelope } from './v2-hybrid-speedup.js';
+import { parseV2FastEnvelope } from './v5/fast-envelope.js';
 import { DEFAULT_MAX_EXTERNAL_TOOL_ROUNDS, buildDefaultExternalChatToolset, sniffExternalToolIntents } from './external-chat-tools.js';
 import type { TurnOptions, Completion } from './v5/external-types.js';
 import {

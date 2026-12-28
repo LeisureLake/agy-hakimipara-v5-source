@@ -10,7 +10,7 @@
 
 import { normalizeMentionInputs } from './douyin-cdp.js';
 import { SENSITIVE_RE } from './sensitive.js';
-import { evaluateReplyGuard } from './v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './v5/reply-output-guard.js';
 import {
   type Fields,
   type DyReply,

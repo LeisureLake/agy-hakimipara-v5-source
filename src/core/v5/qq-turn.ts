@@ -1,3 +1,4 @@
+import { wakeDecision } from './wake-policy.js';
 import { releaseWake } from './wake-ownership.js';
 import { MAX_CLIENT_LS_PROMPT_CHARS } from '../agy-client.js';
 import { isGroupSessionKey } from '../platform-key.js';
@@ -9,10 +10,7 @@ import type { DietMeta, Options, Provider, Sessions } from './qq-types.js';
 export type Request = { key: string; opts: Options; promptText: string };
 export type ActiveProvider = Extract<Provider, { ok: true }> | null;
 
-export function wakeDecision(mode: unknown, paused: boolean, enabled: boolean, reason: string) {
-  if (mode !== 'reserved2' || paused || !enabled) return 'skip';
-  return ['proactiveCheck', 'ownerEventAlarm', 'ownerMorningAlarm'].includes(reason) ? 'check-target' : 'allow';
-}
+export { wakeDecision };
 
 export function ownsWake(state: { agentToken: string }, token: string | undefined, current: unknown) {
   return state === current && state.agentToken === token;
@@ -49,12 +47,11 @@ function checkDelivery(base: Pick<DeliveryServices,
       !(checkOwnerChat(key) && socialV2.conversations?.get?.(key)?.ownerProactive?.forceTestWake);
   };
   const skipWake = () => {
-    if (opts.ownsLease?.() === false) return { ok: true, skipped: true };
-    releaseWake(pendingWakeKeys, key, disarmPendingWakeLease);
+    releaseWake(pendingWakeKeys, key, disarmPendingWakeLease, opts.ownsLease);
     return { ok: true, skipped: true };
   };
   if (opts.wakeReason && typeof opts.beforeDispatch === 'function' && opts.beforeDispatch() === false) {
-    return opts.wakeReason ? skipWake() : { ok: true, skipped: true };
+    return skipWake();
   }
   if (wakeBlocked()) return skipWake();
   const liveReady = typeof getDshReady === 'function' ? getDshReady() : dshReady;
