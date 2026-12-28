@@ -30,13 +30,6 @@ const sources = readdirSync('src/core', { recursive: true })
   .map(p => p.replaceAll('\\', '/')).filter(p => /\.m?ts$/.test(p));
 const graph = new Map(sources.map(f => [f, new Set()]));
 const problems = [];
-// Both back-edges are lazy and are used only after module initialization.
-// Never exempt a static import, or any other loader. Report them separately.
-const optionalAdapters = new Map([
-  ['v5/public-video.ts', '../social-video-extractor.js'],
-  ['v5/public-video-request.ts', '../safe-fetch.js'],
-]);
-const deferred = [];
 const inward = { routes: 0, bridge: 0 };
 for (const file of sources) {
   const text = readFileSync('src/core/' + file, 'utf8');
@@ -58,32 +51,43 @@ for (const file of sources) {
     // Shared browser/Node reasoning table is intentionally a plain script.
     const shared = file === 'v5/external-config.ts' && d === '../public/views/external-reasoning.js';
     if (!shared && /^\.\.\/(public|desktop|tests|scripts)\//.test(d)) problems.push(file + ' imports ' + d);
-    const adapter = optionalAdapters.get(file);
-    if (adapter && d === posix.join(posix.dirname(file), adapter) &&
-        imports.filter(i => i.fileName === adapter).length === 1 && text.includes("await import('" + adapter + "')")) {
-      deferred.push([file, d]);
-      continue;
-    }
     const target = d.replace(/js$/, 'ts');
     const dep = graph.has(target) ? target : target.replace(/\.ts$/, '.d.ts');
     if (graph.has(dep)) graph.get(file).add(dep);
   }
 }
 if (inward.routes > 83 || inward.bridge > 33) problems.push(JSON.stringify(inward));
-const seen = new Set(), stack = new Set();
-function walk(file) {
-  if (stack.has(file)) problems.push('dependency cycle ' + [...stack, file].slice([...stack].indexOf(file)).join(' -> '));
-  if (seen.has(file)) return;
-  seen.add(file);
-  stack.add(file);
-  graph.get(file).forEach(walk);
-  stack.delete(file);
+// The static graph must be acyclic. Count every lazy edge in a separate full
+// graph, including import() types absent from the emitted JavaScript.
+function reachable(start) {
+  const found = new Set([start]);
+  for (const file of found) for (const dep of graph.get(file)) found.add(dep);
+  return found;
 }
-sources.forEach(walk);
+const closure = new Map(sources.map(file => [file, reachable(file)]));
+const visited = new Set();
+const components = [];
+for (const file of sources) {
+  if (visited.has(file)) continue;
+  const group = [...closure.get(file)].filter(other => closure.get(other).has(file)).sort();
+  group.forEach(name => visited.add(name));
+  if (group.length > 1 || graph.get(file).has(file)) components.push(group);
+}
+// These optional lookups happen after module initialization. Permit removal,
+// never expansion. A static cycle also fails the independent static check below.
+const known = [
+  ['safe-fetch.ts', 'v5/fetch-addresses.ts', 'v5/public-video-request.ts'],
+  ['social-video-extractor.ts', 'v5/public-video.ts'],
+];
+for (const group of components) {
+  if (!known.some(list => list.join('|') === group.join('|'))) problems.push(group);
+}
 const reports = JSON.parse(execFileSync(process.execPath, ['tools/architecture-audit.mjs'], {encoding:'utf8'}));
 for (const r of reports.slice(1)) {
   if (r.cycles.length || r.syncIO > 1447 || r.largest[0].lines > 1000)
     problems.push([r.root, r.cycles, r.syncIO, r.largest[0]]);
 }
-console.log({ sources: sources.length, deferred, inward, synchronousIO: reports[2].syncIO });
+const summary = JSON.parse(execFileSync(process.execPath, ['tools/verify-maintenance.mts', '--strict'], {encoding:'utf8'}));
+if (summary.sourceFilesOver1000) problems.push(summary);
+console.log({ summary, sources: sources.length, components, inward, synchronousIO: reports[2].syncIO });
 assert.deepEqual(problems, []);
