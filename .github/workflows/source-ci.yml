@@ -33,6 +33,7 @@ jobs:
           cache: npm
           cache-dependency-path: source/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm run baseline
       - run: npm run build:standalone
       - run: npm run build
       - run: npm run check:boundaries
