@@ -136,6 +136,23 @@ export function findReparsePointInPath(rootDir: string, targetPath: string) {
   return null;
 }
 
+// Only for private, unpublished update trees. Live destination writes use tracked rollback.
+export async function copyToStage(src: string, dst: string, root: string, filter?: TreeOptions['filter']) {
+  if (findReparsePointInPath(root, dst)) throw new Error('Invalid staging destination');
+  await fs.promises.cp(src, dst, {
+    recursive: true,
+    force: false,
+    errorOnExist: true,
+    async filter(from, to) {
+      if (filter && !filter(from)) return false;
+      const stat = await fs.promises.lstat(from);
+      if (!stat.isFile() && !stat.isDirectory()) return false;
+      if (stat.isDirectory() && findReparsePointInPath(root, to)) throw new Error('Invalid staging directory');
+      return true;
+    },
+  });
+}
+
 /**
  * 纯 JS 递归文件/目录复制器（基于内容比对跳写 + 临时文件原子替换）。
  * 1. 内容完全一致的文件直接跳过，不触碰句柄与 mtime，防止无故触发客户端目录监听卸载插件；
@@ -447,61 +464,38 @@ export async function rollbackTrackedFiles(
   rollbackDir: string,
   _rollbackInjectTestHook: UpdateOptions['_rollbackInjectTestHook'],
 ): Promise<string[]> {
-  const rollbackErrors = [];
-  for (const filePath of [...tracker.createdFiles].reverse()) {
-    try {
-      if (typeof _rollbackInjectTestHook === 'function') {
-        await _rollbackInjectTestHook({
-          rel: path.relative(dstDir, filePath).replace(/\\/g, '/'),
-          dstItem: filePath,
-          bakItem: rollbackDir,
-          kind: 'createdFile',
-        });
-      }
-      const rbHit = findReparsePointInPath(dstDir, filePath);
-      if (rbHit) {
-        recordProtectedSkip(tracker, path.relative(dstDir, filePath).replace(/\\/g, '/'), rbHit, 'rollback');
-        continue;
-      }
-      const st = fs.lstatSync(filePath);
-      if (!st.isSymbolicLink() && !st.isDirectory()) {
-        fs.rmSync(filePath, { force: true, maxRetries: 2, retryDelay: 30 });
-      }
-    } catch (rbFileErrValue) {
-      const rbFileErr = rbFileErrValue as UpdateError;
-      if (rbFileErr?.code !== 'ENOENT') {
-        const relLabel = path.relative(dstDir, filePath).replace(/\\/g, '/') || filePath;
-        rollbackErrors.push(`清理新建文件 ${relLabel}: ${rbFileErr?.message ?? rbFileErr}`);
-      }
-    }
-  }
-  for (const dirPath of [...tracker.createdDirs].reverse()) {
-    try {
-      if (typeof _rollbackInjectTestHook === 'function') {
-        await _rollbackInjectTestHook({
-          rel: path.relative(dstDir, dirPath).replace(/\\/g, '/'),
-          dstItem: dirPath,
-          bakItem: rollbackDir,
-          kind: 'createdDir',
-        });
-      }
-      const rbHit = findReparsePointInPath(dstDir, dirPath);
-      if (rbHit) {
-        recordProtectedSkip(tracker, path.relative(dstDir, dirPath).replace(/\\/g, '/'), rbHit, 'rollback');
-        continue;
-      }
-      const st = fs.lstatSync(dirPath);
-      if (!st.isSymbolicLink() && st.isDirectory() && fs.readdirSync(dirPath).length === 0) {
-        fs.rmdirSync(dirPath);
-      }
-    } catch (rbDirErrValue) {
-      const rbDirErr = rbDirErrValue as UpdateError;
-      if (rbDirErr?.code !== 'ENOENT') {
-        const relLabel = path.relative(dstDir, dirPath).replace(/\\/g, '/') || dirPath;
-        rollbackErrors.push(`清理新建目录 ${relLabel}: ${rbDirErr?.message ?? rbDirErr}`);
+  const rollbackErrors: string[] = [];
+  async function removeCreated(paths: string[], kind: 'createdFile' | 'createdDir') {
+    const directory = kind === 'createdDir';
+    for (const dstItem of [...paths].reverse()) {
+      const rel = path.relative(dstDir, dstItem).replace(/\\/g, '/');
+      try {
+        if (typeof _rollbackInjectTestHook === 'function') {
+          await _rollbackInjectTestHook({ rel, dstItem, bakItem: rollbackDir, kind });
+        }
+        const hit = findReparsePointInPath(dstDir, dstItem);
+        if (hit) {
+          recordProtectedSkip(tracker, rel, hit, 'rollback');
+          continue;
+        }
+        const stat = fs.lstatSync(dstItem);
+        if (stat.isSymbolicLink() || stat.isDirectory() !== directory) continue;
+        if (!directory) {
+          fs.rmSync(dstItem, { force: true, maxRetries: 2, retryDelay: 30 });
+        } else if (!fs.readdirSync(dstItem).length) {
+          fs.rmdirSync(dstItem);
+        }
+      } catch (cause) {
+        const err = cause as UpdateError;
+        if (err?.code !== 'ENOENT') {
+          const label = directory ? '清理新建目录' : '清理新建文件';
+          rollbackErrors.push(`${label} ${rel || dstItem}: ${err?.message ?? err}`);
+        }
       }
     }
   }
+  await removeCreated(tracker.createdFiles, 'createdFile');
+  await removeCreated(tracker.createdDirs, 'createdDir');
   for (const item of tracker.overwritten) {
     try {
       if (typeof _rollbackInjectTestHook === 'function') {

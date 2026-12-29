@@ -137,35 +137,12 @@ function prepareSession(input: Pick<RunnerOptions,
   };
   return { cfg, key, dshPresetIds, api, isAuxSlot, cleanSlot, epoch, policy, state, dropAuxSlot, promiseKey, readSlotId };
 }
-async function provisionSession(
-  input: Pick<RunnerOptions,
-  | 'STATE_DIR' | 'getCurrentMode' | 'modePreset' | 'encodeSelfKey'
-  | 'log' | 'getSessionEpoch' | 'sessionPolicy' | 'isSessionAllowedInCurrentMode'
-  | 'withTimeout' | 'DSH_CONTROL_TIMEOUT_MS' | 'reverse' | 'saveState'
-  | 'isCurrentSession' | 'retireSession'
->,
-  context: ReturnType<typeof prepareSession>,
-  ensureChatModel: ReturnType<typeof createChatModelResolver>['ensureChatModel'],
+async function createWorkspaceSession(
+  { getCurrentMode, modePreset, encodeSelfKey, log }: Pick<RunnerOptions,
+    'getCurrentMode' | 'modePreset' | 'encodeSelfKey' | 'log'>,
+  { cfg, key, dshPresetIds, api, isAuxSlot, cleanSlot }: ReturnType<typeof prepareSession>,
+  dir: string,
 ) {
-  const {
-    STATE_DIR,
-    getCurrentMode,
-    modePreset,
-    encodeSelfKey,
-    log,
-    getSessionEpoch,
-    sessionPolicy,
-    isSessionAllowedInCurrentMode,
-    withTimeout,
-    DSH_CONTROL_TIMEOUT_MS,
-    reverse,
-    saveState,
-    isCurrentSession,
-    retireSession,
-  } = input;
-  const { cfg, key, dshPresetIds, api, isAuxSlot, cleanSlot, epoch, policy, state, dropAuxSlot } = context;
-  const dir = cfg.sessionCwd ? String(cfg.sessionCwd) : path.join(STATE_DIR, 'agents');
-  fs.mkdirSync(dir, { recursive: true });
   let sessionId;
   let lastError = null;
   const modeNow = getCurrentMode();
@@ -209,8 +186,41 @@ async function provisionSession(
       `无法为 ${key} 创建 DSH 会话（模式 ${modeNow}，preset ${preset ?? '无'}）：${(lastError as Error | null)?.message ?? '未知原因'}。已拒绝退化为 DSH 默认 preset 会话——那会把本地工具暴露给 QQ 群。`,
     );
   }
+  return { sessionId, modeNow };
+}
+
+async function provisionSession(
+  input: Pick<RunnerOptions,
+  | 'STATE_DIR' | 'getCurrentMode' | 'modePreset' | 'encodeSelfKey'
+  | 'log' | 'getSessionEpoch' | 'sessionPolicy' | 'isSessionAllowedInCurrentMode'
+  | 'withTimeout' | 'DSH_CONTROL_TIMEOUT_MS' | 'reverse' | 'saveState'
+  | 'isCurrentSession' | 'retireSession'
+>,
+  context: ReturnType<typeof prepareSession>,
+  ensureChatModel: ReturnType<typeof createChatModelResolver>['ensureChatModel'],
+) {
+  const {
+    STATE_DIR,
+    modePreset,
+    log,
+    getSessionEpoch,
+    sessionPolicy,
+    isSessionAllowedInCurrentMode,
+    withTimeout,
+    DSH_CONTROL_TIMEOUT_MS,
+    reverse,
+    saveState,
+    isCurrentSession,
+    retireSession,
+  } = input;
+  const { cfg, key, api, isAuxSlot, cleanSlot, epoch, policy, state, dropAuxSlot } = context;
+  const dir = cfg.sessionCwd ? String(cfg.sessionCwd) : path.join(STATE_DIR, 'agents');
+  await fs.promises.mkdir(dir, { recursive: true });
+  const canCreate = () => epoch === getSessionEpoch() && policy === sessionPolicy(key) && isSessionAllowedInCurrentMode(key);
+  if (!canCreate()) throw new Error('会话创建期间已重置或权限已变化');
+  const { sessionId, modeNow } = await createWorkspaceSession(input, context, dir);
   api.events.follow(sessionId);
-  if (epoch !== getSessionEpoch() || policy !== sessionPolicy(key) || !isSessionAllowedInCurrentMode(key)) {
+  if (!canCreate()) {
     log(`会话创建期间发生 reset，丢弃 ${key} 的新会话（${sessionId}）`);
     try {
       await withTimeout(api.workspace.archiveSession({ sessionId }), DSH_CONTROL_TIMEOUT_MS, 'archiveSession');

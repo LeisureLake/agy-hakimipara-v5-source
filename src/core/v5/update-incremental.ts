@@ -11,7 +11,7 @@ import {
   createRelativeSyncFilter,
 } from './update-base.js';
 import { proxyAwareFetch } from '../system-proxy.js';
-import { verifyStagingIntegrity, copyTreeSafeSync } from './update-io.js';
+import { verifyStagingIntegrity, copyToStage } from './update-io.js';
 
 function parseByteToken(numStr: string | undefined, unitStr: string | undefined) {
   const num = Number(numStr);
@@ -391,6 +391,31 @@ function planIncrementalFiles(files: Fields[], items: readonly string[]) {
   return { pathsToRemoveInStage, trackedRemovedForProd, filesToDownload };
 }
 
+async function compareRelease(
+  { slug, baseSha, headSha, fetchImpl }: Required<Pick<Incremental, 'slug' | 'baseSha' | 'headSha' | 'fetchImpl'>>,
+) {
+  const cmpRes = await fetchImpl(
+    `https://api.github.com/repos/${slug}/compare/${encodeURIComponent(baseSha)}...${encodeURIComponent(headSha)}`,
+    {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agy-hakimipara-updater' },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!cmpRes || !cmpRes.ok) return null;
+  const cmpJson: Fields & { merge_base_commit?: Fields; files?: Fields[] } = await cmpRes.json();
+  if (!cmpJson || cmpJson.status !== 'ahead' || Number(cmpJson.behind_by || 0) !== 0) return null;
+  if (
+    cmpJson.merge_base_commit?.sha &&
+    String(cmpJson.merge_base_commit.sha).toLowerCase() !== String(baseSha).toLowerCase()
+  ) {
+    return null;
+  }
+  // GitHub Compare API 单页最多返回 300 个变更项；纯删除项无需下载，允许最多 280 个比较项且实际需下载文件 <= 120
+  if (!Array.isArray(cmpJson.files) || cmpJson.files.length > 280) return null;
+
+  return cmpJson.files;
+}
+
 export async function tryIncrementalPatchToStaging(
   {
     slug,
@@ -415,37 +440,20 @@ export async function tryIncrementalPatchToStaging(
 
   const incStagingDir = path.join(tmpBase, 'staging-incremental');
   try {
-    const cmpRes = await fetchImpl(
-      `https://api.github.com/repos/${slug}/compare/${encodeURIComponent(baseSha)}...${encodeURIComponent(headSha)}`,
-      {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agy-hakimipara-updater' },
-        signal: AbortSignal.timeout(15_000),
-      },
-    );
-    if (!cmpRes || !cmpRes.ok) return null;
-    const cmpJson: Fields & { merge_base_commit?: Fields; files?: Fields[] } = await cmpRes.json();
-    if (!cmpJson || cmpJson.status !== 'ahead' || Number(cmpJson.behind_by || 0) !== 0) return null;
-    if (
-      cmpJson.merge_base_commit?.sha &&
-      String(cmpJson.merge_base_commit.sha).toLowerCase() !== String(baseSha).toLowerCase()
-    ) {
-      return null;
-    }
-    // GitHub Compare API 单页最多返回 300 个变更项；纯删除项无需下载，允许最多 280 个比较项且实际需下载文件 <= 120
-    if (!Array.isArray(cmpJson.files) || cmpJson.files.length > 280) return null;
-
-    const plan = planIncrementalFiles(cmpJson.files, items);
+    const files = await compareRelease({ slug, baseSha, headSha, fetchImpl });
+    if (!files) return null;
+    const plan = planIncrementalFiles(files, items);
     if (!plan) return null;
     const { pathsToRemoveInStage, trackedRemovedForProd, filesToDownload } = plan;
     await fs.promises.mkdir(incStagingDir, { recursive: true });
     const copyFilter = createRelativeSyncFilter(baseDir);
     for (const rel of items) {
       const srcItem = path.join(baseDir, rel);
-      if (!fs.existsSync(srcItem)) continue;
-      copyTreeSafeSync(srcItem, path.join(incStagingDir, rel), {
-        filter: copyFilter,
-        guardRoot: incStagingDir,
+      const found = await fs.promises.lstat(srcItem).catch((cause: NodeJS.ErrnoException) => {
+        if (cause.code !== 'ENOENT') throw cause;
+        return null;
       });
+      if (found) await copyToStage(srcItem, path.join(incStagingDir, rel), incStagingDir, copyFilter);
     }
 
     const rootResolved = path.resolve(incStagingDir);

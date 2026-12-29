@@ -102,6 +102,10 @@ function sendBinaryOrJsonAvatar({
   });
 }
 
+async function roleExists(file: string) {
+  return fs.promises.access(file).then(() => true, () => false);
+}
+
 function createMarketSupport(ctx: Context) {
   let manager: Manager | null = null;
 
@@ -151,12 +155,12 @@ function createMarketSupport(ctx: Context) {
     return false;
   }
 
-  function resolveAvatarForRoleOrContent(rawRoleName: unknown, rawContent: unknown) {
+  async function resolveAvatarForRoleOrContent(rawRoleName: unknown, rawContent: unknown) {
     const trimmedName = String(rawRoleName || '').trim();
     if (trimmedName) {
       try {
         const cleanName = ctx.validateRoleName(trimmedName);
-        if (fs.existsSync(ctx.roleFilePath(cleanName))) {
+        if (await roleExists(ctx.roleFilePath(cleanName))) {
           const loaded = getManager().readRoleAvatar(cleanName);
           if (loaded) return loaded;
         }
@@ -170,13 +174,14 @@ function createMarketSupport(ctx: Context) {
     if (meta.avatar) {
       const avPath = path.resolve(resolveStateDir(), 'role-avatars', meta.avatar);
       const baseDir = path.resolve(resolveStateDir(), 'role-avatars');
-      if (avPath.startsWith(baseDir + path.sep) && fs.existsSync(avPath)) {
+      if (avPath.startsWith(baseDir + path.sep)) {
         try {
-          const buffer = fs.readFileSync(avPath);
+          const buffer = await fs.promises.readFile(avPath);
           return { fileName: meta.avatar, filePath: avPath, buffer };
         } catch (cause) {
+          if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
           fallbackChannel.publish(
-            'routes.soul-market-routes:lookup:resolveAvatarForRoleOrContent.readFileSync', cause,
+            'routes.soul-market-routes:lookup:resolveAvatarForRoleOrContent.readFile', cause,
           );
         }
       }
@@ -422,7 +427,7 @@ async function postAvatar(input: MarketRequest) {
     if (out.selfRefSync?.synced) {
       ctx.clearSelfRefShownSessions?.();
     }
-    const updatedRaw = fs.existsSync(ctx.roleFilePath(out.role)) ? ctx.readRoleContent(out.role) : '';
+    const updatedRaw = await roleExists(ctx.roleFilePath(out.role)) ? ctx.readRoleContent(out.role) : '';
     ctx.log?.(
       `控制台：更新角色「${out.role}」专属头像 (${out.avatarFile})${out.selfRefSync?.synced ? ' 并同步至 ⭐本人参考图' : ''}`,
     );
@@ -445,7 +450,7 @@ async function syncSelfRef(input: MarketRequest) {
   const body = await readBody();
   try {
     const roleName = ctx.validateRoleName(body?.name || body?.role);
-    if (!fs.existsSync(ctx.roleFilePath(roleName))) {
+    if (!await roleExists(ctx.roleFilePath(roleName))) {
       sendJson({ ok: false, error: `人格「${roleName}」不存在` }, 404);
       return true;
     }
@@ -606,13 +611,13 @@ async function inspectShare(input: MarketRequest) {
     let rawContent = typeof body?.content === 'string' ? body.content : '';
     if (!rawContent) {
       const validName = ctx.validateRoleName(roleName);
-      if (!fs.existsSync(ctx.roleFilePath(validName))) {
+      if (!await roleExists(ctx.roleFilePath(validName))) {
         sendJson({ ok: false, error: `人格「${validName}」不存在` }, 404);
         return true;
       }
       rawContent = ctx.readRoleContent(validName);
     }
-    const av = resolveAvatarForRoleOrContent(roleName, rawContent);
+    const av = await resolveAvatarForRoleOrContent(roleName, rawContent);
     const selfUid = ctx.selfUserId || ctx.getSelfUserId?.() || ctx.bot?.selfInfo?.user_id || '';
     const audit = inspectRoleCardForSharing({
       roleName,
@@ -644,13 +649,13 @@ async function exportPack(input: MarketRequest) {
     let rawContent = typeof body?.content === 'string' ? body.content : '';
     if (!rawContent) {
       const validName = ctx.validateRoleName(roleName);
-      if (!fs.existsSync(ctx.roleFilePath(validName))) {
+      if (!await roleExists(ctx.roleFilePath(validName))) {
         sendJson({ ok: false, error: `人格「${validName}」不存在` }, 404);
         return true;
       }
       rawContent = ctx.readRoleContent(validName);
     }
-    const av = resolveAvatarForRoleOrContent(roleName, rawContent);
+    const av = await resolveAvatarForRoleOrContent(roleName, rawContent);
     const selfUid = ctx.selfUserId || ctx.getSelfUserId?.() || ctx.bot?.selfInfo?.user_id || '';
     const pack = buildSoulCardsSubmissionZip({
       roleName,
@@ -778,6 +783,44 @@ async function updateBondDiary(input: MarketRequest) {
   return true;
 }
 
+async function requestCardDraft(
+  ctx: Context,
+  body: RoleBody,
+  prompts: ReturnType<typeof buildCoCreatePrompts>,
+  decodedImg: ReturnType<typeof decodeOptionalAvatarDataUrl> | null,
+) {
+  let rawModelText = '';
+  let engine = 'local-template';
+  if (body?.offlineTemplateOnly !== true) {
+    if (typeof ctx.roleCoCreateLlmFn === 'function') {
+      const llmRes = await ctx.roleCoCreateLlmFn({
+        systemPrompt: prompts.systemPrompt,
+        userPrompt: prompts.userPrompt,
+        image: decodedImg,
+        timeoutMs: Math.min(120_000, Math.max(8_000, Number(body?.timeoutMs) || 85_000)),
+      });
+      if (llmRes && typeof llmRes === 'object') {
+        rawModelText = String(llmRes.rawText || '');
+        engine = String(llmRes.engine || 'antigravity-dsh');
+      } else if (typeof llmRes === 'string') {
+        rawModelText = llmRes;
+        engine = 'custom-llm';
+      }
+    } else if (typeof ctx.semanticAux?.chatJson === 'function') {
+      const auxOut = await ctx.semanticAux.chatJson({
+        systemPrompt: prompts.systemPrompt,
+        userPrompt: prompts.userPrompt,
+        timeoutMs: 60_000,
+      });
+      if (auxOut) {
+        rawModelText = typeof auxOut === 'string' ? auxOut : JSON.stringify(auxOut);
+        engine = 'semantic-aux';
+      }
+    }
+  }
+  return { rawModelText, engine };
+}
+
 async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: RoleBody) {
   const rawPrompt = String(body?.prompt ?? '').trim();
   const rawImage = String(body?.imageDataUrl || body?.dataBase64 || '').trim();
@@ -797,7 +840,7 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
   let diskContent = '';
   if (requestedName) {
     const cleanReqName = ctx.validateRoleName(requestedName);
-    diskExists = fs.existsSync(ctx.roleFilePath(cleanReqName));
+    diskExists = await roleExists(ctx.roleFilePath(cleanReqName));
     if (diskExists) {
       diskContent = ctx.readRoleContent(cleanReqName);
       if (!existingContent && body?.mode === 'revise') {
@@ -843,45 +886,17 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
     );
   }
 
-  const prompts = buildCoCreatePrompts({
+  const fallbackOpts = {
     mode,
     prompt: rawPrompt,
     roleName: requestedName,
     paradigm,
     existingContent,
     hasImage: Boolean(decodedImg),
-  });
+  } as const;
+  const prompts = buildCoCreatePrompts(fallbackOpts);
 
-  let rawModelText = '';
-  let engine = 'local-template';
-  if (body?.offlineTemplateOnly !== true) {
-    if (typeof ctx.roleCoCreateLlmFn === 'function') {
-      const llmRes = await ctx.roleCoCreateLlmFn({
-        systemPrompt: prompts.systemPrompt,
-        userPrompt: prompts.userPrompt,
-        image: decodedImg,
-        timeoutMs: Math.min(120_000, Math.max(8_000, Number(body?.timeoutMs) || 85_000)),
-      });
-      if (llmRes && typeof llmRes === 'object') {
-        rawModelText = String(llmRes.rawText || '');
-        engine = String(llmRes.engine || 'antigravity-dsh');
-      } else if (typeof llmRes === 'string') {
-        rawModelText = llmRes;
-        engine = 'custom-llm';
-      }
-    } else if (typeof ctx.semanticAux?.chatJson === 'function') {
-      const auxOut = await ctx.semanticAux.chatJson({
-        systemPrompt: prompts.systemPrompt,
-        userPrompt: prompts.userPrompt,
-        timeoutMs: 60_000,
-      });
-      if (auxOut) {
-        rawModelText = typeof auxOut === 'string' ? auxOut : JSON.stringify(auxOut);
-        engine = 'semantic-aux';
-      }
-    }
-  }
-
+  const { rawModelText, engine } = await requestCardDraft(ctx, body, prompts, decodedImg);
   const assembled = assembleCoCreatedCardMarkdown(rawModelText, {
     roleName: requestedName,
     existingContent,
@@ -889,16 +904,8 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
     avatarCredit: String(body?.avatarCredit || '').trim(),
     author: String(body?.author || '').trim(),
     license: String(body?.license || '').trim(),
-    fallbackOpts: {
-      mode,
-      prompt: rawPrompt,
-      roleName: requestedName,
-      paradigm,
-      existingContent,
-      hasImage: Boolean(decodedImg),
-    },
+    fallbackOpts,
   });
-  if (assembled.usedFallback) engine = 'local-template';
 
   return {
     requestedName,
@@ -908,7 +915,7 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
     decodedImg,
     storedAvatar,
     mode,
-    engine,
+    engine: assembled.usedFallback ? 'local-template' : engine,
     paradigm,
   };
 }

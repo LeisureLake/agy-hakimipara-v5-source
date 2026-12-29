@@ -38,7 +38,7 @@ import {
 import {
   runCommandAsync,
   assertSufficientDiskSpace,
-  copyTreeSafeSync,
+  copyToStage,
   verifyStagingIntegrity,
   sameDependencies,
   syncTreeTrackedSync,
@@ -405,9 +405,9 @@ async function stageRelease(
   let removedRelPaths: string[] = [];
   if (sourceTarballDir && fs.existsSync(sourceTarballDir)) {
     emit('download', 32, '读取离线更新源…');
-    copyTreeSafeSync(sourceTarballDir, stagingDir);
+    await copyToStage(sourceTarballDir, stagingDir, tmpBase);
     const pkg: Fields & { repository?: string | Fields } = JSON.parse(
-      fs.readFileSync(path.join(stagingDir, 'package.json'), 'utf8'),
+      await fs.promises.readFile(path.join(stagingDir, 'package.json'), 'utf8'),
     );
     remoteInfo = {
       repo: slug,
@@ -728,7 +728,7 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
     const staged = await stageRelease(target, options, emit);
     const { stagingDir, remoteInfo, method, depsUnchanged } = staged;
     const rollbackDir = path.join(tmpBase, 'rollback');
-    fs.mkdirSync(rollbackDir, { recursive: true });
+    await fs.promises.mkdir(rollbackDir, { recursive: true });
     const tracker: Tracker = {
       overwritten: [],
       createdFiles: [],
@@ -755,7 +755,7 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
       finalizeRelease(target, staged, rollbackDir, tracker);
       if (backup.moved) {
         try {
-          fs.rmSync(backupMods, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+          await fs.promises.rm(backupMods, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
         } catch (cause) {
           fallbackChannel.publish('self-updater:cleanup:performOnlineUpdate.rmSync', cause);
         }
@@ -810,7 +810,7 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
     }
     if (!keepRollbackMaterial) {
       try {
-        fs.rmSync(tmpBase, { recursive: true, force: true });
+        await fs.promises.rm(tmpBase, { recursive: true, force: true });
       } catch (cause) {
         fallbackChannel.publish('self-updater:cleanup:performOnlineUpdate.rmSync', cause);
       }

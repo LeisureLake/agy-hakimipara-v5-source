@@ -555,34 +555,7 @@ export function parseImportedSlangPayload(input: unknown): Parsed {
     return { items, skipped, format: 'json_array' };
   }
 
-  if (isRecord(input)) {
-    const listField = input.entries ?? input.items ?? input.slang ?? input.list ?? input.data;
-    if (Array.isArray(listField)) {
-      return parseImportedSlangPayload(listField);
-    }
-    if (typeof listField === 'string' && listField.trim()) {
-      return parseImportedSlangPayload(listField);
-    }
-    const single = coerceRawObjectItem(input);
-    if (single) return { items: [single], skipped: 0, format: 'json_object' };
-    const kvItems = [];
-    let skipped = 0;
-    for (const [k, v] of Object.entries(input).slice(0, SLANG_IMPORT_MAX_BATCH)) {
-      const key = String(k || '').trim();
-      if (!key || ['ok', 'packId', 'scope', 'overwrite', 'rawText', 'autoEnableSlang'].includes(key))
-        continue;
-      if (typeof v === 'string' && v.trim()) {
-        kvItems.push({ content: key, meaning: v.trim(), usage: '', example: '', risk: '' });
-      } else if (v && typeof v === 'object') {
-        const nested = coerceRawObjectItem({ content: key, ...v });
-        if (nested) kvItems.push(nested);
-        else skipped += 1;
-      } else {
-        skipped += 1;
-      }
-    }
-    return { items: kvItems, skipped, format: 'json_kv' };
-  }
+  if (isRecord(input)) return parseSlangObject(input);
 
   const rawText = String(input ?? '')
     .replace(/^\uFEFF/, '')
@@ -595,11 +568,44 @@ export function parseImportedSlangPayload(input: unknown): Parsed {
       return parseImportedSlangPayload(parsedJson);
     } catch (cause) {
       // 非严格 JSON 时继续走逐行文本解析
-    
+
       fallbackChannel.publish('slang-packs:lookup:parseImportedSlangPayload.parse', cause);
     }
   }
 
+  return parseSlangLines(rawText);
+}
+
+function parseSlangObject(input: Record<string, unknown>): Parsed {
+  const listField = input.entries ?? input.items ?? input.slang ?? input.list ?? input.data;
+  if (Array.isArray(listField)) {
+    return parseImportedSlangPayload(listField);
+  }
+  if (typeof listField === 'string' && listField.trim()) {
+    return parseImportedSlangPayload(listField);
+  }
+  const single = coerceRawObjectItem(input);
+  if (single) return { items: [single], skipped: 0, format: 'json_object' };
+  const kvItems = [];
+  let skipped = 0;
+  for (const [k, v] of Object.entries(input).slice(0, SLANG_IMPORT_MAX_BATCH)) {
+    const key = String(k || '').trim();
+    if (!key || ['ok', 'packId', 'scope', 'overwrite', 'rawText', 'autoEnableSlang'].includes(key))
+      continue;
+    if (typeof v === 'string' && v.trim()) {
+      kvItems.push({ content: key, meaning: v.trim(), usage: '', example: '', risk: '' });
+    } else if (v && typeof v === 'object') {
+      const nested = coerceRawObjectItem({ content: key, ...v });
+      if (nested) kvItems.push(nested);
+      else skipped += 1;
+    } else {
+      skipped += 1;
+    }
+  }
+  return { items: kvItems, skipped, format: 'json_kv' };
+}
+
+function parseSlangLines(rawText: string): Parsed {
   const lines = rawText.split(/\r?\n/);
   const items = [];
   let skipped = 0;
