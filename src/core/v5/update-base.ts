@@ -25,8 +25,6 @@ export const INSTALL_META_FILE = '.install-meta.json';
 
 export const SELF_UPDATE_LOCK_FILE = '.self-update.lock';
 
-const SELF_UPDATE_LOCK_STALE_MS = 5 * 60_000;
-
 function isPidAliveBestEffort(pid: unknown) {
   const n = Number(pid);
   if (!Number.isInteger(n) || n <= 0) return false;
@@ -35,7 +33,7 @@ function isPidAliveBestEffort(pid: unknown) {
     return true;
   } catch (errValue) {
     const err = errValue as UpdateError;
-    return err?.code === 'EPERM';
+    return err?.code !== 'ESRCH';
   }
 }
 
@@ -78,20 +76,18 @@ export function acquireSelfUpdateLock(dstDir: string, meta: Fields = {}) {
       if (err?.code !== 'EEXIST') {
         throw new Error(`无法创建热更新排他锁 (${lockPath}): ${err?.message ?? err}`);
       }
+      // A partial lock may be another process still writing. Reclaim only a
+      // well-formed lock whose owner is verifiably gone, regardless of age.
+      let prev: Fields;
       try {
-        const prev: Fields = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-        const ageMs = Date.now() - Number(prev?.startedAt || 0);
-        if (
-          ageMs < SELF_UPDATE_LOCK_STALE_MS &&
-          prev?.pid &&
-          isPidAliveBestEffort(prev.pid)
-        ) {
-          throw new Error(`检测到另一进程 (PID ${prev.pid}) 正在执行热更新，请稍后再试。`);
-        }
-      } catch (parseOrBusyErrValue) {
-        const parseOrBusyErr = parseOrBusyErrValue as UpdateError;
-        if (/正在执行热更新/.test(String(parseOrBusyErr?.message || ''))) throw parseOrBusyErr;
+        prev = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+      } catch {
+        throw Error('热更新锁尚未写完或不可读取，已停止本次更新');
       }
+      const pid=Number(prev?.pid);
+      if (!Number.isSafeInteger(pid) || pid<1 || pid>2147483647) throw Error('热更新锁内容异常');
+      if (isPidAliveBestEffort(pid)) throw Error(`检测到另一进程 (PID ${pid}) 正在执行热更新，请稍后再试。`);
+      if (attempt!==0) break;
       try {
         fs.rmSync(lockPath, { force: true });
       } catch (rmErrValue) {
@@ -109,10 +105,11 @@ export function releaseSelfUpdateLock(dstDir: string) {
   try {
     if (fs.existsSync(lockPath)) {
       const cur: Fields = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-      if (cur?.pid && Number(cur.pid) !== process.pid) return;
+      if (Number(cur?.pid) !== process.pid) return;
     }
   } catch (cause) {
     fallbackChannel.publish('self-updater:lookup:releaseSelfUpdateLock.parse', cause);
+    return;
   }
   try {
     fs.rmSync(lockPath, { force: true });
@@ -624,11 +621,13 @@ export type Download = Partial<Incremental> & {
   branch: string;
   tmpBase: string;
   allowGitClone?: boolean;
+  signal?: AbortSignal | undefined;
   tarballIdleTimeoutMs?: number;
   tarballMaxTotalMs?: number;
 };
 
 export type UpdateOptions = {
+  signal?: AbortSignal;
   codeRoot?: string;
   targetPluginDir?: string;
   repo?: string;

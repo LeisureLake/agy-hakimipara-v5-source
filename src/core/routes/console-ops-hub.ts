@@ -1,3 +1,5 @@
+import { archiveJob } from '../v5/backup-archive.js';
+import { ownerSettings } from '../v5/owner-control.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Request, Response, Tools, Fields } from './http.js';
 type RouteFailure = { code?: string; message?: string; statusCode?: number; audit?: unknown };
@@ -190,6 +192,31 @@ function reloadCfgInPlace(ctx: Context, nextCfgObj: unknown) {
 export { precheckImageBudgetOrReject } from '../v5/image-quota-policy.js';
 
 type OpsRequest = Pick<Tools, 'sendJson' | 'readBody'> & { ctx: Context; req: Request; url: URL; p: string };
+async function serveConsoleAsset(url: URL, sendJson: Tools['sendJson']) {
+  const name = String(url.searchParams.get('name') || '').trim();
+  const spec = Object.hasOwn(LAZY_ASSET_FILES,name) ? LAZY_ASSET_FILES[name] : undefined;
+  if (!spec) {
+    sendJson({ ok: false, error: '未知资源名' }, 404);
+    return true;
+  }
+  let uri = lazyAssetCache.get(name);
+  if (!uri) {
+    const assetPath = path.join(CODE_ROOT, 'assets', spec.file);
+    const buf = await fs.promises.readFile(assetPath).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') return null;
+      throw err;
+    });
+    if (!buf) {
+      sendJson({ ok: false, error: '资源文件缺失' }, 404);
+      return true;
+    }
+    uri = `data:${spec.mime};base64,${buf.toString('base64')}`;
+    lazyAssetCache.set(name, uri);
+  }
+  sendJson({ ok: true, name, dataUri: uri });
+  return true;
+}
+
 export function createConsoleOpsHubRoutes(ctx: Context) {
   return async function handleConsoleOpsHubRoute(
     req: Request,
@@ -201,31 +228,10 @@ export function createConsoleOpsHubRoutes(ctx: Context) {
 
     // 1. 按需静态资源（MCP 单文件控制台二维码懒加载）
     if (req.method === 'GET' && p === '/api/console/asset') {
-      const name = String(url.searchParams.get('name') || '').trim();
-      const spec = LAZY_ASSET_FILES[name];
-      if (!spec) {
-        sendJson({ ok: false, error: '未知资源名' }, 404);
-        return true;
-      }
-      let uri = lazyAssetCache.get(name);
-      if (!uri) {
-        const assetPath = path.join(CODE_ROOT, 'assets', spec.file);
-        const buf = await fs.promises.readFile(assetPath).catch((err: NodeJS.ErrnoException) => {
-          if (err.code === 'ENOENT') return null;
-          throw err;
-        });
-        if (!buf) {
-          sendJson({ ok: false, error: '资源文件缺失' }, 404);
-          return true;
-        }
-        uri = `data:${spec.mime};base64,${buf.toString('base64')}`;
-        lazyAssetCache.set(name, uri);
-      }
-      sendJson({ ok: true, name, dataUri: uri });
-      return true;
+      return serveConsoleAsset(url, sendJson);
     }
 
-    if (!p.startsWith('/api/ops/')) return false;
+    if (!p.startsWith('/api/ops/')) return handleOwnerControl(ctx,req,{readBody,sendJson},p);
 
     if (!isAdminRequest(req)) {
       sendJson({ ok: false, error: '该运维接口仅控制台管理员可用' }, 403);
@@ -234,6 +240,8 @@ export function createConsoleOpsHubRoutes(ctx: Context) {
 
     const input = { ctx, req, url, p, readBody, sendJson };
     switch (p) {
+      case '/api/ops/local-archive':
+        return handleLocalArchive(input);
       case '/api/ops/config-snapshots':
       case '/api/ops/config-snapshots/restore':
       case '/api/ops/migration/export':
@@ -486,4 +494,40 @@ async function handleSessionWorkspace({ req, p, url, sendJson, ctx }: OpsRequest
     return true;
   }
   return false;
+}
+
+async function handleOwnerControl(ctx:Context,req:Request,{readBody,sendJson}:Tools,p:string) {
+  if (p !== '/api/owner-control') return false;
+  if (!isAdminRequest(req) || !['GET','POST'].includes(req.method??'')) {
+    sendJson({ok:false,error:'仅管理员可用'},403);
+    return true;
+  }
+  try {
+    const input=req.method==='POST'?await readBody({maxBytes:128*1024}):undefined;
+    sendJson({ok:true,...await ownerSettings(ctx.STATE_DIR||path.join(ctx.ROOT,'state'),input)});
+  } catch {
+    sendJson({ok:false,error:'设置未确认，请检查身份、授权版本与存档后刷新'},409);
+  }
+  return true;
+}
+
+async function handleLocalArchive({req,ctx,readBody,sendJson}: OpsRequest) {
+  if (req.method!=='POST') return false;
+  const body=await readBody({maxBytes:1024});
+  const mode=body?.mode;
+  if (!ctx.ROOT || body?.confirm!==true || (mode!=='create' && mode!=='restore')) {
+    sendJson({ok:false,error:'请选择并确认本机操作'},400);
+    return true;
+  }
+  if (ctx.STATE_DIR && path.resolve(ctx.STATE_DIR)!==path.resolve(ctx.ROOT,'state')) {
+    sendJson({ok:false,error:'自定义状态目录请单独停机备份'},409);
+    return true;
+  }
+  try {
+    const archiveResult=await archiveJob(ctx.ROOT,mode,String(body?.receipt??''));
+    sendJson({ok:true,archiveResult});
+  } catch {
+    sendJson({ok:false,error:'操作未完成，请检查存档、空间、本机目录权限和凭据，稍后重试。'},409);
+  }
+  return true;
 }

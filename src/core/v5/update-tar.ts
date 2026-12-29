@@ -47,7 +47,22 @@ function readTarOctalOrBinarySize(block: Buffer, start: number, length: number) 
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
 
+function targetFor(rootResolved:string, rawPath:string, stripComponents:number) {
+  const normalized=rawPath.replace(/\\/g,'/');
+  if (/^(?:\/|[a-z]:)/i.test(normalized)) throw Error('拒绝越界解包路径');
+  const rawSegs=normalized.split('/').filter(Boolean);
+  if (rawSegs.some(seg=>seg==='..' || /[\u0000-\u001f:]/.test(seg))) throw Error('更新包内包含不安全路径段');
+  if (rawSegs.length<=stripComponents) return '';
+  const relSegs=rawSegs.slice(stripComponents);
+  if (relSegs.includes('.')) throw Error('更新包内包含不安全路径段');
+  const targetPath=path.resolve(rootResolved,...relSegs);
+  const relCheck=path.relative(rootResolved,targetPath);
+  if (!relCheck || relCheck.startsWith('..') || path.isAbsolute(relCheck)) throw Error('拒绝越界解包路径');
+  return targetPath;
+}
+
 export function extractTarEntriesSync(tarBuf: Buffer, destDir: string, stripComponents: number) {
+  if (!Number.isSafeInteger(stripComponents) || stripComponents<0) throw Error('无效的 stripComponents');
   const rootResolved = path.resolve(destDir);
   fs.mkdirSync(rootResolved, { recursive: true });
   let preparedDir = rootResolved;
@@ -62,14 +77,7 @@ export function extractTarEntriesSync(tarBuf: Buffer, destDir: string, stripComp
     const header = tarBuf.subarray(offset, offset + 512);
     offset += 512;
 
-    let allZero = true;
-    for (let i = 0; i < 512; i += 1) {
-      if (header[i] !== 0) {
-        allZero = false;
-        break;
-      }
-    }
-    if (allZero) continue;
+    if (header.every(byte=>byte===0)) continue;
 
     const typeByte = header[156]!;
     const typeFlag = typeByte === 0 ? '0' : String.fromCharCode(typeByte);
@@ -114,23 +122,8 @@ export function extractTarEntriesSync(tarBuf: Buffer, destDir: string, stripComp
     nextPax = null;
     nextGnuLongPath = '';
 
-    const normalized = String(rawPath || '')
-      .replace(/\\/g, '/')
-      .replace(/^\/+/, '');
-    if (!normalized) continue;
-    const rawSegs = normalized.split('/').filter(Boolean);
-    if (rawSegs.length <= stripComponents) continue;
-    const relSegs = rawSegs.slice(stripComponents);
-    if (relSegs.some((seg) => seg === '.' || seg === '..' || /[\u0000-\u001f]/.test(seg))) {
-      throw new Error(`更新包内包含不安全路径段: ${normalized}`);
-    }
-
-    const targetPath = path.resolve(rootResolved, ...relSegs);
-    const relCheck = path.relative(rootResolved, targetPath);
-    if (!relCheck || relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
-      throw new Error(`拒绝越界解包路径: ${normalized}`);
-    }
-
+    const targetPath = targetFor(rootResolved,rawPath,stripComponents);
+    if (!targetPath) continue;
     const isDirectory = typeFlag === '5';
     if (!['0', '7', '5'].includes(typeFlag)) continue;
     const directory = isDirectory ? targetPath : path.dirname(targetPath);
@@ -144,6 +137,7 @@ export function extractTarEntriesSync(tarBuf: Buffer, destDir: string, stripComp
     }
   }
 
+  if (offset!==tarBuf.length || nextPax || nextGnuLongPath) throw Error('更新包归档不完整或已被截断');
   return { extractedFiles };
 }
 
@@ -157,16 +151,22 @@ interface TarJob {
 
 // Unpack only into the caller's private staging tree. Wait for worker exit
 // before handing ownership back, including when a write or decompression fails.
-export function extractTarGzBuffer(gzBuf: Buffer, destDir: string, { stripComponents = 1 } = {}) {
+type ExtractOptions = { stripComponents?: number; signal?: AbortSignal | undefined };
+export function extractTarGzBuffer(gzBuf: Buffer, destDir: string, { stripComponents = 1, signal }: ExtractOptions = {}) {
   return new Promise<Extraction>((resolve, reject) => {
+    signal?.throwIfAborted();
     const workerData: TarJob = { kind: 'extract-tar-gz', data: gzBuf, destDir, stripComponents };
     const worker = new Worker(new URL(import.meta.url), { workerData, execArgv: [] });
     let result: Extraction | undefined;
     let failure: Error | undefined;
+    const abort=()=>{void worker.terminate();};
+    signal?.addEventListener('abort',abort,{once:true});
     worker.once('message', (value: Extraction) => { result = value; });
     worker.once('error', (error: Error) => { failure = error; });
     worker.once('exit', code => {
-      if (failure) reject(failure);
+      signal?.removeEventListener('abort',abort);
+      if (signal?.aborted) reject(signal.reason);
+      else if (failure) reject(failure);
       else if (code !== 0 || !result) reject(new Error('解包任务异常退出 (' + code + ')'));
       else resolve(result);
     });

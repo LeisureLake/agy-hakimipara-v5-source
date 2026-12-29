@@ -139,7 +139,7 @@ function omitPortableField(key: string, value: unknown, includeSecrets: boolean)
   return MACHINE_PATH_KEY_RE.test(key) || (!includeSecrets && SECRET_KEY_RE.test(key));
 }
 
-function sanitizeConfigTree(
+export function sanitizeConfigTree(
   node: unknown,
   { includeSecrets = false, prefix = '', strippedFields = [] }: Filter = {},
 ): unknown {

@@ -130,6 +130,7 @@ export function extractTarGzBufferSync(gzBuf: Buffer, destDir: string, { stripCo
 }
 
 async function downloadSourceToStaging({
+  signal,
   slug,
   branch,
   tmpBase,
@@ -227,6 +228,7 @@ async function downloadSourceToStaging({
   }
 
   return downloadTarball({
+    signal,
     slug,
     branch,
     tmpBase,
@@ -238,6 +240,7 @@ async function downloadSourceToStaging({
 }
 
 async function downloadTarball({
+  signal,
   slug,
   branch,
   tmpBase,
@@ -258,7 +261,7 @@ async function downloadTarball({
   try {
     res = await fetchImpl(tarUrl, {
       headers: { 'User-Agent': 'agy-hakimipara-updater' },
-      signal: tarAc.signal,
+      signal: signal ? AbortSignal.any([tarAc.signal,signal]) : tarAc.signal,
     });
   } catch (errValue) {
     const err = errValue as UpdateError;
@@ -310,8 +313,9 @@ async function downloadTarball({
     });
   }
   try {
-    await extractTarGzBuffer(buf, tarStagingDir, { stripComponents: 1 });
+    await extractTarGzBuffer(buf, tarStagingDir, { stripComponents: 1, signal });
   } catch (errValue) {
+    signal?.throwIfAborted();
     const err = errValue as UpdateError;
     throw new Error(`解压更新包失败：${err?.message ?? err}`);
   }
@@ -398,7 +402,7 @@ type Target = Awaited<ReturnType<typeof prepareUpdate>>;
 
 async function stageRelease(
   { effectiveBranch, effectiveChannel, slug, standalone, dstDir, tmpBase, localBefore }: Target,
-  { fetchImpl = proxyAwareFetch, sourceTarballDir = '' }: UpdateOptions,
+  { fetchImpl = proxyAwareFetch, sourceTarballDir = '', signal }: UpdateOptions,
   emit: Emit,
 ) {
   let remoteInfo: Awaited<ReturnType<typeof fetchRemoteLatestInfo>>;
@@ -445,6 +449,7 @@ async function stageRelease(
       lastDataAt: Date.now(),
     });
     const dl = await downloadSourceToStaging({
+      signal,
       slug,
       branch: effectiveBranch,
       tmpBase,
@@ -479,6 +484,7 @@ async function stageRelease(
     }
   }
 
+  signal?.throwIfAborted();
   emit('verify', 68, '校验文件完整性…', { speedBps: 0 });
   if (standalone && !isStandalonePackage(stagingDir)) {
     throw new Error('待安装包不是 5.0 独立版，已停止更新');
@@ -748,6 +754,7 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
     }
   };
 
+  options.signal?.throwIfAborted();
   const target = await prepareUpdate(options, emit);
   const { tmpBase, dstDir, localBefore } = target;
   let keepRollbackMaterial = false;
@@ -768,6 +775,7 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
     const dstMods = path.join(dstDir, 'node_modules');
     const backupMods = path.join(dstDir, `.node_modules.rollback-${process.pid}-${Date.now()}`);
     const backup: DependencySwap = { moved: false };
+    options.signal?.throwIfAborted();
     selfUpdateLockPath = acquireSelfUpdateLock(dstDir, {
       version: remoteInfo?.version || '',
       commitSha: remoteInfo?.commitSha || '',
@@ -781,6 +789,7 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
         await _beforeFinalizeTestHook({ dstDir, stagingDir });
       }
 
+      options.signal?.throwIfAborted();
       await finalizeRelease(target, staged, rollbackDir, tracker);
       if (backup.moved) {
         try {

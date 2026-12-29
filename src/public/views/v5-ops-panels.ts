@@ -258,7 +258,43 @@ function showDamagedConfigBackup(node: HTMLElement | null, result: OpsResult) {
       '。此文件可能含私密数据，请妥善保管。';
 }
 
+function bindLocalArchive(safeApi: OpsServices['safeApi']) {
+  const receipt = opsNode('opsMigReceipt');
+  const status = opsNode('opsArchiveStatus');
+  if (!status || !receipt) return;
+  for (const mode of ['create','restore'] as const) {
+    const button = opsNode(`opsArchive-${mode}` as const);
+    if (!button) continue;
+    button.addEventListener('click', async () => {
+      const restore = mode === 'restore';
+      const prompt = restore ? '确认校验并恢复到独立新目录？不会切换当前运行目录。' :
+        '确认在数据目录旁创建包含私人记忆的明文备份？请先确认目录权限仅限本人。';
+      if (!window.confirm(prompt)) return;
+      button.disabled = true;
+      status.textContent = '正在本机处理，请勿重复操作…';
+      try {
+        const result = await safeApi('/api/ops/local-archive', 'POST', {
+          mode, confirm:true, receipt:restore ? receipt.value.trim() : '',
+        });
+        if (!result?.ok || !result.archiveResult) {
+          status.textContent = result?.error || '本机操作失败';
+          return;
+        }
+        if (!restore) receipt.value = result.archiveResult;
+        status.textContent = restore ?
+          '已恢复至同级目录 ' + result.archiveResult + '。核对后停桥，补回密钥，再将 QQ_CAT_DATA_DIR 指向新目录。主人互通保持关闭。' :
+          '备份已校验。请单独保存完整凭据，冒号前为备份目录名。';
+      } catch {
+        status.textContent = '未收到结果，请先检查本机备份目录。';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+}
+
 function bindSnapshotTools({ escHtml, safeApi, notify }: OpsServices) {
+  bindLocalArchive(safeApi);
   const { loadConfigSnapshots } = createSnapshotList({ escHtml, safeApi });
 
   opsNode('opsSnapshotRefreshBtn')?.addEventListener('click', () => {
