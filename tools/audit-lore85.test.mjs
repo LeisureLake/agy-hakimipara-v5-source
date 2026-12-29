@@ -70,14 +70,17 @@ test('a delayed old read cannot undo a concurrent save or contaminate another ro
   assert.match(store.buildPromptInjection({ roleName: 'cat' }), /new/);
 });
 
-import { createWakePromptAndScheduler } from '../.runtime-ts/src/bridge/wake-prompt-and-scheduler.js';
+import { createWakePromptAndScheduler, assembleWakePromptAndScheduler } from '../.runtime-ts/src/bridge/wake-prompt-and-scheduler.js';
 import { waitForWakeInputs } from '../.runtime-ts/src/v5/send-chain-utils.js';
 
 test('wake cancellation releases pending lore, skips rendering, and never reads provider lore', async t => {
   const store = fixture(t);
   store.saveEntriesForRole('cat', [{ constant: true, content: 'cat' }]);
-  const scheduler = createWakePromptAndScheduler({
-    cfg: {}, lorebookManager: store, resolveSessionRole: () => 'cat',
+  const ports = { cfg: {}, lorebookManager: store, resolveSessionRole: () => 'cat' };
+  assert.equal('prepareWakePromptV2' in createWakePromptAndScheduler(ports), false);
+  const scheduler = assembleWakePromptAndScheduler({
+    wakeServices: ports, wakeTurnState: ports, wakeIdentity: ports,
+    wakeIntake: ports, promptFormatting: ports, wakeDispatch: ports,
   });
   const prepare = t.mock.method(store, 'preparePromptInjection');
   assert.equal(await scheduler.prepareWakePromptV2('private:1', true), scheduler.buildWakePromptV2);

@@ -416,7 +416,7 @@ function wireWake(ctx: WakeInputs) {
     wakeIntake,
     promptFormatting,
     wakeDispatch,
-  }) as Provider<typeof createWakePromptAndScheduler, 'appendSocialV2Message' | 'scheduleWakeV2'>;
+  }) as Provider<typeof assembleWakePromptAndScheduler, 'appendSocialV2Message' | 'scheduleWakeV2'>;
   return {
     compressPrivateSessionSummaryV2, sendWakePromptV2, clearSocialV2Timers, setupSleepTimerV2, syncProactiveTimersV2,
     clearAllSocialV2Timers, proactiveTargetEnabled, prepareWakePromptV2, buildWakePromptV2, cancelProactiveCheckV2, cancelReplyCheckV2,

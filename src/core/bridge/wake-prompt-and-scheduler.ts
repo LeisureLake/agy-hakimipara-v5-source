@@ -28,7 +28,8 @@ import {
 import { renderWakeReason, applyChatStyle, finalizeWakePrompt } from './v5-wake-reason.js';
 
 export function createWakePromptAndScheduler(deps: Ports) {
-  return assembleWakePromptAndScheduler({
+  // Keep the internal async preparation port out of the public scheduler API.
+  const { prepareWakePromptV2: _prepare, ...api } = assembleWakePromptAndScheduler({
     wakeServices: deps,
     wakeTurnState: deps,
     wakeIdentity: deps,
@@ -36,6 +37,7 @@ export function createWakePromptAndScheduler(deps: Ports) {
     promptFormatting: deps,
     wakeDispatch: deps,
   });
+  return api;
 }
 
 export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
