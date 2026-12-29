@@ -68,9 +68,9 @@ def run(page):
     print('PASS mention settings, release, sticker scope and confirm')
 with sync_playwright() as pw:
     exe=os.getenv('CHROMIUM_PATH') or next((Path(os.getenv('LOCALAPPDATA','~')).expanduser()/'ms-playwright').rglob('chrome-headless-shell.exe'),None)
-    browser=pw.chromium.launch(executable_path=str(exe) if exe else None)
+    browser=pw.chromium.launch(executable_path=str(exe) if exe else None,args=['--disable-gpu','--disable-smooth-scrolling'])
     try:
-        run(browser.new_page(viewport={'width':1240,'height':820}))
+        run(browser.new_page(reduced_motion='reduce',viewport={'width':1240,'height':820}))
     finally:
         browser.close()
         server.shutdown()

@@ -82,6 +82,8 @@ jobs:
           $shell = Get-ChildItem "$env:LOCALAPPDATA/ms-playwright" -Recurse -File -Filter chrome-headless-shell.exe | Select-Object -First 1
           if (-not $shell) { throw 'Missing Playwright Chromium headless shell' }
           $env:CHROMIUM_PATH = $shell.FullName
+          # Capture browser action timings without logging payloads or user data.
+          $env:PYTHONUNBUFFERED = '1'
           python -X utf8 tools/verify-developer88.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-console88.py

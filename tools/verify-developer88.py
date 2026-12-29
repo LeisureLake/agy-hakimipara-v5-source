@@ -75,6 +75,7 @@ def run(page,width):
     page.evaluate('window.showSaveFilePicker=undefined')
     page.click('#devPro summary')
     assert download(page,'#devDirect')==(root/'views/hakimipara-ai.md').read_bytes()
+    print('Guide downloaded, copying public link',width,flush=True)
     page.click('#devCopyLink')
     public_url='https://raw.githubusercontent.com/LeisureLake/agy-hakimipara/refs/heads/beta/public/views/hakimipara-ai.md'
     assert page.input_value('#devManual')==public_url
@@ -177,10 +178,10 @@ def run(page,width):
     print('PASS',width)
 with sync_playwright() as pp:
     binary=os.getenv('CHROMIUM_PATH') or next((Path(os.getenv('LOCALAPPDATA','~')).expanduser()/'ms-playwright').rglob('chrome-headless-shell.exe'),None)
-    browser=pp.chromium.launch(executable_path=str(binary) if binary else None,args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
+    browser=pp.chromium.launch(executable_path=str(binary) if binary else None,args=['--disable-gpu','--disable-smooth-scrolling','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
     print(browser.version)
     for width in (1240,360):
-        page=browser.new_page(viewport={'width':width,'height':820},color_scheme='dark' if width<640 else 'light')
+        page=browser.new_page(reduced_motion='reduce',viewport={'width':width,'height':820},color_scheme='dark' if width<640 else 'light')
         page.set_default_timeout(6500)
         page.add_init_script("Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('denied')}}})")
         page.on('pageerror',lambda e:errors.append(str(e)))
