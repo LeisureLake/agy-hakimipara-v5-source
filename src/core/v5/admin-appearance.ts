@@ -74,25 +74,22 @@ export async function handleUiPrefs(input: UiCall) {
   sendJson({ ok: false, error: '未知的外观偏好接口' }, 404);
   return true;
 }
+const sectionKeys = new Set(['optics', 'wallpaper', 'sidebar', 'featureToggles']);
+function isSection(value: unknown): value is Fields {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
 async function saveAppearance(
   { readBody, readJsonSafe, DEFAULT_UI_OPTICS, ROOT, readConfigObject, cfg, ctx, atomicWriteJson, log, STATE_DIR, sendJson }: UiCall,
   uiPrefsPath: string,
 ) {
   const body = await readBody();
-  const hasPrefsObj = Boolean(body && typeof body.prefs === 'object' && !Array.isArray(body.prefs));
-  const bodyKeys = body && typeof body === 'object' && !Array.isArray(body) ? Object.keys(body) : [];
-  const hasSubPrefsOnly = Boolean(
-    !hasPrefsObj &&
-    bodyKeys.length > 0 &&
-    bodyKeys.every((k) => k === 'optics' || k === 'wallpaper' || k === 'sidebar' || k === 'featureToggles'),
-  );
-  const incomingPrefs = hasPrefsObj ? body.prefs : hasSubPrefsOnly ? {} : body || {};
-  const incomingOptics =
-    body && typeof body.optics === 'object' && !Array.isArray(body.optics)
-      ? body.optics
-      : hasPrefsObj && typeof body.prefs!.optics === 'object' && !Array.isArray(body.prefs!.optics)
-        ? body.prefs!.optics
-        : {};
+  // Legacy clients submit a flat preferences object. New clients send named
+  // sections; partial updates must preserve the sections that were not supplied.
+  const nested = isSection(body?.prefs) ? body.prefs : null;
+  const keys = isSection(body) ? Object.keys(body) : [];
+  const incomingPrefs = nested ?? (keys.every(key => sectionKeys.has(key)) ? {} : body);
+  const incomingOptics = isSection(body?.optics) ? body.optics : nested?.optics;
   const prevRaw = fs.existsSync(uiPrefsPath) ? readJsonSafe(uiPrefsPath, null) : null;
   const prevPrefs = normalizeUiPrefs(prevRaw || {}, DEFAULT_UI_PREFS);
   const prevOptics = normalizeUiOptics(prevRaw?.optics || {}, DEFAULT_UI_OPTICS);
@@ -101,14 +98,14 @@ async function saveAppearance(
   const nextPrefs = normalizeUiPrefs(incomingPrefs, prevPrefs);
   const nextOptics = normalizeUiOptics(incomingOptics, prevOptics);
   const nextWallpaper =
-    body && typeof body.wallpaper === 'object' && !Array.isArray(body.wallpaper)
+    isSection(body?.wallpaper)
       ? normalizeWallpaperPrefs(body.wallpaper, prevWallpaper)
       : prevWallpaper;
   const nextSidebar =
-    body && typeof body.sidebar === 'object' && !Array.isArray(body.sidebar)
+    isSection(body?.sidebar)
       ? normalizeUiSidebar(body.sidebar, prevSidebar)
       : prevSidebar;
-  if (body && body.featureToggles && typeof body.featureToggles === 'object' && !Array.isArray(body.featureToggles)) {
+  if (isSection(body?.featureToggles)) {
     const ft = body.featureToggles;
     const configFile = path.join(ROOT, 'config.json');
     const file = readConfigObject(configFile);
@@ -329,7 +326,7 @@ async function saveBackground(
         ? incomingPrefs.optics
         : {};
   const nextSidebar =
-    body && typeof body.sidebar === 'object' && !Array.isArray(body.sidebar)
+    isSection(body?.sidebar)
       ? normalizeUiSidebar(body.sidebar, prevSidebar)
       : prevSidebar;
   const nextFileName =

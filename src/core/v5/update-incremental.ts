@@ -437,7 +437,7 @@ export async function tryIncrementalPatchToStaging(
     const plan = planIncrementalFiles(cmpJson.files, items);
     if (!plan) return null;
     const { pathsToRemoveInStage, trackedRemovedForProd, filesToDownload } = plan;
-    fs.mkdirSync(incStagingDir, { recursive: true });
+    await fs.promises.mkdir(incStagingDir, { recursive: true });
     const copyFilter = createRelativeSyncFilter(baseDir);
     for (const rel of items) {
       const srcItem = path.join(baseDir, rel);
@@ -454,7 +454,7 @@ export async function tryIncrementalPatchToStaging(
       const relChk = path.relative(rootResolved, target);
       if (!relChk || relChk.startsWith('..') || path.isAbsolute(relChk)) continue;
       try {
-        fs.rmSync(target, { recursive: true, force: true });
+        await fs.promises.rm(target, { recursive: true, force: true });
       } catch (cause) {
         fallbackChannel.publish('self-updater:cleanup:tryIncrementalPatchToStaging.rmSync', cause);
       }
@@ -494,8 +494,8 @@ export async function tryIncrementalPatchToStaging(
           if (!relChk || relChk.startsWith('..') || path.isAbsolute(relChk)) {
             throw new Error(`拒绝越界增量路径: ${item.filename}`);
           }
-          fs.mkdirSync(path.dirname(dstPath), { recursive: true });
-          fs.writeFileSync(dstPath, buf);
+          await fs.promises.mkdir(path.dirname(dstPath), { recursive: true });
+          await fs.promises.writeFile(dstPath, buf);
           trackedRemovedForProd.delete(item.filename);
           completedCount += 1;
           downloadedBytes += buf.byteLength;
@@ -526,7 +526,7 @@ export async function tryIncrementalPatchToStaging(
     };
   } catch {
     try {
-      fs.rmSync(incStagingDir, { recursive: true, force: true });
+      await fs.promises.rm(incStagingDir, { recursive: true, force: true });
     } catch (cause) {
       fallbackChannel.publish('self-updater:cleanup:tryIncrementalPatchToStaging.rmSync', cause);
     }

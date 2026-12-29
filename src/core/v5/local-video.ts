@@ -62,8 +62,8 @@ interface Transcode extends ClipPlan {
   ff: string;
   remainingBudgetMs: () => number;
   effectiveMinTranscodeMs: number;
-  ensureTmpInput: () => string;
-  ensureTmpDir: () => string;
+  ensureTmpInput: () => Promise<string>;
+  ensureTmpDir: () => Promise<string>;
 }
 interface Output {
   finalBuf: Buffer;
@@ -205,7 +205,7 @@ export async function prepareLocalVideoWithCache({
     return { ok: false, error: '未指定受控缓存目录 stateDir / cacheDir' };
   }
 
-  fs.mkdirSync(resolvedCacheDir, { recursive: true });
+  await fs.promises.mkdir(resolvedCacheDir, { recursive: true });
   const cacheObj = loadAndPruneLocalVideoCache({
     stateDir: resolvedStateDir,
     noteTtlMs,
@@ -276,21 +276,21 @@ async function prepareVideo(job: LocalJob) {
       : Number(existing?.durationSec) || 0;
   let tmpDir = '';
   let tmpInFile = '';
-  const canReuseSourceInput = Boolean(cleanSourcePath && fs.existsSync(cleanSourcePath));
+  const canReuseSourceInput = Boolean(cleanSourcePath && await fs.promises.access(cleanSourcePath).then(() => true, () => false));
 
-  const ensureTmpDir = () => {
+  const ensureTmpDir = async () => {
     if (!tmpDir) {
-      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-lvid-'));
+      tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-lvid-'));
     }
     return tmpDir;
   };
 
-  const ensureTmpInput = () => {
+  const ensureTmpInput = async () => {
     if (canReuseSourceInput) return cleanSourcePath;
-    const dir = ensureTmpDir();
+    const dir = await ensureTmpDir();
     if (!tmpInFile) {
       tmpInFile = path.join(dir, `in${detectedExt}`);
-      fs.writeFileSync(tmpInFile, videoBuf);
+      await fs.promises.writeFile(tmpInFile, videoBuf);
     }
     return tmpInFile;
   };
@@ -311,7 +311,7 @@ async function prepareVideo(job: LocalJob) {
       const probeTimeout = Number.isFinite(remainingBudgetMs())
         ? Math.max(1500, Math.min(15_000, remainingBudgetMs() - 2000))
         : 15_000;
-      durationSec = await probeVideoDurationSec(ensureTmpInput(), {
+      durationSec = await probeVideoDurationSec(await ensureTmpInput(), {
         ffmpegPath: ff,
         timeoutMs: probeTimeout,
         signal,
@@ -354,7 +354,7 @@ async function prepareVideo(job: LocalJob) {
   } finally {
     if (tmpDir) {
       try {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
+        await fs.promises.rm(tmpDir, { recursive: true, force: true });
       } catch (cause) {
         fallbackChannel.publish('native-media:cleanup:prepareLocalVideoWithCache.rmSync', cause);
       }
@@ -398,8 +398,8 @@ async function renderEnds({ isOwner, signal, targetMaxBytes, deadlineMs }: Local
       error: '剩余响应时间预算不足以完成超长视频头尾压制，已提前切换九宫格快览',
     };
   }
-  const inPath = ensureTmpInput();
-  const outPath = path.join(ensureTmpDir(), 'head_tail.mp4');
+  const inPath = await ensureTmpInput();
+  const outPath = path.join(await ensureTmpDir(), 'head_tail.mp4');
   const ht = await encodeHeadTailVideoClip({
     ffmpegPath: ff,
     inputPath: inPath,
@@ -478,8 +478,8 @@ async function renderFull({ videoBuf, targetMaxBytes, signal }: LocalJob, plan: 
       error: '剩余响应时间预算不足以完成完整视频压制，已提前切换九宫格快览',
     };
   }
-  const inPath = ensureTmpInput();
-  const outPath = path.join(ensureTmpDir(), 'out.mp4');
+  const inPath = await ensureTmpInput();
+  const outPath = path.join(await ensureTmpDir(), 'out.mp4');
   const passes = videoPasses(durationSec, targetMaxBytes);
   let budgetShort = false;
   for (const p of passes) {
@@ -550,8 +550,8 @@ async function renderFull({ videoBuf, targetMaxBytes, signal }: LocalJob, plan: 
         durationSec,
         error: '客户端连接已断开，已中止视频压制',
       };
-    if (res.status === 0 && fs.existsSync(outPath)) {
-      const cmpBuf = fs.readFileSync(outPath);
+    if (res.status === 0 && await fs.promises.access(outPath).then(() => true, () => false)) {
+      const cmpBuf = await fs.promises.readFile(outPath);
       if (detectVideoFormat(cmpBuf) === '.mp4' && cmpBuf.length > 0 && cmpBuf.length <= targetMaxBytes) {
         return { output: { finalBuf: cmpBuf, finalExt: '.mp4', finalMime: 'video/mp4', transcoded: true } };
       }

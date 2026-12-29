@@ -17,43 +17,47 @@ import { PROCESS_BOOT_AT, PROCESS_BOOT_ID, computeBridgeCodeFingerprint, readLiv
  * 在线热更新前静默备份用户配置、角色状态与角色卡，防止升级中断或外部覆盖导致配置丢失。
  * 保留最近 5 份快照。
  */
-function backupUserDataBeforeUpdate(dataDir: string, log: Context['log']) {
+async function backupUserDataBeforeUpdate(dataDir: string, log: Context['log']) {
   if (!dataDir) return;
+  const backupsRoot = path.join(dataDir, 'state', 'update-backups');
+  let pending = '';
   try {
-    const backupsRoot = path.join(dataDir, 'state', 'update-backups');
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const snapDir = path.join(backupsRoot, `backup-${stamp}-${process.pid}`);
-    fs.mkdirSync(snapDir, { recursive: true });
-    for (const rel of [
-      'config.json',
-      path.join('state', 'current-role.json'),
-      path.join('state', 'mode.json'),
-    ]) {
-      const src = path.join(dataDir, rel);
-      if (fs.existsSync(src)) {
-        const dst = path.join(snapDir, rel);
-        fs.mkdirSync(path.dirname(dst), { recursive: true });
-        fs.copyFileSync(src, dst);
+    await fs.promises.mkdir(backupsRoot, { recursive: true });
+    pending = await fs.promises.mkdtemp(path.join(backupsRoot, '.pending-'));
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const snapDir = path.join(backupsRoot, 'backup-' + stamp + '-' + path.basename(pending).slice(-6));
+    await fs.promises.mkdir(path.join(pending, 'state'));
+    for (const rel of ['config.json', 'state/current-role.json', 'state/mode.json']) {
+      try {
+        await fs.promises.copyFile(path.join(dataDir, rel), path.join(pending, rel));
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
       }
     }
-    const rolesSrcDir = path.join(dataDir, 'roles');
-    if (fs.existsSync(rolesSrcDir)) {
-      const rolesDstDir = path.join(snapDir, 'roles');
-      fs.mkdirSync(rolesDstDir, { recursive: true });
-      for (const entry of fs.readdirSync(rolesSrcDir, { withFileTypes: true })) {
+    const roles = await fs.promises.readdir(path.join(dataDir, 'roles'), { withFileTypes: true }).catch(
+      (err: NodeJS.ErrnoException) => {
+        if (err.code === 'ENOENT') return null;
+        throw err;
+      },
+    );
+    if (roles) {
+      await fs.promises.mkdir(path.join(pending, 'roles'));
+      for (const entry of roles) {
         if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
-        fs.copyFileSync(path.join(rolesSrcDir, entry.name), path.join(rolesDstDir, entry.name));
+        const rel = path.join('roles', entry.name);
+        await fs.promises.copyFile(path.join(dataDir, rel), path.join(pending, rel));
       }
     }
-    const allSnaps = fs
-      .readdirSync(backupsRoot, { withFileTypes: true })
+    await fs.promises.rename(pending, snapDir);
+    pending = '';
+    const allSnaps = (await fs.promises.readdir(backupsRoot, { withFileTypes: true }))
       .filter((d) => d.isDirectory() && d.name.startsWith('backup-'))
       .map((d) => d.name)
       .sort();
     while (allSnaps.length > 5) {
       const oldest = allSnaps.shift()!;
       try {
-        fs.rmSync(path.join(backupsRoot, oldest), { recursive: true, force: true });
+        await fs.promises.rm(path.join(backupsRoot, oldest), { recursive: true, force: true });
       } catch (cause) {
         fallbackChannel.publish('routes.usage-and-system:cleanup:backupUserDataBeforeUpdate.rmSync', cause);
       }
@@ -62,6 +66,9 @@ function backupUserDataBeforeUpdate(dataDir: string, log: Context['log']) {
   } catch (caught) {
     const err = caught as RouteFailure;
     log?.(`[updater] 更新前自动备份警告（已忽略，继续更新）: ${err?.message ?? err}`);
+  } finally {
+    if (pending) await fs.promises.rm(pending, { recursive: true, force: true }).catch(cause =>
+      fallbackChannel.publish('routes.usage-and-system:cleanup:pending-backup', cause));
   }
 }
 
@@ -559,7 +566,7 @@ function createPipeline(
   setProgress: SetProgress,
 ) {
   const executeUpdatePipeline = async () => {
-    backupUserDataBeforeUpdate(ROOT, log);
+    await backupUserDataBeforeUpdate(ROOT, log);
     const res = await performOnlineUpdate({
       codeRoot: CODE_ROOT,
       targetPluginDir,

@@ -248,7 +248,7 @@ async function runImageRequest(request: ImageRequest) {
   } finally {
     if (outFile) {
       try {
-        fs.unlinkSync(outFile);
+        await fs.promises.unlink(outFile);
       } catch (cause) {
         fallbackChannel.publish('routes.social-v2-media:cleanup:handleSocialV2MediaRoutes.unlinkSync', cause);
       }

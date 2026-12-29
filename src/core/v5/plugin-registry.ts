@@ -358,7 +358,7 @@ async function loadFile(plugins: Registry, loaded: PluginManifest[], disabledSet
   }
 
   try {
-    const stat = fs.statSync(full);
+    const stat = await fs.promises.stat(full);
     const url = pathToFileURL(full).href + '?v=' + Math.round(stat.mtimeMs) + '_' + Date.now();
     const raw = await import(url);
     const norm = normalizeLoadedModule(raw, fn);
@@ -414,9 +414,13 @@ async function loadFile(plugins: Registry, loaded: PluginManifest[], disabledSet
 export async function loadFromDir(plugins: Registry, dirPath: string | undefined, disabledList: string[] = [], allowedNames?: string[]) {
   const allowed = Array.isArray(allowedNames) ? new Set(allowedNames) : null;
   plugins.clear();
-  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  if (!dirPath) return [];
   const disabledSet = new Set(Array.isArray(disabledList) ? disabledList.map((x) => String(x || '').trim()) : []);
-  const entries = fs.readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const entries = await fs.promises.readdir(dirPath, { withFileTypes: true }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  });
+  entries.sort((a, b) => a.name.localeCompare(b.name));
 
   const loaded: PluginManifest[] = [];
   for (const entry of entries) {

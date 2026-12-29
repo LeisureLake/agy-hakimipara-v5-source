@@ -1,0 +1,222 @@
+{
+  "bridge/admin-legacy-and-poke.ts": {
+    "fs.existsSync": 1
+  },
+  "bridge/aux-runtime-wiring.ts": {
+    "fs.mkdirSync": 2
+  },
+  "bridge/bili-poll-runtime.ts": {
+    "fs.existsSync": 2,
+    "fs.statSync": 1
+  },
+  "bridge/media-pipeline.ts": {
+    "fs.existsSync": 1,
+    "fs.readFileSync": 1,
+    "fs.statSync": 1
+  },
+  "bridge/slang-runtime.ts": {
+    "fs.mkdirSync": 2
+  },
+  "bridge/sticker-library-runtime.ts": {
+    "fs.existsSync": 1,
+    "fs.readFileSync": 1,
+    "fs.statSync": 2
+  },
+  "bridge/v5-companion-jobs.ts": {
+    "fs.existsSync": 1
+  },
+  "bridge/v5-companion-qzone.ts": {
+    "fs.existsSync": 2
+  },
+  "bridge/v5-contacts-lifecycle.ts": {
+    "fs.mkdirSync": 1
+  },
+  "bridge/v5-media-images.ts": {
+    "fs.statSync": 1
+  },
+  "bridge/v5-media-stickers.ts": {
+    "fs.statSync": 1
+  },
+  "client-ls-maintenance.ts": {
+    "fs.existsSync": 2,
+    "fs.readFileSync": 2
+  },
+  "codex-imagegen.ts": {
+    "fs.existsSync": 2,
+    "fs.rmSync": 1,
+    "fs.statSync": 2,
+    "fs.writeFileSync": 1
+  },
+  "doctor.ts": {
+    "fs.existsSync": 3,
+    "fs.mkdirSync": 1,
+    "fs.readFileSync": 2,
+    "fs.statSync": 1,
+    "fs.unlinkSync": 1,
+    "fs.writeFileSync": 1
+  },
+  "douyin-cdp.ts": {
+    "fs.mkdirSync": 1
+  },
+  "extension-market.ts": {
+    "fs.existsSync": 1,
+    "fs.mkdirSync": 1
+  },
+  "extension-publisher.ts": {
+    "fs.existsSync": 1,
+    "fs.mkdirSync": 2,
+    "fs.unlinkSync": 1,
+    "fs.writeFileSync": 1
+  },
+  "mcp-qq-file-bridge-shim.mts": {
+    "fs.existsSync": 1,
+    "fs.mkdirSync": 1,
+    "fs.unlinkSync": 1,
+    "fs.writeFileSync": 1
+  },
+  "media-normalize.ts": {
+    "fs.existsSync": 1
+  },
+  "memory/hakimi-heart-core.ts": {
+    "fs.renameSync": 1
+  },
+  "onebot-launcher.ts": {
+    "fs.statSync": 2
+  },
+  "owner-context.ts": {
+    "fs.readFileSync": 2
+  },
+  "pet-art-store.ts": {
+    "fs.existsSync": 3,
+    "fs.mkdirSync": 3,
+    "fs.renameSync": 2
+  },
+  "quota-sense-sync.ts": {
+    "fs.existsSync": 1,
+    "fs.unlinkSync": 1
+  },
+  "routes/desktop-pet.ts": {
+    "fs.existsSync": 1,
+    "fs.readFileSync": 1,
+    "fs.renameSync": 1,
+    "fs.writeFileSync": 1
+  },
+  "routes/join-requests.ts": {
+    "fs.existsSync": 1
+  },
+  "routes/qzone.ts": {
+    "fs.existsSync": 1
+  },
+  "routes/remote-task.ts": {
+    "fs.existsSync": 1
+  },
+  "routes/soul-market-routes.ts": {
+    "fs.existsSync": 6
+  },
+  "routes/usage-and-system.ts": {
+    "fs.existsSync": 4
+  },
+  "routes/wallpaper-routes.ts": {
+    "fs.existsSync": 1
+  },
+  "self-updater.ts": {
+    "fs.existsSync": 9,
+    "fs.mkdirSync": 3,
+    "fs.readFileSync": 1,
+    "fs.renameSync": 3,
+    "fs.rmSync": 4
+  },
+  "soul-market.ts": {
+    "fs.readFileSync": 1
+  },
+  "sticker-pack-store.ts": {
+    "fs.existsSync": 3,
+    "fs.mkdirSync": 2,
+    "fs.renameSync": 2,
+    "fs.rmSync": 3
+  },
+  "v5/admin-appearance.ts": {
+    "fs.existsSync": 6,
+    "fs.rmSync": 2
+  },
+  "v5/agy-settings.ts": {
+    "fs.mkdirSync": 1
+  },
+  "v5/bili-digest-delivery.ts": {
+    "fs.existsSync": 2
+  },
+  "v5/bili-inbox.ts": {
+    "fs.existsSync": 1,
+    "fs.readFileSync": 1,
+    "fs.statSync": 1
+  },
+  "v5/bili-media.ts": {
+    "fs.existsSync": 1
+  },
+  "v5/extension-management.ts": {
+    "fs.existsSync": 3,
+    "fs.renameSync": 1
+  },
+  "v5/inspect-activity.ts": {
+    "fs.writeFileSync": 1
+  },
+  "v5/market-packages.ts": {
+    "fs.existsSync": 1
+  },
+  "v5/ncm-track.ts": {
+    "fs.existsSync": 2,
+    "fs.mkdirSync": 1,
+    "fs.statSync": 1,
+    "fs.unlinkSync": 2,
+    "fs.writeFileSync": 1
+  },
+  "v5/plugin-assets.ts": {
+    "fs.mkdirSync": 1
+  },
+  "v5/plugin-registry.ts": {
+    "fs.existsSync": 3
+  },
+  "v5/public-video.ts": {
+    "fs.statSync": 1
+  },
+  "v5/ref-image-routes.ts": {
+    "fs.existsSync": 1
+  },
+  "v5/role-import-and-prompts.ts": {
+    "fs.existsSync": 1
+  },
+  "v5/role-management.ts": {
+    "fs.existsSync": 9,
+    "fs.renameSync": 1,
+    "fs.rmSync": 1
+  },
+  "v5/session-catalog.ts": {
+    "fs.existsSync": 1
+  },
+  "v5/social-voice.ts": {
+    "fs.readFileSync": 1,
+    "fs.unlinkSync": 1
+  },
+  "v5/soul-market-catalog.ts": {
+    "fs.mkdirSync": 1
+  },
+  "v5/update-incremental.ts": {
+    "fs.existsSync": 3
+  },
+  "v5/update-io.ts": {
+    "fs.existsSync": 1,
+    "fs.mkdirSync": 1,
+    "fs.readdirSync": 1,
+    "fs.renameSync": 1,
+    "fs.rmSync": 2
+  },
+  "v5/workspace-settings.ts": {
+    "fs.writeFileSync": 1
+  },
+  "voice-core.ts": {
+    "fs.mkdirSync": 1,
+    "fs.readFileSync": 1,
+    "fs.statSync": 1,
+    "fs.unlinkSync": 1
+  }
+}

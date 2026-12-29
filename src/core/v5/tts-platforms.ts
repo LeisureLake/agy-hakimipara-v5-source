@@ -52,6 +52,16 @@ function systemVoiceParameters(voice: string, rate: string, pitch: string) {
   };
 }
 
+async function systemAudio(file: string, minBytes: number, error: string, signal: SystemVoiceOptions['signal']) {
+  const bytes = await fs.promises.readFile(file, { signal: signal ?? undefined }).catch((e: NodeJS.ErrnoException) => {
+    if (signal?.aborted) throw createTtsAbortError(signal);
+    if (e.code === 'ENOENT') throw new Error(error);
+    throw e;
+  });
+  if (bytes.length < minBytes) throw new Error(error);
+  return bytes;
+}
+
 export async function synthesizeSystemTts(
   text: string,
   outDir: string,
@@ -86,14 +96,11 @@ export async function synthesizeSystemTts(
         env: { ...process.env, ...systemVoiceParameters(voice, rate, pitch), HAKIMI_TTS_TEXT: text, HAKIMI_TTS_OUT: outFile },
       });
       if (signal?.aborted) throw createTtsAbortError(signal);
-      if (!fs.existsSync(outFile) || fs.statSync(outFile).size < 512) {
-        throw new Error('Windows 系统语音生成失败');
-      }
-      const buffer = fs.readFileSync(outFile);
+      const buffer = await systemAudio(outFile, 512, 'Windows 系统语音生成失败', signal);
       return { buffer, mimeType: 'audio/wav', ext: '.wav' };
     } finally {
       try {
-        if (fs.existsSync(outFile)) fs.unlinkSync(outFile);
+        await fs.promises.rm(outFile, { force: true });
       } catch (cause) {
         fallbackChannel.publish('tts-engine:cleanup:synthesizeSystemTts.unlinkSync', cause);
       }
@@ -107,14 +114,11 @@ export async function synthesizeSystemTts(
         signal: signal || undefined,
       });
       if (signal?.aborted) throw createTtsAbortError(signal);
-      if (!fs.existsSync(outFile) || fs.statSync(outFile).size < 256) {
-        throw new Error('macOS say 语音生成失败');
-      }
-      const buffer = fs.readFileSync(outFile);
+      const buffer = await systemAudio(outFile, 256, 'macOS say 语音生成失败', signal);
       return { buffer, mimeType: 'audio/mp4', ext: '.m4a' };
     } finally {
       try {
-        if (fs.existsSync(outFile)) fs.unlinkSync(outFile);
+        await fs.promises.rm(outFile, { force: true });
       } catch (cause) {
         fallbackChannel.publish('tts-engine:cleanup:synthesizeSystemTts.unlinkSync', cause);
       }

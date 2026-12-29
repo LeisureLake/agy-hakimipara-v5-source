@@ -337,7 +337,7 @@ export async function postPresetSimPromptRestore({
       sendJson({ ok: false, error: '没有可用的备份' }, 400);
       return true;
     }
-    const restored = fs.readFileSync(path.join(ctx.PRESET_BACKUP_DIR, target), 'utf8');
+    const restored = await fs.promises.readFile(path.join(ctx.PRESET_BACKUP_DIR, target), 'utf8');
     ctx.backupPresetFile(preset);
     atomicWriteText(ctx.catAgentsMdPath(), restored);
     ctx.invalidateRolePresetCache?.();

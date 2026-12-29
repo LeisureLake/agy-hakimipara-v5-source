@@ -29,10 +29,10 @@ export async function discardResponse(response: Response | null | undefined) {
     recordOperationFailure('bili.http', 'discardResponse', error);
   }
 }
-export function cleanupVideoWorkspace(directory: string) {
+export async function cleanupVideoWorkspace(directory: string) {
   if (!directory) return;
   try {
-    fs.rmSync(directory, { recursive: true, force: true });
+    await fs.promises.rm(directory, { recursive: true, force: true });
   } catch (error) {
     recordOperationFailure('bili.cache', 'removeWorkspace', error);
   }
@@ -281,10 +281,10 @@ function createVisualBuilder(
             ? prefetchedMp4
             : await fetchSampledVideoBuffer({ bvid, cid, cred, wbiImg, referer });
         if (mp4Buf.length > 16 * 1024) {
-          tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-bili-grid-'));
+          tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-bili-grid-'));
           const inMp4 = path.join(tmpDir, 'sample.mp4');
           const outJpg = path.join(tmpDir, 'grid.jpg');
-          fs.writeFileSync(inMp4, mp4Buf);
+          await fs.promises.writeFile(inMp4, mp4Buf);
           const effDur = Math.max(9, Math.min(Number(durationSec) || 45, 360));
           const stepSec = Math.max(1, Math.floor(effDur / 9));
           const vf = `select='isnan(prev_selected_t)+gte(t-prev_selected_t,${stepSec})',scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2,tile=3x3`;
@@ -303,8 +303,8 @@ function createVisualBuilder(
             '5',
             outJpg,
           ]);
-          if (fs.existsSync(outJpg)) {
-            const jpgBuf = fs.readFileSync(outJpg);
+          if (await fs.promises.access(outJpg).then(() => true, () => false)) {
+            const jpgBuf = await fs.promises.readFile(outJpg);
             if (jpgBuf.length > 0 && jpgBuf.length <= 2 * 1024 * 1024) {
               return {
                 mode: 'grid-3x3',
@@ -321,7 +321,7 @@ function createVisualBuilder(
 
         fallbackChannel.publish('bili-client:write:buildVideoVisual.writeFileSync', cause);
       } finally {
-        cleanupVideoWorkspace(tmpDir);
+        await cleanupVideoWorkspace(tmpDir);
       }
     }
 

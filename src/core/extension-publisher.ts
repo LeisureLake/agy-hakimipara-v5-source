@@ -381,7 +381,7 @@ async function loadPublishFiles(
     if (located.kind === 'directory') {
       fileEntries = collectDeterministicExtensionFiles(located.dirPath);
     } else {
-      fileEntries = [['index.mjs', fs.readFileSync(located.singleFilePath)]];
+      fileEntries = [['index.mjs', await fs.promises.readFile(located.singleFilePath)]];
     }
   }
   const fileMap = new Map(fileEntries);

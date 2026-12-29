@@ -552,7 +552,7 @@ export async function normalizeImageForModel(
     const errFile = path.join(dir, 'ffmpeg-err.log');
     const inExt = info.format === 'jpeg' ? '.jpg' : `.${info.format}`;
     const inFile = path.join(dir, `in${inExt}`);
-    fs.writeFileSync(inFile, buf);
+    await fs.promises.writeFile(inFile, buf);
 
     const job = { ...image, info, maxBytes, maxLongEdge, ffmpeg, dir, inFile, errFile };
     return await (plan.action === 'animate' ? renderAnimation(job) : renderStatic(job));
@@ -692,7 +692,7 @@ export async function compressImageForSticker(
   const dir = makeTempWorkspace(opts.tmpDir);
   try {
     const inFile = path.join(dir, `in${extFromFmt}`);
-    fs.writeFileSync(inFile, buf);
+    await fs.promises.writeFile(inFile, buf);
 
     if (info.animated) {
       return await compressAnimatedSticker({

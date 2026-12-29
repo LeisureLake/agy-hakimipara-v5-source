@@ -353,11 +353,11 @@ function createThumbCache(cache: ThumbCache, { getSelfEntry }: Index) {
   async function getSelfThumbCache({ fallbackFilePath = '', compressFn = null }: ThumbOptions = {}) {
     const selfEntry = getSelfEntry();
     const targetPath = selfEntry?.filePath || (fallbackFilePath ? path.resolve(fallbackFilePath) : '');
-    if (!targetPath || !fs.existsSync(targetPath)) return null;
+    if (!targetPath) return null;
 
     let stat;
     try {
-      stat = fs.statSync(targetPath);
+      stat = await fs.promises.stat(targetPath);
     } catch {
       return null;
     }
@@ -367,7 +367,8 @@ function createThumbCache(cache: ThumbCache, { getSelfEntry }: Index) {
       return cache.thumbCachePayload;
     }
 
-    const rawBuf = fs.readFileSync(targetPath);
+    const rawBuf = await fs.promises.readFile(targetPath);
+    if (rawBuf.length !== stat.size) return null;
     let outBuf: Buffer = rawBuf;
     let outMime: string = detectRefImageMime(rawBuf) || 'image/png';
 

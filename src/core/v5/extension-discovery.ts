@@ -424,7 +424,7 @@ async function loadFile(fn: string, { extDir, nextMap, prevStats, disabledIds, l
   }
   let mtimeMs = Date.now();
   try {
-    mtimeMs = Math.round(fs.statSync(fullPath).mtimeMs) || Date.now();
+    mtimeMs = Math.round((await fs.promises.stat(fullPath)).mtimeMs) || Date.now();
   } catch (cause) {
     fallbackChannel.publish('extensions.loader-helpers:lookup:reloadExtensionsInProcess.statSync', cause);
   }
@@ -509,7 +509,7 @@ export async function reloadExtensionsInProcess({
   const nextMap = new Map<string, Plugin>();
   let entries: fs.Dirent[] = [];
   try {
-    entries = fs.readdirSync(extDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    entries = (await fs.promises.readdir(extDir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name));
   } catch (err) {
     log(`[extensions] 读取扩展目录失败: ${errorMessage(err)}`);
     return nextMap;

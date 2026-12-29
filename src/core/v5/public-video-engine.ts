@@ -167,14 +167,14 @@ function remove(file: string) {
     reportVideoFailure('v5.public-video:cleanup:remove.unlinkSync', cause);
   }
 }
-function cacheDirectory(stateDir: string) {
+async function cacheDirectory(stateDir: string) {
   const base = path.resolve(stateDir || path.join(process.cwd(), 'state'));
-  fs.mkdirSync(base, { recursive: true });
-  let dir = fs.realpathSync(base);
+  await fs.promises.mkdir(base, { recursive: true });
+  let dir = await fs.promises.realpath(base);
   for (const part of ['media-cache', 'extracted-videos']) {
     dir = path.join(dir, part);
-    fs.mkdirSync(dir, { recursive: true });
-    const stat = fs.lstatSync(dir);
+    await fs.promises.mkdir(dir, { recursive: true });
+    const stat = await fs.promises.lstat(dir);
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('视频缓存目录必须为本地目录');
   }
   return dir;
@@ -192,11 +192,61 @@ export function pruneExtractedVideoCache(dir: string, now = Date.now()) {
       reportVideoFailure('v5.public-video:lookup:pruneExtractedVideoCache.lstatSync', cause);
     }
   }
+  for (const file of expiredFiles(files, now)) remove(file);
+}
+
+type CacheFile = { file: string; mtimeMs: number };
+function expiredFiles(files: CacheFile[], now: number) {
   files.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  files.forEach(({ file, mtimeMs }, i) => {
+  return files.filter(({ file, mtimeMs }, i) => {
     const key = file.slice(0, -path.extname(file).length);
-    if (!cacheQueues.has(key) && (i >= MAX_FILES || now - mtimeMs > TTL)) remove(file);
-  });
+    return !cacheQueues.has(key) && (i >= MAX_FILES || now - mtimeMs > TTL);
+  }).map(item => item.file);
+}
+
+async function fileInfo(file: string) {
+  try {
+    return await fs.promises.lstat(file);
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw cause;
+  }
+}
+
+async function discardFile(file: string) {
+  try {
+    await fs.promises.unlink(file);
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code !== 'ENOENT')
+      reportVideoFailure('v5.public-video:cleanup:discardFile', cause);
+  }
+}
+
+// All requests for this directory wait for the same scan. Register each
+// active prefix first so a sweep cannot evict another request's input.
+const sweeps = new Map<string, Promise<void>>();
+function pruneOnRequest(dir: string) {
+  const pending = sweeps.get(dir);
+  if (pending) return pending;
+  const sweep = scanVideoDirectory(dir).finally(() => sweeps.delete(dir));
+  sweeps.set(dir, sweep);
+  return sweep;
+}
+
+async function scanVideoDirectory(dir: string) {
+  const names = (await fs.promises.readdir(dir)).filter(name => CACHE_NAME.test(name));
+  const files: CacheFile[] = [];
+  for (let offset = 0; offset < names.length; offset += 16) {
+    const batch = names.slice(offset, offset + 16).map(name => path.join(dir, name));
+    const stats = await Promise.allSettled(batch.map(fileInfo));
+    stats.forEach((result, index) => {
+      if (result.status === 'rejected') reportVideoFailure('v5.public-video:lookup:scan', result.reason);
+      else if (result.value?.isFile()) files.push({ file: batch[index]!, mtimeMs: result.value.mtimeMs });
+    });
+  }
+  const expired = expiredFiles(files, Date.now());
+  for (let offset = 0; offset < expired.length; offset += 16)
+    await Promise.all(expired.slice(offset, offset + 16).map(discardFile));
 }
 function checkDuration(meta: Metadata, max: number) {
   if (max > 0 && meta.durationSec > max) {
@@ -208,27 +258,31 @@ function checkDuration(meta: Metadata, max: number) {
     });
   }
 }
-function readCache(prefix: string, sourceUrl: string, maxBytes: number, maxSec: number) {
+async function readCache(prefix: string, sourceUrl: string, maxBytes: number, maxSec: number) {
   let meta: Partial<CacheMeta> = {};
   const json = prefix + '.json';
   try {
-    const st = fs.lstatSync(json);
-    if (st.isFile() && st.size <= 1024 * 1024) meta = JSON.parse(fs.readFileSync(json, 'utf8')) || {};
+    const st = await fileInfo(json);
+    if (st?.isFile() && st.size <= 1024 * 1024) meta = JSON.parse(await fs.promises.readFile(json, 'utf8')) || {};
   } catch (cause) {
     reportVideoFailure('v5.public-video:lookup:readCache.lstatSync', cause);
   }
   const preferred =
     typeof meta.ext === 'string' && /^\.(?:mp4|webm|mov|flv|ts)$/i.test(meta.ext) ? meta.ext : '.mp4';
-  const ext = fs.existsSync(prefix + preferred) ? preferred : '.mp4';
+  let ext = preferred;
+  let st = await fileInfo(prefix + ext);
+  if (!st && ext !== '.mp4') {
+    ext = '.mp4';
+    st = await fileInfo(prefix + ext);
+  }
   const filePath = prefix + ext;
-  const st = fs.lstatSync(filePath, { throwIfNoEntry: false });
   if (!st?.isFile() || st.size <= 256 || st.size > maxBytes || Date.now() - st.mtimeMs >= TTL) return null;
   const head = Buffer.alloc(189);
-  const fd = fs.openSync(filePath, 'r');
+  const fd = await fs.promises.open(filePath, 'r');
   try {
-    if (!sniffVideoContainer(head.subarray(0, fs.readSync(fd, head)))) return null;
+    if (!sniffVideoContainer(head.subarray(0, (await fd.read(head)).bytesRead))) return null;
   } finally {
-    fs.closeSync(fd);
+    await fd.close();
   }
   const durationSec = Number(meta.durationSec) || 0;
   if (maxSec > 0 && durationSec <= 0) return null;
@@ -251,7 +305,7 @@ function readCache(prefix: string, sourceUrl: string, maxBytes: number, maxSec: 
   };
 }
 async function transcode(file: string, out: string, configured: string, limit: number) {
-  if (configured && /[\\/]/.test(configured) && !fs.existsSync(configured)) return false;
+  if (configured && /[\\/]/.test(configured) && !(await fileInfo(configured))) return false;
   const { resolveFfmpeg } = await import('../voice-core.js');
   const bin = resolveFfmpeg({ ffmpegPath: configured || process.env.FFMPEG_PATH || null });
   if (!bin) return false;
@@ -281,10 +335,10 @@ async function transcode(file: string, out: string, configured: string, limit: n
         out,
       ],
       { timeout: 60000, windowsHide: true },
-      (err) => {
+      async (err) => {
         if (err) return resolve(false);
         try {
-          const st = fs.lstatSync(out);
+          const st = await fs.promises.lstat(out);
           resolve(st.isFile() && st.size > 256 && st.size <= limit);
         } catch {
           resolve(false);
@@ -311,7 +365,7 @@ async function writeCache(
     json = tag + '.json';
   const binary = opts.ffmpegPath || '';
   try {
-    fs.writeFileSync(raw, buffer, { flag: 'wx' });
+    await fs.promises.writeFile(raw, buffer, { flag: 'wx' });
     if (maxSec > 0 && !(metadata.durationSec > 0)) {
       const probe = opts.probeDurationFn ?? probeVideoDurationSecViaFfprobe;
       metadata.durationSec = Number(await probe(raw, binary));
@@ -327,23 +381,22 @@ async function writeCache(
     const filePath = prefix + ext;
     const entry: CacheMeta = { ...metadata, ext, container, sourceUrl, savedAt: Date.now() };
     opts.signal?.throwIfAborted();
-    fs.writeFileSync(json, JSON.stringify(entry), { flag: 'wx' });
-    fs.renameSync(converted ? mp4 : raw, filePath);
-    fs.renameSync(json, prefix + '.json');
+    await fs.promises.writeFile(json, JSON.stringify(entry), { flag: 'wx' });
+    opts.signal?.throwIfAborted();
+    await fs.promises.rename(converted ? mp4 : raw, filePath);
+    await fs.promises.rename(json, prefix + '.json');
     return {
       ok: true as const,
       cached: false,
       filePath,
       ext,
       container,
-      sizeBytes: fs.statSync(filePath).size,
+      sizeBytes: (await fs.promises.stat(filePath)).size,
       ...metadata,
       sourceUrl,
     };
   } finally {
-    remove(json);
-    remove(mp4);
-    remove(raw);
+    await Promise.all([json, mp4, raw].map(discardFile));
   }
 }
 
@@ -839,12 +892,13 @@ export async function extractPublicVideo(input: string, opts: PublicVideoOptions
     Math.round(Number(opts.page) > 0 ? Number(opts.page) : Number(url.searchParams.get('p')) || 1),
   );
   const seed = url.href + (page > 1 ? '#p=' + page : '');
-  const dir = cacheDirectory(opts.stateDir || '');
+  const dir = await cacheDirectory(opts.stateDir || '');
   const prefix = path.join(dir, 'ext_' + createHash('sha256').update(seed).digest('hex').slice(0, 20));
   return serialize(prefix, async () => {
     opts.signal?.throwIfAborted();
-    pruneExtractedVideoCache(dir);
-    const hit = readCache(prefix, url.href, limit, maxSec);
+    await pruneOnRequest(dir);
+    const hit = await readCache(prefix, url.href, limit, maxSec);
+    opts.signal?.throwIfAborted();
     if (hit) return hit;
     const { buffer, metadata } = await fetchMedia(url, page, opts, limit, maxSec, dir);
     return writeCache(prefix, url.href, buffer, metadata, opts, limit, maxSec);

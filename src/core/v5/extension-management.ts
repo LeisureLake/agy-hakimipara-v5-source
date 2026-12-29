@@ -422,13 +422,6 @@ export function createExtensionAdmin<Stats>(
       };
     }
     const targetDir = path.join(extDir, cleanId);
-    if (
-      fs.existsSync(targetDir) ||
-      fs.existsSync(path.join(extDir, `${cleanId}.mjs`)) ||
-      fs.existsSync(path.join(extDir, `${cleanId}.js`))
-    ) {
-      return { ok: false, status: 409, error: `扩展 ${cleanId} 已存在，请更换 ID` };
-    }
     const cleanName =
       String(name || cleanId)
         .trim()
@@ -449,19 +442,37 @@ export function createExtensionAdmin<Stats>(
       modNorm,
     });
 
-    pauseWatch(cleanId);
+    await fs.promises.mkdir(extDir, { recursive: true });
+    const stage = await fs.promises.mkdtemp(path.join(extDir, '.scaffold-'));
+    let committed = false;
     try {
-      fs.mkdirSync(targetDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(targetDir, 'extension.json'),
-        `${JSON.stringify(manifest, null, 2)}\n`,
-        'utf8',
-      );
-      fs.writeFileSync(path.join(targetDir, 'index.mjs'), indexSource, 'utf8');
-      fs.writeFileSync(path.join(targetDir, 'README.md'), readmeSource, 'utf8');
-      fs.writeFileSync(path.join(targetDir, 'LICENSE'), mitLicense, 'utf8');
+      const files = {
+        'extension.json': JSON.stringify(manifest, null, 2) + '\n',
+        'index.mjs': indexSource,
+        'README.md': readmeSource,
+        LICENSE: mitLicense,
+      };
+      for (const [file, text] of Object.entries(files)) {
+        await fs.promises.writeFile(path.join(stage, file), text, 'utf8');
+      }
+      // Check both legacy entry formats and the directory immediately before
+      // publishing. A concurrent request must never overwrite the winner.
+      if (
+        fs.existsSync(targetDir) ||
+        fs.existsSync(path.join(extDir, `${cleanId}.mjs`)) ||
+        fs.existsSync(path.join(extDir, `${cleanId}.js`))
+      ) {
+        return { ok: false, status: 409, error: `扩展 ${cleanId} 已存在，请更换 ID` };
+      }
+      pauseWatch(cleanId);
+      try {
+        fs.renameSync(stage, targetDir);
+        committed = true;
+      } finally {
+        resumeWatch();
+      }
     } finally {
-      resumeWatch();
+      if (!committed) await fs.promises.rm(stage, { recursive: true, force: true });
     }
     const nextList = await reload({ changedEntry: cleanId });
     return {

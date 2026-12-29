@@ -41,11 +41,14 @@ export async function getSocialV2SelfImage({
   }
   const selfPath = ctx.resolveSelfAvatarPath();
   try {
-    if (!fs.existsSync(selfPath)) {
+    const buf = await fs.promises.readFile(selfPath).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') return null;
+      throw err;
+    });
+    if (!buf) {
       sendJson({ ok: false, error: '未找到猫猫形象图片 assets/cat-avatar.png' }, 404);
       return true;
     }
-    const buf = fs.readFileSync(selfPath);
     const mimeType = mimeFromBuffer(buf) || 'image/png';
     sendJson({ ok: true, key, image: { mimeType, data: buf.toString('base64') } });
   } catch (errorValue) {

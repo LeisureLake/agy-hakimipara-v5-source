@@ -190,19 +190,18 @@ export async function withRetry<T>(fn: () => Promise<T>, retryMs = RETRY_MS) {
   }
 }
 
-export function renameWithWinRetry(src: string, dst: string) {
-  let lastErr = null;
-  for (let i = 0; i < 6; i += 1) {
+// The market queue serializes updates. Never sleep the bridge thread for a file lock.
+export async function renameWithWinRetry(src: string, dst: string) {
+  for (let attempt = 0; ; attempt++) {
     try {
-      fs.renameSync(src, dst);
+      await fs.promises.rename(src, dst);
       return;
     } catch (err) {
-      lastErr = err;
-      if (!['EPERM', 'EBUSY', 'EACCES'].includes(isPlainObject(err) ? String(err.code) : '')) throw err;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40 * (i + 1));
+      const code = err instanceof Error && 'code' in err ? String(err.code) : '';
+      if (attempt >= 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(code)) throw err;
+      await new Promise(resolve => setTimeout(resolve, 40 * (attempt + 1)));
     }
   }
-  throw lastErr;
 }
 export function validCaps(caps: unknown = []) {
   return (

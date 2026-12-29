@@ -209,11 +209,14 @@ export function createConsoleOpsHubRoutes(ctx: Context) {
       let uri = lazyAssetCache.get(name);
       if (!uri) {
         const assetPath = path.join(CODE_ROOT, 'assets', spec.file);
-        if (!fs.existsSync(assetPath)) {
+        const buf = await fs.promises.readFile(assetPath).catch((err: NodeJS.ErrnoException) => {
+          if (err.code === 'ENOENT') return null;
+          throw err;
+        });
+        if (!buf) {
           sendJson({ ok: false, error: '资源文件缺失' }, 404);
           return true;
         }
-        const buf = fs.readFileSync(assetPath);
         uri = `data:${spec.mime};base64,${buf.toString('base64')}`;
         lazyAssetCache.set(name, uri);
       }

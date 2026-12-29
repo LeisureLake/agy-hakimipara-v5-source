@@ -252,7 +252,7 @@ async function prepareVideoForDelivery(input: ExtractedVideo) {
   if (platform === 'wechat') {
     if (!wechatVideoBytes && wechatVideoPath) {
       try {
-        wechatVideoBytes = fs.statSync(wechatVideoPath).size;
+        wechatVideoBytes = (await fs.promises.stat(wechatVideoPath)).size;
       } catch (cause) {
         fallbackChannel.publish(
           'routes.social-v2-wechat-file:lookup:handleExtractAndSendVideoRoute.statSync', cause,

@@ -117,44 +117,83 @@ export function pruneMediaCache(
     }
   }
 
+  const plan = planEvictions(files, defaultMaxAge, explicitMaxAge, videoMaxAgeMs, maxTotalBytes, nowMs);
   let removed = 0;
-  const kept = [];
-  for (const f of files) {
-    const fileMaxAge = !explicitMaxAge && f.isVideo ? videoMaxAgeMs : defaultMaxAge;
-    if (fileMaxAge > 0 && nowMs - f.mtimeMs > fileMaxAge) {
-      try {
-        fs.unlinkSync(f.full);
-        removed += 1;
-      } catch (cause) {
-        fallbackChannel.publish('native-media:cleanup:pruneMediaCache.unlinkSync', cause);
-      }
-    } else {
-      kept.push(f);
+  for (const file of plan.expired) {
+    try {
+      fs.unlinkSync(file);
+      removed++;
+    } catch (cause) {
+      fallbackChannel.publish('native-media:cleanup:pruneMediaCache.unlinkSync', cause);
     }
   }
+  return { removed, remaining: plan.remaining, totalBytes: plan.totalBytes };
+}
 
-  kept.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  let totalBytes = 0;
-  let remaining = 0;
-  const effectiveMaxTotal = Math.max(
-    maxTotalBytes,
-    explicitMaxAge ? maxTotalBytes : LOCAL_VIDEO_POLICY_DEFAULTS.cacheMaxBytes,
-  );
-  for (const f of kept) {
-    if (totalBytes + f.size <= effectiveMaxTotal) {
-      totalBytes += f.size;
-      remaining += 1;
+type CacheFile = { full: string; isVideo: boolean; size: number; mtimeMs: number };
+
+function planEvictions(files: CacheFile[], age: number, explicit: boolean, videoAge: number, max: number, now: number) {
+  const limit = explicit ? max : Math.max(max, LOCAL_VIDEO_POLICY_DEFAULTS.cacheMaxBytes);
+  const expired: string[] = [];
+  let totalBytes = 0, remaining = 0;
+  for (const file of files.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
+    const ttl = !explicit && file.isVideo ? videoAge : age;
+    if ((ttl > 0 && now - file.mtimeMs > ttl) || totalBytes + file.size > limit) {
+      expired.push(file.full);
     } else {
-      try {
-        fs.unlinkSync(f.full);
-        removed += 1;
-      } catch (cause) {
-        fallbackChannel.publish('native-media:cleanup:pruneMediaCache.unlinkSync', cause);
-      }
+      totalBytes += file.size;
+      remaining++;
     }
   }
+  return { expired, remaining, totalBytes };
+}
 
-  return { removed, remaining, totalBytes };
+export async function mediaFileStat(file: string) {
+  try {
+    return await fs.promises.lstat(file);
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw cause;
+  }
+}
+
+const pendingSweeps = new Map<string, Promise<void>>();
+export function pruneBarrier(file: string) {
+  return pendingSweeps.get(path.dirname(file));
+}
+
+export function pruneBeforePrepare(cacheDir: string) {
+  const dir = path.resolve(cacheDir);
+  const pending = pendingSweeps.get(dir);
+  if (pending) return pending;
+  const sweep = sweepMedia(dir).finally(() => pendingSweeps.delete(dir));
+  pendingSweeps.set(dir, sweep);
+  return sweep;
+}
+
+async function sweepMedia(dir: string) {
+  await fs.promises.mkdir(dir, { recursive: true });
+  const names = (await fs.promises.readdir(dir)).filter(name => CACHE_FILE_RE.test(name));
+  const files: CacheFile[] = [];
+  for (let i = 0; i < names.length; i += 16) {
+    const batch = names.slice(i, i + 16);
+    const results = await Promise.allSettled(batch.map(name => mediaFileStat(path.join(dir, name))));
+    results.forEach((r, index) => {
+      const name = batch[index]!;
+      if (r.status === 'rejected') fallbackChannel.publish('native-media:lookup:sweepMedia', r.reason);
+      else if (r.value?.isFile()) files.push({
+        full: path.join(dir, name), size: r.value.size, mtimeMs: r.value.mtimeMs, isVideo: LOCAL_VIDEO_FILE_RE.test(name),
+      });
+    });
+  }
+  const plan = planEvictions(files, 7200000, false, LOCAL_VIDEO_POLICY_DEFAULTS.videoFileTtlMs, 120 * 1024 * 1024, Date.now());
+  for (const file of plan.expired) {
+    try {
+      await fs.promises.unlink(file);
+    } catch (cause) {
+      fallbackChannel.publish('native-media:cleanup:sweepMedia', cause);
+    }
+  }
 }
 
 let activeFfmpegJobs = 0;
@@ -362,7 +401,7 @@ export async function probeVideoDurationSec(
 ) {
   if (signal?.aborted) return 0;
   const ff = ffmpegPath || resolveFfmpeg();
-  if (!ff || !filePath || !fs.existsSync(filePath)) return 0;
+  if (!ff || !filePath || !(await mediaFileStat(filePath))) return 0;
   try {
     const res = await runFfmpegAsync(ff, ['-hide_banner', '-i', filePath], timeoutMs, {
       captureStderr: true,
@@ -466,8 +505,8 @@ export async function encodeHeadTailVideoClip({
         : encTimeoutMs;
       const res = await runFfmpegAsync(ff, args, attemptTimeout, { signal });
       if (res.aborted) return { ok: false, buffer: null, aborted: true };
-      if (res.status === 0 && fs.existsSync(outPath)) {
-        const buf = fs.readFileSync(outPath);
+      if (res.status === 0 && await mediaFileStat(outPath)) {
+        const buf = await fs.promises.readFile(outPath);
         if (detectVideoFormat(buf) === '.mp4' && buf.length > 0 && buf.length <= maxBytes) {
           return { ok: true, buffer: buf };
         }

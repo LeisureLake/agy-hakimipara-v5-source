@@ -508,7 +508,7 @@ function createRemoval(
           const extSuffix = fs.lstatSync(t).isFile() ? path.extname(t) : '';
           const archiveName = `${archiveBase}${extSuffix}`;
           const archiveAbs = path.join(trashRoot, archiveName);
-          renameWithWinRetry(t, archiveAbs);
+          await renameWithWinRetry(t, archiveAbs);
           archiveRelList.push(`extensions/.trash/${archiveName}`);
         }
         if (purge) {

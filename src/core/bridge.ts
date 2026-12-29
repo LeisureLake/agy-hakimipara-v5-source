@@ -36,7 +36,7 @@ import { createBotLoopGuard, } from './group-intelligence.js';
 import { createAuditAndToolLogManager } from './bridge/audit-and-tool-log.js';
 import { createWakePromptAndScheduler, assembleWakePromptAndScheduler } from './bridge/wake-prompt-and-scheduler.js';
 import { createMuxAndNoticeRuntime, assembleMuxAndNoticeRuntime } from './bridge/mux-and-notice-runtime.js';
-import { createSessionRegistry } from './bridge/session-registry.js';
+import { createBridgeSessionRegistry, type SessionStores } from './bridge/session-registry.js';
 import { createBridgeRuntimeOwnerState, startBridgeSidecarOwnerWatchdog, } from './bridge-lifecycle.js';
 import { createBridgeStability, createWhaleWeChatBridgeInstance, assembleWhaleWeChatBridgeInstance, launchBridgeConsoleServer, bridgeShutdownHooks, createGracefulShutdownController } from './bridge/lifecycle-and-whale-wiring.js';
 import { live, wireStores, wireBackend, wireIdentity } from './bridge/v5-bridge-bootstrap.js';
@@ -186,15 +186,19 @@ function wireFiles() {
   };
 }
 
-function wireMemory(ctx: BridgeAssembly) {
-  const { STATE_DIR, resolveSessionRole, log, } = ctx.files;
-  const { slangWindows, slangExtractionCooldowns, slangSubmitTimes, feedbackTimes, turnNoticeTimes, wakeConfigMissCount,
-    sessionPromises, promptQueues, pendingCarryoverReasons, genericWakeCounter, genericChannelLocks,
-    pendingNcmEventByKey, messageMediaStore, seenForwardIds, activeTurnReadOnlyLeases, forwardMediaRefs,
-    pendingWakeLeaseTimers, activeWaits, sessionTransportMap, pendingFactCheckByKey, pendingIdiomByKey, social,
-    pendingWakeKeys, hostLookupUsedKeys, wakeConfigUpdatedKeys, markReadCalledKeys, reverse, collectors,
-    pendingSendToolCalls, v2TurnStartAt, toolCallNames, modelAppliedSessions, sendToolSucceededSessions,
-    turnLeaseNoted, seenMessageIds, cfg, memContactsCache, } = ctx.stores;
+type MemoryInputs = {
+  files: Pick<BridgeServices['files'], 'STATE_DIR' | 'resolveSessionRole' | 'log' | 'state' | 'closeMemoryRuntime'>;
+  stores: SessionStores & Pick<BridgeServices['stores'], 'cfg' | 'memContactsCache'>;
+  identity: Pick<BridgeServices['identity'], 'resolveOwnerWechatUid' | 'getResolvedIdentityLinks' | 'resolveWechatUid'>;
+  backend: Pick<BridgeServices['backend'], 'api'>;
+  // Providers registered later are optional until their startup phase has finished.
+  companion?: Pick<BridgeServices['companion'], 'companionState'>;
+  social?: Pick<BridgeServices['social'], 'roleHintForMode'>;
+};
+
+function wireMemory(ctx: MemoryInputs) {
+  const { STATE_DIR, resolveSessionRole, log } = ctx.files;
+  const { cfg, memContactsCache } = ctx.stores;
   const { resolveOwnerWechatUid, getResolvedIdentityLinks, resolveWechatUid, } = ctx.identity;
   const { api, } = ctx.backend;
   const factCheckAutoCooldown = new Map<string, number>();
@@ -216,67 +220,9 @@ function wireMemory(ctx: BridgeAssembly) {
     }
   }
   const botPermissions = createBotPermissionsManager({ stateDir: STATE_DIR, atomicWriteJson });
-  const sessionRegistry = createSessionRegistry({
-    byKeyMaps: [
-      slangWindows,
-      slangExtractionCooldowns,
-      slangSubmitTimes,
-      feedbackTimes,
-      turnNoticeTimes,
-      wakeConfigMissCount,
-      sessionPromises,
-      promptQueues,
-      pendingCarryoverReasons,
-      genericWakeCounter,
-      genericChannelLocks,
-      pendingNcmEventByKey,
-      messageMediaStore,
-      seenForwardIds,
-      activeTurnReadOnlyLeases,
-      forwardMediaRefs,
-      { store: pendingWakeLeaseTimers, isTimerMap: true },
-      { store: activeWaits, isWaitMap: true },
-      { store: sessionTransportMap, isTransport: true },
-      factCheckAutoCooldown,
-      pendingFactCheckPrevCooldown,
-      pendingFactCheckByKey,
-      pendingIdiomByKey,
-      social.states,
-      social.recentMessages,
-      social.pendingSummaries,
-      social.silentContext,
-    ],
-    byKeySets: [pendingWakeKeys, hostLookupUsedKeys, wakeConfigUpdatedKeys, markReadCalledKeys],
-    bySessionIdMaps: [
-      reverse,
-      collectors,
-      pendingSendToolCalls,
-      v2TurnStartAt,
-      toolCallNames,
-      modelAppliedSessions,
-      social.silentTurns,
-    ],
-    bySessionIdSets: [sendToolSucceededSessions, turnLeaseNoted, social.exitingSessions],
-    boundedStores: [
-      { name: 'sessionTransportMap', store: sessionTransportMap, maxEntries: 2000 },
-      { name: 'feedbackTimes', store: feedbackTimes, maxEntries: 2000 },
-      { name: 'turnNoticeTimes', store: turnNoticeTimes, maxEntries: 2000 },
-      { name: 'factCheckAutoCooldown', store: factCheckAutoCooldown, maxEntries: 2000 },
-      { name: 'pendingFactCheckPrevCooldown', store: pendingFactCheckPrevCooldown, maxEntries: 1000 },
-      { name: 'pendingFactCheckByKey', store: pendingFactCheckByKey, maxEntries: 1000 },
-      { name: 'pendingIdiomByKey', store: pendingIdiomByKey, maxEntries: 1000 },
-      { name: 'slangExtractionCooldowns', store: slangExtractionCooldowns, maxEntries: 2000 },
-      { name: 'slangSubmitTimes', store: slangSubmitTimes, maxEntries: 2000 },
-      { name: 'wakeConfigMissCount', store: wakeConfigMissCount, maxEntries: 2000 },
-      { name: 'modelAppliedSessions', store: modelAppliedSessions, maxEntries: 2000 },
-      { name: 'seenMessageIds', store: seenMessageIds, maxEntries: 8000 },
-      { name: 'activeTurnReadOnlyLeases', store: activeTurnReadOnlyLeases, maxEntries: 2000 },
-      { name: 'forwardMediaRefs', store: forwardMediaRefs, maxEntries: 2000 },
-    ],
+  const sessionRegistry = createBridgeSessionRegistry(ctx.stores, {
+    factCheckAutoCooldown, pendingFactCheckPrevCooldown,
   });
-  setInterval(() => {
-    sessionRegistry.sweepBoundedStores();
-  }, 300_000).unref?.();
   const silenceJudge = createSilenceJudge(cfg.socialV2?.silenceJudge);
   loadMonitor.enable(cfg.agy?.performance?.metrics !== false);
   const runtimeMetrics = createRuntimeMetrics() as ReturnType<typeof createRuntimeMetrics> &
@@ -312,17 +258,22 @@ function wireMemory(ctx: BridgeAssembly) {
     stateDir: STATE_DIR, affectionConfig: cfg.socialV2?.affection, getOwnerQq: () => cfg.ownerQQ,
     getOwnerWechatId: () => resolveOwnerWechatUid(),
     getGrowthMood: () => {
-      const snap = ctx.companion.companionState?.getSnapshot?.();
+      const snap = ctx.companion?.companionState?.getSnapshot?.();
       return snap?.config?.moodEnabled ? snap.mood : null;
     },
     getIdentityLinks: () => getResolvedIdentityLinks({ includeUnresolved: false }), resolveWechatUid: (raw) => resolveWechatUid(raw),
     lookupFriendRemark: lookupCachedFriendRemark, lookupGroupCard: lookupCachedGroupCard,
-    getMoodState: () => (typeof ctx.companion.companionState !== 'undefined' ? ctx.companion.companionState?.getState?.() : null),
-    getRoleText: (sc) => ctx.social.roleHintForMode(sc), getRoleName: (sc) => resolveSessionRole(sc) || '', log,
+    getMoodState: () => ctx.companion?.companionState?.getState?.() ?? null,
+    getRoleText: (sc) => ctx.social?.roleHintForMode(sc) ?? '', getRoleName: (sc) => resolveSessionRole(sc) || '', log,
   }) as ReturnType<typeof createSqliteMemoryEngine> & Resource<'sqliteMemory'>;
   const botLoopGuard = createBotLoopGuard();
   const stability = createBridgeStability({ sqliteMemory, log });
-  ctx.files.closeMemoryRuntime = stability.close;
+  const sweepTimer = setInterval(() => sessionRegistry.sweepBoundedStores(), 300_000);
+  sweepTimer.unref?.();
+  ctx.files.closeMemoryRuntime = () => {
+    clearInterval(sweepTimer);
+    stability.close();
+  };
   api.setSqliteMemory?.(sqliteMemory);
   return {
     runtimeMetrics, sqliteMemory, botPermissions, promptAudit, botLoopGuard, rollbackFactCheckAutoCooldown,
@@ -332,7 +283,21 @@ function wireMemory(ctx: BridgeAssembly) {
   };
 }
 
-function wireWake(ctx: BridgeAssembly) {
+// Only providers already published by main are available during each stage.
+// The small extra ports are invoked by callbacks after startup.
+type ConversationProviders = Readonly<Pick<BridgeServices,
+  'files' | 'stores' | 'backend' | 'identity' | 'memory' | 'companion' |
+  'delivery' | 'outbound' | 'media' | 'social' | 'notices'
+>>;
+type WakeInputs = ConversationProviders & {
+  contacts: Pick<BridgeServices['contacts'], 'isCliProcessIdentityBound' | 'ensureSession'>;
+};
+type ContactInputs = ConversationProviders & {
+  wake: Pick<BridgeServices['wake'], 'buildV2TargetTokenHeader'>;
+  inbound: Pick<BridgeServices['inbound'], 'handleIncoming'>;
+};
+
+function wireWake(ctx: WakeInputs) {
   const { FEEDBACK_FILE, TOOL_LOG_FILE, createCappedLogger, redactSensitiveText, log, STATE_DIR, canonicalV2Key, allowed,
     resolveSessionRole, } = ctx.files;
   const { cfg, TURN_BUSY_LEASE_MS, MAX_SEEN_MESSAGE_IDS, socialV2, refImageStore, seenMessageIds, activeTurnReadOnlyLeases,
@@ -465,7 +430,7 @@ function wireWake(ctx: BridgeAssembly) {
 
 type ContactsRunner = ReturnType<typeof createContactsAndSessionRunner>;
 function wireWhaleAdapter(
-  ctx: BridgeAssembly,
+  ctx: Omit<ConversationProviders, 'delivery'>,
   applyContactsSnapshot: ContactsRunner['applyContactsSnapshotImpl'],
   ensureChatModel: ContactsRunner['ensureChatModel'],
 ) {
@@ -514,7 +479,7 @@ function wireWhaleAdapter(
   globalThis.__qqCatStopWhaleWechat = () => ctx.stores.whaleWechatAdapter?.stopAll?.();
 }
 
-function wireContacts(ctx: BridgeAssembly) {
+function wireContacts(ctx: ContactInputs) {
   const { STICKER_FILE, appendActivity, log, rememberAgentToken, resolveSessionRole, canonicalV2Key, ROOT, STATE_DIR, encodeSelfKey, saveState, hasKnownTokenFragment, redactSensitiveText } = ctx.files;
   const { USER_STICKERS_DIR, BUILTIN_STICKERS_DIR, cfg, biliRuntime, socialV2, onebotHealth, qqEntityIds, wechatEntityIds, pendingCarryoverReasons, getSocialV2State, activeTurnReadOnlyLeases, CONTACTS_CACHE_FILE, WECHAT_ID_MAP_FILE, reverse, sessionPromises, modelAppliedSessions, sessionTransportMap, wechatHealth, memContactsCache } = ctx.stores;
   const { biliClient, sharedMemory, reminderStore, isOwnerBiliSessionKey, v2ToolEnabled, ownerContext, resolveOwnerWechatUid } = ctx.identity;
@@ -634,7 +599,7 @@ function wireContacts(ctx: BridgeAssembly) {
   };
 }
 
-function wireConsole(ctx: BridgeAssembly) {
+function wireConsole(ctx: Omit<BridgeServices, 'console'>) {
   const { stability, sqliteMemory, sessionRegistry, } = ctx.memory;
   const { cfg, reverse, v2TurnStartAt, learnerCollectors, biliRuntime, memContactsCache, socialV2, getSocialV2State,
     genericChannelLocks, learnerSessions, USER_STICKERS_DIR, BUILTIN_STICKERS_DIR, ACTIVE_WAIT_LEASE_MS,
@@ -716,7 +681,12 @@ function wireConsole(ctx: BridgeAssembly) {
   return startConsoleServer;
 }
 
-function wireHistory(ctx: BridgeAssembly) {
+function wireHistory(ctx: {
+  notices: Pick<BridgeServices['notices'], 'socialV2Persistence' | 'loadInitialPrompts'>;
+  stores: Pick<BridgeServices['stores'], 'cfg' | 'socialV2'>;
+  memory: Pick<BridgeServices['memory'], 'sqliteMemory'>;
+  files: Pick<BridgeServices['files'], 'log'>;
+}) {
   const { socialV2Persistence, loadInitialPrompts, } = ctx.notices;
   const { cfg, socialV2, } = ctx.stores;
   const { sqliteMemory, } = ctx.memory;
@@ -741,7 +711,7 @@ function wireHistory(ctx: BridgeAssembly) {
   loadInitialPrompts();
 }
 
-function wireMux(ctx: BridgeAssembly) {
+function wireMux(ctx: ConversationProviders & Pick<BridgeServices, 'wake'>) {
   const { companionState, elasticRollover, } = ctx.companion;
   const { ROOT, canonicalV2Key, hasKnownTokenFragment, redactSensitiveText, appendActivity, log, } = ctx.files;
   const { isOwnerChatSessionKey, factCheckStore, v2SessionAllowed, v2ToolEnabled, ownerContext, } = ctx.identity;

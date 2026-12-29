@@ -169,10 +169,10 @@ async function readGenerationResult(
 
   if (typeof outputDir !== 'string') throw new TypeError('outputDir must be a string');
   const destDir = path.resolve(outputDir);
-  fs.mkdirSync(destDir, { recursive: true });
+  await fs.promises.mkdir(destDir, { recursive: true });
   const outName = `agy_studio_${Date.now()}_${crypto.randomBytes(3).toString('hex')}${MIME_TO_EXT[outMime]}`;
   const outPath = path.join(destDir, outName);
-  fs.writeFileSync(outPath, outBuf);
+  await fs.promises.writeFile(outPath, outBuf);
   return {
     outputPath: outPath,
     bytes: outBuf.length,
@@ -696,10 +696,10 @@ async function waitForComfyImage(
 
   if (typeof outputDir !== 'string') throw new TypeError('outputDir must be a string');
   const destDir = path.resolve(outputDir);
-  fs.mkdirSync(destDir, { recursive: true });
+  await fs.promises.mkdir(destDir, { recursive: true });
   const outName = `agy_comfy_${Date.now()}_${crypto.randomBytes(3).toString('hex')}${MIME_TO_EXT[outMime]}`;
   const outPath = path.join(destDir, outName);
-  fs.writeFileSync(outPath, outBuf);
+  await fs.promises.writeFile(outPath, outBuf);
   return {
     outputPath: outPath,
     bytes: outBuf.length,

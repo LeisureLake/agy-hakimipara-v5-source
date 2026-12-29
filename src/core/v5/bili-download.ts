@@ -93,8 +93,8 @@ async function encodeHeadTailClip({
     ];
     try {
       await runFfmpegArgs(ffmpegBin, args, encTimeoutMs);
-      if (fs.existsSync(outPath)) {
-        const buf = fs.readFileSync(outPath);
+      if (await fs.promises.access(outPath).then(() => true, () => false)) {
+        const buf = await fs.promises.readFile(outPath);
         if (isValidMp4Buffer(buf) && buf.length <= BILI_NATIVE_TARGET_MAX_BYTES) {
           return { ok: true, buffer: buf };
         }
@@ -319,20 +319,20 @@ async function requestDash(plan: DownloadPlan, { requestPlayUrl, fetchSafeBiliBy
         pickAudio ? downloadTrack(pickAudio, 20 * 1024 * 1024) : Promise.resolve(null),
       ]);
       if (vBuf) {
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-bili-mux-'));
+        tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-bili-mux-'));
         const vPath = path.join(tmpDir, 'v.m4s');
         const outPath = path.join(tmpDir, 'mux.mp4');
-        fs.writeFileSync(vPath, vBuf);
+        await fs.promises.writeFile(vPath, vBuf);
         const args = ['-hide_banner', '-loglevel', 'error', '-y', '-i', vPath];
         if (aBuf) {
           const aPath = path.join(tmpDir, 'a.m4s');
-          fs.writeFileSync(aPath, aBuf);
+          await fs.promises.writeFile(aPath, aBuf);
           args.push('-i', aPath);
         }
         args.push('-c', 'copy', '-movflags', '+faststart', outPath);
         await runFfmpegArgs(resolvedFfmpeg, args, 45_000);
-        if (fs.existsSync(outPath)) {
-          const muxBuf = fs.readFileSync(outPath);
+        if (await fs.promises.access(outPath).then(() => true, () => false)) {
+          const muxBuf = await fs.promises.readFile(outPath);
           if (isValidMp4Buffer(muxBuf)) {
             rawMp4 = muxBuf;
             sourceTag = aBuf ? 'dash-mux' : 'dash-video-only';
@@ -343,7 +343,7 @@ async function requestDash(plan: DownloadPlan, { requestPlayUrl, fetchSafeBiliBy
   } catch (cause) {
     fallbackChannel.publish('bili-client:write:downloadBiliNativeVideo.writeFileSync', cause);
   } finally {
-    cleanupVideoWorkspace(tmpDir);
+    await cleanupVideoWorkspace(tmpDir);
   }
   return { rawMp4, sourceTag };
 }
@@ -355,10 +355,10 @@ async function transcodeNative(rawMp4: Buffer, plan: DownloadPlan) {
   if (needHeadTail) {
     let tmpDir = '';
     try {
-      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-bili-ht-'));
+      tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-bili-ht-'));
       const inPath = path.join(tmpDir, 'in.mp4');
       const outPath = path.join(tmpDir, 'head_tail.mp4');
-      fs.writeFileSync(inPath, finalBuf);
+      await fs.promises.writeFile(inPath, finalBuf);
       const ht = await encodeHeadTailClip({
         ffmpegBin: resolvedFfmpeg,
         inputSpec: inPath,
@@ -382,7 +382,7 @@ async function transcodeNative(rawMp4: Buffer, plan: DownloadPlan) {
         reason: `头尾截取拼接失败：${err instanceof Error ? err.message : err}`,
       };
     } finally {
-      cleanupVideoWorkspace(tmpDir);
+      await cleanupVideoWorkspace(tmpDir);
     }
   } else if (finalBuf.length > BILI_NATIVE_TARGET_MAX_BYTES) {
     if (!resolvedFfmpeg) {
@@ -394,10 +394,10 @@ async function transcodeNative(rawMp4: Buffer, plan: DownloadPlan) {
     }
     let tmpDir = '';
     try {
-      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-bili-cmp-'));
+      tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-bili-cmp-'));
       const inPath = path.join(tmpDir, 'in.mp4');
       const outPath = path.join(tmpDir, 'out.mp4');
-      fs.writeFileSync(inPath, finalBuf);
+      await fs.promises.writeFile(inPath, finalBuf);
       const passes =
         durationSec > 900
           ? [
@@ -443,8 +443,8 @@ async function transcodeNative(rawMp4: Buffer, plan: DownloadPlan) {
           ],
           120_000,
         );
-        if (fs.existsSync(outPath)) {
-          const cmpBuf = fs.readFileSync(outPath);
+        if (await fs.promises.access(outPath).then(() => true, () => false)) {
+          const cmpBuf = await fs.promises.readFile(outPath);
           if (isValidMp4Buffer(cmpBuf) && cmpBuf.length <= BILI_NATIVE_TARGET_MAX_BYTES) {
             compressed = cmpBuf;
             break;
@@ -467,7 +467,7 @@ async function transcodeNative(rawMp4: Buffer, plan: DownloadPlan) {
         reason: `本地视频压缩失败：${err instanceof Error ? err.message : err}`,
       };
     } finally {
-      cleanupVideoWorkspace(tmpDir);
+      await cleanupVideoWorkspace(tmpDir);
     }
   }
   return { ok: true as const, finalBuf, transcoded };
@@ -501,7 +501,7 @@ export function createNativeDownloader(services: Services) {
     if (!rawMp4 && needHeadTail && resolvedFfmpeg && remoteStreamCandidate) {
       let tmpDir = '';
       try {
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-bili-ht-'));
+        tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-bili-ht-'));
         const outPath = path.join(tmpDir, 'head_tail.mp4');
         const httpHeaders = `Referer: ${referer}\r\nUser-Agent: ${DEFAULT_UA}\r\n`;
         const ht = await encodeHeadTailClip({
@@ -532,7 +532,7 @@ export function createNativeDownloader(services: Services) {
       } catch (cause) {
         fallbackChannel.publish('bili-client:write:downloadBiliNativeVideo.atomicWriteBinaryFile', cause);
       } finally {
-        cleanupVideoWorkspace(tmpDir);
+        await cleanupVideoWorkspace(tmpDir);
       }
     }
 

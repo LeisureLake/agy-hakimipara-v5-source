@@ -570,7 +570,7 @@ function createGatewayRequest({
     if (!isAllowedQzoneImagePath(filePath, { rootDir, codeRoot })) {
       throw new Error('安全拦截：配图路径不在允许的生图工作室/媒体缓存白名单目录内');
     }
-    const buf = fs.readFileSync(path.resolve(filePath));
+    const buf = await fs.promises.readFile(path.resolve(filePath));
     const base64 = buf.toString('base64');
     const form = new URLSearchParams({
       filename: 'filename',

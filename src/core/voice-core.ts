@@ -719,7 +719,7 @@ export async function processAudioVolume(
 
   const ffmpeg = resolveFfmpeg({ ffmpegPath });
   const dir = tmpDir ? path.resolve(tmpDir) : path.join(os.tmpdir(), 'voice-processed');
-  fs.mkdirSync(dir, { recursive: true });
+  await fs.promises.mkdir(dir, { recursive: true });
 
   const ext = path.extname(file);
   // 输出统一用 m4a/mp3 这类"确定有损但体积小"的容器没必要：保留原扩展名，
@@ -747,59 +747,41 @@ export async function processAudioVolume(
   ];
 
   const spawnFfmpegWithAbort = createVolumeRunner(ffmpeg, signal, timeoutMs);
-  let res = await spawnFfmpegWithAbort(args);
-  if (res.aborted || signal?.aborted) {
+  const discard = async (output: string) => {
     try {
-      fs.unlinkSync(outPath);
+      await fs.promises.rm(output, { force: true });
     } catch (cause) {
-      fallbackChannel.publish('voice-core:cleanup:processAudioVolume.unlinkSync', cause);
+      fallbackChannel.publish('voice-core:cleanup:processAudioVolume.rm', cause);
     }
-    throw createVoiceCoreAbortError(signal);
-  }
-  // 原扩展名可能没有可用编码器（如 .amr/.silk 只读）→ 退回 wav 再试一次
-  if ((res.error || res.code !== 0 || !fs.existsSync(outPath)) && ext && ext.toLowerCase() !== '.wav') {
-    const wavPath = outPath.replace(/\.[^.]+$/, '.wav');
-    const wavArgs = [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      '-i',
-      file,
-      '-af',
-      filters.join(','),
-      '-ac',
-      '1',
-      wavPath,
-    ];
-    res = await spawnFfmpegWithAbort(wavArgs);
-    if (res.aborted || signal?.aborted) {
-      try {
-        fs.unlinkSync(outPath);
-      } catch (cause) {
-        fallbackChannel.publish('voice-core:cleanup:processAudioVolume.unlinkSync', cause);
-      }
-      try {
-        fs.unlinkSync(wavPath);
-      } catch (cause) {
-        fallbackChannel.publish('voice-core:cleanup:processAudioVolume.unlinkSync', cause);
-      }
-      throw createVoiceCoreAbortError(signal);
+  };
+  const render = async (command: string[], output: string) => {
+    try {
+      const result = await spawnFfmpegWithAbort(command);
+      if (result.aborted || signal?.aborted) throw createVoiceCoreAbortError(signal);
+      const stat = !result.error && result.code === 0
+        ? await fs.promises.stat(output).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT') throw error;
+            return null;
+          })
+        : null;
+      if (signal?.aborted) throw createVoiceCoreAbortError(signal);
+      if (!stat) await discard(output);
+      return { result, stat };
+    } catch (cause) {
+      await discard(output);
+      throw cause;
     }
-    if (!res.error && res.code === 0 && fs.existsSync(wavPath)) outPath = wavPath;
+  };
+  let attempt = await render(args, outPath);
+  if (!attempt.stat && ext && ext.toLowerCase() !== '.wav') {
+    outPath = outPath.slice(0, -ext.length) + '.wav';
+    attempt = await render([...args.slice(0, -1), outPath], outPath);
   }
-
+  const { result: res, stat: st } = attempt;
   if (res.error) throw new Error(res.error);
-  if (res.code !== 0 || !fs.existsSync(outPath)) {
-    throw new Error(`ffmpeg 音量处理失败（退出码 ${res.code}）`);
-  }
-  const st = fs.statSync(outPath);
+  if (!st) throw new Error(`ffmpeg 音量处理失败（退出码 ${res.code}）`);
   if (st.size === 0) {
-    try {
-      fs.unlinkSync(outPath);
-    } catch (cause) {
-      fallbackChannel.publish('voice-core:cleanup:processAudioVolume.unlinkSync', cause);
-    }
+    await discard(outPath);
     throw new Error('ffmpeg 输出为空文件（源音频可能损坏）');
   }
 

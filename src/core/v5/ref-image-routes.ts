@@ -305,7 +305,7 @@ async function prepareOutfitRequest({ req, refImageStore, ROOT, readJsonBodyWith
   const outDir = ROOT
     ? path.join(ROOT, 'cat-workspace', 'outfit-extract')
     : path.join(os.tmpdir(), 'hakimi-outfit-extract');
-  fs.mkdirSync(outDir, { recursive: true });
+  await fs.promises.mkdir(outDir, { recursive: true });
 
   return {
     body,
@@ -469,7 +469,7 @@ async function extractOutfit(request: RouteRequest) {
   } finally {
     if (tempOutFile) {
       try {
-        fs.unlinkSync(tempOutFile);
+        await fs.promises.unlink(tempOutFile);
       } catch (cause) {
         fallbackChannel.publish(
           'routes.extensions-and-stickers:cleanup:handleExtensionsAndStickersRoutes.unlinkSync', cause,

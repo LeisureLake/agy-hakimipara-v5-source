@@ -907,7 +907,7 @@ async function sendPetPrompt(
           cacheDir: path.join(stateDir, 'voice-cache'),
           log,
         });
-        const buf = fs.readFileSync(synth.filePath);
+        const buf = await fs.promises.readFile(synth.filePath);
         audioBase64 = buf.toString('base64');
         audioMimeType = synth.mimeType || 'audio/mpeg';
         voiceEngine = synth.engineUsed || '';

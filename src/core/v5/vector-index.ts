@@ -128,17 +128,21 @@ export function createVectorSync<Entry extends { id: string }>(
       index.reload();
       const existingItems: Record<string, unknown> = Object.create(null);
       const existingHashes: Record<string, unknown> = Object.create(null);
-      if (index.model() === activeModel && fs.existsSync(filePath)) {
-        try {
-          const disk = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      // A read failure must not turn a partial batch into a replacement index.
+      try {
+        const disk = JSON.parse(await fs.promises.readFile(filePath, 'utf8'));
+        if ((disk?.model ?? index.model()) === activeModel) {
           if (disk?.items && typeof disk.items === 'object' && !Array.isArray(disk.items)) {
             Object.assign(existingItems, disk.items);
           }
           if (disk?.hashes && typeof disk.hashes === 'object') {
             Object.assign(existingHashes, disk.hashes);
           }
-        } catch (cause) {
+        }
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
           fallbackChannel.publish(diagnostic('lookup', 'parse'), cause);
+          if (!(cause instanceof SyntaxError)) throw cause;
         }
       }
       const limit = Math.max(1, Math.min(200, Number(maxPerRun) || defaultLimit));
@@ -184,10 +188,10 @@ export function createVectorSync<Entry extends { id: string }>(
         }
       }
       if (embedded > 0) {
-        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
         const tmp = `${filePath}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
         try {
-          fs.writeFileSync(
+          await fs.promises.writeFile(
             tmp,
             JSON.stringify({
               model: activeModel,
@@ -197,10 +201,10 @@ export function createVectorSync<Entry extends { id: string }>(
             }),
             'utf8',
           );
-          fs.renameSync(tmp, filePath);
+          await fs.promises.rename(tmp, filePath);
         } finally {
           try {
-            if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+            await fs.promises.rm(tmp, { force: true });
           } catch (cause) {
             fallbackChannel.publish(diagnostic('cleanup', 'unlinkSync'), cause);
           }
