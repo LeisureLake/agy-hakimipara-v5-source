@@ -58,6 +58,7 @@ import {
   forgetTrajectoryBaseline,
   resolveTranscriptFile,
   readTranscriptEntries,
+  readTranscriptState,
   createTranscriptFileWatcher,
   convertTrajectoryStepsToEntries,
   createTrajectoryReader,
@@ -387,10 +388,26 @@ async function waitNext(input: PollResult) {
   let { fsWatchWakes } = metrics;
   if (wakeKind === 'fs_event') {
     fsWatchWakes += 1;
-    consumeAvailableSteps();
+    await consumeAvailableSteps();
     metrics.fsWatchWakes = fsWatchWakes;
   }
 }
+async function waitForImageCallback(input: PollResult) {
+  const { turn, transcriptWatcher, effectivePollMs } = input;
+  const { output, effAsyncImageGraceMs, log, absoluteMaxDeadline } = turn;
+  if (!output.invokedAsyncImageSubagent || output.sentGeneratedImageInTurn || output.asyncImageSubagentWoke) return false;
+  const now = Date.now();
+  const deadline = (output.asyncImageWaitStartedAt || now) + effAsyncImageGraceMs;
+  if (now >= deadline) return false;
+  if (!output.waitingForAsyncImageSubagent) {
+    output.waitingForAsyncImageSubagent = true;
+    log('[client-ls] 本轮已派发异步 image-generator 子代理且尚未发图，保持监听等待成图回调并继续发送…');
+    output.idleDeadline = Math.min(absoluteMaxDeadline, Math.max(output.idleDeadline, deadline));
+  }
+  await transcriptWatcher.wait(effectivePollMs);
+  return true;
+}
+
 async function runPollLoop(input: ActiveTurn) {
   const {
     createTrajectoryProbe,
@@ -405,8 +422,6 @@ async function runPollLoop(input: ActiveTurn) {
     baseTimeoutMs,
     consumeAvailableSteps,
     basePollMs,
-    effAsyncImageGraceMs,
-    log,
   } = input;
   const probe = createTrajectoryProbe(session.endpoint, session.convId, fetchImpl, perf.reuseTrajectory);
   const transcriptWatcher = createTranscriptFileWatcher(session.convId, homeDir);
@@ -422,7 +437,8 @@ async function runPollLoop(input: ActiveTurn) {
         throw timeoutErr;
       }
 
-      consumeAvailableSteps();
+      await consumeAvailableSteps();
+      if (!input.lifecycle.active()) break;
 
       const cycle = { turn: input, probe, transcriptWatcher, pollLoopStartedAt, ...createCadence(input, pollLoopStartedAt, lastKnownRunState) };
       const sample = await readCycle(cycle);
@@ -430,38 +446,25 @@ async function runPollLoop(input: ActiveTurn) {
       const result = { ...cycle, ...sample };
       const { runState, latestTrajSteps } = sample;
       if (runState) lastKnownRunState = runState;
-      const { effectivePollMs } = cycle;
       const waitingOnApproval = await checkGuards(result);
       if (!input.lifecycle.active()) break;
       if (runState === 'RUN_STATE_RUNNING' || waitingOnApproval) {
         updateRunning(result);
       } else if (runState === 'RUN_STATE_IDLE') {
         if (output.sawRunningOrNewStep) {
-          consumeAvailableSteps(latestTrajSteps);
+          await consumeAvailableSteps(latestTrajSteps);
+          if (!input.lifecycle.active()) break;
           if (!output.sawPlannerSuccess) {
             await transcriptWatcher.wait(Math.min(35, basePollMs));
             if (!input.lifecycle.active()) break;
-            consumeAvailableSteps(latestTrajSteps);
+            await consumeAvailableSteps(latestTrajSteps);
+            if (!input.lifecycle.active()) break;
           }
-          if (output.invokedAsyncImageSubagent && !output.sentGeneratedImageInTurn && !output.asyncImageSubagentWoke) {
-            const waitedMs = Date.now() - (output.asyncImageWaitStartedAt || Date.now());
-            if (waitedMs < effAsyncImageGraceMs) {
-              if (!output.waitingForAsyncImageSubagent) {
-                output.waitingForAsyncImageSubagent = true;
-                log('[client-ls] 本轮已派发异步 image-generator 子代理且尚未发图，保持监听等待成图回调并继续发送…');
-                output.idleDeadline = Math.min(
-                  absoluteMaxDeadline,
-                  Math.max(output.idleDeadline, (output.asyncImageWaitStartedAt || Date.now()) + effAsyncImageGraceMs),
-                );
-              }
-              await transcriptWatcher.wait(effectivePollMs);
-              continue;
-            }
-          }
+          if (await waitForImageCallback(result)) continue;
           break;
         }
         output.idlePollsAfterNewUserInput += 1;
-        const progressed = consumeAvailableSteps(latestTrajSteps);
+        const progressed = await consumeAvailableSteps(latestTrajSteps);
         if (progressed || output.idlePollsAfterNewUserInput >= 6) {
           break;
         }
@@ -531,7 +534,9 @@ async function pollWithRetry(input: ActiveTurn) {
       output.lastSystemError = '';
       output.sawRunningOrNewStep = false;
       output.idlePollsAfterNewUserInput = 0;
-      session.baselineCount = readTranscriptEntries(session.convId, homeDir).length;
+      const disk = await readTranscriptState(session.convId, homeDir, () => !input.lifecycle.active());
+      if (!input.lifecycle.active()) return abortedSession(input);
+      session.baselineCount = disk?.entries.length ?? 0;
       output.processedIdx = session.baselineCount;
       output.inFlightMinStepIdx = Math.max(session.rawTrajBaselineLen, session.baselineCount);
       try {

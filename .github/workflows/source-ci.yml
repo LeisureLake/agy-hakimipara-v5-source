@@ -53,6 +53,7 @@ jobs:
       - run: node --test "tools/audit-*80.test.mjs"
       - run: node --test "tools/audit-*81*.test.mjs"
       - run: node tools/check-maintenance80.mjs
+      - run: node --test "tools/audit-*82*.test.mjs"
       - run: node tools/check-runtime81.mjs
       - run: node tools/bench-manifest80.mjs
       - run: node tools/bench-poll81.mjs

@@ -126,7 +126,7 @@ export async function getRolesContent({
     sendJson({ ok: false, error: `人格「${name}」不存在` }, 404);
     return true;
   }
-  const content = ctx.readRoleContent(name);
+  const content = ctx.readRoleContent(name, { fresh: true });
   const meta = extractRoleMetadata(content, name);
   const stateDir = ctx.STATE_DIR || (ctx.ROLE_SNAPSHOTS_DIR ? path.dirname(ctx.ROLE_SNAPSHOTS_DIR) : '');
   const hasAvatar = Boolean(
@@ -243,7 +243,7 @@ export async function postRolesUpdate({
     return true;
   }
   if (existsOnDisk) {
-    const prevContent = ctx.readRoleContent(name);
+    const prevContent = ctx.readRoleContent(name, { fresh: true });
     const currentSha256 = computeRoleContentSha256(prevContent);
     const expectedSha256 = String(body.expectedSha256 || '')
       .trim()
@@ -355,7 +355,7 @@ export async function postRolesDelete({
     return true;
   }
   try {
-    saveRoleSnapshot(ctx.ROLE_SNAPSHOTS_DIR, name, ctx.readRoleContent(name), {
+    saveRoleSnapshot(ctx.ROLE_SNAPSHOTS_DIR, name, ctx.readRoleContent(name, { fresh: true }), {
       reason: 'before_delete',
     });
   } catch (cause) {
@@ -454,7 +454,7 @@ export async function postRolesRollback({
   let curr = '';
   if (fs.existsSync(ctx.roleFilePath(name))) {
     try {
-      curr = ctx.readRoleContent(name);
+      curr = ctx.readRoleContent(name, { fresh: true });
       if (curr !== snap.content) {
         saveRoleSnapshot(ctx.ROLE_SNAPSHOTS_DIR, name, curr, { reason: 'before_rollback' });
       }

@@ -1,6 +1,6 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { TrajectoryStep, TranscriptEntry } from '../client-ls/transcript-and-trajectory.js';
-import { readTranscriptEntries, createTrajectoryReader, formatCascadeErrorMessage } from '../client-ls/transcript-and-trajectory.js';
+import { readPollingTranscript, createTrajectoryReader, formatCascadeErrorMessage } from '../client-ls/transcript-and-trajectory.js';
 import { shouldRefreshMcpOnToolError } from '../client-ls/conversation-archiver.js';
 import type { Fields, Tool, Guard } from './client-ls-runner-services.js';
 import type { Session } from './client-turn-session.js';
@@ -416,9 +416,11 @@ export function createTranscript(input: Thinking) {
     return idx;
   };
 
-  const consumeAvailableSteps = (fallbackTrajSteps: TrajectoryStep[] | null = null) => {
+  const consumeAvailableSteps = async (fallbackTrajSteps: TrajectoryStep[] | null = null) => {
     if (!lifecycle.active()) return false;
-    const diskEntries = readTranscriptEntries(session.convId, homeDir);
+    const disk = await readPollingTranscript(session.convId, homeDir, () => !lifecycle.active());
+    if (!lifecycle.active()) return false;
+    const diskEntries = disk?.entries ?? [];
     if (diskEntries.length > 0 || output.usingDiskTranscript) {
       output.usingDiskTranscript = true;
       output.processedIdx = processEntryList(diskEntries, output.processedIdx, 'transcript');

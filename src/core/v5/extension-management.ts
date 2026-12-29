@@ -452,9 +452,13 @@ export function createExtensionAdmin<Stats>(
         'README.md': readmeSource,
         LICENSE: mitLicense,
       };
-      for (const [file, text] of Object.entries(files)) {
-        await fs.promises.writeFile(path.join(stage, file), text, 'utf8');
-      }
+      // Settle all four independent writes before publishing or removing the
+      // staging directory, including when another write already failed.
+      const writes = await Promise.allSettled(Object.entries(files).map(([file, text]) =>
+        fs.promises.writeFile(path.join(stage, file), text, { encoding: 'utf8', flag: 'wx' }),
+      ));
+      const failure = writes.find(result => result.status === 'rejected');
+      if (failure) throw failure.reason;
       // Check both legacy entry formats and the directory immediately before
       // publishing. A concurrent request must never overwrite the winner.
       if (

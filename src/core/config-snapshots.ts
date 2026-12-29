@@ -1,6 +1,7 @@
 import { MIGRATION_BUNDLE_FORMAT, planImport } from './v5/migration-plan.js';
 import { fallbackChannel } from './runtime-error-telemetry.js';
 import {
+  type MigrationRequest,
   commitMigration,
   migrationTransaction,
   maxOfflineBundleBytes,
@@ -245,7 +246,7 @@ function createSnapshotStore({
   maxSnapshots = 5,
   getAppVersion = () => '',
   log = () => {},
-}: Options = {}) {
+}: Options = {}, request?: MigrationRequest) {
   const absDataDir = dataDir ? path.resolve(dataDir) : '';
   const absStateDir = stateDir ? path.resolve(stateDir) : absDataDir ? path.join(absDataDir, 'state') : '';
   const snapDir = absStateDir ? path.join(absStateDir, 'config-snapshots') : '';
@@ -254,7 +255,7 @@ function createSnapshotStore({
     ? path.resolve(specifiedConfig)
     : absDataDir ? path.join(absDataDir, 'config.json') : '';
 
-  recoverMigration(absDataDir || (defaultConfigPath && path.dirname(defaultConfigPath)), specifiedConfig || undefined);
+  recoverMigration(absDataDir || (defaultConfigPath && path.dirname(defaultConfigPath)), specifiedConfig || undefined, request);
 
   function ensureSnapDir() {
     if (!snapDir) return false;
@@ -274,9 +275,8 @@ function createSnapshotStore({
       .sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
   }
 
-  function pruneOldSnapshots() {
-    const files = readSnapshotFilesSorted();
-    for (const oldName of files.slice(cap)) {
+  function pruneOldSnapshots(existing: string[]) {
+    for (const oldName of existing.slice(cap - 1)) {
       try {
         fs.unlinkSync(path.join(snapDir, oldName));
       } catch (cause) {
@@ -320,7 +320,8 @@ function createSnapshotStore({
       };
       const serialized = `${JSON.stringify(record, null, 2)}\n`;
       replaceLocal(path.join(snapDir, fileName), serialized);
-      pruneOldSnapshots();
+      // The monotonic sequence puts this snapshot before every existing file.
+      pruneOldSnapshots(existingFiles);
       return {
         id,
         createdAt: now,
@@ -397,10 +398,10 @@ function createSnapshotRestore({
       throw Error('当前配置快照保存失败，已停止写入，请检查配置文件和快照目录');
     return { backupId: backup.id, current: current.parsed };
   }
-  function restoreSnapshot(id: string, configPath = defaultConfigPath) {
+  function restoreSnapshot(id: string, configPath = defaultConfigPath, request?: MigrationRequest) {
     if (!configPath) throw Error('未指定配置路径');
     const root = absDataDir || path.dirname(path.resolve(configPath));
-    return migrationTransaction(root, configPath, publish => restoreLocked(id, configPath, publish));
+    return migrationTransaction(root, configPath, publish => restoreLocked(id, configPath, publish), request);
   }
 
   function restoreLocked(id: string, configPath: string, publish: (files: { target: string; text: string }[]) => void) {
@@ -433,10 +434,10 @@ function createSnapshotRestore({
     includeSecrets = false,
     includeRoles = true,
     includeSlang = true,
-  } = {}) {
+  } = {}, request?: MigrationRequest) {
     const read = () => readBundle(configPath, includeSecrets, includeRoles, includeSlang);
     const root = absDataDir || (configPath && path.dirname(path.resolve(configPath)));
-    return readMigration(root, configPath, read);
+    return readMigration(root, configPath, read, request);
   }
 
   function readBundle(configPath: string, includeSecrets: boolean, includeRoles: boolean, includeSlang: boolean) {
@@ -482,11 +483,15 @@ function createSnapshotRestore({
 /**
  * 创建配置自动快照与换机迁移包管理器。
  */
-export function createConfigSnapshotManager(options: Options = {}) {
-  const store = createSnapshotStore(options);
+export function createConfigSnapshotManager(options: Options = {}, request?: MigrationRequest) {
+  const store = createSnapshotStore(options, request);
   const snapshotRestore = createSnapshotRestore(store);
   const { defaultConfigPath, absDataDir, captureBeforeWrite, snapDir, listSnapshots } = store;
   const { restoreSnapshot, exportMigrationBundle, protectCurrent } = snapshotRestore;
+
+  // Cache only the preflight of a single HTTP import until its first successful
+  // BEGIN. Read and merge the current configuration exclusively under the lock.
+  const waitingPlans = new WeakMap<MigrationRequest, ReturnType<typeof planImport>>();
 
   function importMigrationBundle(
     bundle: unknown,
@@ -498,8 +503,12 @@ export function createConfigSnapshotManager(options: Options = {}) {
       mergeSecretsFromCurrent = true,
       recoverDamagedConfig = false,
     } = {},
+    request?: MigrationRequest,
   ) {
-    const { pending, roleCount, hasSlang, config } = planImport(bundle, absDataDir, { applyConfig, applyRoles, applySlang });
+    const plan = (request && waitingPlans.get(request))
+      ?? planImport(bundle, absDataDir, { applyConfig, applyRoles, applySlang });
+    if (request) waitingPlans.set(request, plan);
+    const { pending, roleCount, hasSlang, config } = plan;
     const root = absDataDir || (configPath && path.dirname(path.resolve(configPath)));
     if (!root) throw Error('未指定迁移目录');
     const result: Transfer = {
@@ -512,6 +521,7 @@ export function createConfigSnapshotManager(options: Options = {}) {
     };
 
     commitMigration(root, configPath, () => {
+      if (request) waitingPlans.delete(request);
       if (!applyConfig) return pending;
       if (!configPath) throw Error('未指定配置路径');
       const backup = protectCurrent(configPath, 'before_import', recoverDamagedConfig === true);
@@ -524,7 +534,7 @@ export function createConfigSnapshotManager(options: Options = {}) {
       result.summary = extractConfigSummary(nextCfg);
       result.appliedConfig = true;
       return pending;
-    });
+    }, request);
     return result;
   }
 

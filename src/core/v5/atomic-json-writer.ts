@@ -18,32 +18,43 @@ function temporaryPath(file: string) {
   return file + '.' + process.pid + '.' + crypto.randomBytes(8).toString('hex') + '.tmp';
 }
 
-function writeSync(file: string, data: object) {
+export function writeSync(file: string, data: object, trailingNewline = true) {
+  const text = JSON.stringify(data, null, 2) + (trailingNewline ? '\n' : '');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = temporaryPath(file);
+  let written = false;
   try {
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+    fs.writeFileSync(tmp, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    written = true;
     fs.renameSync(tmp, file);
-  } finally {
-    try {
-      fs.rmSync(tmp, { force: true });
-    } catch (cause) {
-      fallbackChannel.publish('v2-hybrid-speedup:cleanup:flushSync.unlinkSync', cause);
+  } catch (error) {
+    if (written || (error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      try {
+        fs.rmSync(tmp, { force: true });
+      } catch (cause) {
+        fallbackChannel.publish('v2-hybrid-speedup:cleanup:flushSync.unlinkSync', cause);
+      }
     }
+    throw error;
   }
 }
 
 async function publish(file: string, text: string, current: () => boolean, stage: { renaming?: string }) {
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
   const tmp = temporaryPath(file);
-  let published = false;
+  let cleanup = true;
   try {
-    await fs.promises.writeFile(tmp, text, { encoding: 'utf8', mode: 0o600 });
+    try {
+      await fs.promises.writeFile(tmp, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') cleanup = false;
+      throw error;
+    }
     for (let attempt = 0; current(); attempt++) {
       try {
         stage.renaming = tmp;
         await fs.promises.rename(tmp, file);
-        published = true;
+        cleanup = false;
         return;
       } catch (error) {
         const code = (error as NodeJS.ErrnoException)?.code;
@@ -53,7 +64,7 @@ async function publish(file: string, text: string, current: () => boolean, stage
     }
   } finally {
     delete stage.renaming;
-    if (!published) {
+    if (cleanup) {
       try {
         await fs.promises.rm(tmp, { force: true });
       } catch (cause) {

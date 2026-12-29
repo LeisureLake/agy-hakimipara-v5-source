@@ -235,10 +235,10 @@ function createRoleEditor(
     return content;
   }
 
-  function readRoleContent(name: string) {
+  function readRoleContent(name: string, { fresh = false } = {}) {
     const fp = roleFilePath(name);
     const now = Date.now();
-    const hit = roleFileHotCache.get(fp);
+    const hit = fresh ? undefined : roleFileHotCache.get(fp);
     if (hit && now - hit.checkedAt < ROLE_PRESET_STAT_TTL_MS) {
       return hit.content;
     }

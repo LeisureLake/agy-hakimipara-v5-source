@@ -1,5 +1,6 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import path from 'node:path';
+import { runtimeResources } from './v5-resource-scope.js';
 import { DEFAULT_NCM_CONFIG, createNcmTogetherManager, normalizeNcmConfig } from '../ncm-together.js';
 import { createCompanionStateManager, normalizeCompanionConfig } from '../companion-state.js';
 import { createAgyDailySchedule } from '../agy-daily-schedule.js';
@@ -70,6 +71,7 @@ export function createCompanionSources(ports: Pick<Ports,
 
   cfgInit.companion = normalizeCompanionConfig(cfgInit.companion);
   const companionState = createCompanionStateManager({
+    bufferAutomaticWrites: true,
     stateDir: STATE_DIR,
     getConfig: () => getCfg().companion ?? {},
     getRoleName: () => {
@@ -78,6 +80,15 @@ export function createCompanionSources(ports: Pick<Ports,
     },
     log,
   });
+
+  const flushCompanion = () => {
+    if (!companionState.flushPendingSync()) log('[companion] 停机时无法保存状态，原文件已保留');
+  };
+  runtimeResources().register('storage', companionState, () => {
+    process.off('exit', flushCompanion);
+    flushCompanion();
+  });
+  process.once('exit', flushCompanion);
 
   const agyDailySchedule = createAgyDailySchedule({
     rootDir: ROOT,

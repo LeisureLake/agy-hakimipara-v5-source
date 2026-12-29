@@ -56,7 +56,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CODE_ROOT } from '../runtime-paths.js';
 import { parsePlatformKey } from '../platform-key.js';
-import { maxBundleBytes } from '../v5/migration-files.js';
+import { maxBundleBytes, runMigrationRequest, type MigrationRequest } from '../v5/migration-files.js';
 import { createConfigSnapshotManager } from '../config-snapshots.js';
 import { createDecisionTraceStore } from '../decision-trace.js';
 
@@ -80,7 +80,7 @@ function getDecisionStore(ctx: Context) {
 
 const localManagers = new WeakMap<Context, Snapshots>();
 
-function getSnapshotManager(ctx: Context) {
+function getSnapshotManager(ctx: Context, request: MigrationRequest) {
   if (ctx?.configSnapshots && typeof ctx.configSnapshots.listSnapshots === 'function')
     return ctx.configSnapshots;
   const shared = host.__hakimiConfigSnapshots;
@@ -93,7 +93,7 @@ function getSnapshotManager(ctx: Context) {
   }
   const manager = createConfigSnapshotManager({
     dataDir: ctx.ROOT, stateDir, maxSnapshots: 5, log: ctx.log || (() => {}),
-  });
+  }, request);
   localManagers.set(ctx, manager);
   return manager;
 }
@@ -310,12 +310,12 @@ async function handleDecisionsAndQuotas({ req, p, ctx, url, sendJson, readBody }
 async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRequest) {
   // 4. 配置自动快照与一键回滚
   if (req.method === 'GET' && p === '/api/ops/config-snapshots') {
-    const mgr = getSnapshotManager(ctx);
+    const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
     sendJson({ ok: true, snapshots: mgr ? mgr.listSnapshots() : [] });
     return true;
   }
   if (req.method === 'POST' && p === '/api/ops/config-snapshots/restore') {
-    const mgr = getSnapshotManager(ctx);
+    const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
     if (!mgr) {
       sendJson({ ok: false, error: '配置快照管理器未初始化' }, 500);
       return true;
@@ -323,8 +323,11 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const body = await readBody();
     const id = String(body?.id || '').trim();
     try {
-      const out = mgr.restoreSnapshot(id, mgr.configPath || path.join(ctx.ROOT, 'config.json'));
-      reloadCfgInPlace(ctx, out.config);
+      const out = await runMigrationRequest(request => {
+        const restored = mgr.restoreSnapshot(id, mgr.configPath || path.join(ctx.ROOT, 'config.json'), request);
+        reloadCfgInPlace(ctx, restored.config);
+        return restored;
+      });
       ctx?.appendActivity?.(`[ops] 已回滚配置至快照 ${id}`);
       sendJson({ ok: true, id: out.id, summary: out.summary, damagedConfigBackup: out.damagedConfigBackup });
     } catch (caught) {
@@ -336,7 +339,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
 
   // 5. 脱敏换机迁移包导出与导入
   if (req.method === 'POST' && p === '/api/ops/migration/export') {
-    const mgr = getSnapshotManager(ctx);
+    const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
     if (!mgr) {
       sendJson({ ok: false, error: '配置快照管理器未初始化' }, 500);
       return true;
@@ -344,12 +347,12 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const body = await readBody();
     const pkg = readJsonSafely(path.join(CODE_ROOT, 'package.json'));
     try {
-      const bundle = mgr.exportMigrationBundle({
+      const bundle = await runMigrationRequest(request => mgr.exportMigrationBundle({
         configPath: mgr.configPath || path.join(ctx.ROOT, 'config.json'),
         includeSecrets: body?.includeSecrets === true,
         includeRoles: body?.includeRoles !== false,
         includeSlang: body?.includeSlang !== false,
-      });
+      }, request));
       if (!bundle.appVersion && pkg?.version) bundle.appVersion = String(pkg.version);
       sendJson({ ok: true, bundle });
     } catch (err) {
@@ -358,25 +361,31 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     return true;
   }
   if (req.method === 'POST' && p === '/api/ops/migration/import') {
-    const mgr = getSnapshotManager(ctx);
+    const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
     if (!mgr) {
       sendJson({ ok: false, error: '配置快照管理器未初始化' }, 500);
       return true;
     }
     const body = await readBody({ maxBytes: maxBundleBytes + 1024 * 1024 });
     try {
-      const res = mgr.importMigrationBundle(body?.bundle, {
-        configPath: mgr.configPath || path.join(ctx.ROOT, 'config.json'),
-        applyConfig: body?.applyConfig !== false,
-        applyRoles: body?.applyRoles !== false,
-        applySlang: body?.applySlang !== false,
-        mergeSecretsFromCurrent: body?.mergeSecretsFromCurrent !== false,
-        recoverDamagedConfig: body?.recoverDamagedConfig === true,
+      const configPath = mgr.configPath || path.join(ctx.ROOT, 'config.json');
+      const res = await runMigrationRequest(request => {
+        const result = mgr.importMigrationBundle(body?.bundle, {
+          configPath,
+          applyConfig: body?.applyConfig !== false,
+          applyRoles: body?.applyRoles !== false,
+          applySlang: body?.applySlang !== false,
+          mergeSecretsFromCurrent: body?.mergeSecretsFromCurrent !== false,
+          recoverDamagedConfig: body?.recoverDamagedConfig === true,
+        }, request);
+        // Refresh before the first yield after publication, even if retired
+        // directory cleanup overlaps a later import.
+        if (result.appliedConfig) {
+          const nextCfg = readJsonSafely(configPath);
+          if (nextCfg) reloadCfgInPlace(ctx, nextCfg);
+        }
+        return result;
       });
-      if (res.appliedConfig) {
-        const nextCfg = readJsonSafely(mgr.configPath || path.join(ctx.ROOT, 'config.json'));
-        if (nextCfg) reloadCfgInPlace(ctx, nextCfg);
-      }
       ctx?.appendActivity?.(
         `[ops] 已导入换机迁移包（角色卡 ${res.appliedRoles} 份，黑话=${res.appliedSlang ? '已导入' : '跳过'}）`,
       );

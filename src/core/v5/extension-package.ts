@@ -568,6 +568,133 @@ export function normalizeLocalExtensionInput(input: LocalInput = {}) {
   };
 }
 
+// Installed extensions may contain private state and ignored assets. Only the
+// files changed by prepareManifest are staged for an in-place edit.
+type FileChange = { name: string; target: string; prepared: string; backup?: string };
+type Located = { kind: string; singleFilePath: string; dirPath: string };
+type Publication = {
+  root: string;
+  id: string;
+  located: Located;
+  before: Files;
+  after: Files;
+  pause(): void;
+  resume(): void;
+};
+
+async function fileStat(file: string) {
+  return fs.promises.lstat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+}
+
+async function assertSource(file: string, expected: Buffer | undefined) {
+  const stat = await fileStat(file);
+  if (expected === undefined && !stat) return;
+  if (!expected || !stat?.isFile() || !(await fs.promises.readFile(file)).equals(expected)) {
+    throw new Error('插件文件已变更，请重新检查后再保存');
+  }
+  return stat.mode;
+}
+
+async function prepareChanges(pub: Publication, stage: string, target: string, creating: boolean) {
+  const next = path.join(stage, 'next');
+  await fs.promises.mkdir(next);
+  const changes: FileChange[] = [];
+  for (const [name, bytes] of pub.after) {
+    const previous = pub.before.get(name);
+    if (!creating && previous?.equals(bytes)) continue;
+    if (!safeZipPath(name)) throw new Error('插件包含无效相对路径');
+    const prepared = path.join(next, name);
+    const file = path.join(target, name);
+    const edit: FileChange = { name, target: file, prepared };
+    await fs.promises.mkdir(path.dirname(prepared), { recursive: true });
+    const mode = creating ? undefined : await assertSource(file, previous);
+    if (!creating && previous) {
+      edit.backup = path.join(stage, 'old-' + changes.length);
+      await fs.promises.writeFile(edit.backup, previous, { flag: 'wx', mode });
+    }
+    await fs.promises.writeFile(prepared, bytes, { flag: 'wx', mode });
+    changes.push(edit);
+  }
+  // Expose the new manifest only once its entry, documentation and license exist.
+  changes.sort((a, b) => Number(a.name === 'extension.json') - Number(b.name === 'extension.json'));
+  return { changes, next };
+}
+
+export async function persistExtensionChanges(pub: Publication) {
+  const target = path.join(pub.root, pub.id);
+  const { located, before } = pub;
+  const creating = !located.dirPath || path.resolve(target) !== path.resolve(located.dirPath);
+  const stage = await fs.promises.mkdtemp(path.join(pub.root, '.publish-'));
+  const undo: Array<() => Promise<void>> = [];
+  let keep = false;
+  try {
+    const { changes, next } = await prepareChanges(pub, stage, target, creating);
+    if (!changes.length) return;
+    pub.pause();
+    try {
+      const current = await fileStat(target);
+      if (creating) {
+        if (current) throw new Error('目标插件目录已存在，请重新检查');
+        await fs.promises.rename(next, target);
+        if (located.singleFilePath) {
+          undo.push(() => fs.promises.rename(target, next));
+          await assertSource(located.singleFilePath, before.get('index.mjs'));
+          await fs.promises.unlink(located.singleFilePath);
+        }
+      } else {
+        if (!current?.isDirectory()) throw new Error('插件目录已变更，请重新检查');
+        for (const change of changes) {
+          const { target: file, prepared, backup } = change;
+          await assertSource(file, before.get(change.name));
+          await fs.promises.rename(prepared, file);
+          undo.push(backup ? () => fs.promises.rename(backup, file) : () => fs.promises.unlink(file));
+        }
+      }
+    } catch (error) {
+      const failures: unknown[] = [];
+      for (const revert of undo.reverse()) {
+        try {
+          await revert();
+        } catch (recovery) {
+          failures.push(recovery);
+        }
+      }
+      if (failures.length) {
+        keep = true;
+        throw new AggregateError([error, ...failures], '插件发布回滚未完成，已保留恢复目录 ' + path.basename(stage));
+      }
+      throw error;
+    } finally {
+      pub.resume();
+    }
+  } finally {
+    if (!keep) await fs.promises.rm(stage, { recursive: true, force: true, maxRetries: 2 });
+  }
+}
+
+export async function collectInstalledFiles(extRootDir: string) {
+  const files: [string, Buffer][] = [];
+  async function visit(dir: string) {
+    const names = (await fs.promises.readdir(dir)).sort();
+    for (const name of names) {
+      const file = path.join(dir, name);
+      const stat = await fs.promises.lstat(file);
+      if (stat.isSymbolicLink()) throw new Error('插件目录不允许包含符号链接：' + name);
+      if (stat.isDirectory()) {
+        if (!SKIP_DIR_SEGMENTS.has(name) && !name.startsWith('.')) await visit(file);
+      } else if (stat.isFile()) {
+        const rel = path.relative(extRootDir, file).split(path.sep).join('/');
+        if (!shouldIgnoreEntryPath(rel)) files.push([rel, await fs.promises.readFile(file)]);
+      }
+    }
+  }
+  await visit(extRootDir);
+  return files;
+}
+
 export function collectDeterministicExtensionFiles(extRootDir: string) {
   const out: [string, Buffer][] = [];
   function walk(curDir: string) {

@@ -55,7 +55,7 @@ export const DAEMON_PRODUCT_DIRS = ['antigravity', 'antigravity-ide'];
  * 兼顾插件在 `~/.gemini/users/<profile>` 子账号 HOME 下向上回溯共享守护目录，
  * 以及在外层真实 HOME 下向下扫描子账号插件配置与日志目录；单测临时目录绝不越界。
  */
-export function resolveGeminiRootDirs(homeDir = os.homedir(), opts: { includeEnv?: boolean } = {}) {
+function primaryRoots(homeDir: string, opts: { includeEnv?: boolean } = {}) {
   const roots: string[] = [];
   const seen = new Set();
   const dotGemini = ['.', 'ge', 'mini'].join('');
@@ -86,19 +86,35 @@ export function resolveGeminiRootDirs(homeDir = os.homedir(), opts: { includeEnv
       pushRoot(parent2);
     }
 
-    const usersDir = path.join(primary, 'users');
-    try {
-      for (const ent of fs.readdirSync(usersDir, { withFileTypes: true })) {
-        if (!ent.isDirectory() || ent.name.startsWith('.')) continue;
-        pushRoot(path.join(usersDir, ent.name, dotGemini));
-      }
-    } catch (cause) {
-      if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-        fallbackChannel.publish('client-ls.transcript-and-trajectory:lookup:resolveGeminiRootDirs.readdirSync', cause);
-      }
+    return { roots, usersDir: path.join(primary, 'users'), pushRoot, dotGemini };
+  }
+  return { roots, usersDir: '', pushRoot, dotGemini };
+}
+
+function addProfiles(source: ReturnType<typeof primaryRoots>, entries: fs.Dirent[]) {
+  for (const ent of entries) {
+    if (ent.isDirectory() && !ent.name.startsWith('.')) {
+      source.pushRoot(path.join(source.usersDir, ent.name, source.dotGemini));
     }
   }
-  return roots;
+}
+
+function noteProfileFailure(cause: unknown) {
+  if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+    fallbackChannel.publish('client-ls.transcript-and-trajectory:lookup:resolveGeminiRootDirs.readdir', cause);
+  }
+}
+
+export function resolveGeminiRootDirs(homeDir = os.homedir(), opts: { includeEnv?: boolean } = {}) {
+  const source = primaryRoots(homeDir, opts);
+  if (source.usersDir) {
+    try {
+      addProfiles(source, fs.readdirSync(source.usersDir, { withFileTypes: true }));
+    } catch (cause) {
+      noteProfileFailure(cause);
+    }
+  }
+  return source.roots;
 }
 
 const RESOLVED_TRANSCRIPT_PATHS = new Map<string, string>(); // `${homeDir}::${conversationId}` -> absFullFilePath
@@ -112,6 +128,14 @@ export function isUnsupportedConvServiceError(error: unknown) {
   return code === 501 || /unimplemented|unknown service|unknown method/i.test(msg);
 }
 
+function rememberFull(key: string, file: string) {
+  RESOLVED_TRANSCRIPT_PATHS.set(key, file);
+  if (RESOLVED_TRANSCRIPT_PATHS.size > 96) {
+    const oldest = RESOLVED_TRANSCRIPT_PATHS.keys().next().value;
+    if (oldest) RESOLVED_TRANSCRIPT_PATHS.delete(oldest);
+  }
+}
+
 export function resolveTranscriptFile(conversationId: string, homeDir = os.homedir()) {
   const cacheKey = `${homeDir}::${conversationId}`;
   const cachedFull = RESOLVED_TRANSCRIPT_PATHS.get(cacheKey);
@@ -120,11 +144,7 @@ export function resolveTranscriptFile(conversationId: string, homeDir = os.homed
     for (const prod of DAEMON_PRODUCT_DIRS) {
       const full = path.join(geminiRoot, prod, 'brain', conversationId, '.system_generated', 'logs', 'transcript_full.jsonl');
       if (fs.existsSync(full)) {
-        RESOLVED_TRANSCRIPT_PATHS.set(cacheKey, full);
-        if (RESOLVED_TRANSCRIPT_PATHS.size > 96) {
-          const oldest = RESOLVED_TRANSCRIPT_PATHS.keys().next().value;
-          if (oldest) RESOLVED_TRANSCRIPT_PATHS.delete(oldest);
-        }
+        rememberFull(cacheKey, full);
         return full;
       }
       const compact = path.join(geminiRoot, prod, 'brain', conversationId, '.system_generated', 'logs', 'transcript.jsonl');
@@ -135,7 +155,7 @@ export function resolveTranscriptFile(conversationId: string, homeDir = os.homed
 }
 
 const TRANSCRIPT_TAIL_CACHE = new Map<string, Transcript>();
-const TRANSCRIPT_COLD_READS = new Map<string, Promise<Transcript | false | null>>(); // 同一文件的续聊基线最多一个异步读
+const TRANSCRIPT_READS = new Map<string, Promise<Transcript | false | null>>();
 const TRANSCRIPT_CHUNK_BYTES = 128 * 1024;
 
 function rememberTranscript(file: string, state: Transcript) {
@@ -176,7 +196,10 @@ function appendTranscriptChunk(state: Transcript, bytes: Buffer, final: boolean)
 // identity for rotation checks while keeping the public numeric metadata.
 function transcriptStat(file: string) {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
-  if (!stat) return undefined;
+  return stat ? metadata(stat) : undefined;
+}
+
+function metadata(stat: fs.BigIntStats) {
   return {
     dev: Number(stat.dev),
     ino: Number(stat.ino),
@@ -191,43 +214,149 @@ function sameTranscript(state: Transcript, stat: Pick<Transcript, 'fileIdentity'
   return state.fileIdentity === stat.fileIdentity;
 }
 
-// 仅冷续聊（含截断或文件轮换）走异步分片，避免一次性在主线程读、解码、解析整份历史。
-// 同步观察器和轮询仍读取原数组；未读完、取消或过期的快照一律不发布。
-async function loadColdTranscript(file: string, state: Transcript, size: number, previous: Transcript | undefined, cancelled: Cancel) {
+type FileStamp = ReturnType<typeof metadata>;
+
+async function asyncStamp(file: string) {
+  try {
+    return metadata(await fs.promises.stat(file, { bigint: true }));
+  } catch (cause) {
+    const code = (cause as NodeJS.ErrnoException)?.code;
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+      fallbackChannel.publish('client-ls.transcript-and-trajectory:lookup:asyncStamp', cause);
+    }
+    return undefined;
+  }
+}
+
+// 同步和异步入口遵循相同的根目录、产品和文件优先级。未找到路径时不能负缓存。
+async function findInRoots(roots: string[], id: string, key: string, cancelled: Cancel) {
+  for (const root of roots) {
+    for (const product of DAEMON_PRODUCT_DIRS) {
+      const dir = path.join(root, product, 'brain', id, '.system_generated', 'logs');
+      const full = path.join(dir, 'transcript_full.jsonl');
+      const compact = path.join(dir, 'transcript.jsonl');
+      const [preferred, fallback] = await Promise.all([asyncStamp(full), asyncStamp(compact)]);
+      if (cancelled()) return;
+      if (preferred) {
+        rememberFull(key, full);
+        return { file: full, stamp: preferred };
+      }
+      if (fallback) return { file: compact, stamp: fallback };
+    }
+  }
+}
+
+async function locateTurnLog(id: string, home: string, cancelled: Cancel) {
+  const key = home + '::' + id;
+  const cached = RESOLVED_TRANSCRIPT_PATHS.get(key);
+  if (cached) {
+    const stamp = await asyncStamp(cached);
+    if (cancelled()) return;
+    if (stamp) return { file: cached, stamp };
+    if (RESOLVED_TRANSCRIPT_PATHS.get(key) === cached) RESOLVED_TRANSCRIPT_PATHS.delete(key);
+  }
+  const source = primaryRoots(home);
+  const hit = await findInRoots(source.roots, id, key, cancelled);
+  if (hit || cancelled() || !source.usersDir) return hit;
+  const start = source.roots.length;
+  try {
+    addProfiles(source, await fs.promises.readdir(source.usersDir, { withFileTypes: true }));
+  } catch (cause) {
+    noteProfileFailure(cause);
+    return;
+  }
+  if (!cancelled()) return findInRoots(source.roots.slice(start), id, key, cancelled);
+}
+
+function newTranscript(stamp: FileStamp): Transcript {
+  const { dev, ino, fileIdentity, mtimeMs, ctimeMs } = stamp;
+  return {
+    dev, ino, fileIdentity, mtimeMs, ctimeMs, byteOffset: 0,
+    decoder: new StringDecoder('utf8'), fragments: [], entries: [], maxStep: -1,
+  };
+}
+
+function unchanged(state: Transcript, stamp: FileStamp) {
+  return sameTranscript(state, stamp) && stamp.size === state.byteOffset &&
+    state.mtimeMs === stamp.mtimeMs && state.ctimeMs === stamp.ctimeMs;
+}
+
+function validSnapshot(stamp: FileStamp, latest: FileStamp | undefined, polling: boolean) {
+  if (!latest || stamp.fileIdentity !== latest.fileIdentity) return false;
+  // 运行中允许同文件继续追加，下一拍从快照边界续读。发送前的历史基线必须完全一致。
+  if (polling && latest.size > stamp.size) return true;
+  return latest.size === stamp.size && latest.mtimeMs === stamp.mtimeMs && latest.ctimeMs === stamp.ctimeMs;
+}
+
+// 冷读使用独立解码器。增量字节待身份、代际和取消状态复核后再提交给共享解码器。
+async function loadTurnLog(file: string, stamp: FileStamp, previous: Transcript | undefined, cancelled: Cancel, polling: boolean) {
+  const state = previous && sameTranscript(previous, stamp) && previous.byteOffset < stamp.size
+    ? previous : newTranscript(stamp);
+  const initial = state.byteOffset;
+  let offset = initial;
+  const chunks: Buffer[] = [];
   let handle;
   try {
     handle = await fs.promises.open(file, 'r');
-    const buf = Buffer.allocUnsafe(TRANSCRIPT_CHUNK_BYTES);
-    while (state.byteOffset < size) {
+    while (offset < stamp.size) {
       if (cancelled()) return null;
-      const length = Math.min(buf.length, size - state.byteOffset);
-      const { bytesRead } = await handle.read(buf, 0, length, state.byteOffset);
+      const length = Math.min(TRANSCRIPT_CHUNK_BYTES, stamp.size - offset);
+      const buf = Buffer.allocUnsafe(length);
+      const { bytesRead } = await handle.read(buf, 0, length, offset);
       if (cancelled()) return null;
       if (!bytesRead) return false;
-      appendTranscriptChunk(state, buf.subarray(0, bytesRead), state.byteOffset + bytesRead === size);
+      offset += bytesRead;
+      const bytes = buf.subarray(0, bytesRead);
+      if (state === previous) chunks.push(bytes);
+      else appendTranscriptChunk(state, bytes, offset === stamp.size);
     }
-  } catch {
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      fallbackChannel.publish('client-ls.transcript-and-trajectory:lookup:loadTurnLog.read', cause);
+    }
     return null;
   } finally {
-    if (handle) await handle.close().catch((cause) => fallbackChannel.publish('client-ls.transcript-and-trajectory:cleanup:loadColdTranscript.close', cause));
+    if (handle) await handle.close().catch((cause) => fallbackChannel.publish('client-ls.transcript-and-trajectory:cleanup:loadTurnLog.close', cause));
   }
   if (cancelled()) return null;
-  let latest;
-  try {
-    latest = transcriptStat(file);
-  } catch (cause) {
-    fallbackChannel.publish('client-ls.transcript-and-trajectory:lookup:loadColdTranscript.statSync', cause);
-  }
-  if (
-    !latest ||
-    !sameTranscript(state, latest) ||
-    latest.size !== size ||
-    latest.mtimeMs !== state.mtimeMs ||
-    latest.ctimeMs !== state.ctimeMs ||
-    TRANSCRIPT_TAIL_CACHE.get(file) !== previous
-  )
-    return false;
+  const latest = await asyncStamp(file);
+  if (cancelled()) return null;
+  if (!validSnapshot(stamp, latest, polling) ||
+      TRANSCRIPT_TAIL_CACHE.get(file) !== previous || (state === previous && state.byteOffset !== initial)) return false;
+  chunks.forEach((bytes, i) => appendTranscriptChunk(state, bytes, i === chunks.length - 1));
+  state.mtimeMs = stamp.mtimeMs;
+  state.ctimeMs = stamp.ctimeMs;
   return rememberTranscript(file, state);
+}
+
+async function readTurnLog(id: string, home: string, cancelled: Cancel, retry: boolean, polling = false): Promise<Transcript | null> {
+  if (cancelled()) return null;
+  const located = await locateTurnLog(id, home, cancelled);
+  if (!located || cancelled()) return null;
+  const { file, stamp } = located;
+  const pending = TRANSCRIPT_READS.get(file);
+  if (pending) {
+    await pending;
+    return readTurnLog(id, home, cancelled, retry, polling);
+  }
+  const previous = TRANSCRIPT_TAIL_CACHE.get(file);
+  if (previous && unchanged(previous, stamp)) return previous;
+  const task = loadTurnLog(file, stamp, previous, cancelled, polling);
+  TRANSCRIPT_READS.set(file, task);
+  let result: Transcript | false | null;
+  try {
+    result = await task;
+  } finally {
+    TRANSCRIPT_READS.delete(file);
+  }
+  if (cancelled()) return null;
+  if (result !== false) return result;
+  if (!retry) throw new Error('客户端会话日志正在变化，请稍后重试');
+  return readTurnLog(id, home, cancelled, false, polling);
+}
+
+export function readPollingTranscript(id: string, home: string, cancelled: Cancel) {
+  return readTurnLog(id, home, cancelled, true, true);
 }
 
 export function readTranscriptState(conversationId: string, homeDir: string, cancelled?: null, retry?: boolean): Transcript | null;
@@ -243,6 +372,7 @@ export function readTranscriptState(
   cancelled: Cancel | null = null,
   retry = true,
 ): Transcript | null | Promise<Transcript | null> {
+  if (cancelled) return readTurnLog(conversationId, homeDir, cancelled, retry);
   const file = resolveTranscriptFile(conversationId, homeDir);
   // 无磁盘客户端每拍都会探测一次，缺文件是正常结果，无需创建异常栈。
   if (!file) return null;
@@ -257,29 +387,10 @@ export function readTranscriptState(
     RESOLVED_TRANSCRIPT_PATHS.delete(`${homeDir}::${conversationId}`);
     return null;
   }
-  const { size, mtimeMs, ctimeMs, dev, ino, fileIdentity } = stat;
+  const { size, mtimeMs, ctimeMs } = stat;
   const previous = TRANSCRIPT_TAIL_CACHE.get(file);
-  let state = previous;
-  if (state && sameTranscript(state, stat) && size === state.byteOffset && state.mtimeMs === mtimeMs && state.ctimeMs === ctimeMs) return state;
-
-  if (!state || !sameTranscript(state, stat) || size <= state.byteOffset) {
-    state = { dev, ino, fileIdentity, mtimeMs, ctimeMs, byteOffset: 0, decoder: new StringDecoder('utf8'), fragments: [], entries: [], maxStep: -1 };
-    if (cancelled && size >= TRANSCRIPT_CHUNK_BYTES * 2) {
-      const pending = TRANSCRIPT_COLD_READS.get(file);
-      if (pending) {
-        // 不继承另一回合的取消；等待后重新核对最新文件与缓存。
-        return pending.then(() => (cancelled() ? null : readTranscriptState(conversationId, homeDir, cancelled, retry)));
-      }
-      const load = loadColdTranscript(file, state, size, previous, cancelled).finally(() => TRANSCRIPT_COLD_READS.delete(file));
-      TRANSCRIPT_COLD_READS.set(file, load);
-      return load.then((result) => {
-        if (result !== false || cancelled()) return result || null;
-        // 异步读取期间文件被替换，至多重取一次；不能把旧历史当本轮回复。
-        if (!retry) throw new Error('客户端会话日志正在变化，请稍后重试');
-        return readTranscriptState(conversationId, homeDir, cancelled, false);
-      });
-    }
-  }
+  if (previous && unchanged(previous, stat)) return previous;
+  const state = previous && sameTranscript(previous, stat) && size > previous.byteOffset ? previous : newTranscript(stat);
   const delta = size - state.byteOffset;
   if (delta > 0) {
     let fd = -1;
@@ -472,9 +583,9 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
       fallbackChannel.publish('client-ls.transcript-and-trajectory:cleanup:drop.close', cause);
     }
   };
-  const watchTarget = (target: string, filter: ((name: string) => boolean) | null = null, isDir = false) => {
+  const watchTarget = (target: string, filter: ((name: string) => boolean) | null = null, isDir = false, knownPresent = false) => {
     if (events.closed || (isDir && probe.darwinDirWatchUnavailable) || watched.has(target)) return watched.has(target);
-    if (!fs.existsSync(target)) return false;
+    if (!knownPresent && !fs.existsSync(target)) return false;
     try {
       const w = fs.watch(target, { persistent: false }, (eventType, filename) => {
         if (events.closed || watched.get(target) !== w) return;
@@ -521,7 +632,8 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
     if (events.closed || !cid || (fromTimer && Date.now() < nextAttachAt)) return;
     const wasDetached = !watched.size;
     for (const dir of logDirs) {
-      if (watchTarget(dir, transcriptName, true) || fs.existsSync(dir)) {
+      if (watched.has(dir) || fs.existsSync(dir)) {
+        watchTarget(dir, transcriptName, true, true);
         for (const name of ['transcript_full.jsonl', 'transcript.jsonl']) watchTarget(path.join(dir, name), null, false);
         continue;
       }

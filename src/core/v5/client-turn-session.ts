@@ -160,9 +160,8 @@ export async function readBaseline(input: Session) {
     session.rawTrajBaselineLen = 0;
     session.maxDiskStepIdx = -1;
   } else {
-    const read = readTranscriptState(session.convId, homeDir, () => Boolean(turnState?.aborted));
-    const disk = read instanceof Promise ? await read : read;
-    if (turnState?.aborted) {
+    const disk = await readTranscriptState(session.convId, homeDir, () => !input.lifecycle.active());
+    if (!input.lifecycle.active()) {
       return { conversationId: session.convId, model: session.effectiveModel, aborted: true as const };
     }
     metrics.observationBaseline = disk?.entries ?? [];

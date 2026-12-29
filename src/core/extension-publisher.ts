@@ -17,7 +17,8 @@ import {
   inferMetaFromScriptSource,
   generateDefaultReadme,
   generateDefaultMitLicense,
-  collectDeterministicExtensionFiles,
+  collectInstalledFiles,
+  persistExtensionChanges,
 } from './v5/extension-package.js';
 export {
   DEFAULT_MOD_REPO,
@@ -173,6 +174,10 @@ function buildPrSummaryMarkdown({
 /**
  * 创建插件本地准备、ZIP 导出与 GitHub MOD 仓库发布控制器。
  */
+// Separate publisher instances may share an extension root. Queue the whole
+// read-modify-write so a second patch reads the first patch's committed bytes.
+const localInspections = new Map<string, Promise<unknown>>();
+
 export function createExtensionPublisher({
   extensionManager,
   stateDir = '',
@@ -199,7 +204,17 @@ export function createExtensionPublisher({
   const ghRequest = createGitRequest(fetcher);
 
   const inspection = { manager, readSavedSettings, resolveAuthToken, fetcher, getPublishConfig };
-  const inspectForPublish = inspectPackage.bind(null, inspection);
+  function inspectForPublish(id: string, options: Inspect = {}) {
+    const inspect = () => inspectPackage(inspection, id, options);
+    if (!extensionManager || hasPackageInput(options.rawInput)) return inspect();
+    const root = path.resolve(extensionManager.extensionsDir);
+    const previous = localInspections.get(root);
+    const job = previous ? previous.then(inspect, inspect) : inspect();
+    localInspections.set(root, job);
+    return job.finally(() => {
+      if (localInspections.get(root) === job) localInspections.delete(root);
+    });
+  }
   const publishToGithub = publishPackage.bind(null, {
     ghRequest,
     inspectForPublish,
@@ -324,18 +339,22 @@ function locateInstalledExtensionOnDisk(manager: InspectionPorts['manager'], id:
   throw new Error(`本地未找到已安装插件「${cleanId}」`);
 }
 
-async function loadPublishFiles(
-  { manager, fetcher, readSavedSettings, resolveAuthToken }: InspectionPorts,
-  id: string,
-  { rawInput = null, patch = null }: Inspect,
-) {
-  const hasRawInput = Boolean(
+function hasPackageInput(rawInput: Inspect['rawInput']) {
+  return Boolean(
     isPlainObject(rawInput) &&
     (rawInput.zipBase64 ||
       (Array.isArray(rawInput.files) && rawInput.files.length > 0) ||
       rawInput.localPath ||
       rawInput.remoteUrl),
   );
+}
+
+async function loadPublishFiles(
+  { manager, fetcher, readSavedSettings, resolveAuthToken }: InspectionPorts,
+  id: string,
+  { rawInput = null, patch = null }: Inspect,
+) {
+  const hasRawInput = hasPackageInput(rawInput);
   let cleanId = String(id || '').trim();
   let located = { kind: 'raw', dirPath: '', singleFilePath: '' };
   let loadedRec = null;
@@ -379,7 +398,7 @@ async function loadPublishFiles(
         .list()
         .find((x) => x.id === cleanId) || null;
     if (located.kind === 'directory') {
-      fileEntries = collectDeterministicExtensionFiles(located.dirPath);
+      fileEntries = await collectInstalledFiles(located.dirPath);
     } else {
       fileEntries = [['index.mjs', await fs.promises.readFile(located.singleFilePath)]];
     }
@@ -526,33 +545,17 @@ async function inspectPackage(ports: InspectionPorts, id: string, options: Inspe
   const { autoFix = false, patch = null, persistChanges = false, repo, branch } = options;
   const files = await loadPublishFiles(ports, id, options);
   const { fileMap, cleanId, loadedRec, located, hasRawInput, wasRawSingleFile } = files;
+  const diskChanged = persistChanges && !hasRawInput && (isPlainObject(patch) || autoFix);
+  const before = diskChanged ? new Map(fileMap) : null;
   const manifest = prepareManifest(files, options);
-  let diskChanged = false;
-  if (isPlainObject(patch) || autoFix) {
-    if (persistChanges && !hasRawInput) {
-      const targetDir = path.join(manager().extensionsDir, cleanId);
-      manager().pauseWatch?.(cleanId);
-      try {
-        fs.mkdirSync(targetDir, { recursive: true });
-        const created = new Set([targetDir]);
-        for (const [rel, buf] of fileMap.entries()) {
-          const dst = path.join(targetDir, ...rel.split('/'));
-          const parent = path.dirname(dst);
-          if (!created.has(parent)) {
-            fs.mkdirSync(parent, { recursive: true });
-            created.add(parent);
-          }
-          fs.writeFileSync(dst, buf);
-        }
-        if (located.kind === 'file' && located.singleFilePath && fs.existsSync(located.singleFilePath)) {
-          fs.unlinkSync(located.singleFilePath);
-        }
-        diskChanged = true;
-      } finally {
-        manager().resumeWatch?.();
-      }
-      await manager().reload({ changedEntry: cleanId });
-    }
+  if (before) {
+    const host = manager();
+    await persistExtensionChanges({
+      root: host.extensionsDir, id: cleanId, located, before, after: fileMap,
+      pause: () => host.pauseWatch?.(cleanId),
+      resume: () => host.resumeWatch?.(),
+    });
+    await host.reload({ changedEntry: cleanId });
   }
 
   const sortedEntries = [...fileMap.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

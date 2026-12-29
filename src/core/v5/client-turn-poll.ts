@@ -98,7 +98,7 @@ function startProbe(input: Cycle) {
     : Promise.resolve({ ok: false as const, skipped: true, err: undefined });
 
   let streamedTrajEarly = false;
-  const processObservedTrajSteps = (steps: TrajectoryStep[]) => {
+  const processObservedTrajSteps = async (steps: TrajectoryStep[]) => {
     if (!lifecycle.active() || !Array.isArray(steps)) return;
     if (steps.length) session.lastObservedTrajLength = steps.length;
     if (session.usedCachedTrajBaseline && steps.length > 0 && steps.length < session.rawTrajBaselineLen && !output.trajectoryReader.progressed) {
@@ -108,7 +108,7 @@ function startProbe(input: Cycle) {
       output.trajectoryReader = createTrajectoryReader(session.rawTrajBaselineLen);
       output.inFlightMinStepIdx = session.rawTrajBaselineLen;
     }
-    consumeAvailableSteps(steps);
+    await consumeAvailableSteps(steps);
     if (lifecycle.active()) streamInFlightThinkingFromTrajectory(steps);
   };
 
@@ -124,7 +124,7 @@ function startProbe(input: Cycle) {
     const steps = res?.trajectory?.steps;
     if (Array.isArray(steps) && steps.length && lifecycle.active()) {
       try {
-        processObservedTrajSteps(steps);
+        await processObservedTrajSteps(steps);
         streamedTrajEarly = true;
       } catch (error) {
         return { ok: false as const, callbackError: error };
@@ -241,7 +241,7 @@ async function sampleTrajectory(input: Cycle, probes: ReturnType<typeof startPro
       const kind = await transcriptWatcher.wait(Math.max(5, waitMs));
       if (lifecycle.active() && kind !== 'rpc') {
         if (kind === 'fs_event') metrics.fsWatchWakes += 1;
-        consumeAvailableSteps();
+        await consumeAvailableSteps();
       }
     }
   }
@@ -324,7 +324,8 @@ export async function readCycle(input: Cycle) {
 
   if (!lifecycle.active()) return null;
   if (latestTrajSteps && !probes.streamedTrajEarly) {
-    processObservedTrajSteps(latestTrajSteps);
+    await processObservedTrajSteps(latestTrajSteps);
+    if (!lifecycle.active()) return null;
   }
   return { runState, latestTrajSteps, waitingApproval, convArchivedNow, convOut, trajOut };
 }
