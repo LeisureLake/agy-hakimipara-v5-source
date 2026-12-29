@@ -87,6 +87,7 @@ interface ConversationEntry {
 }
 
 interface SummaryOptions {
+  neutralHeading?: boolean;
   privateKey?: string;
   isOwner?: boolean;
   ownerQQ?: Id;
@@ -599,7 +600,7 @@ function renderCrossGroupMemory({
   firstBlockOnly,
   nowMs,
   isOwner,
-}: MemoryQuery) {
+}: MemoryQuery, neutralHeading = false) {
   if (candidates.length === 0) return '';
 
   // 结合 BM25 话题相关度与最近活跃时间筛选出最相关的前 N 个跨端会话/群聊
@@ -707,7 +708,7 @@ function renderCrossGroupMemory({
   if (blocks.length === 0) return '';
 
   const header = isOwner
-    ? '【跨端与跨群近期记忆（主人视野 · 以下是你在QQ/微信/桌宠与各群刚聊过的内容）】'
+    ? (neutralHeading ? '【跨端近期记忆（主人视野）】' : '【跨端与跨群近期记忆（主人视野 · 以下是你在QQ/微信/桌宠与各群刚聊过的内容，共用同一颗猫猫脑子）】')
     : '【共同群聊记忆（你与对方在共同群里的近期互动与印象；绝不提及对方不在的其他群）】';
 
   const joined = `${header}\n${blocks.join('\n')}`;
@@ -719,5 +720,5 @@ export function buildPrivateCrossGroupMemory(options: SummaryOptions = {}) {
   if (!query) return '';
   collectGroupCandidates(query);
   collectOwnerCandidates(query);
-  return renderCrossGroupMemory(query);
+  return renderCrossGroupMemory(query, options.neutralHeading);
 }

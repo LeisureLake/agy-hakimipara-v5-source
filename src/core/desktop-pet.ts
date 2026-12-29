@@ -747,6 +747,7 @@ function buildPetChatPrompt(services: PetChat, { cfg, socialV2, userText, petSt 
         isOwner: true,
         ownerQQ: interopCtx.ownerQq ?? '',
         ownerWechatId: interopCtx.ownerWechatId ?? '',
+        neutralHeading: true,
         groupEntries: [],
         privateEntries,
         allowCrossPlatformForOwner: true,

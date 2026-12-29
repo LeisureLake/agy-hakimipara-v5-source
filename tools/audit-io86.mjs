@@ -84,15 +84,16 @@ function observations(dir) {
  for(const file of fs.readdirSync(dir).filter(name=>name.endsWith('.json'))){
   const data=JSON.parse(fs.readFileSync(dir+'/'+file,'utf8'));
   const thread=/-0\.json$/.test(file)?'main':'worker';
-  for(const [name,values] of Object.entries(data)){
-    if(!raw.has(name))raw.set(name,{values:[],threads:new Set()});
+  for(const [record,values] of Object.entries(data)){
+    const [name,chain]=record.split('|');
+    if(!raw.has(name))raw.set(name,{chains:new Set(),values:[],threads:new Set()});
     const item=raw.get(name);
-    item.values.push(...values);
+    item.chains.add(chain);item.values.push(...values);
     item.threads.add(thread);
   }
  }
  for(const file of new Set(sites.map(s=>s.file))){
-  const js=file.slice(9).replace(/\.ts$/,'.js');
+  const js=file.slice(9).replace(/\.mts$/,'.mjs').replace(/\.ts$/,'.js');
   const path='.runtime-ts/src/'+js;
   if(!fs.existsSync(path))continue;
   const ast=ts.createSourceFile(js,fs.readFileSync(path,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
@@ -116,7 +117,7 @@ function observations(dir) {
      const data=raw.get(name);
      if(!data)return;
      const sorted=data.values.sort((a,b)=>a-b);
-     found.set(matches[i],{calls:sorted.length,threads:[...data.threads].sort().join('/'),max:sorted.at(-1),p95:sorted[Math.ceil(sorted.length*.95)-1]});
+     found.set(matches[i],{chain:[...data.chains].sort((a,b)=>b.length-a.length)[0],calls:sorted.length,threads:[...data.threads].sort().join('/'),max:sorted.at(-1),p95:sorted[Math.ceil(sorted.length*.95)-1]});
    });
   }
  }
@@ -124,6 +125,7 @@ function observations(dir) {
  return found;
 }
 const traces=process.argv[2]?observations(process.argv[2]):new Map();
+
 const audit=['current','chain','thread','phase','frequency','classification','risk','decision','evidence','verification','signature','moduleHash','currentContext'];
 function assess(r){
  const s=r.site;
@@ -142,14 +144,16 @@ function assess(r){
  const batch=/readdir|rmSync|copyFile/.test(s.name);
  const commit=critical.has(r.id)||s.name==='fs.linkSync'&&s.file.endsWith('hakimi-heart-core.ts');
  const scan=r.id==='855';
+ const syncApi=s.chain.includes('extractPreCachedImagesFromPrompt');
+ const durable=s.chain.includes('write')&&s.file.endsWith('migration-files.ts');
  const evidence='AST '+s.file+':'+s.line+(r.v8_block85?' / 85 V8 '+r.v8_block85:'');
- const reason=commit?(r.id.startsWith('72')?'角色文件快照后重验与提交之间不让出执行权':s.file.includes('pet-art')?'换包与回滚期间保持进程内可见性':'存档代次校验后原子提交或独占创建'):
+ const reason=syncApi?'模型请求使用异步 loadTurnImages，同步导出保留旧调用契约':durable?'恢复与同步导入需要日志顺序及持久化，在线预写另走异步路径':commit?(r.id.startsWith('72')?'角色文件快照后重验与提交之间不让出执行权':s.file.includes('pet-art')?'换包与回滚期间保持进程内可见性':'存档代次校验后原子提交或独占创建'):
  scan?'控制台扫描在Worker内执行，保留同步目录接口':
  batch?'目录或批量操作需核验规模与线程':'待采样，不能由函数声明推断线程';
  return [loc(s),s.path,trace?'合成 '+trace.threads:scan?'控制台 Worker / 同步调用方待核':'按主线程风险审查',phase,trace?'合成 '+trace.calls+' 次':commit?'按提交触发':scan?'缓存未命中或刷新':'生产频率未测',
- commit?'必要同步临界区':scan?'历史兼容接口':trace?'建议异步化':'尚无运行证据',batch?'目录规模敏感':'慢盘长尾',trace&&!commit?'依据生产频率复核，合成耗时不代表在线请求':reason,evidence,
+ commit||durable?'必要同步临界区':scan||syncApi?'历史兼容接口':trace?'建议异步化':'尚无运行证据',batch?'目录规模敏感':'慢盘长尾',trace&&!commit&&!durable&&!syncApi?'依据生产频率复核，合成耗时不代表在线请求':reason,evidence,
  trace?'合成 p95='+trace.p95+'us max='+trace.max+'us':commit?'需复验长尾':scan?'audit-wall86':'静态定位，未证明无阻塞',s.signature,s.moduleHash,s.context];
 }
-const lines=rows.map(r=>[...columns.map(c=>r[c]),...assess(r)].map(clean).join(','));
-fs.writeFileSync(output,[columns.concat(audit).join(','),...lines,''].join('\n'));
+const lines=rows.map(r=>[...columns.map(c=>r[c]),...assess(r),traces.get(r.site)?.chain].map(clean).join(','));
+fs.writeFileSync(output,[columns.concat(audit,'observedStack').join(','),...lines,''].join('\n'));
 console.log('rows',rows.length,'sites',sites.length);

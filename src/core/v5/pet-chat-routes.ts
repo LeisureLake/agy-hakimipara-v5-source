@@ -179,6 +179,7 @@ function appendCrossGroupMemory(
         isOwner: true,
         ownerQQ: ownerInterop.ownerQq,
         ownerWechatId: ownerInterop.ownerWechatId,
+        neutralHeading: true,
         groupEntries: [],
         privateEntries,
         allowCrossPlatformForOwner: true,

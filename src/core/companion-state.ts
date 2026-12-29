@@ -490,7 +490,7 @@ function createCompanionStore({
   bufferAutomaticWrites = false,
   stateDir = '',
   getConfig = () => DEFAULT_COMPANION_CONFIG,
-  getRoleName = () => '当前角色',
+  getRoleName = () => '哈基米',
   now = () => Date.now(),
   log = () => {},
 }: CompanionOptions = {}) {
@@ -669,7 +669,7 @@ function createMoodSchedule(store: ReturnType<typeof createCompanionStore>) {
     if (forceRegenerate) {
       store.state.scheduleSeed = (Number(store.state.scheduleSeed) || 0) + 1;
     }
-    const roleName = cleanText(getRoleName() || '当前角色', 32) || '当前角色';
+    const roleName = cleanText(getRoleName() || '哈基米', 32) || '哈基米';
     store.state.scheduleDate = clock.dateStr;
     store.state.poolsSig = poolsSig;
     store.state.slots = SCHEDULE_SLOTS.map((slot, idx) => {

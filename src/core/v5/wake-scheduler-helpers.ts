@@ -516,6 +516,7 @@ export function buildWakeCrossSessionMemoryBlock({
       isOwner: isOwnerMemorySession,
       ownerQQ: activeOwnerInterop?.ownerQq || cfg.ownerQQ,
       ownerWechatId: activeOwnerInterop?.ownerWechatId || '',
+      neutralHeading: !legacyGroupContext,
       groupEntries,
       privateEntries,
       allowCrossPlatformForOwner: Boolean(activeOwnerInterop),
