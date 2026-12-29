@@ -636,7 +636,8 @@ export function inspectRoleV2Filter(text: string, { maxChars = Infinity } = {}) 
   const fm = parseRoleFrontmatter(normalized);
   const fmSkipLines = fm.hasFrontmatter ? fm.frontmatterLineCount : 0;
   const rawLines = normalized.split('\n');
-  const limit = Number.isFinite(Number(maxChars)) && Number(maxChars) > 0 ? Number(maxChars) : Infinity;
+  const budget = Number(maxChars);
+  const limit = budget > 0 ? budget : Infinity;
 
   let currentMode = 'all';
   let currentHeading = '(开头部分)';
@@ -646,8 +647,7 @@ export function inspectRoleV2Filter(text: string, { maxChars = Infinity } = {}) 
   const lines = [];
   const filteredLines = [];
   let gen1DirectiveCount = 0;
-  let v1SectionLineCount = 0;
-  let overLimitLineCount = 0;
+  const counts = { v1_section: 0, over_limit: 0 };
 
   for (let i = 0; i < rawLines.length; i += 1) {
     const line = rawLines[i]!;
@@ -672,81 +672,42 @@ export function inspectRoleV2Filter(text: string, { maxChars = Infinity } = {}) 
         inExampleSection = false;
       } else if (/^##\s*.*回复示例/.test(`${heading[1]!} ${currentHeading}`)) {
         inExampleSection = true;
-      } else if (inExampleSection && /^#{1,2}\s/.test(line)) {
+      } else if (/^#{1,2}\s/.test(line)) {
         inExampleSection = false;
       }
     }
 
-    if (currentMode === 'v1') {
-      const entry = {
-        lineNumber,
-        line,
-        status: 'v1_section',
-        reason: 'v1_section',
-        matches: [],
-        sectionHeading: currentHeading,
-      };
+    // A legacy section takes precedence over the length cutoff. Neither
+    // consumes the v2 budget, and blank lines are annotated but not counted.
+    if (currentMode === 'v1' || keptChars >= limit) {
+      const status = currentMode === 'v1' ? 'v1_section' : 'over_limit';
+      const entry = { lineNumber, line, status, reason: status, matches: [], sectionHeading: currentHeading };
       lines.push(entry);
       if (line.trim()) {
-        v1SectionLineCount += 1;
+        counts[status] += 1;
         filteredLines.push(entry);
       }
       continue;
     }
 
     const effectiveLine = heading ? `${heading[1]!} ${currentHeading}` : line;
-    const nextChars = keptChars + effectiveLine.length + (keptChars > 0 ? 1 : 0);
-    if (keptChars >= limit) {
-      const entry = {
-        lineNumber,
-        line,
-        status: 'over_limit',
-        reason: 'over_limit',
-        matches: [],
-        sectionHeading: currentHeading,
-      };
-      lines.push(entry);
-      if (line.trim()) {
-        overLimitLineCount += 1;
-        filteredLines.push(entry);
-      }
-      continue;
-    }
-
-    const matches = !inExampleSection ? [...line.matchAll(GEN1_ROLE_LINE_MATCH_RE)].map((m) => m[0]) : [];
-    if (matches.length > 0) {
-      const entry = {
-        lineNumber,
-        line,
-        status: 'gen1_directive',
-        reason: 'gen1_directive',
-        matches,
-        sectionHeading: currentHeading,
-      };
-      lines.push(entry);
+    keptChars += effectiveLine.length + (keptChars > 0 ? 1 : 0);
+    const matches = inExampleSection ? [] : [...line.matchAll(GEN1_ROLE_LINE_MATCH_RE)].map((m) => m[0]);
+    const reason = matches.length ? 'gen1_directive' : null;
+    const entry = { lineNumber, line, status: reason ?? 'keep', reason, matches, sectionHeading: currentHeading };
+    lines.push(entry);
+    if (reason) {
       gen1DirectiveCount += 1;
       filteredLines.push(entry);
-      keptChars = nextChars;
-      continue;
     }
-
-    keptChars = nextChars;
-    lines.push({
-      lineNumber,
-      line,
-      status: 'keep',
-      reason: null,
-      matches: [],
-      sectionHeading: currentHeading,
-    });
   }
 
   return {
     lines,
     filteredLines,
     gen1DirectiveCount,
-    v1SectionLineCount,
-    overLimitLineCount,
+    v1SectionLineCount: counts.v1_section,
+    overLimitLineCount: counts.over_limit,
     totalFilteredCount: filteredLines.length,
   };
 }
