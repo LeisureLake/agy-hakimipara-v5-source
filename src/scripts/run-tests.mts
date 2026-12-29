@@ -294,9 +294,6 @@ function isolatedEnvironment(scratch: string) {
     fs.mkdirSync(dir, {recursive: true});
     env[key] = dir;
   }
-  // Keep temporary artifacts on the same canonical path as their authorization records.
-  env.TMP = env.TEMP = path.join(scratch,'tmp');
-  fs.mkdirSync(env.TMP, {recursive:true});
   return env;
 }
 
@@ -368,6 +365,7 @@ async function runTaggedTests(repo: string, files: string[], options: PoolOption
     ? path.join(process.env.SystemRoot || 'C:/Windows', 'Temp') : os.tmpdir();
   const scratch = await fs.promises.mkdtemp(path.join(temp, 'QA-Hakimi-'));
   const app = path.join(scratch, 'app');
+  let artifacts: string | undefined;
   try {
     await fs.promises.mkdir(app);
     // Copy code and static assets only. Never install tests in the active runtime.
@@ -394,6 +392,11 @@ async function runTaggedTests(repo: string, files: string[], options: PoolOption
     }
     console.log('[run-tests] 已在临时目录载入 Git v4.9.10 原测 ' + originalCommit);
     const host = await testHost(app, scratch, files.includes(singerSuite));
+    // Singer needs the MSYS-safe path above. Media fixtures need a canonical
+    // non-system path because wallpaper correctly rejects Windows directories.
+    const base = await fs.promises.realpath(process.env.RUNNER_TEMP || os.tmpdir());
+    artifacts = await fs.promises.mkdtemp(path.join(base, 'QA-Media-'));
+    host.env.TMP = host.env.TEMP = artifacts;
     const outcome = await runTestSuitePool(files, { ...options, rootDir: app, ...host });
     for (const {file, bytes} of blobs) {
       if (!(await fs.promises.readFile(path.join(app, file))).equals(bytes)) throw Error('测试或夹具已变化 ' + file);
@@ -407,7 +410,8 @@ async function runTaggedTests(repo: string, files: string[], options: PoolOption
     if (full) verifyFullReport(suites, files, outcome.results);
     return outcome;
   } finally {
-    await fs.promises.rm(scratch, { recursive: true, force: true, maxRetries: 5 });
+    const dirs = artifacts ? [scratch, artifacts] : [scratch];
+    await Promise.all(dirs.map(dir => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5 })));
   }
 }
 

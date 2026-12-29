@@ -1,4 +1,4 @@
-"""Packaged developer UI using a synthetic Lite bridge. Every URL is intercepted."""
+"""Synthetic Lite bridge. Only package assets use the loopback HTTP server."""
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 from io import BytesIO
@@ -17,7 +17,21 @@ def read(name):
 html=re.sub(r'<!-- @include (partials/[\w-]+\.html) -->',lambda m:read(m[1]),read('console.html'))
 errors=[]
 class DirectGuide(BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
     def do_GET(self):
+        path=urlparse(self.path).path
+        if re.fullmatch(r'/(?:styles|views)/[\w.-]+\.(?:js|css)',path):
+            file=root/path[1:]
+            if not file.is_file():
+                return self.send_error(404)
+            data=file.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type','text/css' if path.endswith('.css') else 'text/javascript')
+            self.send_header('Content-Length',str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.path!='/views/hakimipara-ai.md':
             return self.send_error(404)
         data=(root/'views/hakimipara-ai.md').read_bytes()
@@ -27,7 +41,9 @@ class DirectGuide(BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(data)))
         self.end_headers()
         self.wfile.write(data)
-server=ThreadingHTTPServer(('127.0.0.1',0),DirectGuide)
+class AssetServer(ThreadingHTTPServer):
+    request_queue_size=64
+server=AssetServer(('127.0.0.1',0),DirectGuide)
 origin='http://127.0.0.1:'+str(server.server_port)
 Thread(target=server.serve_forever,daemon=True).start()
 def fulfill(route):
@@ -206,7 +222,9 @@ with sync_playwright() as pp:
     for width in (1240,360):
         page=browser.new_page(viewport={'width':width,'height':820},color_scheme='dark' if width<640 else 'light')
         page.set_default_timeout(6500)
-        page.route('**/*',fulfill)
+        # Avoid hundreds of Playwright IPC round trips during cold startup.
+        assets=re.escape(origin)+r'/(?:styles|views)/[\w.-]+\.(?:js|css)(?:\?.*)?$'
+        page.route(re.compile('^(?!'+assets+')'),fulfill)
         page.add_init_script("Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('denied')}}})")
         page.on('pageerror',lambda e:errors.append(str(e)))
         try:run(page,width)
