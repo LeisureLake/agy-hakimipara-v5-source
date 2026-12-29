@@ -171,7 +171,7 @@ export function createGracefulShutdownController({
         fallbackChannel.publish('bridge.lifecycle-and-whale-wiring:write:exitBridgeGracefully.saveState', cause);
       }
       try {
-        releaseLock();
+        await releaseLock();
       } catch (cause) {
         fallbackChannel.publish('bridge.lifecycle-and-whale-wiring:cleanup:exitBridgeGracefully.releaseLock', cause);
       }

@@ -91,6 +91,8 @@ jobs:
           python -X utf8 tools/verify-pet90.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-appearance90.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-sidebar-glass90.py
       - run: npm run check:boundaries
       - run: node tools/check-complexity74.mjs
       - run: node tools/check-focus79.mjs
@@ -113,6 +115,7 @@ jobs:
       - run: node --test "tools/audit-*88*.test.mjs"
       - run: node --test "tools/audit-*89*.test.mjs"
       - run: node --test "tools/audit-*90*.test.mjs"
+      - run: node --test --test-concurrency=1 "tools/audit-*91*.test.mjs"
       - run: node tools/check-runtime81.mjs
       - run: node tools/bench-manifest80.mjs
       - run: node tools/bench-poll81.mjs

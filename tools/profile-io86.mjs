@@ -25,7 +25,14 @@ if (output && (process.env.NODE_TEST_CONTEXT || scenario==='bridge-full' || scen
       try {
         const error = {};
         Error.captureStackTrace(error, profiled);
-        const caller = String(error.stack).split('\n')[1]?.replaceAll('\\', '/') || '';
+        const lines=String(error.stack).replaceAll('\\','/').replace(/\.js\?quota91:/g,'.js:').split('\n').slice(1);
+        // The scenario's transparent FS spy and Node mock proxy precede the real application call.
+        let frame=0;
+        if(lines[0]?.includes('/tools/audit-io-scenarios91.test.mjs:')){
+          frame++;
+          while(lines[frame]?.includes('node:internal/test_runner/mock/'))frame++;
+        }
+        const caller=lines[frame]||'';
         const index = caller.indexOf(root);
         if (index < 0) return original.apply(this, args);
         const site = caller.slice(index + root.length).match(/^([\w./-]+\.m?js:\d+:\d+)/);
@@ -34,7 +41,7 @@ if (output && (process.env.NODE_TEST_CONTEXT || scenario==='bridge-full' || scen
         if (!hashes.has(mod)) {
           hashes.set(mod,createHash('sha256').update(read(join(root,mod))).digest('hex'));
         }
-        const frames=String(error.stack).replaceAll('\\','/').split('\n').slice(1).map(line=>{
+        const frames=lines.slice(frame).map(line=>{
           const offset=line.indexOf(root);
           return offset<0?null:line.slice(offset+root.length).match(/^([\w./-]+\.m?js:\d+:\d+)/)?.[1];
         }).filter(Boolean);

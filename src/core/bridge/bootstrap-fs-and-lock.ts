@@ -55,6 +55,7 @@ function errorCode(value: unknown) {
 import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
+import { createLogQueues } from './v5-capped-log.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -348,6 +349,8 @@ function createBridgeLogs({
   ACTIVITY_LOG,
   redactSensitiveText,
 }: Pick<ReturnType<typeof setupBootstrap>, 'STATE_DIR' | 'BRIDGE_LOG' | 'ACTIVITY_LOG' | 'redactSensitiveText'>) {
+  // Legacy direct writers require the rotated file to exist on return.
+  // The bridge injects createQueuedLogger instead, including for tool calls.
   function createCappedLogger(file: string, maxLines: number) {
     let lines = -1;
     return function append(text: string) {
@@ -377,8 +380,11 @@ function createBridgeLogs({
   }
 
   const LOG_LINE_MAX = 1000;
-  const appendBridgeLog = createCappedLogger(BRIDGE_LOG, 2000);
-  const appendActivityLog = createCappedLogger(ACTIVITY_LOG, 500);
+  const { open, flushLogs, logQueueStats } = createLogQueues();
+  const createQueuedLogger = (file: string, maxLines: number) => open(file, maxLines).enqueue;
+  const appendBridgeLog = createQueuedLogger(BRIDGE_LOG, 2000);
+  const activity = open(ACTIVITY_LOG, 500);
+  const appendActivityLog = activity.enqueue;
 
   function log(...args: unknown[]) {
     let line;
@@ -404,16 +410,27 @@ function createBridgeLogs({
   }
 
   function readActivityTail(n: number) {
+    let raw = '';
     try {
-      const raw = fs.readFileSync(ACTIVITY_LOG, 'utf8');
-      const lines = raw.split('\n').filter(Boolean);
-      return lines.slice(-n).join('\n');
-    } catch {
+      raw = fs.readFileSync(ACTIVITY_LOG, 'utf8');
+    } catch (cause) {
+      if (errorCode(cause) !== 'ENOENT') fallbackChannel.publish('bridge.logs:lookup:activity', cause);
+    }
+    return activity.visibleTail(raw, n);
+  }
+
+  async function readActivityTailAsync(n: number) {
+    try {
+      await activity.active;
+      const raw = await fs.promises.readFile(ACTIVITY_LOG, 'utf8');
+      return raw.split('\n').filter(Boolean).slice(-n).join('\n');
+    } catch (cause) {
+      if (errorCode(cause) !== 'ENOENT') fallbackChannel.publish('bridge.logs:lookup:activity', cause);
       return '';
     }
   }
 
-  return { log, createCappedLogger, appendActivity, readActivityTail };
+  return { log, createCappedLogger, createQueuedLogger, appendActivity, readActivityTail, readActivityTailAsync, flushLogs, logQueueStats };
 }
 function createStateFiles(
   { STATE_DIR, setStateDirHardened }: Pick<ReturnType<typeof setupBootstrap>, 'STATE_DIR' | 'setStateDirHardened'>,
@@ -787,6 +804,10 @@ export function createBootstrapFsAndLockManager(options: Parameters<typeof setup
   return {
     getConsoleAssetVer: assets.getConsoleAssetVer,
     createCappedLogger: bridgeLogs.createCappedLogger,
+    createQueuedLogger: bridgeLogs.createQueuedLogger,
+    flushLogs: bridgeLogs.flushLogs,
+    logQueueStats: bridgeLogs.logQueueStats,
+    readActivityTailAsync: bridgeLogs.readActivityTailAsync,
     log: bridgeLogs.log,
     appendActivity: bridgeLogs.appendActivity,
     readActivityTail: bridgeLogs.readActivityTail,

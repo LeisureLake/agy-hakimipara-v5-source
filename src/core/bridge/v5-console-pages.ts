@@ -246,7 +246,7 @@ export async function serveStatus(
     uiAssetVer: consoleAssetVer,
     consoleAssetVer,
     pluginVersion: getLocalVersionInfo(CODE_ROOT),
-    activity: readActivityTail(100),
+    activity: await readActivityTail(100),
   };
   sendJson(status);
   return;
@@ -324,13 +324,13 @@ export function listenConsoleServer(deps: Pick<Ports,
     log(`桥接端口服务错误: ${error?.message ?? error}`);
     if (error?.code === 'EADDRINUSE') {
       if (process.env.QQ_CAT_SIDECAR_MODE) {
-        const probe = probeExistingBridgePort(port, (pRes) => {
+        const probe = probeExistingBridgePort(port, async (pRes) => {
           pRes.resume();
           if (pRes.statusCode === 200 || pRes.statusCode === 401 || pRes.statusCode === 403) {
             log(
               `⚠️ 检测到固定桥接端口 ${port} 已有本桥接实例在线，退出当前重复 Sidecar 后端实例以防止双活竞争`,
             );
-            releaseLock();
+            await releaseLock();
             process.exit(0);
             return;
           }

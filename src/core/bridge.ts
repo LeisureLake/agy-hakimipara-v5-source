@@ -94,7 +94,8 @@ let modelSelectionEpoch = 0;
 let lateGetOwnerRoleFallbackContext: NonNullable<Bootstrap['getOwnerRoleFallbackContext']> = () => null;
 
 const {
-  getConsoleAssetVer, createCappedLogger, log, appendActivity, readActivityTail, loadOrCreateConsoleToken,
+  getConsoleAssetVer, createQueuedLogger: createCappedLogger, log, appendActivity, readActivityTailAsync: readActivityTail,
+  flushLogs, loadOrCreateConsoleToken,
   loadOrCreateDesktopOwnerToken, hardenStateDirAcl, safeResolveAgyBinary, readRoleState, writeRoleState,
   resolveSessionRole, setSessionRoleOverride, loadState, saveState, getStateWritable, acquireLock,
   releaseLock,
@@ -162,6 +163,16 @@ function shouldWelcomeGroupSession(
   return true;
 }
 
+async function releaseAfterLogs() {
+  try {
+    if (!await flushLogs()) console.warn('[bridge] 日志未完整写入，请检查磁盘和队列状态');
+  } catch (cause) {
+    fallbackChannel.publish('bridge.logs:cleanup:drain', cause);
+  } finally {
+    releaseLock();
+  }
+}
+
 function wireFiles() {
 
   return {
@@ -172,7 +183,7 @@ function wireFiles() {
     SLANG_SESSION_FILE, ROLES_DIR, ROLE_STATE_FILE, SOCIAL_V2_FILE, INITIAL_PROMPTS_FILE, FEEDBACK_FILE,
     TOOL_LOG_FILE, createCappedLogger, encodeSelfKey, writeRoleState, roleFilePath, loadOrCreateConsoleToken,
     loadOrCreateDesktopOwnerToken, PLUGIN_VERSION, ACTIVITY_LOG, CONVERSATION_TOKENS, PRESET_BACKUP_DIR,
-    getConsoleAssetVer, getStateWritable, releaseLock, readActivityTail, backupPresetFile,
+    getConsoleAssetVer, getStateWritable, releaseLock: releaseAfterLogs, readActivityTail, backupPresetFile,
     invalidateRolePresetCache, catAgentsMdPath, forgetAgentToken, knownPresetName, listPresetBackups,
     presetPromptWarnings, presetStatus, readPresetPromptText, roleSummaries, roleWarnings, safeResolveAgyBinary,
     setSessionRoleOverride, validateRoleContent, validateRoleName, writeRoleContent, matchesPlatformScopedList,
@@ -883,7 +894,7 @@ async function main() {
 const bridgeOwnerState = createBridgeRuntimeOwnerState(process.env, { codeRoot: CODE_ROOT });
 globalThis.__qqCatBridgeOwnerState = bridgeOwnerState;
 const { gracefulStopAllSubsystems, exitBridgeGracefully } = createGracefulShutdownController({
-  ...bridgeShutdownHooks(globalThis), closeSqliteMemory: () => closeMemoryRuntime?.(), saveState: () => { if (storesReady) saveState(); }, releaseLock, log,
+  ...bridgeShutdownHooks(globalThis), closeSqliteMemory: () => closeMemoryRuntime?.(), saveState: () => { if (storesReady) saveState(); }, releaseLock: releaseAfterLogs, log,
 });
 globalThis.__qqCatGracefulStopSubsystems = gracefulStopAllSubsystems;
 globalThis.__qqCatStopSidecarOwnerWatchdog = startBridgeSidecarOwnerWatchdog({

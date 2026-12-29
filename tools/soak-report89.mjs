@@ -35,8 +35,8 @@ export function summarize(text){
   assert.equal(done.samples,rows.length);
   assert.ok(done.elapsedMs>=elapsedMs&&elapsedMs>=header.seconds*1000);
  }
- return {complete:!!done,continuous72h:!!done&&elapsedMs>=259200000&&!gaps,
-  started:header.at,last:rows.at(-1)?.at,elapsedMs,windows:rows.length,replies:rows.length*header.samples,
+ return {complete:!!done,continuous72h:!header.idleOnly&&!!done&&elapsedMs>=259200000&&!gaps,
+  started:header.at,last:rows.at(-1)?.at,elapsedMs,windows:rows.length,replies:header.idleOnly?0:rows.length*header.samples,
   gaps,overBudget,peaks,firstRssMiB:rows[0]?.rssMiB,lastRssMiB:rows.at(-1)?.rssMiB,
   calls,slow,failures,overflow,maxSyncMs,
   hotspots:Object.fromEntries([...hotspots].sort((a,b)=>b[1].totalMs-a[1].totalMs).slice(0,12))};

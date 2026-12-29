@@ -504,7 +504,7 @@ function createPostApply(
           ownerState.restarting = true;
           log('[updater] 在线更新完成，正在平滑退出子进程以便守护器加载新版代码…');
           try {
-            host.__qqCatGracefulStopSubsystems?.({ closeServers: true });
+            await host.__qqCatGracefulStopSubsystems?.({ closeServers: true });
           } catch (cause) {
             fallbackChannel.publish(
               'routes.usage-and-system:fallback:schedulePostApply.__qqCatGracefulStopSubsystems', cause,
@@ -520,7 +520,7 @@ function createPostApply(
           } catch (cause) {
             fallbackChannel.publish('routes.usage-and-system:write:schedulePostApply.saveSocialV2State', cause);
           }
-          releaseLock();
+          await releaseLock();
           const stateDir = ROOT ? path.join(ROOT, 'state') : '';
           const hasLiveSidecar = Boolean(
             process.env.QQ_CAT_SIDECAR_MODE && readLiveSidecarGuardian(stateDir).alive,

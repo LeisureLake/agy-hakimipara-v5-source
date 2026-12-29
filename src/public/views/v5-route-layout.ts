@@ -202,7 +202,8 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
   let lastMoveT = 0;
   let dragVy = 0;
   let dragNavSnapshot: RouteNavSnapshot | null = null;
-  const abortThumbDragForReorder = () => {
+  const cancelThumbDrag = () => {
+    if (dragPtrId == null) return;
     dragNavSnapshot = null;
     dragPtrId = null;
     window.__lgNavDragging = false;
@@ -252,7 +253,7 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
   window.addEventListener?.('pointermove', (ev) => {
     if (dragPtrId == null || (ev.pointerId != null && ev.pointerId !== dragPtrId)) return;
     if (document.documentElement?.dataset?.sidebarDragging === '1') {
-      abortThumbDragForReorder();
+      cancelThumbDrag();
       return;
     }
     const dy = ev.clientY - startY;
@@ -276,7 +277,7 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
   const finishDrag = (ev: PointerEvent) => {
     if (dragPtrId == null || (ev?.pointerId != null && ev.pointerId !== dragPtrId)) return;
     if (document.documentElement?.dataset?.sidebarDragging === '1') {
-      abortThumbDragForReorder();
+      cancelThumbDrag();
       return;
     }
     const wasDragging = st.dragging;
@@ -330,5 +331,12 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
     }
   };
   window.addEventListener?.('pointerup', finishDrag);
-  window.addEventListener?.('pointercancel', finishDrag);
+  window.addEventListener?.('pointercancel', ev => {
+    if (ev.pointerId === dragPtrId) cancelThumbDrag();
+  });
+  window.addEventListener?.('blur', cancelThumbDrag);
+  window.addEventListener?.('pagehide', cancelThumbDrag);
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.hidden) cancelThumbDrag();
+  });
 }

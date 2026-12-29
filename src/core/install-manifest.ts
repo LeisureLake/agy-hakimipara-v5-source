@@ -147,6 +147,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ['src', 'bridge', 'v5-wake-text-checks.js'],
   ['src', 'bridge', 'v5-onebot-health-watch.js'],
   ['src', 'bridge', 'v5-shutdown.js'],
+  ['src', 'bridge', 'v5-capped-log.js'],
   ['src', 'bridge', 'v5-whale-vision.js'],
   ['src', 'bridge', 'v5-resource-scope.js'],
   ['src', 'bridge', 'v5-wake-media-hints.js'],

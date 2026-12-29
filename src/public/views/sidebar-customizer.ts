@@ -8,6 +8,7 @@ type SidebarItem = {
   featureKey?: string;
 };
 type SidebarPreferences = {
+  setRuntimeLite: (active: boolean) => void;
   applyFromRemote: (remote: SidebarRemotePrefs) => void;
   scheduleSync: (delayMs?: number) => void;
   syncNow: () => Promise<unknown>;

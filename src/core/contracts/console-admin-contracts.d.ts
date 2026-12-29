@@ -130,7 +130,7 @@ interface Admin {
   saveState(): void;
   ACTIVITY_LOG: string;
   scheduleBiliWatch(): void;
-  releaseLock(): void;
+  releaseLock(): void | Promise<void>;
   CODE_ROOT?: string;
   spawnDetached?: typeof spawnDetached;
   companionState?: ReturnType<typeof import('../companion-state.js').createCompanionStateManager>;

@@ -4,7 +4,7 @@ import { buildFirstTurnSystemEnvelope } from './client-models.js';
 import type { TranscriptEntry } from '../client-ls/transcript-and-trajectory.js';
 import type { Endpoint } from '../client-ls/model-catalog-and-bootstrap.js';
 import { updateClientConversationRegistration } from '../client-ls/conversation-registry.js';
-import { lookupCachedTrajectoryBaseline, rememberTrajectoryBaseline, readTranscriptState, resolveGeminiRootDirs } from '../client-ls/transcript-and-trajectory.js';
+import { lookupCachedTrajectoryBaseline, rememberTrajectoryBaseline, readTranscriptState, resolveGeminiRootDirsAsync } from '../client-ls/transcript-and-trajectory.js';
 import { resolveFirstOutputStallTimeoutMs } from '../client-ls/first-output-stall.js';
 import type { Archive, TurnOptions } from './client-ls-runner-services.js';
 export function createTurnTiming(input: TurnOptions) {
@@ -161,12 +161,14 @@ export async function readBaseline(input: Session) {
     session.rawTrajBaselineLen = 0;
     session.maxDiskStepIdx = -1;
   } else {
-    session.missingTranscriptRoot = !resolveGeminiRootDirs(homeDir, { existingPrimaryOnly: true }).length;
-    session.nextRootCheck = Date.now() + 250;
-    const disk = session.missingTranscriptRoot ? null : await readTranscriptState(session.convId, homeDir, () => !input.lifecycle.active());
+    const roots = await resolveGeminiRootDirsAsync(homeDir, { existingPrimaryOnly: true });
+    // readTranscriptState checks cancellation before beginning its first lookup.
+    const disk = roots.length ? await readTranscriptState(session.convId, homeDir, () => !input.lifecycle.active()) : null;
     if (!input.lifecycle.active()) {
       return { conversationId: session.convId, model: session.effectiveModel, aborted: true as const };
     }
+    session.missingTranscriptRoot = !roots.length;
+    session.nextRootCheck = Date.now() + 250;
     metrics.observationBaseline = disk?.entries ?? [];
     session.baselineCount = metrics.observationBaseline.length;
     session.maxDiskStepIdx = disk?.maxStep ?? -1;

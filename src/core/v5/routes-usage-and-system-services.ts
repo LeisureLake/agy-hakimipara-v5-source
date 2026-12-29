@@ -26,7 +26,7 @@ export const host = globalThis as typeof globalThis & {
   __qqCatBridgeOwnerState?: ReturnType<typeof createBridgeRuntimeOwnerState>;
   __qqCatUpdateProgress?: Fields;
   __qqCatUpdateBusy?: boolean;
-  __qqCatGracefulStopSubsystems?(opts: { closeServers: boolean }): void;
+  __qqCatGracefulStopSubsystems?(opts: { closeServers: boolean }): void | Promise<void>;
 };
 
 export interface Context {
@@ -67,7 +67,7 @@ export interface Context {
   ): Promise<Info>;
   saveState(): void;
   saveSocialV2State(opts: { immediate: boolean }): void;
-  releaseLock(): void;
+  releaseLock(): void | Promise<void>;
   spawnDetached: typeof import('node:child_process').spawn;
   appendActivity(text: string): void;
   log(text: string, ...details: unknown[]): void;

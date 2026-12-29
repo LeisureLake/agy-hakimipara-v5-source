@@ -66,7 +66,7 @@ function sourceSteps(source) {
     ['node','tools/audit-io-inventory76.mjs','--check'],['node','tools/check-deltas77.mjs'],['npm','run','check:quality'],
     ['node','tools/check-maintenance80.mjs'],['node','tools/check-runtime81.mjs'],
     ['node','--import','./dist/test-environment.js','--test','dist/tests/*.test.js'],
-    ['node','--test','tools/audit-*.test.mjs','tools/audit-storage.mjs','tools/audit-wechat-map.mjs','tools/review-*.test.mjs'],
+    ['node','--test','--test-concurrency=1','tools/audit-*.test.mjs','tools/audit-storage.mjs','tools/audit-wechat-map.mjs','tools/review-*.test.mjs'],
     ['node','tools/verify-migration-v4910.mjs'],['node','dist/standalone-check.js'],
     ['node','tools/verify-browser78.mjs'],['node','tools/verify-browser79.mjs'],
     ['node','tools/bench-manifest80.mjs'],['node','tools/bench-poll81.mjs'],['node','tools/bench-pack83.mjs'],
@@ -79,7 +79,7 @@ function sourceSteps(source) {
     if(!steps.some(s=>s.join(' ')===match[1]))steps.push(match[1].split(' '));
   }
   if(process.platform==='win32'){
-    for(const check of ['verify-browser81','verify-owner-browser86','verify-lite86','verify-developer88','verify-console88'])
+    for(const check of ['verify-browser81','verify-owner-browser86','verify-lite86','verify-developer88','verify-console88','verify-pet90','verify-appearance90','verify-sidebar-glass90'])
       steps.push(['python','-X','utf8','tools/'+check+'.py']);
   }
   return steps;
@@ -104,7 +104,7 @@ export function sourceGates({source,report,dir,gate,env,repo,pin,oldFile}){
   for(const [i,args] of steps.entries()){
     // Chrome needs Windows known-folder locations to initialize. Browser tests use
     // disposable user-data directories and offline pages, never the default profile.
-    const browser=process.platform==='win32' && args.some(name=>/^tools\/verify-(?:browser|owner-browser|lite|developer|console)\d+\.(?:mjs|py)$/.test(name));
+    const browser=process.platform==='win32' && args.some(name=>/^tools\/verify-(?:browser|owner-browser|lite|developer|console|pet|appearance|sidebar-glass)\d+\.(?:mjs|py)$/.test(name));
     const runtime=browser?{...env,APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,USERPROFILE:process.env.USERPROFILE}:env;
     const result=gate(source,'source-'+(i+1),args,runtime);
     if(i<4)report.versions[args[0]]=lines(result.output)[0]?.split(' ').slice(0,3).join(' ');

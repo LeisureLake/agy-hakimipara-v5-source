@@ -1,5 +1,6 @@
 // Read-only source scan and exact JS profile joins. Writes only a review folder under .data/.
 import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -254,4 +255,5 @@ function main(){
  if(before)write(path.join(out,'io88-before.csv'),before.details);
  fs.writeFileSync(path.join(out,'unmapped.json'),JSON.stringify(after.unknown));
 }
-main();
+export {scan,loc,csv,write,consume,scope};
+if(process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)main();

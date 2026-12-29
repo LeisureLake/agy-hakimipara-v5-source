@@ -96,7 +96,7 @@ function createOpsServices() {
 
 // Reuse one control set so unsaved edits and reboot progress survive opening
 // and closing Appearance. The maintenance panel remains accessible independently.
-function attachLiteCard() {
+function attachLiteCard(onMove: () => void) {
   const pop = document.querySelector<HTMLElement>('#bgSettingsPopover');
   const slot = document.querySelector<HTMLElement>('#ccLiteSlot');
   const card = document.querySelector<HTMLElement>('#liteRuntimeCard');
@@ -106,10 +106,27 @@ function attachLiteCard() {
   const place = () => {
     if (pop.hidden) anchor.after(card);
     else slot.appendChild(card);
+    onMove();
   };
   new MutationObserver(place).observe(pop, {attributes:true, attributeFilter:['hidden']});
   place();
   return card;
+}
+
+// 旧版“极简纯聊”是持久化的侧栏预设，与桥接进程的运行模式独立。
+function minimalSidebarRecovery() {
+  const prefs = typeof window === 'undefined' ? null : window.__catSidebarPrefs;
+  const logic = globalThis.SidebarNavLogic;
+  if (!prefs || !logic) return;
+  const { hiddenViews = [], disabledFeatures = [] } = prefs.get();
+  const keep = logic.MINIMAL_SIDEBAR_VISIBLE_VIEWS;
+  const builtin = new Set(logic.BUILTIN_SIDEBAR_ITEMS.map(item => item.id));
+  const hidden = new Set(hiddenViews);
+  if (!Array.from(builtin).every(id => hidden.has(id) !== keep.includes(id))) return;
+  const remaining = hiddenViews.filter(id => !builtin.has(id) || disabledFeatures.includes(id));
+  if (remaining.length < hiddenViews.length) {
+    return () => prefs.setHiddenAndDisabled(remaining, disabledFeatures, null);
+  }
 }
 
 function bindLiteMode({ safeApi }: OpsServices) {
@@ -120,17 +137,42 @@ function bindLiteMode({ safeApi }: OpsServices) {
   const restart = document.querySelector<HTMLButtonElement>('#liteRuntimeRestart');
   const reload = document.querySelector<HTMLButtonElement>('#liteRuntimeReload');
   if (!field || !status || !save || !restart || !reload) return;
-  const card = attachLiteCard();
+  let card: HTMLElement | undefined;
   const endpoint = '/api/system/lite-runtime';
-  const label = (lite: boolean) => lite ? '轻量模式' : '完整模式';
+  const compact = () => card?.parentElement?.id === 'ccLiteSlot';
+  const label = (lite: boolean) => lite ? (compact() ? '极简模式' : '轻量模式') : '完整模式';
+  let saved = false;
+  let active = false;
+  let dirty = false;
+  const configureReload = (allowRestore: boolean) => {
+    const restore = allowRestore && minimalSidebarRecovery();
+    reload.textContent = restore ? '恢复侧栏' : '重新读取';
+    reload.title = restore ? '显示内置菜单，保留已关闭的功能和插件偏好' : '';
+    reload.onclick = restore ? () => minimalSidebarRecovery()?.() : () => void run('reload');
+    return restore ? '侧栏仍精简' : '切换后需重启';
+  };
+  const paint = () => {
+    const pending = active !== saved;
+    card?.classList.toggle('lite-pending', dirty || pending);
+    restart.textContent = compact() ? '重启生效' : '保存并重启桥接';
+    const hint = configureReload(compact() && !dirty && !pending && !active);
+    const current = '当前为' + label(active);
+    const message = dirty ? '选择尚未保存' : pending ? '已保存' + label(saved) : hint;
+    status.textContent = current + '，' + message + (pending && !compact() ? '，重启后生效' : '');
+    field.title = compact() ? '自动保存，重启后生效。极简模式暂停桌宠、扩展及非 QQ 后台服务。' : '';
+  };
+  card = attachLiteCard(() => {
+    if (!reload.disabled && !field.disabled) paint();
+  });
   const render = (mode: OpsResult) => {
     if (!mode.ok || typeof mode.active !== 'boolean' || typeof mode.saved !== 'boolean') {
       throw Error(mode.error || '无法读取桥接运行状态');
     }
-    field.checked = mode.saved;
-    card?.classList.toggle('lite-pending', Boolean(mode.pending));
-    status.textContent = '当前为' + label(mode.active) +
-      (mode.pending ? '，已保存' + label(mode.saved) + '，重启后生效。' : '，与已保存的设置一致。');
+    field.checked = saved = mode.saved;
+    active = mode.active;
+    if (typeof window !== 'undefined') window.__catSidebarPrefs?.setRuntimeLite?.(active);
+    dirty = false;
+    paint();
   };
   const waitForBoot = async (previous: OpsResult) => {
     const deadline = Date.now() + 30000;
@@ -139,7 +181,7 @@ function bindLiteMode({ safeApi }: OpsServices) {
       const fresh = await safeApi(endpoint).catch(() => null);
       if (fresh?.ok && fresh.bootId && fresh.bootId !== previous.bootId) {
         render(fresh);
-        if (field.checked !== previous.saved || fresh.pending) throw Error('重连后模式不符，请核对配置');
+        if (field.checked !== previous.saved || fresh.active !== previous.saved || fresh.pending) throw Error('重连后模式不符，请核对配置');
         return;
       }
     }
@@ -148,29 +190,44 @@ function bindLiteMode({ safeApi }: OpsServices) {
   const run = async (action: 'reload' | 'save' | 'restart') => {
     if (reload.disabled) return;
     reload.disabled = field.disabled = save.disabled = restart.disabled = true;
+    const requested = field.checked;
+    const needsWrite = action !== 'reload' && (dirty || action === 'save');
+    card?.classList.remove('lite-error');
+    status.textContent = needsWrite ? '正在保存…' : '正在核对运行状态…';
     let loaded = false;
     try {
-      const mode = action === 'reload' ? await safeApi(endpoint) :
-        await safeApi(endpoint, 'POST', { liteRuntime: field.checked });
+      const mode = needsWrite ? await safeApi(endpoint, 'POST', {liteRuntime: requested}) :
+        await safeApi(endpoint);
       render(mode);
+      if (action !== 'reload' && mode.saved !== requested) throw Error('已保存的模式与选择不符');
       loaded = true;
-      if (action !== 'restart') return;
+      if (action !== 'restart' || active === saved) return;
       const response = await safeApi('/api/restart?recycle=1', 'POST', {});
       if (!response.ok) throw Error(response.error || '模式已保存，重启失败');
       status.textContent = '已保存，正在等待桥接重启…';
       await waitForBoot(mode);
     } catch (e) {
-      card?.classList.add('lite-pending');
-      status.textContent = (e instanceof Error ? e.message : '操作失败') + '。请重新读取后再试。';
+      field.checked = saved;
+      dirty = false;
+      loaded = false;
+      configureReload(false);
+      card?.classList.add('lite-error');
+      status.textContent = (e instanceof Error ? e.message : '操作失败') + '。请重新读取。';
     } finally {
       field.disabled = save.disabled = restart.disabled = !loaded;
       reload.disabled = false;
     }
   };
-  field.onchange = () => { card?.classList.add('lite-pending'); status.textContent = '已选择' + label(field.checked) + '，保存并重启后生效。'; };
+  field.onchange = () => {
+    dirty = field.checked !== saved;
+    if (compact() && dirty) void run('save');
+    else paint();
+  };
   save.onclick = () => void run('save');
   restart.onclick = () => void run('restart');
-  reload.onclick = () => void run('reload');
+  if (typeof window !== 'undefined') window.addEventListener?.('cat:sidebar-visibility-changed', () => {
+    if (compact() && !reload.disabled && !field.disabled) paint();
+  });
   void run('reload');
 }
 

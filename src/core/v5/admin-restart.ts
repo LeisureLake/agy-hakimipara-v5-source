@@ -12,7 +12,7 @@ import { normalizeBiliConfig } from '../bili-client.js';
 import type { ConsoleAdminRoutesInputs, RouteFailure } from '../contracts/console-admin-contracts.js';
 const host = globalThis as typeof globalThis & {
   __qqCatBridgeOwnerState?: { restarting: boolean; serializeLiveMcpClients?(): string };
-  __qqCatGracefulStopSubsystems?(o: { closeServers: boolean }): void;
+  __qqCatGracefulStopSubsystems?(o: { closeServers: boolean }): void | Promise<void>;
 };
 type RestartInputs = Pick<
   ConsoleAdminRoutesInputs,
@@ -143,7 +143,7 @@ export async function postRestart(input: RestartInputs) {
       fallbackChannel.publish('routes.console-admin:cleanup:handleConsoleAdminRoutes.close', cause);
     }
     try {
-      host.__qqCatGracefulStopSubsystems?.({ closeServers: true });
+      await host.__qqCatGracefulStopSubsystems?.({ closeServers: true });
     } catch (cause) {
       fallbackChannel.publish('routes.console-admin:fallback:handleConsoleAdminRoutes.__qqCatGracefulStopSubsystems', cause);
     }
@@ -159,7 +159,7 @@ export async function postRestart(input: RestartInputs) {
       const error = failure as RouteFailure;
       log('重启前保存二代会话状态失败:', error?.message ?? error);
     }
-    ctx.releaseLock();
+    await ctx.releaseLock();
     if (willSelfSpawn) {
       try {
         const codeDir = ctx.CODE_ROOT || CODE_ROOT;

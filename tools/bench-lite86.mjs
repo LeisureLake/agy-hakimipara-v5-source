@@ -10,6 +10,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
+const idleOnly=process.env.HAKIMI_IDLE91==='1';
 const soak=Number(process.env.HAKIMI_SOAK89_SECONDS||0);
 const interval=Number(process.env.HAKIMI_SOAK89_INTERVAL||60);
 assert.ok(Number.isInteger(soak)&&soak>=0&&soak<=259200);
@@ -47,7 +48,7 @@ net.Socket.prototype.connect=function(...args){
  return original.apply(this,args);
 };
 if (isMainThread) {
- const slow=${soak?('((await import('+JSON.stringify(probe)+')).installSlowMonitor(5))'):'null'};
+ const slow=${soak?('((await import('+JSON.stringify(probe)+')).installSlowMonitor(5,{errors:true}))'):'null'};
  if(slow) process.once('disconnect',()=>process.emit('SIGINT'));
  const timers=new Set(),workers=new Set(),hosts=new Set(),workerStarts=[];
  createHook({init(id,type){
@@ -70,7 +71,7 @@ if (isMainThread) {
    }
    const used=process.cpuUsage(cpu);
    const resources=process.getActiveResourcesInfo();
-   process.send({rssMiB:process.memoryUsage().rss/1048576,
+   process.send({heapMiB:process.memoryUsage().heapUsed/1048576,rssMiB:process.memoryUsage().rss/1048576,
      cpuPct:(used.user+used.system)/(performance.now()-start)/10,
      handles:resources.filter(k=>!['Timeout','Immediate'].includes(k)).length,
      workers:workers.size,pluginHosts:hosts.size,timers:timers.size,lagP95ms:lag.percentile(95)/1e6,lagP99ms:lag.percentile(99)/1e6,lagMaxMs:lag.max/1e6,resources,workerStarts});
@@ -101,7 +102,10 @@ async function qqProbe(id){
  ws.addEventListener('message',ev=>{
    const msg=JSON.parse(ev.data);
    const data={get_login_info:{user_id:900002,nickname:'bot'},get_group_list:[],get_friend_list:[],get_status:{online:true,good:true}};
-   if(msg.action==='send_private_msg'||msg.action==='send_msg') received++;
+   if(msg.action==='send_private_msg'||msg.action==='send_msg'){
+     assert.equal(String(msg.params.user_id),String(owner),'unexpected recipient');
+     received++;
+   }
    ws.send(JSON.stringify({echo:msg.echo,status:'ok',retcode:0,data:data[msg.action]??{message_id:received+1000}}));
  });
  try {
@@ -116,6 +120,7 @@ async function qqProbe(id){
      assert.equal(received,i+1,'expect one QQ reply per command');
      latency.push(performance.now()-t);
    }
+   if (soak && !idleOnly) { await pause(120); assert.equal(received,samples,'unexpected duplicate reply'); }
    return latency.sort((a,b)=>a-b)[Math.ceil(.95*latency.length)-1];
  } finally {ws.close()}
 }
@@ -131,18 +136,22 @@ async function observe(child) {
  const start=performance.now();
  let previous=start,seq=0;
  const write=record=>console.log(JSON.stringify({at:new Date().toISOString(),...record}));
- write({event:'start',seconds:soak,interval,samples,io:await ask(child,'io89')});
+ write({event:'start',idleOnly,seconds:soak,interval,samples,io:await ask(child,'io89')});
  do {
    await ask(child,'reset');
-   const began=performance.now();
-   const [replyP95ms,status]=await Promise.all([qqProbe(++seq),request()]);
-   assert.equal(status.active,false);
-   const remaining=Math.min(interval*1000-(performance.now()-began),soak*1000-(performance.now()-start));
-   if(remaining>0)await pause(remaining);
-   const {rssMiB,cpuPct,handles,workers,pluginHosts,timers,lagP95ms,lagP99ms,lagMaxMs}=await ask(child,'measure');
+   seq++;
+   let replyP95ms=0;
+   if(!idleOnly){
+     const [latency,status]=await Promise.all([qqProbe(seq),request()]);
+     assert.equal(status.active,false);
+     replyP95ms=latency;
+   }
+   const remaining=Math.min(seq*interval,soak)*1000-(performance.now()-start);
+   if(remaining>0)await pause(Math.ceil(remaining)+1);
+   const {heapMiB,rssMiB,cpuPct,handles,workers,pluginHosts,timers,lagP95ms,lagP99ms,lagMaxMs}=await ask(child,'measure');
    const io=await ask(child,'io89');
    const now=performance.now();
-   write({event:'sample',seq,elapsedMs:now-start,windowMs:now-previous,replyP95ms,rssMiB,cpuPct,
+   write({event:'sample',seq,elapsedMs:now-start,windowMs:now-previous,replyP95ms,heapMiB,rssMiB,cpuPct,reconnects:idleOnly?0:1,
      handles,workers,pluginHosts,timers,lagP95ms,lagP99ms,lagMaxMs,io});
    previous=now;
    if(process.env.HAKIMI_SOAK89_STOP && await fs.stat(process.env.HAKIMI_SOAK89_STOP)
