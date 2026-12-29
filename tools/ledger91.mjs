@@ -13,11 +13,11 @@ const rows=baseline('V5-SYNC-IO-AUDIT'),ledger=baseline('io88-ledger');
 const byId=new Map(ledger.map(r=>[r.id,r]));
 const old=baseline('io88-traces');
 const removed=new Map([
- ...['374','376','378','379','380'].map(id=>[id,'宿主异步枚举和读取；旧同步入口仅保留 377 的候选检查']),
+ ...['374','380'].map(id=>[id,'宿主异步枚举和读取；保留原同步列表接口']),
  ...['645','646','Y012','Y013','Y014','Z025','Z026','Z027'].map(id=>[id,'用户根目录、版本和工作区探测已改异步'])
 ]);
 const compat=new Map([
- ...['375','377','Z016'].map(id=>[id,'插件同步列表兼容接口；实际热加载走有界异步扫描']),
+ ...['375','376','377','378','379','Z016'].map(id=>[id,'插件同步列表兼容接口；实际热加载走有界异步扫描']),
  ...['88','89','90','91','92','93'].map(id=>[id,'历史同步日志契约；生产追加与控制台尾读改为异步']),
  ...['197','198'].map(id=>[id,'同步发现兼容接口；宿主轮询使用异步目录发现'])
 ]);
@@ -25,7 +25,7 @@ const rest=new Set(scan('.')),current=new Map();
 for(const row of rows){
  if(!row.current||removed.has(row.id))continue;
  let candidates=[...rest].filter(s=>s.file===row.source&&s.name===row.call);
- if(!['377','Z016'].includes(row.id))candidates=candidates.filter(s=>s.signature===row.signature);
+ candidates=candidates.filter(s=>s.signature===row.signature);
  const site=candidates.find(s=>loc(s)===row.current)??candidates[0];
  assert.ok(site,'needs review '+row.id);
  rest.delete(site);current.set(row.id,site);

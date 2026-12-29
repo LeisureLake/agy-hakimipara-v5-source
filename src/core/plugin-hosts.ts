@@ -22,6 +22,14 @@ export function hostForEntry(name: string): Scope {
   return String(name).split(path.sep)[0] === COMPOSER ? COMPOSER : 'shared';
 }
 
+// 编曲插件初始化失败不应导致其他插件无法注册。市场仍可据此回滚。
+function composerFailure(error: unknown): PluginManifest {
+  return {
+    id: COMPOSER, name: COMPOSER, fileName: COMPOSER, loadFailed: true,
+    loadError: String(error instanceof Error ? error.message : error).slice(0, 200),
+  };
+}
+
 function createPoolHost(options: HostOptions & { sandboxHomeDir: string; extensionsDir: string }) {
   const createHost = (scope: Scope) =>
     createSandboxedPluginHost(
@@ -116,16 +124,7 @@ function createHostPool(options: HostOptions & { sandboxHomeDir: string; extensi
         ? (snapshot?.heavy ?? [])
         : nextComposer.reload(optionsFor(dedicated ? [dedicated] : [])).catch((err) => {
             if (!dedicated) throw err;
-            // 编曲插件初始化失败不应导致其他插件无法注册。市场仍可据此回滚。
-            return [
-              {
-                id: COMPOSER,
-                name: COMPOSER,
-                fileName: COMPOSER,
-                loadFailed: true,
-                loadError: String(err?.message || err).slice(0, 200),
-              },
-            ];
+            return [composerFailure(err)];
           }),
     ]);
     const rank = new Map(entries.map((e, i) => [e.name, i]));

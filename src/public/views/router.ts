@@ -862,7 +862,7 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
   const nav = document.getElementById("mainNav") as RouteNav;
   if (!nav?.__lgNav?.stepSpring) return;
   const {sync, _state: st, getNavOffset, stepSpring} = nav.__lgNav;
-  // 只移动玻璃底板。可滚动侧栏不能用缓存的镜像文字遮盖真实菜单。
+  // 支持按住当前激活导航项上下拖拽轻拂快速掠过选页。只移动玻璃底板，避免镜像遮住真实文字。
   bindNavDrag(nav, st, sync, getNavOffset, stepSpring);
   // A page switch can change the scrollbar and sidebar width in the first frame.
   // Re-measure the target without cancelling an in-flight spring.

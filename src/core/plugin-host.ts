@@ -126,19 +126,36 @@ function entryPaths(folder: string, manifest: RecordMap | null) {
 
 // 同步接口仅供旧调用者使用，宿主池和直接热重载都走异步扫描。
 export function listCandidateExtensionFiles(dirPath: string) {
-  if (!dirPath) return [];
+  if (!dirPath || !fs.existsSync(dirPath)) return [];
   try {
-    return fs.readdirSync(dirPath, { withFileTypes: true }).filter(supported)
+    return fs
+      .readdirSync(dirPath, { withFileTypes: true })
       .filter((e) => {
-        if (!e.isDirectory()) return true;
-        const folder = path.join(dirPath, e.name);
-        const manifest = readHostJsonSafe(path.join(folder, 'extension.json'));
-        return [...entryPaths(folder, manifest)].some(file => fs.existsSync(file));
+        const fn = e.name;
+        if (fn.startsWith('_') || fn.startsWith('.')) return false;
+        if (e.isFile()) {
+          if (/\.example\./i.test(fn)) return false;
+          return /\.(?:mjs|js)$/i.test(fn);
+        }
+        if (e.isDirectory()) {
+          if (SKIP_DIR_NAMES.has(fn)) return false;
+          const dirFull = path.join(dirPath, fn);
+          const manifest = readHostJsonSafe(path.join(dirFull, 'extension.json'));
+          const entryName = String(manifest?.entry || 'index.mjs').trim();
+          const resolvedEntry = entryName && !entryName.includes('\0') ? path.resolve(dirFull, entryName) : '';
+          const relEntry = resolvedEntry ? path.relative(dirFull, resolvedEntry) : '';
+          const entrySafe = Boolean(relEntry && !relEntry.startsWith('..') && !path.isAbsolute(relEntry));
+          return (
+            (entrySafe && fs.existsSync(resolvedEntry)) ||
+            fs.existsSync(path.join(dirFull, 'index.mjs')) ||
+            fs.existsSync(path.join(dirFull, 'index.js'))
+          );
+        }
+        return false;
       })
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((e) => ({ name: e.name, isDirectory: e.isDirectory() }));
-  } catch (cause) {
-    reportMetadataIssue('compatList', cause);
+  } catch {
     return [];
   }
 }

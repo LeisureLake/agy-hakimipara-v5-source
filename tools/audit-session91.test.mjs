@@ -248,3 +248,73 @@ test('a cached secondary full transcript yields to a newly available primary',as
   await pause(300);
   assert.equal(await poll(),'first');
 });
+
+test('an unreachable labelled client has a cooldown, force and a different home bypass it',async t=>{
+  const homeDir=fixture(t), other=fixture(t), host=current.createHostRpc();
+  daemon(homeDir,7310);
+  daemon(other,7311);
+  const calls=[];
+  const fetchImpl=async url=>{calls.push(new URL(url).port);throw Error('synthetic offline');};
+  const lookup=(home,force)=>host.discoverClientLanguageServer({homeDir:home,fetchImpl,force});
+  assert.equal(await lookup(homeDir,true),null);
+  assert.equal(await lookup(homeDir,false),null);
+  assert.deepEqual(calls,['7310']);
+  assert.equal(await lookup(homeDir,true),null);
+  assert.equal(await lookup(other,false),null);
+  assert.deepEqual(calls,['7310','7310','7311']);
+});
+
+test('bare descriptor has an immediate no-disk baseline, background retries never stall a live trajectory',async t=>{
+  const root=process.env.AFTER_SESSION91 || resolve(import.meta.dirname,'../.runtime-ts');
+  const {readBaseline}=await import(pathToFileURL(resolve(root,'src/v5/client-turn-session.js')));
+  const {createTranscript}=await import(pathToFileURL(resolve(root,'src/v5/client-turn-transcript.js')));
+  const homeDir=fixture(t);
+  const endpoint={address:'127.0.0.1:7331'};
+  let active=true, started=false, checks=0;
+  const input={homeDir,session:{endpoint,convId:'no-disk'},endpointOverride:endpoint,
+    lifecycle:{active:()=>active},metrics:{},stateDir:'',output:{},
+    callClientLsRpc:async()=>{started=true;return {trajectory:{steps:[]}};}};
+  const before=setImmediate(()=>{active=false});
+  try {
+    await readBaseline(input);
+    assert.equal(started,true);
+    assert.ok(input.session.missingTranscriptRoot);
+  } finally {clearImmediate(before);}
+  const original=fs.promises.stat;
+  const hold=Promise.withResolvers();
+  t.mock.method(fs.promises,'stat',async(path,...args)=>{
+    if(path===join(homeDir,'.gemini')){checks++;await hold.promise;}
+    return original(path,...args);
+  });
+  const turn=createTranscript(input);
+  input.session.nextRootCheck=0;
+  const live=turn.prepareAvailableSteps(false);
+  let forcedDone=false;
+  const forced=turn.prepareAvailableSteps(true).then(consume=>{forcedDone=true;return consume;});
+  try {
+    const available=await Promise.race([live,new Promise(resolve=>setImmediate(()=>resolve(null)))]);
+    assert.equal(typeof available,'function');
+    assert.equal(checks,1);
+    assert.equal(forcedDone,false);
+  } finally {active=false;hold.resolve();}
+  assert.equal((await forced)(),false);
+  assert.equal(checks,1);
+});
+
+test('a discovered host uses async primary checks and respects cancellation before its baseline RPC',async t=>{
+  const root=process.env.AFTER_SESSION91 || resolve(import.meta.dirname,'../.runtime-ts');
+  const {readBaseline}=await import(pathToFileURL(resolve(root,'src/v5/client-turn-session.js')));
+  const homeDir=fixture(t);
+  const endpoint={address:'127.0.0.1:7332',source:'explicit-host'};
+  let checks=0, active=true, calls=0;
+  const stat=fs.promises.stat;
+  t.mock.method(fs.promises,'stat',async(path,...args)=>{
+    if(path===join(homeDir,'.gemini')){checks++;active=false;}
+    return stat(path,...args);
+  });
+  const result=await readBaseline({homeDir,session:{endpoint,convId:'discovered'},endpointOverride:endpoint,
+    lifecycle:{active:()=>active},metrics:{},stateDir:'',callClientLsRpc:async()=>{calls++;return {};}});
+  assert.ok(result.aborted);
+  assert.equal(checks,1);
+  assert.equal(calls,0);
+});

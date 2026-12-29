@@ -365,7 +365,8 @@ function createDiscovery(
           if (getInjected().get(explicit.request) !== explicit) return null;
           if (labels.length) {
             const endpoint = await chooseProfile(explicit, home, labels);
-            if (endpoint) choice.until = performance.now() + 1500;
+            // A labelled but unreachable client also has a 1.5s cooldown.
+            choice.until = performance.now() + 1500;
             return endpoint;
           }
           const endpoint = await probe(explicit, !!options.force);
