@@ -294,8 +294,34 @@ async function snapshotsForConsole(snapDir: string) {
   return out;
 }
 
+// Recover only identifiable, abandoned staging files after a verified backup.
+async function discardAbandonedStages(dir: string, pattern: RegExp) {
+  if (path.resolve(dir).replaceAll('\\', '/').startsWith('//')) return;
+  try {
+    const parent = await fs.promises.lstat(dir);
+    if (!parent.isDirectory() || parent.isSymbolicLink()) return;
+    for (const name of await fs.promises.readdir(dir)) {
+      const match = pattern.exec(name);
+      if (!match) continue;
+      const pid = Number(match[1]);
+      if (pid === process.pid || pid > 0x7fffffff) continue;
+      try {
+        process.kill(pid, 0);
+        continue;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') continue;
+      }
+      const target = path.join(dir, name);
+      const entry = await fs.promises.lstat(target);
+      if (entry.isFile() && entry.nlink === 1) await fs.promises.unlink(target);
+    }
+  } catch (cause) {
+    fallbackChannel.publish('config-snapshots:cleanup:abandoned-stage', cause);
+  }
+}
+
 async function writeSnapshot(dir: string, name: string, text: string) {
-  const tmp = path.join(dir, '.hakimi-swap-' + crypto.randomUUID() + '.tmp');
+  const tmp = path.join(dir, '.hakimi-swap-' + process.pid + '-' + crypto.randomUUID() + '.tmp');
   const file = await fs.promises.open(tmp, 'wx', 0o600);
   try {
     try {
@@ -309,6 +335,38 @@ async function writeSnapshot(dir: string, name: string, text: string) {
     await fs.promises.rm(tmp, { force: true });
     throw error;
   }
+}
+
+function planSnapshot(cur: { raw: string; parsed: Tree }, existingFiles: string[], latest: Tree | null, reason: string) {
+  const curHash = hashText(cur.raw);
+  if (existingFiles.length > 0) {
+    // A matching source hash alone does not prove the snapshot is still restorable.
+    if (
+      latest?.hash === curHash &&
+      existingFiles[0] === 'snap-' + latest.id + '.json' &&
+      JSON.stringify(latest.config) === JSON.stringify(cur.parsed)
+    ) {
+      return { result: { skipped: true, id: String(latest.id), hash: curHash } };
+    }
+  }
+  // 文件名按时间倒序用于去重与裁剪。即使同毫秒写入或系统时间回拨，也让后一次快照排在前面。
+  const now = Date.now();
+  const latestFileTime = Number(existingFiles[0]?.match(/^snap-(\d+)-/)?.[1] || 0);
+  const sequenceTime = Math.max(now, latestFileTime + 1);
+  const shortRand = crypto.randomBytes(3).toString('hex');
+  const id = `${sequenceTime}-${shortRand}`;
+  const fileName = `snap-${id}.json`;
+  const record = {
+    id,
+    createdAt: now,
+    reason: String(reason || 'auto').slice(0, 40),
+    hash: curHash,
+    summary: extractConfigSummary(cur.parsed),
+    config: cur.parsed,
+  };
+  const serialized = `${JSON.stringify(record, null, 2)}\n`;
+  const result = { id, createdAt: now, reason: record.reason, hash: curHash, bytes: Buffer.byteLength(serialized, 'utf8') };
+  return { result, fileName, serialized };
 }
 
 function createSnapshotStore({
@@ -362,38 +420,6 @@ function createSnapshotStore({
     }
   }
 
-  function planSnapshot(cur: { raw: string; parsed: Tree }, existingFiles: string[], latest: Tree | null, reason: string) {
-    const curHash = hashText(cur.raw);
-    if (existingFiles.length > 0) {
-      // A matching source hash alone does not prove the snapshot is still restorable.
-      if (
-        latest?.hash === curHash &&
-        existingFiles[0] === 'snap-' + latest.id + '.json' &&
-        JSON.stringify(latest.config) === JSON.stringify(cur.parsed)
-      ) {
-        return { result: { skipped: true, id: String(latest.id), hash: curHash } };
-      }
-    }
-    // 文件名按时间倒序用于去重与裁剪。即使同毫秒写入或系统时间回拨，也让后一次快照排在前面。
-    const now = Date.now();
-    const latestFileTime = Number(existingFiles[0]?.match(/^snap-(\d+)-/)?.[1] || 0);
-    const sequenceTime = Math.max(now, latestFileTime + 1);
-    const shortRand = crypto.randomBytes(3).toString('hex');
-    const id = `${sequenceTime}-${shortRand}`;
-    const fileName = `snap-${id}.json`;
-    const record = {
-      id,
-      createdAt: now,
-      reason: String(reason || 'auto').slice(0, 40),
-      hash: curHash,
-      summary: extractConfigSummary(cur.parsed),
-      config: cur.parsed,
-    };
-    const serialized = `${JSON.stringify(record, null, 2)}\n`;
-    const result = { id, createdAt: now, reason: record.reason, hash: curHash, bytes: Buffer.byteLength(serialized, 'utf8') };
-    return { result, fileName, serialized };
-  }
-
   function captureBeforeWrite(configPath = defaultConfigPath, reason = 'auto') {
     try {
       if (!configPath || !ensureSnapDir()) return null;
@@ -419,6 +445,7 @@ function createSnapshotStore({
 
   // Only the ordered bridge writer awaits this path. Restore and migration keep
   // their synchronous, non-yielding publication contract.
+  let checkedStages = false;
   captureBeforeWrite.async = async (configPath: string, reason: string) => {
     const bytes = await fs.promises.readFile(configPath).catch(error => {
       if (error.code === 'ENOENT') return null;
@@ -437,6 +464,11 @@ function createSnapshotStore({
         await fs.promises.unlink(path.join(snapDir, oldName)).catch(cause =>
           fallbackChannel.publish('config-snapshots:cleanup:pruneOldSnapshots.unlink', cause));
       }
+    }
+    if (!checkedStages && configPath === defaultConfigPath && path.basename(configPath) === 'config.json') {
+      await discardAbandonedStages(snapDir, /^\.hakimi-swap-([1-9]\d{0,9})-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.tmp$/);
+      await discardAbandonedStages(path.dirname(configPath), /^config\.json\.([1-9]\d{0,9})\.[0-9a-f]{16}\.tmp$/);
+      checkedStages = true;
     }
     if (!(await fs.promises.readFile(configPath)).equals(bytes)) {
       throw Object.assign(Error('备份期间配置发生变化，请重新读取后重试'), { code: 'EBUSY' });

@@ -325,10 +325,10 @@ core/routes/console-ops-hub.ts:396 @396,控制台,399
 core/bot-credentials.ts:52 load,控制台,53|57
 core/routes/console-ops-hub.ts:179 reloadCfgInPlace,控制台,183
 core/bot-credentials.ts:24 save,控制台,26|28|30|31|35|36|37|39|42|43
-core/config-snapshots.ts:540 readBundle,控制台,550
+core/config-snapshots.ts:572 readBundle,控制台,582
 core/v5/migration-files.ts:346 @346,控制台,348
-core/config-snapshots.ts:505 restoreLocked,控制台,519
-core/config-snapshots.ts:397 captureBeforeWrite,控制台,412
+core/config-snapshots.ts:537 restoreLocked,控制台,551
+core/config-snapshots.ts:423 captureBeforeWrite,控制台,438
 core/v5/soul-market-assets.ts:231 syncRoleAvatarToSelfRef,角色,240|284
 core/v5/soul-market-assets.ts:180 readRoleAvatar,角色,181|184
 core/ref-image-lib.ts:240 loadRawEntries,角色|定时器,246
