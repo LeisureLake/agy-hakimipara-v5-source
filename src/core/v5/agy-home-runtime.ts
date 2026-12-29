@@ -41,6 +41,14 @@ function isolateWindowsProfile(env: NodeJS.ProcessEnv, root:string) {
   }
 }
 
+// Absent overrides already follow HOME; rewrite only explicit desktop overrides.
+function isolateInheritedXdg(env: NodeJS.ProcessEnv, root: string) {
+  return {
+    ...(env.XDG_CACHE_HOME !== undefined && {XDG_CACHE_HOME:join(root,'.cache')}),
+    ...(env.XDG_STATE_HOME !== undefined && {XDG_STATE_HOME:join(root,'.local','state')}),
+  };
+}
+
 /** Create a new process environment. Never modify the running bridge's environment. */
 export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...(options.baseEnv ?? process.env) };
@@ -75,8 +83,7 @@ export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
       BOT_AGY_HOME: root,
       XDG_CONFIG_HOME: join(root, '.config'),
       XDG_DATA_HOME: join(root, '.local', 'share'),
-      XDG_CACHE_HOME: join(root, '.cache'),
-      XDG_STATE_HOME: join(root, '.local', 'state'),
+      ...isolateInheritedXdg(env,root),
     });
   }
   if (options.boundKey) env.QQ_BRIDGE_SELF_KEY = options.boundKey;

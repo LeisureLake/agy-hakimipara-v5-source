@@ -39,7 +39,17 @@ import { safeModelLabel } from './sensitive.js';
 
 const MAX_OPENAI_FALLBACKS = 5;
 
-export const DEFAULT_SEMANTIC_AUX_CONFIG = Object.freeze({
+// Old stores must round-trip without new keys. Persist the entire channel once
+// configured, including explicit false values and credential resets.
+function withMemoryOptions<T extends object>(base:T, options:typeof memoryDefaults) {
+  const keys=Object.keys(memoryDefaults) as (keyof typeof memoryDefaults)[];
+  const configured=keys.some(key=>options[key]!==memoryDefaults[key]);
+  return Object.defineProperties(base,Object.fromEntries(keys.map(key=>[key,{
+    value:options[key],enumerable:configured,writable:true,configurable:true,
+  }]))) as T & typeof memoryDefaults;
+}
+
+export const DEFAULT_SEMANTIC_AUX_CONFIG = Object.freeze(withMemoryOptions({
   enabled: false,
   deleteCompletedSemanticTurn: false,
   backend: 'antigravity', // 'antigravity' | 'openai-compatible'
@@ -58,10 +68,9 @@ export const DEFAULT_SEMANTIC_AUX_CONFIG = Object.freeze({
   wakeEmbedTimeoutMs: 150,
   historyEmbedTimeoutMs: 1200,
   llmSilenceJudgeEnabled: false,
-  ...memoryDefaults,
   sleepLlmEnabled: false,
   timeoutMs: 6000,
-});
+} as const, memoryDefaults));
 
 function sanitizeUrlBase(raw: unknown) {
   const s = String(raw ?? '')
@@ -178,7 +187,7 @@ export function normalizeSemanticAuxConfig(
   // 旧表单省略开关时，只能沿用同一地址、同一模型的设置。
   const samePrimary = openaiBaseUrl === previousBase && openaiChatModel === previousModel;
 
-  return {
+  return withMemoryOptions({
     enabled: src.enabled !== undefined ? Boolean(src.enabled) : Boolean(prev.enabled),
     deleteCompletedSemanticTurn: (src.deleteCompletedSemanticTurn ?? prev.deleteCompletedSemanticTurn) === true,
     backend,
@@ -186,7 +195,6 @@ export function normalizeSemanticAuxConfig(
       String(src.antigravityModel ?? prev.antigravityModel ?? DEFAULT_SEMANTIC_AUX_CONFIG.antigravityModel)
         .trim()
         .slice(0, 80) || DEFAULT_SEMANTIC_AUX_CONFIG.antigravityModel,
-    ...normalizeMemoryOptions(src,prev,openaiBaseUrl),
     openaiBaseUrl,
     openaiApiKey: k1,
     openaiChatModel,
@@ -205,7 +213,7 @@ export function normalizeSemanticAuxConfig(
     llmSilenceJudgeEnabled: src.llmSilenceJudgeEnabled !== undefined ? Boolean(src.llmSilenceJudgeEnabled) : Boolean(prev.llmSilenceJudgeEnabled),
     sleepLlmEnabled: src.sleepLlmEnabled !== undefined ? Boolean(src.sleepLlmEnabled) : Boolean(prev.sleepLlmEnabled),
     timeoutMs,
-  };
+  }, normalizeMemoryOptions(src,prev,openaiBaseUrl));
 }
 
 // 配置加载和热更新都将密钥加入现有的日志脱敏机制。
@@ -250,11 +258,13 @@ export function maskSemanticAuxConfig(cfg: Settings = DEFAULT_SEMANTIC_AUX_CONFI
     wakeEmbedTimeoutMs: c.wakeEmbedTimeoutMs,
     historyEmbedTimeoutMs: c.historyEmbedTimeoutMs,
     llmSilenceJudgeEnabled: c.llmSilenceJudgeEnabled,
+    ...(Object.prototype.propertyIsEnumerable.call(c,'memoryModelBackend') ? {
     memoryModelBackend:c.memoryModelBackend, memoryOpenaiModel:c.memoryOpenaiModel,
     memoryOpenaiBaseUrl:c.memoryOpenaiBaseUrl, memoryAntigravityModel:c.memoryAntigravityModel,
     hasMemoryOpenaiApiKey:Boolean(c.memoryOpenaiApiKey),memoryModelFallbackToDefault:c.memoryModelFallbackToDefault,
     autoMemberConsolidateEnabled:c.autoMemberConsolidateEnabled,autoMemberConsolidateMaxMembers:c.autoMemberConsolidateMaxMembers,
     autoMemberConsolidateMinPending:c.autoMemberConsolidateMinPending,
+    } : {}),
     sleepLlmEnabled: c.sleepLlmEnabled,
     timeoutMs: c.timeoutMs,
   };

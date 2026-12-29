@@ -294,6 +294,9 @@ function isolatedEnvironment(scratch: string) {
     fs.mkdirSync(dir, {recursive: true});
     env[key] = dir;
   }
+  // Keep temporary artifacts on the same canonical path as their authorization records.
+  env.TMP = env.TEMP = path.join(scratch,'tmp');
+  fs.mkdirSync(env.TMP, {recursive:true});
   return env;
 }
 

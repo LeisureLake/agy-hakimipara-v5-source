@@ -148,6 +148,17 @@ export function discoverLocalFfmpegBinary({
   if (platform !== 'win32') return null;
   return findWindowsBinary(homeDir, env, includeDriveScan);
 }
+// A scoped discovery request must not inherit machine-wide installations.
+function windowsDriveBins(enabled:boolean) {
+  if (!enabled) return [];
+  return [
+    { p: 'C:\\ProgramData\\chocolatey\\bin\\ffmpeg.exe', via: 'chocolatey' },
+    ...['C:', 'D:', 'E:'].map((drv) => ({
+      p: path.win32.join(`${drv}\\`, 'ffmpeg', 'bin', 'ffmpeg.exe'),
+      via: 'system',
+    })),
+  ];
+}
 function findWindowsBinary(homeDir: string, env: NodeJS.ProcessEnv, includeDriveScan: boolean) {
   const home = homeDir || env.USERPROFILE || '';
   const localAppData = env.LOCALAPPDATA || (home ? path.join(home, 'AppData', 'Local') : '');
@@ -162,11 +173,7 @@ function findWindowsBinary(homeDir: string, env: NodeJS.ProcessEnv, includeDrive
     home
       ? { p: path.join(home, 'scoop', 'apps', 'ffmpeg', 'current', 'bin', 'ffmpeg.exe'), via: 'scoop' }
       : null,
-    { p: 'C:\\ProgramData\\chocolatey\\bin\\ffmpeg.exe', via: 'chocolatey' },
-    ...['C:', 'D:', 'E:'].map((drv) => ({
-      p: path.win32.join(`${drv}\\`, 'ffmpeg', 'bin', 'ffmpeg.exe'),
-      via: 'system',
-    })),
+    ...windowsDriveBins(includeDriveScan),
     { p: path.join(programFiles, 'ffmpeg', 'bin', 'ffmpeg.exe'), via: 'system' },
     { p: path.join(programFilesX86, 'ffmpeg', 'bin', 'ffmpeg.exe'), via: 'system' },
     home ? { p: path.join(home, 'Documents', 'ShareX', 'Tools', 'ffmpeg.exe'), via: 'sharex' } : null,

@@ -21,6 +21,13 @@ jobs:
     env:
       HAKIMI_STRICT_NO_SKIP: '1'
     steps:
+      - name: Isolate Windows temporary files outside the user profile
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'hakimi-tests') -Force
+          "TEMP=$($dir.FullName)" >> $env:GITHUB_ENV
+          "TMP=$($dir.FullName)" >> $env:GITHUB_ENV
       - uses: actions/checkout@v4
         with:
           path: source
@@ -94,6 +101,8 @@ jobs:
           python -X utf8 tools/verify-console88.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-pet90.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-appearance90.py
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
