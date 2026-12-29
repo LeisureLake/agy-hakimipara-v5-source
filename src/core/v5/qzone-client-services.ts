@@ -130,12 +130,15 @@ function normalizeBrowseSettings(src: Data, base: Data) {
   };
 }
 
+function publicMaterialOption(value:unknown){
+  return typeof value==='boolean' ? {postPublic:value} : {};
+}
 function mediaPolicy(src:Data,base:Data) {
   return {
     ...((src.postAgent ?? base.postAgent) === true ? {postAgent:true} : {}),
     ...((src.postNativeImage ?? base.postNativeImage) === true ? {postNativeImage:true} : {}),
     ...((src.postSchedule ?? base.postSchedule) === false ? {postSchedule:false} : {}),
-    ...((src.postPublic ?? base.postPublic) === true ? {postPublic:true} : {}),
+    ...publicMaterialOption(src.postPublic ?? base.postPublic),
     ...((src.browseVision ?? base.browseVision) === true ? {browseVision:true} : {}),
     ...((src.browseMain ?? base.browseMain) === true ? {browseMain:true} : {}),
   };

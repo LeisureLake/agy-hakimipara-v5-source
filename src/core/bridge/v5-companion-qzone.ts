@@ -312,20 +312,29 @@ export function createQzonePosting(
     try { return await composePost(opts); }
     finally { posting=false; }
   }
-  function publicFacts() {
+  function legacyPublicFacts() {
+    const overview=ports.sqliteMemory?.getOverview?.();
+    if (!overview || !('recentFacts' in overview) || !Array.isArray(overview.recentFacts)) return [];
+    // The v4 posting contract used explicitly public, provenance-labelled legacy group facts.
+    // Never reinterpret a platform-scoped note or owner approval as public material.
+    return overview.recentFacts.filter(row=>row?.visibility==='public' && row.source==='group' &&
+      /^group:[1-9]\d*$/.test(row.scope) && !row.owner_uid && !row.ownerUid);
+  }
+  function publicFacts(legacy:boolean) {
     const items:unknown=sharedMemory?.query?.({canReadOwner:false,visibility:'public',limit:16});
     const entries=items as {items?:unknown[];entries?:unknown[]} | null;
     const rows=Array.isArray(items) ? items : entries?.items ?? entries?.entries ?? [];
-    return filterPublicSafeMemoriesForQzone(rows.filter(row=>
-      row?.visibility==='public' && ['', 'global','public'].includes(String(row.scope ?? ''))
-    ),{hasKnownTokenFragment}).slice(0,6);
+    const visible=rows.filter(row=>row?.visibility==='public' && ['', 'global','public'].includes(String(row.scope ?? '')));
+    if(legacy)visible.push(...legacyPublicFacts());
+    return filterPublicSafeMemoriesForQzone(visible,{hasKnownTokenFragment}).slice(0,6);
   }
-  function materials(qCfg:ReturnType<typeof normalizeQzoneConfig>) {
+  function materials(qCfg:ReturnType<typeof normalizeQzoneConfig>,force:boolean) {
     const info: Slot & { slot?: Slot; current?: Slot | null | undefined } =
       qCfg.postSchedule!==false && agyDailySchedule.getCurrentSlot?.() || {};
     const slot=info.current || info.slot || info;
     const studioText=qCfg.postSchedule!==false ? String(agyDailySchedule.getActiveStudioLinkText?.() || '').trim() : '';
-    const safeFacts=qCfg.postPublic ? publicFacts() : [];
+    const legacy=force && qCfg.postPublic===undefined && !qCfg.postAgent;
+    const safeFacts=qCfg.postPublic || legacy ? publicFacts(legacy) : [];
     return {slot,studioText,safeFacts};
   }
   async function composePost({force=false,isCurrent=()=>true}:Options) {
@@ -343,7 +352,7 @@ export function createQzonePosting(
       JSON.stringify(normalizeQzoneConfig(getCfg().qzone))===JSON.stringify(qCfg) &&
       (force || !getSocialV2().paused);
     if (!current()) return {ok:false,skipped:true,error:'定时任务已取消'};
-    const {slot,studioText,safeFacts} = materials(qCfg);
+    const {slot,studioText,safeFacts} = materials(qCfg,force);
     const roleName = String(readRoleState()?.role || getSelfDisplayName() || '当前角色').trim() || '当前角色';
     const semanticAux = qCfg.postAgent ? qzoneAgent(getCfg().agy?.model || '') : getSemanticAux();
     const sc = getCfg().semanticAux || {};

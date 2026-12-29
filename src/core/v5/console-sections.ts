@@ -64,6 +64,7 @@ const MCP_SLIM_SECTIONS = [
   'section-reference',
   'section-slang',
   'section-image-studio',
+  'section-voice-tts',
   'section-join-requests',
   'section-v2-trpg',
   'section-v2-tabletop',

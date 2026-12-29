@@ -79,7 +79,7 @@ function sourceSteps(source) {
     if(!steps.some(s=>s.join(' ')===match[1]))steps.push(match[1].split(' '));
   }
   if(process.platform==='win32'){
-    for(const check of ['verify-browser81','verify-owner-browser86','verify-lite86'])
+    for(const check of ['verify-browser81','verify-owner-browser86','verify-lite86','verify-developer88','verify-console88'])
       steps.push(['python','-X','utf8','tools/'+check+'.py']);
   }
   return steps;
@@ -104,7 +104,7 @@ export function sourceGates({source,report,dir,gate,env,repo,pin,oldFile}){
   for(const [i,args] of steps.entries()){
     // Chrome needs Windows known-folder locations to initialize. Browser tests use
     // disposable user-data directories and offline pages, never the default profile.
-    const browser=process.platform==='win32' && args.some(name=>/^tools\/verify-(?:browser|owner-browser|lite)\d+\.(?:mjs|py)$/.test(name));
+    const browser=process.platform==='win32' && args.some(name=>/^tools\/verify-(?:browser|owner-browser|lite|developer|console)\d+\.(?:mjs|py)$/.test(name));
     const runtime=browser?{...env,APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,USERPROFILE:process.env.USERPROFILE}:env;
     const result=gate(source,'source-'+(i+1),args,runtime);
     if(i<4)report.versions[args[0]]=lines(result.output)[0]?.split(' ').slice(0,3).join(' ');
@@ -134,7 +134,7 @@ export function sourceGates({source,report,dir,gate,env,repo,pin,oldFile}){
   return verifyInstall(path.join(source,'.runtime-ts'),oldFile,true);
 }
 
-export async function stageGates({scratch,work,clean,report,dir,gate,env,repo,pin,oldFile}) {
+export async function stageGates({source,scratch,work,clean,report,dir,gate,env,repo,pin,oldFile}) {
   const privacy=gate(work,'tracked-privacy',['node','scripts/privacy-scan.mjs','--tracked-only','--json'],env,{observe:true});
   const p=JSON.parse(privacy.output);
   report.privacy={tracked:p.scanned,hits:p.findings.length,source:p.source,rules:[...new Set(p.findings.map(f=>f.rule))]};
@@ -148,6 +148,12 @@ export async function stageGates({scratch,work,clean,report,dir,gate,env,repo,pi
   report.afterInstall=await verifyInstall(clean,oldFile,true);
   gate(clean,'offline-imports',['node','src/bridge.js','--check-imports'],env);
   gate(clean,'runtime',['npm','run','check:runtime'],env);
+  if(process.platform==='win32'){
+    gate(source,'packaged-developer-center',['python','-X','utf8','tools/verify-developer88.py'],{
+      ...env,APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,
+      USERPROFILE:process.env.USERPROFILE,HAKIMI_DEVELOPER_PACKAGE:clean
+    });
+  }
   const start=Date.now(),file=path.join(scratch,'stage-results.json');
   const trial=gate(clean,'package-tests',['npm','test'],{
     ...env,HAKIMI_TEST_GIT_REPO:repo,HAKIMI_REQUIRE_FULL:'1',HAKIMI_VERIFY_TRACKED:'1',HAKIMI_TEST_REPORT:file
