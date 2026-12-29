@@ -1,0 +1,395 @@
+﻿source,added,removed,previous_peak,current_peak,io_before,io_after,async_io,peak_v8,changes
+src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts,5,5,34,31,0,0,0,called,统一发送参数空值判断，保持零、false 和空白字符串各自的校验语义。
+src/hooks/client-guard.mts,1,2,43,42,0,0,0,called,好友私信读写统一空令牌判断，仍先限制目标 UID。
+src/market-catalog/src/fluidsynth-composer/midi-engine.mts,2,2,44,44,0,0,0,called,可变长编码先追加再翻转，避免每字节在数组头插入。
+src/mods/hakimi-heart/heart.mts,2,1,41,41,0,0,0,called,兴趣活跃度和记录过滤共用各自窗口的日期边界，避免每条记录重算日期。
+src/public/views/bilibili.ts,11,24,39,37,0,0,0,called,背景图片 Blob 和 Data URL 复用对象 URL 创建及失败回退，保留内嵌环境禁用逻辑。
+src/public/views/console-search.ts,11,12,30,28,0,0,0,called,商店和已安装扩展搜索共用单次命令归一化遍历，避免中间数组。
+src/public/views/core.ts,7,10,37,35,0,0,0,called,网关重试直连复用请求体和选项，避免重复 JSON 序列化。
+src/public/views/douyin.ts,3,5,36,36,0,0,0,called,统一视频播放、暂停的时间与音量文案，消除两处分支模板差异。
+src/public/views/liquid-glass-enhancers.ts,12,9,34,33,0,0,0,called,统一状态圆点创建与无障碍标记，保留文本节点和简化 DOM 的不同插入方式。
+src/public/views/liquid-glass.ts,7,6,38,30,0,0,0,called,壁纸同步每次捕获一次根节点 dataset，重复失败路径复用并保留标记判断。
+src/public/views/market-publish.ts,3,2,36,36,0,0,0,called,PR 横幅提示和链接复用编号转义。
+src/public/views/market.ts,7,8,32,31,0,0,0,called,扩展隐藏引导时跳过无效渲染和查询，显示、绑定和加载使用同一条件。
+src/public/views/memory-audit-wiki.ts,5,3,33,33,0,0,0,called,整批承诺条目复用渲染时间，每条只解析一次截止时间。
+src/public/views/memory-avatars.ts,14,6,36,35,0,0,0,called,两轮碰撞求解提前缓存可见节点原索引和半径，避免内层重复图层过滤与转换；保留原索引用于重叠角度。
+src/public/views/memory-formatters.ts,3,8,38,37,0,0,0,called,只在同一视图且有可用窗口时保存滚动坐标，保持重绘后重新查询列表。
+src/public/views/memory-growth.ts,4,3,37,36,0,0,0,called,删除历史事实跳过无效查找，恢复与撤销替代复用操作判断。
+src/public/views/memory-starmap.ts,7,8,34,30,0,0,0,called,请求失败与异常统一重试，淘汰过期响应，防止旧请求覆盖或重复加载。
+src/public/views/memory.ts,11,11,32,25,0,0,0,called,按身份约束创建匹配详情快照，统一检查八组列表并只规范化一次备注。
+src/public/views/models.ts,4,3,33,33,0,0,0,called,模型档位布局变化时批量替换按钮与滑块，减少挂载中间状态。
+src/public/views/navigation-motion.ts,16,13,31,31,0,0,0,called,切页仅测量到两张候选卡，提前停止布局读取。
+src/public/views/onboarding-presets-and-doctor.ts,2,4,35,35,0,0,0,called,非群筛选不再逐条判别群类型，先跳过不允许的记录。
+src/public/views/onboarding.ts,3,2,34,32,0,0,0,called,配置和状态卡统一请求成功判定，保留白名单独立处理。
+src/public/views/ops-hub.ts,3,4,42,42,0,0,0,called,市场详情缓存一次商店查找结果，本地未命中时避免二次遍历商店。
+src/public/views/overview-dashboard.ts,5,3,44,41,0,0,0,called,一次生成探测延迟和工具数量的展示缺省值，同时服务结果区与提示。
+src/public/views/persona-companion-and-pet.ts,4,2,35,35,0,0,0,called,单次解析每个情绪数值，非有限数继续沿用不同默认值。
+src/public/views/persona-soul-market.ts,3,2,32,32,0,0,0,called,预览头像与标题复用转义后的角色名。
+src/public/views/persona.ts,3,4,39,39,0,0,0,called,复用角色覆盖配置的合法性判断，缺失配置时不会重置已缓存数据。
+src/public/views/sessions.ts,5,4,42,42,0,0,0,called,每行只转义一次会话键，复用到摘要与多个按钮属性。
+src/public/views/slang-security.ts,8,7,37,37,0,0,0,called,每个词条只做一次 ID 转义，在操作和选择框复用。
+src/public/views/small-model-hub.ts,3,2,32,31,0,0,0,called,保存失败提示栏和弹窗共用错误消息解析。
+src/public/views/social-v2-addons.ts,12,20,39,38,0,0,0,called,空间表单八个数值设置共用读取和缺省规则，保留每条回复数的独立空串语义。
+src/public/views/social-v2-proactive-and-groups.ts,3,2,34,33,0,0,0,called,到期约定的门控提示和状态文本使用同一份数字快照。
+src/public/views/social-v2-tts.ts,9,20,32,29,0,0,0,called,五个语音服务的密钥提示统一处理，保持各自未配置时的说明。
+src/public/views/social-v2.ts,4,8,43,43,0,0,0,called,私聊合并等待和并发上限各只做一次数值转换，保留数值零与文本零的区别。
+src/public/views/stability-observability.ts,5,4,37,37,0,0,0,called,诊断正常时跳过警告节点查询，徽章和提示共享预警判断。
+src/public/views/studio-and-shared-ops.ts,6,12,44,38,0,0,0,called,ComfyUI 六项配置并入工作室表单字段映射，保留零值与缺省语义。
+src/public/views/v5-connection-guide.ts,7,6,44,44,0,0,0,called,连接状态卡五个标签一次性替换，避免逐条修改可见 DOM。
+src/public/views/v5-console-doctor.ts,4,2,35,35,0,0,0,called,合并体检错误提示缺省处理并单次解析评分。
+src/public/views/v5-douyin-playback.ts,10,6,42,37,0,0,0,called,统一故事板帧数、直播间号、巡检计数缺省值，反馈与提示一致。
+src/public/views/v5-extension-table.ts,7,6,39,39,0,0,0,called,每个扩展只转义一次标识符，避免同一表格行重复操作。
+src/public/views/v5-external-models.ts,6,6,39,38,0,0,0,called,外部模型面板和运行状态共享额度百分比校验，统一 0 至 99 的舍入。
+src/public/views/v5-fact-check-options.ts,21,16,41,21,0,0,0,called,成语字典分批让出主线程，保留别名、同名覆盖和对象格式，统一旧字段整理。
+src/public/views/v5-glass-droplets.ts,1,1,41,41,0,0,0,called,透镜只在手势首帧收集项目，避免每帧创建空数组。
+src/public/views/v5-glass-popovers.ts,2,9,33,33,0,0,0,called,立即关闭和已隐藏弹层共用动画取消、清理和回调流程，保留强制移除语义。
+src/public/views/v5-glass-springs.ts,4,11,32,28,0,0,0,called,鼠标悬停指标时跳过无用星图祖先查询，统一可选 closest 调用。
+src/public/views/v5-live-sessions.ts,2,1,35,35,0,0,0,called,实时回合数只做一次数值转换，非有限值回落到运行计数。
+src/public/views/v5-live-stream.ts,2,3,44,42,0,0,0,called,合并 SSE 正常断开与异常重连出口，取消和旧连接不重试。
+src/public/views/v5-market-browser.ts,5,12,35,33,0,0,0,called,商店快捷安装、保存和脚手架共用一次祖先查找。
+src/public/views/v5-memory-admin.ts,7,6,44,44,0,0,0,called,星图连线移除逐边透明度闭包创建，保留搜索变暗精度与焦点混合。
+src/public/views/v5-memory-links.ts,16,29,30,29,0,0,0,called,联动规则开关与删除合并提交、错误和缓存刷新，编辑仍独立判定。
+src/public/views/v5-memory-profile.ts,4,4,39,38,0,0,0,called,星图绘制仅在缺少弹簧缩放时求默认倍率，悬停和选中判定共用。
+src/public/views/v5-navigation-overlays.ts,3,2,39,39,0,0,0,called,折叠动画中止复用计时器句柄，避免多次判空与读取。
+src/public/views/v5-ops-panels.ts,5,4,30,30,0,0,0,called,模型下拉先在内存收集去重选项，一次替换子节点，保留目录中缺失的现有模型。
+src/public/views/v5-overview-cards.ts,1,1,40,40,0,0,0,called,工具开关计数直接累计，避免构造启用项副本。
+src/public/views/v5-pet-console.ts,3,2,44,43,0,0,0,called,桌宠悬浮开关各状态共用快捷键默认文案。
+src/public/views/v5-range-motion.ts,7,5,34,32,0,0,0,called,滑块动效每帧统一悬停判定，每次积分复用按压方向选择刚度与阻尼。
+src/public/views/v5-route-actions.ts,1,2,31,31,0,0,0,called,后台重启轮询改为检测前等待，失败用尽20次请求即返回，消除末次无效700毫秒延迟。
+src/public/views/v5-route-layout.ts,4,10,41,41,0,0,0,called,主动会话三类子页与功能中心共用主标签选择，保留动态脚本存在性检查。
+src/public/views/v5-route-status.ts,5,3,34,32,0,0,0,called,状态引导和概览共享白名单计数，避免缺失名单时创建临时数组。
+src/public/views/v5-session-details.ts,3,2,42,42,0,0,0,called,会话详情只编码一次 key，状态和初始提示查询复用。
+src/public/views/v5-session-editors.ts,9,10,31,29,0,0,0,called,会话与全局模型保存后共用仪表刷新、动效和唤醒监视器更新流程。
+src/public/views/v5-social-activity.ts,1,4,33,33,0,0,0,called,自管理和免保存控件共用提示开销刷新与提前退出，保留短路查询。
+src/public/views/v5-social-form.ts,2,4,39,39,0,0,0,called,表情概率一次转换并限幅，数字与滑块沿用同值。
+src/public/views/v5-starmap-controls.ts,3,4,34,32,0,0,0,called,星图每帧只确定一次焦点，保留缓出时的上一焦点。
+src/public/views/v5-studio-editor.ts,4,3,38,36,0,0,0,called,服饰入库与预览复用标准化引擎名。
+src/public/views/v5-tabletop-options.ts,8,5,44,44,0,0,0,called,桌游列表每次渲染只取一次时间，题包和桌局各批量替换子项。
+src/public/views/v5-update-dialog.ts,7,5,39,36,0,0,0,called,更新号与默认升级文案使用统一缺省值，去除多个模板的重复分支。
+src/public/views/v5-wake-presets.ts,5,6,44,43,0,0,0,called,复用校验后的自定义预设集合，仅有旧版预设缓存时避免访问未定义变量。
+src/public/views/v5-wake-settings.ts,8,8,35,31,0,0,0,called,后台自动刷新联系人时跳过手动按钮和提示 DOM 查询。
+src/public/views/v5-wallpaper-gallery.ts,2,1,43,43,0,0,0,called,壁纸音量转换一次，保留非有限值默认 40%。
+src/public/views/v5-whale-launcher.ts,3,11,37,37,0,0,0,called,微信托管状态合并相同等待心跳样式，驱动版本显示去除恒等分支。
+src/public/views/whitelist-form.ts,14,7,40,40,0,0,0,called,管理员及允许和禁止列表共用一次遍历的 ID 清理，保留所有者排除和空列表语义。
+src/scripts/build-mods-registry.mts,2,3,32,32,0,0,0,called,候选扩展先按目录名排序再生成路径，省去排序反复 basename。
+src/scripts/install-local.mts,5,3,31,31,0,0,0,called,依赖比较与安装拷贝复用源和目标清单路径。
+src/scripts/market-check.mts,7,10,34,34,0,0,0,called,包校验按清单存在性复用结果，异步读取清单和源文件。
+src/scripts/mods-registry-build.mts,3,2,37,37,0,0,0,called,目标扩展集合用于审计和生成阶段，消除二次扫描。
+src/scripts/privacy-scan.mts,5,1,31,31,0,0,0,called,同一规则命中行号增量统计，避免每次切分整个前缀。
+src/scripts/soul-card-cli.mts,0,1,35,35,0,0,0,called,卡片 JSON 读取单次完成并保留异常回退。
+src/scripts/sync-discussions-stats.mts,1,2,34,34,0,0,0,called,对话同步与下载统计共用仓库坐标。
+src/sidecars/cat_studio/main.mts,5,5,44,44,0,0,0,called,桌面侧车图片、CSS 和 JS 使用异步读，保持资源候选顺序。
+src/sidecars/pet/lib/brain.mts,7,2,40,40,0,0,0,called,模型宽松匹配只保留首个候选，优先采用 Low 档。
+src/sidecars/pet/lib/bridge-interop.mts,3,2,31,31,0,0,0,called,读取角色缓存签名前先做目录约束，再单次查询文件属性。
+src/sidecars/pet/lib/monitor.mts,2,1,37,37,0,0,0,called,尾读清理预建事件 ID 索引，避免逐会话查找事件数组。
+src/sidecars/pet/lib/updater.mts,6,4,35,35,0,0,0,called,备份文件的源和目的共用相对路径段，版本标签复用解析结果。
+src/sidecars/pet/main.mts,8,6,35,33,0,0,0,called,桌面和悬浮宠物握手共用面板来源判断。
+src/sidecars/pet/renderer/behavior.ts,4,2,32,31,0,0,0,called,每帧姿势插值和附加动作合成共用一轮键枚举。
+src/sidecars/pet/renderer/v5-cards.ts,8,7,30,30,0,0,0,called,更新卡片绘制使用一致阶段快照，避免多次读取可变状态。
+src/sidecars/pet/renderer/v5-frame.ts,1,1,41,41,0,0,0,called,语音队列使用接收消息时间作为过期基准。
+src/sidecars/wechat-bridge/bridge.mts,1,1,42,42,0,0,0,called,图片目录单次读取元数据并兼容缺失月份目录。
+src/sidecars/wechat-bridge/v5-native.mts,3,3,43,42,0,0,0,called,会话摘要比较和指纹共用同一条规范化摘要。
+src/sidecars/wechat-bridge/v5-protocol.mts,5,5,37,37,0,0,0,called,图片目录单次读取元数据并兼容缺失月份目录。
+src/core/admin-model-command.ts,4,11,36,36,0,0,0,called,先解析去强度的模型名，仅未命中时再做完整查询。
+src/core/agy-client.ts,1,1,35,35,3,2,0,called,可执行文件校验只取一次文件元数据。
+src/core/agy-daily-schedule.ts,1,2,32,32,5,4,0,called,最近日程直接枚举，先截取尾部再逆序。
+src/core/agy/client-ls-and-external-turns.ts,8,6,43,41,0,0,0,called,两种后端按本轮最终模型统一记账、回调与返回值。
+src/core/agy/live-status-helper.ts,4,3,33,33,0,0,0,called,状态快照复用同一次后端分类，额度两条路径一致。
+src/core/agy/private-compact.ts,3,3,33,31,0,0,0,called,交接历史仅规范化一次文本，样本和尾部沿用去重正文。
+src/core/agy/prompt-budget-and-preview.ts,3,4,38,38,13,9,0,called,清单直接解析，合并三条程序路径的文件检查并保留哈希验证。
+src/core/bili-client.ts,6,3,44,44,7,5,0,called,账号清理只计算一次目标路径，删除时忽略已消失的文件。
+src/core/bili/helpers-and-wbi.ts,2,3,36,36,14,11,0,called,JSON 直接读取并回退，两种原子写单次 lstat 检查含悬空链接。
+src/core/bridge-lifecycle.ts,7,7,31,31,19,18,0,called,代码指纹读取成功后才写入摘要，避免读失败时混入半个文件名。
+src/core/bridge/admin-legacy-and-poke.ts,13,15,40,40,1,1,1,called,合并正在退场与活跃超时的摘要入队，保留超时原因
+src/core/bridge/bili-and-reminder-scheduler.ts,1,1,38,37,0,0,0,called,简化队列拒绝判断，保持未返回 result 时的原有预约
+src/core/bridge/bili-poll-runtime.ts,6,6,44,44,3,0,0,called,异步访问表情文件，候选根目录每项只执行一次 stat
+src/core/bridge/burst-and-v2-sender.ts,7,10,41,35,0,0,0,called,按批次读取自适应设置与打字倍率，去除重复判断
+src/core/bridge/companion-and-slow-runtime.ts,4,5,43,43,0,0,0,called,消除逐评论即时调用的两个闭包，保持权限和去重顺序
+src/core/bridge/config-and-token-guard.ts,27,50,39,39,0,0,0,called,合并相同媒体结构，按类型延迟提取表情元数据并消除逐片段闭包
+src/core/bridge/console-server-runtime.ts,4,3,39,39,0,0,0,called,同一请求复用 URL 查询参数，保持 sidecar 和控制台优先级 静态资源分发等待异步响应，避免未完成时派发后续路由。
+src/core/bridge/console-shell.ts,7,5,37,37,0,0,0,called,明确三种手动修复与自动修复分支，重放死信按原条件调用
+src/core/bridge/delivery-cursors.ts,8,5,39,38,0,0,0,called,忽略无法与调用匹配的结果，复用调用 ID 并及时清理映射
+src/core/bridge/group-member-reply-resolver.ts,8,2,33,33,0,0,0,called,成员查询命中与未命中共用一次遍历的限量快照，避免 slice 后再 map
+src/core/bridge/incoming-extensions.ts,15,8,31,31,0,0,0,called,缓存当前消息中历史昵称回退结果，重复提及同一用户不重复扫描历史
+src/core/bridge/media-pipeline.ts,17,11,39,39,6,0,0,called,图片和音视频路径先校验后异步 stat/readFile，取消中止本地读取，保留现有拒绝策略
+src/core/bridge/mux-and-notice-runtime.ts,3,14,31,31,0,0,0,called,统一首批消息与尾部消息的实时事件上下文，避免跨回调读取变化的会话 ID
+src/core/bridge/mux-pending-and-notices.ts,5,3,32,30,0,0,0,called,统一唤醒行动判定并只读取一次历史唤醒上限
+src/core/bridge/owner-proactive-scheduler.ts,3,2,34,34,0,0,0,called,确认承诺通知时复用已校验的 ID，消除重复取值和数值转换
+src/core/bridge/qq-send-chain-and-prompt-queue.ts,1,1,37,37,0,0,0,called,取消检查移出会话重置捕获，避免重复处理取消
+src/core/bridge/slang-runtime.ts,5,4,35,35,3,1,0,called,学习目录异步创建，复用同批次学习快照，保持同步失效删除与下次创建的顺序
+src/core/bridge/social-v1-engine.ts,2,2,40,40,0,0,0,called,沉默缓存限制新消息展开个数，避免一次传入超大数组
+src/core/bridge/social-v2-persistence.ts,5,3,44,43,3,3,0,called,恢复时统一转换最后未读序号与禁言截止，读游标和状态字段使用同一值
+src/core/bridge/social-v2-snapshot-and-notices.ts,3,2,40,39,0,0,0,called,群名片与普通身份提示统一 at/引用标识，保留缺失 QQ 号回退
+src/core/bridge/social-v2-wake-and-role-helpers.ts,5,3,43,42,4,4,0,called,单次构建统一过期时间点，消除逐话题两次取时
+src/core/bridge/sticker-collect-and-notes.ts,7,6,32,32,0,0,0,called,合并并发收藏查找，只解析一次图片索引与边长
+src/core/bridge/v2-media-and-voice-actions.ts,8,6,40,34,0,0,0,called,统一语音取消检查，异步发送前钩子结束后取消时跳过合成
+src/core/bridge/v5-companion-generic.ts,3,3,39,39,2,2,0,called,推理引擎尚未就绪时提前返回，不初始化 API 或获取配置
+src/core/bridge/v5-companion-qzone.ts,15,10,43,43,4,0,0,called,图库、头像和生成图异步校验文件可用性，排序回退策略不变
+src/core/bridge/v5-companion-sources.ts,3,3,36,36,0,0,0,called,抖音场景与自动提醒共享会话类型判定，避免异步回复前后分支不一致
+src/core/bridge/v5-console-pages.ts,2,2,31,31,2,2,0,called,精简状态请求不再获取未使用的 API 和后端信息
+src/core/bridge/v5-console-response.ts,49,8,35,35,4,2,0,called,回环 Host 比较按顺序短路，省去每次请求创建候选数组 HTTP 资源冷读和 gzip 异步化，合并并发读取并在失败后清除任务。
+src/core/bridge/v5-contacts-lifecycle.ts,3,3,38,38,0,0,0,called,设置模型重试按计划构造参数，重试不重复判定 effort
+src/core/bridge/v5-incoming-facts.ts,3,14,35,31,0,0,0,called,初探与补取引用后共用触发判定，二次判定实时读取媒体和冷却
+src/core/bridge/v5-incoming-state.ts,3,2,40,40,0,0,0,called,暂停时决策跟踪与活动日志共用预览
+src/core/bridge/v5-media-images.ts,61,73,36,36,5,0,0,called,异步解析路径，先占队列再读取，单句柄检查文件和发送内容，预览不排队
+src/core/bridge/v5-media-video.ts,3,2,43,42,4,4,0,called,实时日志与活动日志共享拍一拍收件人描述
+src/core/bridge/v5-mux-control.ts,3,2,43,43,0,0,0,called,工具返回处理使用接收时的会话映射，避免后续清理触及不同映射
+src/core/bridge/v5-mux-legacy.ts,6,4,30,28,0,0,0,called,同一回合仅裁剪一次响应，思考熔断检测与日志使用同一错误信息
+src/core/bridge/v5-qq-session.ts,5,8,43,43,0,0,0,called,会话角色去重窗口与距上次注入的间隔各计算一次
+src/core/bridge/v5-scheduler-prebuild.ts,12,3,44,43,0,0,0,called,从后向前只取最后四条用户消息，不再过滤全部历史
+src/core/bridge/v5-scheduler-proactive.ts,5,4,38,38,0,0,0,called,主动调度同轮概率计算使用单次取时，避免历史消息重复取时
+src/core/bridge/v5-scheduler-timers.ts,3,2,34,34,0,0,0,called,直呼提速校验与频率限制使用同一时间点
+src/core/bridge/v5-snapshot-groups.ts,8,8,43,41,0,0,0,called,入群事件固定用户与自身标识，避免异步欢迎过程重复解析
+src/core/bridge/v5-snapshot-history.ts,3,2,44,43,0,0,0,called,消息入库和投递文本取同一原始字符串，保留日志原始空格
+src/core/bridge/v5-wake-context.ts,7,7,39,37,0,0,0,called,记忆和跨群信息统一按需过滤条件，避免重复转换序号
+src/core/bridge/v5-wake-inbox.ts,5,4,39,38,0,0,0,called,话题前缀与群聊属性仅计算一次
+src/core/bridge/v5-wake-reason.ts,3,2,44,43,0,0,0,called,新人欢迎和成语唤醒共享快速只读策略
+src/core/bridge/voice-and-music-runtime.ts,3,2,34,34,7,7,0,called,音乐原生卡片复用验证过的歌曲 ID，保留空值回退
+src/core/bridge/wake-prompt-and-scheduler.ts,4,3,41,39,0,0,0,called,批量渲染在循环外计算主人标签，正文过滤只执行一次
+src/core/cat-memory-v20.ts,8,9,43,41,0,0,0,called,分钟和小时匹配共享正数解析与期限计算，保留分钟优先。
+src/core/chat-bots.ts,3,3,43,43,0,0,0,called,短文本复用原字符串，分段长文本仍按码点防截断。
+src/core/client-ls-maintenance.ts,9,9,37,37,8,3,0,called,归档清理异步读取登记表与保护清单，缺失、损坏分开处理，保留同步原子提交。
+src/core/client-ls-runner.ts,4,6,39,38,0,0,0,called,首次输出重试延迟统一解析，缺失和负值回到默认。
+src/core/client-ls/transcript-and-trajectory.ts,6,6,32,32,8,7,0,called,移除用户根目录枚举前的多余存在性探测，单次读取并区分目录缺失。
+src/core/codex-imagegen.ts,58,58,33,32,24,5,0,called,版本目录一次取元数据；异步轮询和保存文件，按时间单次选最新，避免重复排序与读盘。
+src/core/command-hub.ts,3,2,39,39,0,0,0,called,分组命令累积避免每条执行 has 再 get。
+src/core/companion-state.ts,5,4,39,36,5,5,0,called,睡眠窗口来源统一派生，避免四个状态分支各自决策。
+src/core/discussions-stats-sync.ts,1,5,30,27,0,0,0,called,统一点赞回退值，反应统计缺失时不再重复读取投票数。
+src/core/doctor.ts,4,2,43,43,0,0,0,called,网络探针与诊断报告共享后端判断。
+src/core/douyin-cdp.ts,1,1,32,32,1,0,0,called,复用已有启动互斥，在专用目录准备时让出事件循环。
+src/core/douyin-watch.ts,2,1,40,39,0,0,0,called,私信发送以同一有效会话类型决定可选参数。
+src/core/extension-market.ts,1,1,32,32,2,1,1,called,在插件卸载互斥期间异步创建回收目录，仍在改名前校验目录类型。
+src/core/extension-publisher.ts,10,5,38,38,9,5,5,called,扩展导入按目录去重 mkdir，定位不再对每个候选二次取属性。
+src/core/extensions/loader-helpers.ts,68,12,43,43,2,2,0,called,批量钩子命中改为 Set 查找，保持失败优先。 后台轮询串行异步采样，故障保留上次结果，关闭后不再通知。
+src/core/external-chat-probe.ts,6,4,35,35,0,0,0,called,模型目录匹配与去重复用归一化 ID。
+src/core/external-chat-tools.ts,2,2,39,39,3,2,0,called,控制台候选配置按路径去重并直接读取。
+src/core/fact-check.ts,1,1,33,33,5,4,0,called,缓存加载省去存在性查询，区分未创建与解析错误。
+src/core/forward.ts,3,3,30,30,0,0,0,called,合并转发 ID 按首次出现顺序用 Set 去重。
+src/core/generated-preview.ts,4,9,38,32,5,5,0,called,补发鉴权复用上方已经完成的任务与请求者拒绝判断。 无授权任务时先返回，跳过路径查询。
+src/core/group-episodes.ts,1,4,41,34,0,0,0,called,对话证据按说话人筛选后统一检查空集，去掉两次预扫描。
+src/core/idiom-analyzer.ts,4,2,32,32,7,6,0,called,移除词典只执行一次删除，文件已消失仍清空内存。
+src/core/image-dhash-decoder.ts,1,1,42,42,5,4,0,called,解码程序正常退出后直接读取结果，避免重复查询及文件消失竞态。
+src/core/join-requests.ts,3,2,38,37,0,0,0,called,入群和好友审批成功或拒绝共用同一申请人摘要。
+src/core/lorebook.ts,16,25,41,39,5,5,0,called,世界书宏只展开一次，按低优先级和逆序下标淘汰，用字符预算代替循环重渲染。
+src/core/market-remote-import.ts,9,10,44,38,0,0,0,called,远程仓库和压缩包共用覆盖参数，拉取请求保留独立选择逻辑。
+src/core/mcp-console-compactor.ts,4,4,39,31,0,0,0,called,压缩器统一识别四种 ASCII 空白，保持转义与引号语义。
+src/core/mcp-onebot-safe.ts,5,6,37,35,1,1,0,called,图片和表情说明合并到单一路径，缺失项安全回退。
+src/core/meme-suspect.ts,1,4,44,43,0,0,0,called,窗口去重同时累积短语频率，保留后续比较顺序。
+src/core/meme-wiki-store.ts,2,2,35,35,2,2,0,called,词条导入仅对通过词义与风险检查的行清理例句，拒绝行不再处理附加字段
+src/core/memory/affection-and-profiles.ts,2,3,44,43,0,0,0,called,资料合并在较大连击记录胜出时复用已解析值。
+src/core/memory/hakimi-heart-core.ts,1,1,32,32,6,5,1,called,状态与旧存档读取共用单次读取回退。
+src/core/memory/hakimi-heart-engine.ts,5,6,39,39,0,0,0,called,主动唤醒与无未读时不再拆分用户全文，普通唤醒只截取最后一行
+src/core/memory/lexical-recall.ts,6,6,31,31,0,0,0,called,记忆候选只收集未衰减项，无查询时直接排序局部副本，减少两次全量复制
+src/core/memory/memory-v3-intelligence.ts,9,12,44,43,0,0,0,called,主动回忆先用时间剔除过近记录，再执行置信与时间线分类，复用引文
+src/core/memory/personality-growth.ts,1,2,44,43,0,0,0,called,成长状态统一路由，在生成快照前返回群级简报。
+src/core/memory/prompt-injection.ts,3,2,30,29,0,0,0,called,一次注入只取一个到期时间基准，避免标签跨临界点。
+src/core/memory/recall-scope.ts,7,5,40,40,0,0,0,called,私聊互通来源按有序集合追加，无需额外数组拼接及二次去重
+src/core/memory/role-bond-diary.ts,3,4,43,42,0,0,0,called,日记检索和关系提示复用原始查询字符串。
+src/core/memory/schema-and-migrations.ts,4,2,33,33,3,3,0,called,备份文件数量未超过保留上限时跳过所有时间戳 I/O 与排序
+src/core/memory/wiki-dlq-and-relations.ts,11,10,44,44,0,0,0,called,重试前固定死信数字 ID，用于读取、并发校验、提交及返回
+src/core/model-prices.ts,6,4,34,34,0,0,0,called,价格覆盖复用默认费率并只获取一次星期，峰时判断避免每次新建节日集合
+src/core/native-media.ts,3,2,35,35,0,0,0,called,媒体裁剪起点只转换一次，保留上限与小数精度。
+src/core/onebot-client.ts,8,21,41,41,0,0,0,called,反向连接路径匹配不创建两套临时集合，保留严格路径及兼容路径语义
+src/core/onebot-mcp/extended-agent-tools.ts,4,3,36,36,0,0,0,called,视频参数只规范化一次，请求与多段视频提示复用消息编号
+src/core/onebot/group-send-recovery.ts,4,7,37,36,0,0,0,called,群发送恢复统一文本和纯媒体匹配出口，保持多媒体歧义拒绝。
+src/core/onebot/presets-and-local-discovery.ts,11,7,41,41,12,8,0,called,配置枚举只对匹配项读取一次属性，按内存时间戳排序。
+src/core/owner-proactive.ts,18,16,31,31,0,0,0,called,未达到回忆及追问冷却时间时跳过休眠记忆文本清理和镜像计算
+src/core/plugin-host-worker.mts,2,1,33,33,0,0,0,called,单次钩子分发只解析一次插件超时，保留每个插件前剩余预算检查
+src/core/proactive-topic-preview.ts,6,6,43,41,0,0,0,called,主动话题预览先阻断过长边界与反馈，常规输入只检查一次类型，避免复制两个已限长数组
+src/core/prompt-audit.ts,6,4,41,41,0,0,0,called,上下文预算和唤醒频率各自一次转换并复用验证值。
+src/core/qq-model-view.ts,4,4,43,43,0,0,0,called,合并转发分页统一读取首尾展示编号，减少重复边界分支
+src/core/ref-image-lib.ts,33,14,32,32,20,19,0,called,引用图片列表每条只查询一次文件属性。 异步读参考图，读取前后检查大小，旧同步 API 继续可用。
+src/core/reminders.ts,2,5,37,37,7,6,0,called,提醒文件缺失按空列表处理，其他读取异常保持只读。
+src/core/remote-task-routing.ts,6,4,32,32,0,0,0,called,两条会话复用路径一次解析有效期。
+src/core/reply-completion.ts,3,2,40,39,0,0,0,called,回复指标共用同一重试等待时长，避免重复取值与默认处理
+src/core/role-card.ts,1,5,35,35,8,8,0,called,新增角色快照后在已有文件列表合并新 ID，跳过第二次磁盘枚举。
+src/core/routes/console-admin-transports-and-roles.ts,8,9,43,42,0,0,0,called,规范化 OneBot 配置输入一次，保留清空及仅更新 HTTP 字段行为
+src/core/routes/console-admin.ts,4,4,35,35,2,2,0,called,主动群聊清单单次判定分流，去除重复正则与别名查询
+src/core/routes/console-ops-hub.ts,2,1,42,41,2,2,0,called,活跃对话按 session ID 建立反向索引，保留第一个匹配项，消除逐项全表查找
+src/core/routes/desktop-pet.ts,33,27,41,41,11,5,0,called,桌宠清单轮询与启动入口读写异步化，并发启动共享一次入口修复
+src/core/routes/douyin.ts,3,2,43,43,0,0,0,called,状态响应中聊天轮询和账本来自同一时点快照
+src/core/routes/idiom-analyzer.ts,6,4,41,41,0,0,0,called,读取与保存配置共用词典元数据响应结构
+src/core/routes/memory-v2.ts,4,3,36,35,0,0,0,called,记忆整合尝试前记录成员活跃时间，避免等待期间的新消息被回退缓存吞掉
+src/core/routes/music.ts,2,4,31,31,0,0,0,called,片段时长一次转换，区分显式零秒和缺省参数
+src/core/routes/ncm-together.ts,3,2,39,38,0,0,0,called,统一是否需要身份解析的判断，保留授权后复查
+src/core/routes/qzone.ts,2,2,44,44,1,1,1,called,空间历史详情以副本补全图片 ID，避免修改缓存的原始浏览记录
+src/core/routes/reminders.ts,5,9,31,30,0,0,0,called,闹钟触发失败统一提取原因和冲突状态，保留自定义错误优先级
+src/core/routes/sessions-and-live.ts,7,4,35,35,0,0,0,called,复用实时插话记录函数，避免重复切片和重复模板
+src/core/routes/shared-memory.ts,9,32,41,39,0,0,0,called,统一四条共享记忆写入错误的安全响应结构，保留 400 与 safeError
+src/core/routes/slang-admin-routes.ts,9,7,39,34,0,0,0,called,黑话路由不匹配时提前返回，集中分派审批动作
+src/core/routes/social-v2-core.ts,3,3,35,35,0,0,0,called,快照窗口按上下界直接格式化，避免临时切片
+src/core/routes/social-v2-media.ts,6,6,35,34,0,0,0,called,统一表情数量上限与共享库选择，保持默认值和精简上限
+src/core/routes/social-v2-wait-and-inspect.ts,1,5,32,32,0,0,0,called,统一 agent 和封闭模式的工具开关拒绝路径
+src/core/routes/social-v2-wake-and-wait.ts,3,3,40,38,0,0,0,called,联系人与白名单共享主动聊天候选去重条件
+src/core/routes/social-v2-wechat-file.ts,42,41,36,36,4,0,0,called,微信文件授权后异步解析目录并审查文本，准备投递前重新验证授权和模式
+src/core/routes/soul-market-routes.ts,3,6,35,35,1,1,1,called,角色冲突检测和错误响应共用同一内容摘要，保留读校验写的同步临界区
+src/core/routes/tabletop.ts,21,28,44,42,0,0,0,called,共用题包上传与删除的初始化检查和请求体解析，保留管理权限检查
+src/core/routes/trpg.ts,2,2,41,41,0,0,0,called,人物卡列表与小队查询推迟到分派后才提取个人字段 在抽牌前初始化玩家名，允许缺省 KP 且保持隐藏抽牌。
+src/core/routes/usage-and-system.ts,9,4,38,38,4,0,0,called,版本、更新及重启路径统一异步目录检测，避免反复解析安装目录
+src/core/routes/whale-wechat-routes.ts,3,6,37,35,0,0,0,called,微信主人 ID 更新共用规范化旧值，未传字段不触发持久化
+src/core/safe-fetch.ts,3,2,32,32,0,0,0,called,请求超时只转数值一次，保持原上下限、总预算与重试处理
+src/core/sensitive.ts,11,14,40,37,0,0,0,called,工具注册复用名称与平台判定，统一显式配置选择，保留原优先级
+src/core/slang-packs.ts,4,3,37,37,0,0,0,called,无有效词或释义时直接返回，批量导入按上限迭代不复制输入数组
+src/core/soul-market.ts,5,3,30,30,3,2,0,called,导入角色后复用刚校验的头像字节，同步参考图无需回读。
+src/core/startup-recovery.ts,3,2,30,29,0,0,0,called,启动恢复对中断任务统一解析 ID，标记与审计记录复用
+src/core/sticker-lib.ts,6,7,38,38,0,0,0,called,表情更新用首次出现位置索引替代逐条 findIndex，保留重复 ID 的旧合并顺序和隔离标记
+src/core/sticker-ops.ts,1,1,40,40,7,6,0,called,解码程序正常退出后直接读取结果，避免重复查询及文件消失竞态。
+src/core/system-proxy.ts,7,22,38,38,0,0,0,called,统一代理重定向清理，保持手动与无位置分支不消费响应体，错误和上限分支只清理一次
+src/core/token-ledger.ts,5,4,35,35,10,9,0,called,压缩成功后跳过临时文件探测，仅在提交失败时清理。
+src/core/trpg-deck.ts,6,2,34,34,8,7,0,called,删除直接以系统调用结果决定是否重载，消除目标消失竞态。
+src/core/trpg-dice-pools-and-copy.ts,4,10,30,29,0,0,0,called,骰点算式统一消费前缀符号和左括号后的空白。
+src/core/trpg-dice.ts,5,5,36,36,0,0,0,called,静默可用的 botlist 先处理，跳过无关房间规则和文案读取。
+src/core/trpg-helpdoc.ts,6,2,30,30,8,7,0,called,删除直接以系统调用结果决定是否重载，消除目标消失竞态。
+src/core/trpg-log.ts,3,2,31,31,13,12,0,called,日志索引直接读取，空记录在解析循环内略过。
+src/core/trpg-team-and-names.ts,2,2,38,38,0,0,0,called,队伍移除直接遍历目标，省去中间用户 ID 数组。
+src/core/tts-engine.ts,4,3,30,28,0,0,0,called,语音缓存键、合成调用和结果使用同一角色名。
+src/core/v5/admin-wechat.ts,3,6,33,33,0,0,0,called,只在明确请求联系人时才构建聊天发现函数，状态、配置和控制路由同步优化
+src/core/v5/affection-storage.ts,8,8,42,38,0,0,0,called,私聊关系和摘要各选一次来源记录，避免值和来源条件漂移
+src/core/v5/agy-cli-stream.ts,2,1,44,44,0,0,0,called,流式分步事件索引仅转数值一次，非法值仍回退 0
+src/core/v5/agy-client-sessions.ts,3,2,43,43,0,0,0,called,冷热群聊轮转复用会话类型判定
+src/core/v5/agy-client-turns.ts,8,5,40,38,0,0,0,called,未知槽位成本不读取等待时钟，统一排队各阶段的取消计量
+src/core/v5/agy-client-warm.ts,2,4,41,39,0,0,0,called,统一预热模型名称规范化，简化待机复用检查
+src/core/v5/agy-settings.ts,1,1,42,42,1,0,0,called,登录前异步创建隔离目录，保留递归及权限选项
+src/core/v5/agy-turn-external.ts,4,4,33,33,0,0,0,called,快速模型回退缓存命中只查一次，省去 has/get 双查
+src/core/v5/bili-activity.ts,3,2,42,42,0,0,0,called,私信监听直接遍历去重集合，评论历史过滤后原地追加
+src/core/v5/bili-agent-routes.ts,3,11,42,42,0,0,0,called,主人、漫游及评论授权集合改为模块内只读复用，保留原有成员
+src/core/v5/bili-digest-delivery.ts,2,2,35,35,2,0,0,called,摘要发送的缓存与提取文件检查改用异步访问
+src/core/v5/bili-digest-route.ts,4,10,32,30,0,0,0,called,摘要接收者与回复 ID 只规范化一次，空值及数字零仍区分
+src/core/v5/bili-digest-validation.ts,5,5,31,31,0,0,0,called,摘要意图校验复用未读和历史数组，空数组按需创建
+src/core/v5/bili-media.ts,16,14,40,40,8,7,0,called,保存看片笔记后异步验证文件可用性，复用到期时间数值；抽帧仅读一次
+src/core/v5/bili-video-reader.ts,7,11,40,40,5,3,0,called,重看视频复用首次 stat 的大小，删掉预检查及重复比较
+src/core/v5/client-session-catalog.ts,3,3,38,37,0,0,0,called,去除 Flash 请求冗余判断，推理等级后缀只构造一次
+src/core/v5/client-session-conversation.ts,5,4,37,36,0,0,0,called,统一创建会话异常和取消分支的模型回退值
+src/core/v5/client-session.ts,7,5,33,32,5,5,0,called,仅匹配目标服务时处理参数，单次同步流程复用 shim 路径及探测结果
+src/core/v5/client-turn-poll.ts,4,3,41,41,0,0,0,called,轮询与首条消息冲刺共享可流式状态，动态时间与首泡检查照常更新
+src/core/v5/client-turn-result.ts,2,1,36,36,0,0,0,called,未完成工具批次按需只序列化一次错误结果，保留每项回调
+src/core/v5/client-turn-transcript.ts,4,8,37,36,0,0,0,called,统一首段和增量思考的发布路径，保留空白和非前缀保护
+src/core/v5/command-catalog.ts,5,6,34,33,0,0,0,called,命令菜单直接使用内置结果，仅扩展目录需复制和去重
+src/core/v5/delivery-guards.ts,8,17,40,34,0,0,0,called,复用语音投递权限上下文，预检与正式扣额仍分别实时决策
+src/core/v5/dhash-scan.ts,11,6,42,37,0,0,0,called,JPEG 扫描用下一重启位置替代每块取模，行偏移移出内循环
+src/core/v5/douyin-inbox.ts,3,2,31,31,0,0,0,called,复用两次页面脚本注入的昵称字面量
+src/core/v5/douyin-playback.ts,16,10,44,44,0,0,0,called,观察结果统一构造，决策与记录共用同一状态快照
+src/core/v5/douyin-poller.ts,4,3,41,41,0,0,0,called,分享视频 ID 单次标准化，复用校验、链接及请求值
+src/core/v5/extension-discovery.ts,9,10,44,44,3,0,0,called,异步检测扩展入口，默认回退候选去重并保留路径检查
+src/core/v5/extension-execution.ts,10,10,39,39,0,0,0,called,扩展命令短路遍历注册表，未知命令或沙箱模式不拆全部参数
+src/core/v5/extension-management.ts,6,7,32,32,4,4,4,called,扩展配置更新中有声明字段才构建清除集合；单次规范化保密字段
+src/core/v5/extension-market-routes.ts,20,26,32,20,0,0,0,called,市场路由按方法与路径使用静态表精确匹配，未启用和未命中响应不变
+src/core/v5/extension-package.ts,15,14,38,38,4,3,0,called,本地导入取消重复文件探测，按磁盘大小提前拒绝超限包并保留实际读取后校验
+src/core/v5/external-config.ts,3,3,37,36,0,0,0,called,扁平与嵌套配置合并时省略多余 undefined 检查，同源 URL 相同时跳过重复解析
+src/core/v5/external-gemini.ts,2,3,37,37,0,0,0,called,流式模型版本字段只清理一次
+src/core/v5/external-openai.ts,6,15,32,32,0,0,0,called,合并四个降级分支的重试请求，保留原有判定优先级及参数变化
+src/core/v5/fast-envelope.ts,3,5,38,38,0,0,0,called,流式断句只在括号和引号外检查波浪号数字范围，减少逐字符工作
+src/core/v5/group-asr.ts,13,12,40,40,0,0,0,called,语音目标按需从消息段构造，中止时跳过未处理段的对象与文本转换
+src/core/v5/group-interactions.ts,2,3,37,37,0,0,0,called,复读消息长度限制仅做一次数值转换
+src/core/v5/host-lookup.ts,2,1,44,44,0,0,0,called,时效校验复用时间数值，保留非有限值的当前时钟回退
+src/core/v5/host-rpc.ts,4,2,37,36,2,2,0,called,仅为轨迹 RPC 计时，其他高频请求不读取性能时钟
+src/core/v5/idiom-online.ts,6,5,34,31,0,0,0,called,字典 HTML 仅在成语区未给出解释或通用区无例句时检索详细区
+src/core/v5/image-decode.ts,48,46,38,36,0,0,0,called,PNG 解码无滤波直接复制整行，RGBA 裁剪批量复制替代逐像素判断
+src/core/v5/image-delivery.ts,3,3,40,40,0,0,0,called,图片请求者管理员列表转集合，避免多请求者重复线性查询
+src/core/v5/image-generation.ts,9,7,44,44,2,0,0,called,默认头像直接异步读取，缺失时无声降级，其他异常保留诊断
+src/core/v5/imagegen-policy.ts,3,5,32,32,0,0,0,called,图片请求引用按最新顺序短路查询，去掉合并数组与反转
+src/core/v5/injection-profile.ts,15,40,35,35,0,0,0,called,跨会话及关联身份共用有序去重规则，前八项已满时不再解析第二份 JSON
+src/core/v5/inspect-activity.ts,12,3,30,30,0,0,0,called,反馈频控单次遍历统计分钟与小时窗口，不创建两个临时数组
+src/core/v5/inspect-delivery.ts,3,3,43,43,0,0,0,called,先拦截已禁用模式和暂停请求，再做会话键规范化与正文解引号
+src/core/v5/inspect-forward.ts,4,3,43,41,0,0,0,called,复用嵌套转发的消息集合，避免空结果重复分配
+src/core/v5/inspect-media.ts,3,3,33,32,0,0,0,called,未读摘要复用已截取消息的末项，无摘要直接展开空值
+src/core/v5/inspect-memory.ts,1,1,32,32,0,0,0,called,编辑参与者时先限量再做字符串映射，避免大数组开销
+src/core/v5/inspect-wait.ts,9,6,32,30,0,0,0,called,静默等待每次唤醒单次采样序号与剩余预算，保留中止检查
+src/core/v5/ip-classification.ts,2,2,38,38,0,0,0,called,沿用初次 IP 解析的地址族，IPv6 规范化后无需重新解析
+src/core/v5/join-policy.ts,2,7,41,40,0,0,0,called,入群审核等级只解析一次，保留缺省与负数的人工审批
+src/core/v5/local-video.ts,7,3,31,31,2,2,0,called,压制后直接读取文件，缺失继续尝试下个压制参数
+src/core/v5/market-catalog.ts,0,1,34,34,8,7,0,called,市场源数据单次读取，缺失由原有异常路径回退
+src/core/v5/media-formats.ts,7,2,31,30,0,0,0,called,GIF 头仅解码一次并共享格式判断
+src/core/v5/memory-event-writes.ts,11,19,32,30,0,0,0,called,亲密度增益仅在启用且非锁定时计算，合并好感回退和锁定分支
+src/core/v5/memory-fact-writes.ts,4,4,41,40,0,0,0,called,事实情绪值一次转换，保留非有限值自动推断及截断
+src/core/v5/memory-link-routes.ts,1,1,41,41,0,0,0,called,取首个主人 QQ 时不复制全集，微信映射更新后仍重新解析
+src/core/v5/memory-model-routes.ts,9,14,36,34,0,0,0,called,统一读写语义配置时的统计回退结构，仅缺失时生成空统计
+src/core/v5/message-actions.ts,3,2,44,43,0,0,0,called,拍一拍目标回溯按原优先级短路扫描，不再复制两组消息
+src/core/v5/music-listen.ts,3,4,39,38,0,0,0,called,收听起点只做一次数值转换，空值仍回退建议起点
+src/core/v5/mux-streaming.ts,5,3,41,41,0,0,0,called,流式增量共享事件数据与单次索引解析
+src/core/v5/ncm-library.ts,6,2,40,40,0,0,0,called,歌曲候选排名对查询仅分词一次，独立评分 API 保留
+src/core/v5/ncm-queue.ts,1,3,41,40,0,0,0,called,入队解析合并链接与 ID 回退，解析失败仍优先检查原始 ID
+src/core/v5/ncm-room.ts,1,1,32,32,0,0,0,called,一起听同步以同一次时钟采样计算非负延时
+src/core/v5/onebot-frames.ts,1,1,33,33,0,0,0,called,关闭原因直接从载荷字节偏移解码，不创建额外视图
+src/core/v5/onebot-requests.ts,1,4,42,40,0,0,0,called,事件账号标识单次转换并修剪，保留 0 与空 ID 区分
+src/core/v5/outbound-reply-pipeline.ts,2,3,31,29,0,0,0,called,关闭颜文字时跳过占位符扫描，启用后按占位分支互斥选择
+src/core/v5/owner-schedule.ts,3,2,43,42,0,0,0,called,休眠与活动档共享标签优先级和长度约束，保留休眠强制零间隔。
+src/core/v5/pet-context.ts,6,6,42,42,0,0,0,called,跨端消息先按时间排除过期记录，再归一化文本，按窗口索引迭代而不复制消息数组。
+src/core/v5/plugin-assets.ts,12,11,32,31,3,0,0,called,受控资源下载使用异步目录、分块背压写入和失败清理，先关闭文件后校验。
+src/core/v5/plugin-registry.ts,26,20,32,32,5,0,0,called,插件标签去重至十项即停，读取清单省略存在性预检。 异步并行读取清单，按声明顺序异步检查去重入口。
+src/core/v5/proactive-actions.ts,12,20,39,38,0,0,0,called,好感增减反馈共用单次情绪通知，保留友善打趣降分不触发语义。
+src/core/v5/public-video-engine.ts,8,6,31,31,3,3,0,called,视频候选下载共享超时和大小策略构造，循环中复用页面地址。
+src/core/v5/qq-prompt.ts,4,6,40,39,0,0,0,called,仅在快照完整且实际交付时读取跳过消息，避免无快照时分配空数组。
+src/core/v5/qq-wake.ts,3,3,44,44,0,0,0,called,快速模型名只做一次类型校验和去空白。
+src/core/v5/qr-encoding.ts,2,10,42,40,0,0,0,called,二维码掩码首轮邻域扫描同步统计黑点，消除额外的全矩阵遍历。
+src/core/v5/qzone-actions.ts,5,4,36,35,0,0,0,called,图片动态统一富媒体标志，空上传时沿用空字符串。
+src/core/v5/qzone-content.ts,7,3,43,43,2,1,0,called,动态列表共用链接规范化函数，合法链接只做一次字符串转换。
+src/core/v5/qzone-feed-reader.ts,3,2,44,43,0,0,0,called,评论正文与引用匹配复用原始评论内容。
+src/core/v5/reasoning-policy.ts,2,1,34,34,0,0,0,called,固定推理档位模型标识用共享集合检索，避免每次创建模型列表。
+src/core/v5/ref-image-settings.ts,4,3,44,42,5,5,0,called,无效工作流和缺失字段统一恢复同一个缺省工作流。
+src/core/v5/ref-image-studio.ts,9,14,33,28,0,0,0,called,无模板占位符的工作流节点跳过九次字符串替换。
+src/core/v5/remote-runner-inbox.ts,3,3,42,42,0,0,0,called,优先判断显式命令、管理员、引用元数据，再执行远程配置归一化和待决状态查询。
+src/core/v5/remote-runner-lifecycle.ts,7,5,34,34,0,0,0,called,恢复会话只解析一次模型标志，显式覆盖和无复用情形不解析。
+src/core/v5/remote-runner-store.ts,2,1,33,33,5,4,0,called,恢复任务登记只读取一次文件，缺失仍静默退出，保留其他读取错误遥测。
+src/core/v5/role-import-and-prompts.ts,2,2,43,42,1,1,1,called,角色卡解析与头像导入共用输入来源，保留冲突检测至写入的同步原子区间。
+src/core/v5/routes-social-v2-route-helpers-services.ts,5,4,35,35,0,0,0,called,会话唤醒覆写复用配置快照，消除重复访问与非负概率冗余下界。
+src/core/v5/routes-wallpaper-routes-services.ts,20,16,31,31,3,0,0,called,壁纸流、区间读取和协作客户端分块改用异步文件句柄，检测截短并复用已查元数据。
+src/core/v5/session-controls.ts,3,4,30,29,0,0,0,called,重置时复用规范键和历史键列表查找会话并清理，不重复查询同一键。
+src/core/v5/session-model-settings.ts,13,11,41,37,0,0,0,called,继承全局和显式覆盖时共用旧会话别名清理，校验失败不改配置。
+src/core/v5/session-presets.ts,3,3,38,38,0,0,0,called,内置预设匹配按校验顺序延迟读取主动、表情、报时配置，提前失配时不创建缺省对象。
+src/core/v5/simple-question-budget.ts,2,3,40,40,0,0,0,called,简单问答先用已读与未读序号否决，再解析平台键及触发方式。
+src/core/v5/slang-matching.ts,1,3,42,42,0,0,0,called,禁用轮换时复用可见列表，跳过全表过滤；保留私有作用域与暗号规则。
+src/core/v5/sleep-batches.ts,3,2,30,29,0,0,0,called,日记标题与正文共用同一日期、作用域和私聊标签格式。
+src/core/v5/sleep-profile.ts,3,2,32,32,0,0,0,called,摘要回退时消息计数只转换一次。
+src/core/v5/sleep-queries.ts,5,6,33,33,0,0,0,called,同伴目录按最多十六人提前停止，补足提及消息时达到上限即停。
+src/core/v5/social-composition.ts,5,3,37,37,0,0,0,called,会话和模式拒绝统一返回码及文案，保留原校验顺序。
+src/core/v5/social-preset-actions.ts,7,5,42,42,0,0,0,called,应用预设后复用唤醒对象类型校验，保留旧等待时间和会话独立配置。
+src/core/v5/social-prompt.ts,17,17,34,34,0,0,0,called,角色提示查询提前返回，避免计算未请求的记忆、参与度和历史消息过滤。
+src/core/v5/social-send-preparation.ts,11,2,32,31,0,0,0,called,批量发送统计在一次遍历中完成分钟及小时计数，不再分配两份过滤数组。
+src/core/v5/social-settings.ts,4,5,44,43,0,0,0,called,主动机会设置只做一次数值转换并在循环内按概率或毫秒规则处理。
+src/core/v5/social-state-storage.ts,2,1,30,30,0,0,0,called,整轮状态序列化用统一时间判断禁言有效性，避免按会话读时钟。
+src/core/v5/social-sticker-admin.ts,4,4,40,39,0,0,0,called,标签转换和去空白合并一次遍历，同步列表复用入口回退。
+src/core/v5/social-video-route.ts,3,7,42,41,0,0,0,called,视频回复 ID 归一化一次，解析失败仍沿用原始 ID。
+src/core/v5/soul-market-catalog.ts,5,4,44,43,1,0,0,called,异步准备灵魂市场缓存目录，共用语言变体名称回退。
+src/core/v5/star-map-graph.ts,5,3,37,37,0,0,0,called,星图成员节点上限提到循环外，关联边复用群节点存在判定。
+src/core/v5/sticker-delivery.ts,4,8,38,35,0,0,0,called,表情引用 ID 单次去空白，校验和定位保持负数支持。
+src/core/v5/sticker-operations.ts,4,7,43,43,0,0,0,called,重置内置表情复用同一次本地扫描，避免目标在初始缓存缺失时二次读盘。
+src/core/v5/tabletop-packs.ts,10,8,32,32,0,0,0,called,汤题提示只收集前五条有效值，避免处理超量输入。
+src/core/v5/trpg-checks.ts,5,4,33,33,0,0,0,called,角色技能检定复用技能和属性键，避免重复映射查找。
+src/core/v5/trpg-pc-cards.ts,2,1,37,37,0,0,0,called,角色卡导入时不再为每个属性构造保留字段数组。
+src/core/v5/trpg-roll-commands.ts,3,2,40,38,0,0,0,called,两种车卡命令使用同一数量限制，其他命令不计算数量。
+src/core/v5/trpg-room-commands.ts,3,2,35,35,0,0,0,called,调查员昵称命令归一化一次，保持自定义名称原大小写。
+src/core/v5/tts-platforms.ts,3,3,34,31,0,0,0,called,Gemini TTS 只记录最后一个有效音频，保留不同响应格式的优先级。
+src/core/v5/tts-providers.ts,9,10,41,39,0,0,0,called,百炼合成与音频下载复用跳转响应流清理，保留分阶段报错。
+src/core/v5/update-remote.ts,3,2,38,37,0,0,0,called,检查更新和 Beta 分支缺失提示统一仓库回退值。
+src/core/v5/update-tar.ts,9,4,32,32,4,3,0,called,同步解包缓存最近创建的目录，连续同目录文件不重复执行递归 mkdir。
+src/core/v5/vector-index.ts,2,5,30,30,0,0,0,called,向量批处理只在非空任务开始前规范化一次超时。
+src/core/v5/video-cache.ts,6,4,44,44,13,12,0,called,本地视频过期后直接清理，缺失文件不再发起额外删除和存在性探测。
+src/core/v5/voice-ffmpeg.ts,3,3,44,44,22,22,0,called,Windows 常见可执行文件探测使用缺失返回空值的 stat，避免为正常缺失路径构造异常与错误遥测。
+src/core/v5/wake-intents.ts,13,12,42,42,0,0,0,called,四处唤醒意图识别仅从末尾提取最近三至四条非自身消息，不过滤全量历史。
+src/core/v5/wake-scheduler-helpers.ts,3,2,43,43,0,0,0,called,跨会话记忆筛选和联动判定共用私聊分类。
+src/core/v5/wake-settings.ts,2,1,35,34,0,0,0,called,沉睡前等待使用最近消息时间快照，移除重复空值判定，保留未收到消息时完整等待。
+src/core/v5/wallpaper-projects.ts,1,2,36,36,11,11,0,called,Web 壁纸复用已验证的入口路径，避免重复路径解析。
+src/core/v5/wallpaper-sources.ts,0,2,36,36,16,14,0,called,壁纸 JSON 与围栏路径跳过多余的存在性查询，保留真实路径边界验证。
+src/core/v5/wallpaper-texture-codec.ts,9,8,42,42,0,0,0,called,纹理解码复用首级像素总数，统一长度检查、分配和像素循环边界。
+src/core/v5/wallpaper-textures.ts,5,6,44,44,0,0,0,called,16 位 PNG 仅在携带透明色时组装完整色值，短路透明比较，保持高字节降采样。
+src/core/v5/wallpaper-web.ts,39,37,35,34,9,0,0,called,网页壁纸入口、预览区块、元数据及 HTML 读取异步化，统一短读处理并等待流完成初始化。
+src/core/v5/whale-context.ts,6,4,33,32,0,0,0,called,微信会话与记忆记录复用用户 ID 和截断文本。
+src/core/v5/whale-games.ts,4,3,37,37,0,0,0,called,桌游发起、私有回复路由和记录共用发送者 ID 字符串。
+src/core/v5/whale-input.ts,3,2,35,34,0,0,0,called,微信空缺发送者与空白发送者使用相同群私聊回退规则。
+src/core/v5/whale-onebot.ts,2,1,43,43,0,0,0,called,微信状态快照读取一次在线状态，保证 online 与 good 同步。
+src/core/v5/whale-outbox-http.ts,2,2,36,36,0,0,0,called,回执消费后先删除队列条目，再异步回收空暂存目录，避免重复计数。
+src/core/v5/whale-outbox-media.ts,3,5,32,32,7,7,0,called,文件投递复用已解析的参数，等待文件异步复制完成再登记队列。
+src/core/v5/whale-reply.ts,0,4,41,40,0,0,0,called,被拦截的回复统一由 finally 释放未提交的贴纸，避免重复删除暂存文件。
+src/core/v5/whale-webhook.ts,6,9,32,29,0,0,0,called,心跳元数据统一空值、去空白与截断，保留各字段上限和旧别名。
+src/core/v5/workspace-settings.ts,1,1,35,35,1,0,0,called,工作区重置异步截断活动日志，完成后再确认，保留失败部分完成标记。
+src/core/wallpaper-engine.ts,2,2,42,41,18,17,0,called,只在包有效且未命中内存缓存时准备缓存目录。
+src/core/wallpaper/jpeg-decoder.ts,2,1,42,41,0,0,0,called,JPEG 标记扫描通过字节查找跳过非标记区域。
+src/core/wallpaper/scene-compositor.ts,4,2,42,42,0,0,0,called,统一模型声明宽高解析，避免图层尺寸重复转换。
+src/core/web-search.ts,1,1,44,44,2,2,0,called,单地址与双地址请求统一按剩余时间限制超时。
+src/core/whale-wechat-adapter.ts,3,2,31,31,0,0,0,called,轮换检测与上下文状态读取使用同一后端快照。
+src/core/whale/extension-and-admin-dispatch.ts,5,10,39,38,2,2,0,called,统一静默和恢复命令解析，保留各自回复与角色状态。
+src/core/whale/id-store-and-config.ts,1,4,38,38,6,6,0,called,编号映射保存使用标准 Map 转换，避免特殊键覆盖对象原型。
+src/core/whale/parity-helpers.ts,5,3,44,44,6,6,0,called,联系人批处理按原上限迭代，不复制 5000 条联系人和每群 500 条成员数组。
+src/core/whale/send-permission-and-status.ts,5,9,39,38,0,0,0,called,微信白名单统一调用与失败原因，候选集合保留映射和无映射差异。
+src/core/word-graph.ts,3,3,43,43,0,0,0,called,低于最小共现次数的语料跳过词表发现，仍清空旧图。

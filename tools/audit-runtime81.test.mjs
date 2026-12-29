@@ -192,3 +192,35 @@ test('HTTP asset cache retries missing files, shares a cold read, and keeps per-
     assert.deepEqual(index % 2 === 0 ? gunzipSync(bytes) : bytes, body);
   }
 });
+
+import { startSlowQueue } from '../.runtime-ts/src/bridge/v5-companion-jobs.js';
+
+test('slow lane holds its lease during suspension, then recovers after one task fails', async t => {
+  const jobs = ['sleep_consolidation', 'wiki_rebuild', 'wiki_rebuild'].map((taskType, id) => ({ id, taskType }));
+  const done = [], failed = [];
+  let release, attempts = 0;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const ports = {
+    runtimeDb: {
+      recoverStaleRunningTasks: () => 0,
+      claimNextTask: ({ lane }) => { assert.equal(lane, 'slow'); return jobs.shift(); },
+      completeTask: (id, result) => done.push([id, result]),
+      failTask: (id, reason) => failed.push([id, reason]),
+    },
+    log() {}, getCfg: () => ({}), getSemanticAux() {}, getFetchMediaData() {},
+    sqliteMemory: { rebuildWikiPages() {
+      if (++attempts === 1) throw new Error('injected');
+      return 'rebuilt';
+    } },
+  };
+  const { slowQueueTimer, drainSlowRuntimeQueue } = startSlowQueue(ports, { runSleepWithSemantic: () => waiting });
+  t.after(() => clearInterval(slowQueueTimer));
+  const active = drainSlowRuntimeQueue();
+  assert.equal(await drainSlowRuntimeQueue(), 0);
+  assert.equal(jobs.length, 2);
+  release('slept');
+  assert.equal(await active, 2);
+  assert.deepEqual(done, [[0, 'slept'], [2, 'rebuilt']]);
+  assert.deepEqual(failed, [[1, 'injected']]);
+  assert.equal(await drainSlowRuntimeQueue(), 0);
+});

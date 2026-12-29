@@ -44,6 +44,8 @@ try {
     for (const [method, original] of originals) fs[method] = original;
   }
   assert.deepEqual(events, [['change', 'fixture']]);
+  assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 0,
+    'Background scans must not perform synchronous file operations');
   const book = createLorebookManager({ stateDir: root });
   const input = Array.from({ length: 120 }, (_, index) =>
     ({ constant: true, content: 'entry ' + index + ' {{char}} ' + 'x'.repeat(36), priority: index % 7 }));

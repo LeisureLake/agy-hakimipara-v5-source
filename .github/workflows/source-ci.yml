@@ -53,7 +53,9 @@ jobs:
       - run: node --test "tools/audit-*80.test.mjs"
       - run: node --test "tools/audit-*81*.test.mjs"
       - run: node tools/check-maintenance80.mjs
+      - run: node tools/check-runtime81.mjs
       - run: node tools/bench-manifest80.mjs
+      - run: node tools/bench-poll81.mjs
       - run: node --import ./dist/test-environment.js --test "dist/tests/*.test.js"
       - run: node --test "tools/audit-*71.test.mjs" "tools/audit-*72.test.mjs" "tools/audit-*74.test.mjs" "tools/audit-*75.test.mjs" "tools/audit-*76.test.mjs"
       - run: node tools/bench-delivery.mjs
@@ -68,6 +70,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - if: runner.os == 'Windows'
+        run: |
+          python -m pip install playwright==1.66.0
+          python -X utf8 tools/verify-browser81.py
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
