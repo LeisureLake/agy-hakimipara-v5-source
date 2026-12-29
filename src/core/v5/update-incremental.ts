@@ -476,45 +476,52 @@ export async function tryIncrementalPatchToStaging(
 
     let cursor = 0;
     const workerCount = Math.min(INCREMENTAL_CONCURRENCY, Math.max(1, filesToDownload.length));
-    await Promise.all(
-      Array.from({ length: workerCount }, async () => {
-        while (cursor < filesToDownload.length) {
-          const idx = cursor;
-          cursor += 1;
-          const item = filesToDownload[idx]!;
-          const buf = await fetchSingleIncrementalFile({
-            slug,
-            headSha,
-            relPosix: item.filename,
-            expectedBlobSha: item.sha,
-            fetchImpl,
-          });
-          const dstPath = path.resolve(rootResolved, ...item.filename.split('/'));
-          const relChk = path.relative(rootResolved, dstPath);
-          if (!relChk || relChk.startsWith('..') || path.isAbsolute(relChk)) {
-            throw new Error(`拒绝越界增量路径: ${item.filename}`);
-          }
-          await fs.promises.mkdir(path.dirname(dstPath), { recursive: true });
-          await fs.promises.writeFile(dstPath, buf);
-          trackedRemovedForProd.delete(item.filename);
-          completedCount += 1;
-          downloadedBytes += buf.byteLength;
-          if (typeof onDownloadProgress === 'function') {
-            const now = Date.now();
-            const speedBps = Math.round((downloadedBytes * 1000) / Math.max(100, now - startedAt));
-            const pct = 26 + Math.round((completedCount / Math.max(1, filesToDownload.length)) * 35);
-            onDownloadProgress({
-              percent: Math.min(61, pct),
-              downloadedBytes,
-              totalBytes: 0,
-              speedBps,
-              detail: `正在增量同步变更文件 (${completedCount}/${filesToDownload.length})…`,
-              lastDataAt: now,
-            });
-          }
+    // Stop assigning work on failure. In-flight writes must finish before cleanup.
+    async function worker() {
+      while (cursor < filesToDownload.length) {
+        const idx = cursor;
+        cursor += 1;
+        const item = filesToDownload[idx]!;
+        const buf = await fetchSingleIncrementalFile({
+          slug,
+          headSha,
+          relPosix: item.filename,
+          expectedBlobSha: item.sha,
+          fetchImpl,
+        });
+        const dstPath = path.resolve(rootResolved, ...item.filename.split('/'));
+        const relChk = path.relative(rootResolved, dstPath);
+        if (!relChk || relChk.startsWith('..') || path.isAbsolute(relChk)) {
+          throw new Error(`拒绝越界增量路径: ${item.filename}`);
         }
+        await fs.promises.mkdir(path.dirname(dstPath), { recursive: true });
+        await fs.promises.writeFile(dstPath, buf);
+        trackedRemovedForProd.delete(item.filename);
+        completedCount += 1;
+        downloadedBytes += buf.byteLength;
+        if (typeof onDownloadProgress === 'function') {
+          const now = Date.now();
+          const speedBps = Math.round((downloadedBytes * 1000) / Math.max(100, now - startedAt));
+          const pct = 26 + Math.round((completedCount / Math.max(1, filesToDownload.length)) * 35);
+          onDownloadProgress({
+            percent: Math.min(61, pct),
+            downloadedBytes,
+            totalBytes: 0,
+            speedBps,
+            detail: `正在增量同步变更文件 (${completedCount}/${filesToDownload.length})…`,
+            lastDataAt: now,
+          });
+        }
+      }
+    }
+    const outcomes = await Promise.allSettled(Array.from({ length: workerCount }, () =>
+      worker().catch((error) => {
+        cursor = filesToDownload.length;
+        throw error;
       }),
-    );
+    ));
+    const failure = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (failure) throw failure.reason;
 
     verifyStagingIntegrity(incStagingDir);
     if (!fs.existsSync(path.join(incStagingDir, 'package.json'))) return null;
