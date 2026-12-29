@@ -1,19 +1,33 @@
 import { fallbackChannel } from './runtime-error-telemetry.js';
 import type { TranscriptEntry } from './client-ls/transcript-and-trajectory.js';
 export type Endpoint = { address: string; source?: unknown };
+type VersionHint = Partial<Endpoint> & { version?: unknown; lsVersion?: unknown; ideVersion?: unknown };
 /**
  * Antigravity 2.41.0+ 在会话运行中调用 UpdateConversation(archived=true) 会立即以
  * EXECUTOR_TERMINATION_REASON_USER_CANCELED 中止当前推理回合。
  * 对 >= 2.41.0 客户端统一将静默归档推迟至回合结束（IDLE）后再执行。
  */
-export function shouldDeferArchiveUntilIdle(endpoint: Partial<Endpoint> & { version?: unknown; lsVersion?: unknown; ideVersion?: unknown }) {
-  const raw = String(endpoint?.lsVersion || endpoint?.version || endpoint?.ideVersion || '').trim();
+function archiveVersion(endpoint: VersionHint | null | undefined) {
+  const version = endpoint?.lsVersion || endpoint?.version || endpoint?.ideVersion;
+  if (typeof version !== 'string') return undefined;
+  const raw = version.trim();
   const m = /^(\d+)\.(\d+)(?:\.\d+)?(?:[-+][\w.-]+)?$/.exec(raw);
-  // Desktop hosts may omit version metadata. Archiving a running turn can cancel it.
-  if (!m) return endpoint?.source === 'explicit-host' || endpoint?.source === 'injected-transport';
+  if (!m) return undefined;
   const major = Number(m[1]);
   const minor = Number(m[2]);
   return major > 2 || (major === 2 && minor >= 41);
+}
+
+// Every live write, retry, cleanup and turn uses this policy, including hosts not yet known.
+export function shouldDeferArchiveUntilIdle(endpoint: VersionHint | null | undefined) {
+  return archiveVersion(endpoint) ?? true;
+}
+
+// v4 exposes a version predicate on a bare descriptor ({} or {lsVersion}).
+// Such a descriptor is not a live endpoint and cannot authorize a write.
+export function archiveHintForLegacyCaller(endpoint: VersionHint | null | undefined) {
+  if (endpoint && Object.keys(endpoint).every(k => k === 'lsVersion')) return archiveVersion(endpoint) ?? false;
+  return shouldDeferArchiveUntilIdle(endpoint);
 }
 
 

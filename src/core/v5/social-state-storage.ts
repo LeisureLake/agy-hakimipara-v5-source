@@ -328,6 +328,15 @@ function createFingerprints(
 
   return { buildJsonOnlySnapshotObject, buildSocialV2SnapshotObject, updateFingerprintsFromObject };
 }
+// A fresh profile without sessions has only two small fields. Avoid spawning
+// a worker for this snapshot, keeping large or quarantined data off-thread.
+function isEmptySnapshot(value: object) {
+  if (!('conversations' in value) || 'quarantinedConversations' in value) return false;
+  const sessions = value.conversations;
+  if (!sessions || typeof sessions !== 'object') return false;
+  for (const key in sessions) if (Object.hasOwn(sessions, key)) return false;
+  return true;
+}
 function createCommit(
   {
     tracked,
@@ -404,7 +413,7 @@ function createCommit(
   const socialV2AsyncWriter = createAsyncAtomicJsonWriter(socialV2File, {
     debounceMs: 350,
     syncWriteFn: (file, data) => atomicWriteJson(file, data, { allowInPlace: false }),
-    serializeOffThread: (snap) => (slowWorkerPool ? slowWorkerPool.stringifyJsonOffThread(snap) : `${JSON.stringify(snap, null, 2)}\n`),
+    serializeOffThread: (snap) => (slowWorkerPool && !isEmptySnapshot(snap) ? slowWorkerPool.stringifyJsonOffThread(snap) : `${JSON.stringify(snap, null, 2)}\n`),
     log,
   });
 

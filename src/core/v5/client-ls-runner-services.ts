@@ -175,7 +175,7 @@ export function hasPendingGuidedBubble(text: unknown) {
   return !extractSafeSentencePrefix(body + tail);
 }
 
-export { shouldDeferArchiveUntilIdle } from '../client-ls-maintenance.js';
+export { archiveHintForLegacyCaller as shouldDeferArchiveUntilIdle } from '../client-ls-maintenance.js';
 
 export function normalizeTurnOptions({
   perf,

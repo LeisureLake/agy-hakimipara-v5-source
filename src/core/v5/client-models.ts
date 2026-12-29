@@ -161,7 +161,8 @@ export function filterAccessibleClientModels(
   {
     userTeamsTier = '',
     allowedSortLabels = null,
-  }: { allowedSortLabels?: Set<string> | null; userTeamsTier?: string } = {},
+    allowUnfilteredFallback = true,
+  }: { allowedSortLabels?: Set<string> | null; userTeamsTier?: string; allowUnfilteredFallback?: boolean } = {},
 ) {
   const list = Array.isArray(rawConfigs) ? rawConfigs.filter((x) => x && typeof x === 'object') : [];
   if (list.length === 0) return [];
@@ -196,7 +197,7 @@ export function filterAccessibleClientModels(
     return true;
   });
 
-  return filtered.length > 0 ? filtered : list;
+  return filtered.length || !allowUnfilteredFallback ? filtered : list;
 }
 export function buildFirstTurnSystemEnvelope(
   _workspaceDir: string,

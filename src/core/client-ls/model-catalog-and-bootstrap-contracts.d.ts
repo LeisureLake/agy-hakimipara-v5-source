@@ -24,7 +24,7 @@ export interface QuotaResponse extends Fields, Info {
   userStatus?: { planStatus?: Plan };
   planStatus?: Plan;
   clientModelSorts?: Array<{ groups?: Array<{ modelLabels?: string[] }> }>;
-  defaultOverrideModelConfig?: { modelOrAlias?: object };
+  defaultOverrideModelConfig?: ModelConfig;
   status?: string;
   trajectory?: { status?: string; steps?: import('./transcript-and-trajectory.js').TrajectoryStep[] };
   states?: Array<{
