@@ -40,49 +40,14 @@ export function fileBytes(files: Files, key: string) {
 }
 export const DEFAULT_MOD_REPO = 'LeisureLake/agy-hakimipara';
 export const DEFAULT_MOD_BRANCH = 'mods-registry';
-export const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+import { SEMVER_RE, CAPABILITY_SCAN_RULES, SECRET_LEAK_RULES } from './developer-check.js';
+export { SEMVER_RE };
 const MAX_LOCAL_ZIP_BYTES = 20 * 1024 * 1024;
 const MAX_LOCAL_UNPACKED_BYTES = 50 * 1024 * 1024;
 const MAX_LOCAL_FILES = 500;
 
 const SKIP_DIR_SEGMENTS = new Set(['node_modules', '.git', '.hakimi-cache', '.trash', '__MACOSX']);
 const SKIP_FILE_NAMES = new Set(['.DS_Store', 'Thumbs.db', MARKET_SOURCE_FILE, '.hakimi-local.json']);
-
-const CAPABILITY_SCAN_RULES = [
-  {
-    cap: 'network',
-    patterns: [/\bfetch\s*\(/, /['"](?:node:)?https?['"]/, /['"](?:node:)?net['"]/],
-    hint: '检测到网络请求 API (fetch / http / net)',
-  },
-  {
-    cap: 'filesystem',
-    patterns: [/['"](?:node:)?fs(?:\/promises)?['"]/],
-    hint: '检测到文件系统 API (node:fs)',
-  },
-  {
-    cap: 'process',
-    patterns: [/['"](?:node:)?child_process['"]/],
-    hint: '检测到进程启动 API (node:child_process)',
-  },
-  {
-    cap: 'dynamic-code',
-    patterns: [/\beval\s*\(/, /\bnew\s+Function\b/, /['"](?:node:)?vm['"]/],
-    hint: '检测到动态代码执行 API (eval / Function / vm)',
-  },
-];
-
-const SECRET_LEAK_RULES = [
-  {
-    label: 'GitHub 个人访问令牌 (ghp_ / github_pat_)',
-    re: /\b(?:ghp_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,})\b/,
-  },
-  { label: 'OpenAI / 兼容平台密钥 (sk-)', re: /\bsk-[A-Za-z0-9_-]{28,}\b/ },
-  {
-    label: 'Bilibili 登录凭据 (SESSDATA / bili_jct)',
-    re: /\b(?:SESSDATA=[A-Za-z0-9%._-]{16,}|bili_jct=[0-9a-f]{32})\b/i,
-  },
-  { label: '私钥区块 (PRIVATE KEY)', re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
-];
 
 export function isPlainObject(v: unknown): v is Data {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);

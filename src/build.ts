@@ -122,7 +122,8 @@ const version: string = JSON.parse(
   readFileSync(standalone ? 'resources/package.json' : 'compat/package.json', 'utf8'),
 ).version;
 const additions = new Map<string, string>();
-const internalModule = (file: string) =>
+import { writeDeveloperView } from './developer-kit.js';
+const internalModule = (file: string) => file === 'public/views/market-developer.js' ||
   file.startsWith('sidecars/wechat-bridge/v5-') ||
   file.startsWith('sidecars/pet/renderer/v5-') ||
   file.startsWith('src/onebot-mcp/tool-') || file.startsWith('src/v5/') || file.startsWith('src/bridge/v5-') || file.startsWith('public/views/v5-') || file === 'sidecars/pet/lib/host-client.mjs';
@@ -387,6 +388,8 @@ for (const file of [...outputFiles, ...additions.keys()]) {
     if (memory.split(audit).length !== 2) throw Error('控制台缺少唯一的记忆审核入口');
     const groups = memory.replace(audit, '<script src="/views/v5-memory-groups.js" defer></script>\n' + audit);
     writeFileSync(out, includeViewModules(groups.replace(glass, helpers + '\n' + glass)));
+  } else if (['public/views/market-developer.js','public/views/v5-developer-worker.js'].includes(file)) {
+    await writeDeveloperView(input, out, version);
   } else if (file === 'desktop/preload.cjs') {
     // Electron sandbox preload has require, but may have no CommonJS exports object.
     const source = readFileSync(input, 'utf8');

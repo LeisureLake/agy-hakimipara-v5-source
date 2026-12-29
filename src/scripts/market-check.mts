@@ -19,32 +19,9 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
-const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+import { SEMVER_RE, CAPABILITY_SCAN_RULES as CAPABILITY_RULES } from '../core/v5/developer-check.js';
+import { ID_RE } from '../core/extension-zip.js';
 const SKIP_DIRS = new Set(['node_modules', '.git', '.hakimi-cache', '.trash']);
-
-const CAPABILITY_RULES = [
-  {
-    cap: 'network',
-    patterns: [/\bfetch\s*\(/, /['"](?:node:)?https?['"]/, /['"](?:node:)?net['"]/],
-    hint: '检测到网络请求 API (fetch / http / net)',
-  },
-  {
-    cap: 'filesystem',
-    patterns: [/['"](?:node:)?fs(?:\/promises)?['"]/],
-    hint: '检测到文件系统 API (node:fs)',
-  },
-  {
-    cap: 'process',
-    patterns: [/['"](?:node:)?child_process['"]/],
-    hint: '检测到进程启动 API (node:child_process)',
-  },
-  {
-    cap: 'dynamic-code',
-    patterns: [/\beval\s*\(/, /\bnew\s+Function\b/, /['"](?:node:)?vm['"]/],
-    hint: '检测到动态代码执行 API (eval / Function / vm)',
-  },
-];
 
 function collectCodeFiles(dir: string, out: string[] = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {

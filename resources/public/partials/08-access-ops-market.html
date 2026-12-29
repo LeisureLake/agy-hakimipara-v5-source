@@ -1194,6 +1194,12 @@
             <button type="button" class="small primary" id="marketUpdateAllBtn" hidden>一键更新</button>
             <button type="button" class="small" id="marketLocalInstallBtn" title="从本地安装 .zip 插件包、.mjs 单脚本、插件文件夹或本机路径" hidden><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg><span>本地安装</span></button>
             <button type="button" class="small" id="marketOpenPublishBtn" title="将已安装的插件打包并一键提交到 GitHub MOD 仓库" hidden><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg><span>提交 MOD</span></button>
+            <button type="button" class="small" id="marketDeveloperBtn">开发我的插件</button>
+            <details id="marketDeveloperMore"><summary>更多操作</summary><button type="button" class="small" id="marketDeveloperMobile">开发我的插件</button></details>
+            <style>
+              #marketDeveloperMore{display:none}
+              @media(max-width:640px){#marketDeveloperBtn{display:none}#marketDeveloperMore{display:block;cursor:pointer;padding:6px}}
+            </style>
             <button type="button" class="small" id="marketRefreshBtn" title="刷新插件市场索引" hidden>刷新索引</button>
           </div>
         </div>

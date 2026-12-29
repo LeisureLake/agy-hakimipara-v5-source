@@ -365,6 +365,7 @@ async function openModPublishModal(preferredId = '') {
 
   const ov = document.getElementById('modPublishModalOverlay');
   if (ov) {
+    addSubmissionGuide();
     upgradeMarketDynamicControls(ov);
     ov.classList.add('open');
   }
@@ -387,6 +388,17 @@ async function openModPublishModal(preferredId = '') {
   }
 }
 
+function addSubmissionGuide(){
+  const title=document.getElementById('modPublishModalTitle');
+  if (!title || document.getElementById('modDeveloperLink')) return;
+  const link=document.createElement('button');
+  link.id='modDeveloperLink';
+  link.type='button';
+  link.className='small';
+  link.textContent='投稿清单与自检';
+  link.onclick=()=>void openDeveloperCenter(true);
+  title.after(link);
+}
 function closeModPublishModal() {
   document.getElementById('modPublishModalOverlay')?.classList?.remove('open');
 }

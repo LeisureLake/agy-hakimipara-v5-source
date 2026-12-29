@@ -195,8 +195,12 @@ function extensionCommandLabels(commands: SearchExtension['commands']) {
   }
   return labels;
 }
+function developerSearchResults(query:string):SearchEntry[]{
+  if(!query||!'插件开发 开发我的插件 插件自检 sdk mod 投稿'.includes(query.toLowerCase()))return [];
+  return [{page:'market',label:'插件开发者中心',caption:'模板 · SDK · 自检与投稿',onSelect:()=>void openDeveloperCenter()}];
+}
 function collectDynamicExtensionSearchMatches(query: string) {
-  const primaryEntries: SearchEntry[] = [];
+  const primaryEntries: SearchEntry[] = developerSearchResults(query);
   const settingEntries: SearchEntry[] = [];
   const installedMap: Map<string, SearchExtension> =
     window.__installedExtensionsMap instanceof Map
