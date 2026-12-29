@@ -1,0 +1,20 @@
+﻿runtime_call,calls,total_us,median_us,p95_us,max_us
+renameSync shared-memory.js:147:12,27,31166,1067,1899,2567
+renameSync client-ls/conversation-registry.js:85:12,8,9550,1082,1506,1506
+rmSync v5/migration-files.js:443:16,1,7684,7684,7684,7684
+writeFileSync shared-memory.js:143:16,7,6918,923,1506,1506
+renameSync lorebook.js:709:12,7,6541,868,1332,1332
+writeFileSync lorebook.js:708:12,7,5936,836,981,981
+readFileSync shared-memory.js:260:47,15,5236,309,953,953
+rmSync v5/migration-files.js:182:12,1,3997,3997,3997,3997
+mkdirSync lorebook.js:706:12,7,2999,518,781,781
+readFileSync client-ls/conversation-registry.js:119:72,6,2975,453,757,757
+readFileSync v5/migration-files.js:402:74,2,1074,451,623,623
+writeFileSync v5/migration-files.js:138:12,6,960,158,227,227
+writeFileSync client-ls/conversation-registry.js:76:20,7,834,115,173,173
+statSync shared-memory.js:255:29,19,640,33,53,53
+mkdirSync client-ls/conversation-registry.js:72:20,3,523,157,209,209
+mkdirSync shared-memory.js:281:16,3,500,157,196,196
+mkdirSync v5/migration-files.js:423:20,1,455,455,455,455
+existsSync shared-memory.js:285:45,6,302,50,62,62
+statSync lorebook.js:664:21,4,85,20,29,29
