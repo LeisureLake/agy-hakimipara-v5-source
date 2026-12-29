@@ -1,0 +1,2891 @@
+{
+  "commit": "e0f6bc7fbd738cee951ccaaea7938f1ac7031de1",
+  "tag": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+  "singer": "0169d308a15d46ef653d45cd5d1766f4657e8663",
+  "stamp": "2026-12-29T12:25:05.256Z",
+  "software": "v24.23.0",
+  "artifact": "efcc38015ced68c3b817583a7fc8ab077d4d3d08846411535527a85358839b7a",
+  "modules": {
+    "files": 983,
+    "emptyCatches": 0,
+    "functionsOver150": 0,
+    "sourceFilesOver1000": 0,
+    "filesWithFunctionOver1000": 0,
+    "atLeast95": 983
+  },
+  "totals": {
+    "groups": 196,
+    "withCounts": 152,
+    "reportedCases": 1390,
+    "pass": 196,
+    "skipped": 0,
+    "failed": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "timedOut": 0,
+    "missing": 0
+  },
+  "fixtureHashes": {
+    "scripts/fixtures/demo-greet-plugin.mjs": "b16c7a64ead14fb0f67c286fe346f4cd05386843bad9429f0b0a84e137bc4112",
+    "scripts/fixtures/perf7-turn.mjs": "afbd6fea0e1b430f3d9ec3282ac0c2e73e4b0522fa76ddde4ea2b6ccb30965b1",
+    "scripts/fixtures/probe-sandbox-ext.mjs": "e8fe4d9a6d366f882edc00a9d877261b18c7f4874e9378f40f7d1b1fda9a2b39",
+    "scripts/fixtures/prompt-replay-cases.json": "ac271971200a784faba8cd65e0abd4bcc6b82b853806efe31d9585a68cabcb9b",
+    "scripts/fixtures/social-conversation-replay.json": "944e51434ccf9a957d555d272c88610cdc50e50285d1ac29cb2378c4bece86cf",
+    "scripts/helpers/console-view-vm.mjs": "9be9bf0800ed70cf6a9088cf10c6f2d5a059457d1f562dc8540aac72efdb620b",
+    "scripts/helpers/read-bridge-source.mjs": "b116bc09ff072be6436d346700f8b66d388faf2cd8e42917af6a6c5f089efc8e",
+    "scripts/helpers/split-source-test-shim.mjs": "7d211416f65fab0ee0f9fd74e89720e81a26348f0a80dc0dbc5fb9f42eb8da11"
+  },
+  "originalsComparedToCompat": {
+    "eolOnly": [
+      "scripts/test-reply-p0.mjs",
+      "package.json"
+    ],
+    "different": [
+      {
+        "file": "scripts/test-p2-architecture-and-behavior.mjs",
+        "tag": "fbfef86e0ec04d53faa9b3922e7e106d59d18882a629ab1b1093eccecba55154",
+        "local": "66a38ff8f747935b9f2728410417463601fdc5201850a74a40a66687aabac969"
+      },
+      {
+        "file": "scripts/test-second-batch-p3.mjs",
+        "tag": "9bab0fec3d8ca9fb01e2aae137f6dfde6d44deeb9ead17fb82f3826deecc8e98",
+        "local": "b83f484b0f2f0bd037fc84ee2e5f035c5e852cc1b8aef9bc85ea8ac76fc7c8f5"
+      },
+      {
+        "file": "scripts/test-whale-4x-speedup-and-bugfixes.mjs",
+        "tag": "81c3cfc56303686402b352fb0a717501eff723ba6114f15aaae9ab47ff33fb11",
+        "local": "00d91f912ff22d34a8e210a5a11dfac50cec78a6514dcf2d8928f3148daebcb7"
+      }
+    ]
+  },
+  "regression": [
+    {
+      "file": "scripts/test-admin-model-command.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 323,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "562cf110e8f6a5f797859462741a70977fb76198b67faadeb55bc6fd5ccedb82"
+    },
+    {
+      "file": "scripts/test-affection-system.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 707,
+      "counts": {
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "0e5a85fb2c1fcd64d37bb25016bd981300624756beabbecbf166f3ed194ca809"
+    },
+    {
+      "file": "scripts/test-agy-client.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 6933,
+      "counts": {},
+      "sha256": "991089ccea044c7bd2b2a5ab89e6d2685ae636eb21d11fd7f64e70269ade26dd"
+    },
+    {
+      "file": "scripts/test-auto-release-notes.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 207,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "19d1c8c36e740049ce3c8fe148fa3c633b6d4376261717fa2c82e132568b09fe"
+    },
+    {
+      "file": "scripts/test-autonomy-v20-batch2.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 220,
+      "counts": {},
+      "sha256": "3d9948d4997b6ae73e376e32cdaecaea1c93fa0d75ed5cc4fc141a3cf2b9738a"
+    },
+    {
+      "file": "scripts/test-beta-updater.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 4558,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "02bd67c339c9da2204410c6f7961b656a75dcc3077e794cbe003b37d2103c57f"
+    },
+    {
+      "file": "scripts/test-beta86-full-optimizations.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2224,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "4a9edf79eee92940fcab91a8cc378b0551dc7f2d156ff853c3dc7ece53ad9153"
+    },
+    {
+      "file": "scripts/test-beta86-round2-optimizations.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1145,
+      "counts": {},
+      "sha256": "b50b34870f458521a8969f0406069474293cd6ffa6df908d897ed26d882e0139"
+    },
+    {
+      "file": "scripts/test-beta86-speed-and-stability.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1911,
+      "counts": {},
+      "sha256": "07413fe677e277d0128e3cd4e50061ef39307cad334869b337fe885013147285"
+    },
+    {
+      "file": "scripts/test-beta87-arch-and-delivery-speed.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 5745,
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "2b3d5ed2c150be0aff5e2a3db33c6ef265588e251e89140f8db1dcb4f0d3f4f6"
+    },
+    {
+      "file": "scripts/test-beta88-phase2-arch-and-speed.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2759,
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "bf757f0f07c0431d897649e797dc70ba4efa009a851136467317559352e99040"
+    },
+    {
+      "file": "scripts/test-beta89-phase3-arch-and-speed.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1168,
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "d592a2871a713e5746fd29d0a3851a6b64d7a2e6a5003758b0e8ecdba9521e7d"
+    },
+    {
+      "file": "scripts/test-beta90-phase4-arch-and-speed.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 510,
+      "counts": {},
+      "sha256": "05596e156e5e3c0d3b249327e47612de6fb8768d25622f98c4462c8ee10f9ce3"
+    },
+    {
+      "file": "scripts/test-bili-client.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 17249,
+      "counts": {},
+      "sha256": "4386be2d6688f422a1b6b95864866387f66f03ff0bdc9fbbea74ff1f05dbfaad"
+    },
+    {
+      "file": "scripts/test-bili-digest-forward.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 836,
+      "counts": {
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "e9903ced5a5fbb1fde93339b095d3ae38df442cd943caf91c1d338d2ea9bee53"
+    },
+    {
+      "file": "scripts/test-bili-media-preview.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 257,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "f8539deff5501dc320ed6abcc94511d62ff9b985f19e7eee02faf4ebc0524a5d"
+    },
+    {
+      "file": "scripts/test-bili-native-video-cache.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1186,
+      "counts": {},
+      "sha256": "3173ac021a5d261cd4703efb608347d8275c44f7521456429f0fa4e457daa878"
+    },
+    {
+      "file": "scripts/test-bm25-and-cards.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 205,
+      "counts": {},
+      "sha256": "da915351ae43b58547260d028aad7494ef3abe82919e14886bc2378ea08043c1"
+    },
+    {
+      "file": "scripts/test-bug-audit-fixes.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 479,
+      "counts": {},
+      "sha256": "b58e1b49d5378b8226f2b93a27d3cee72ad82420935067128c9d6c030ae42554"
+    },
+    {
+      "file": "scripts/test-builtin-hakimi-heart.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3669,
+      "counts": {},
+      "sha256": "bac3a71347b563e65907ecd5964c0dcef41c29df8b90d55a10c552609041a203"
+    },
+    {
+      "file": "scripts/test-cat-memory-upgrades.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2466,
+      "counts": {
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "e83b5073aed5bf25d4f5c5ecdfe4e822277fa2bb3e19c44de2677e9946849a79"
+    },
+    {
+      "file": "scripts/test-cat-memory-v20-batch1.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 674,
+      "counts": {
+        "tests": 11,
+        "pass": 11,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "1752b6215e0cde5b97ef346b11b7b5aed54906f1ab889f61f2ac011f9827e985"
+    },
+    {
+      "file": "scripts/test-chat-bots.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 569,
+      "counts": {
+        "tests": 21,
+        "pass": 21,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "0069a3086aee61495a5b2e5b40a4a18e4a42e89da6a0d5de749226cb6a7f22a2"
+    },
+    {
+      "file": "scripts/test-client-guard-swarm.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1615,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "6a1afb4f30f88aec4872bbb86ecc6f1643beb45be3c40300db21c505f79b4371"
+    },
+    {
+      "file": "scripts/test-client-ls-offloaded-image-read.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 109,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "e62deaf711022b565035d0baa89c3bb943c392178ce866f44f855dc5a0661fd8"
+    },
+    {
+      "file": "scripts/test-client-ls-speedup-batch1.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1248,
+      "counts": {
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "d4ec11c28ba2f22522a0dd5af476f0de42a5f4e3a17b3fda0b42bc9322c56373"
+    },
+    {
+      "file": "scripts/test-client-ls-speedup-batch2.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1366,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "797b50ab23a4bc1b83265bfad751e0972f3b0442bd9f98b111957d1389a8ed4c"
+    },
+    {
+      "file": "scripts/test-client-ls-speedup-batch3.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1861,
+      "counts": {
+        "tests": 16,
+        "pass": 16,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "7de4f794dd1f91c7344067ae4f493b503baccfed151c50a780dd1505150f4fe5"
+    },
+    {
+      "file": "scripts/test-client-ls-speedup-batch4.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 672,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "6b03bf5b64d3b897a0188e5b982983e6327b47a3255a63a3a1f5795a7ee4f2cf"
+    },
+    {
+      "file": "scripts/test-client-ls-speedup-batch5.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 6853,
+      "counts": {
+        "tests": 33,
+        "pass": 33,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "a9790f0049737394db3d0ea3c62ddcddbb93ec1d51ac635e446242830c670e6a"
+    },
+    {
+      "file": "scripts/test-client-ls-speedup-batch6.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2089,
+      "counts": {
+        "tests": 19,
+        "pass": 19,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "3405a2690614dcd896015b263ed47deb14ed8ad87a85d8692e70cd0825e96307"
+    },
+    {
+      "file": "scripts/test-client-ls-speedup-batch7.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 5651,
+      "counts": {
+        "tests": 29,
+        "pass": 29,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "d3762c00c9af83fa697dc333681dfcf3335e59b0dfb2889bfc2e00584b31fa69"
+    },
+    {
+      "file": "scripts/test-companion-state.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 171,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "100f8f79fd6d44ec4a4dfdb5d8eefc1991aaf58f1088d61d84af5cf4641a59bb"
+    },
+    {
+      "file": "scripts/test-console-ops-and-slim.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1199,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "1bd18b8b33703d1c38b4c913ee46f74dcb53cff700d84bd57f93fdf849305213"
+    },
+    {
+      "file": "scripts/test-console-p1.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 85,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "9a364fae676c4c7cf8adda896a9d2ad6bcd256565cacc878f5ddec48759c6222"
+    },
+    {
+      "file": "scripts/test-contact-cache-console.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 143,
+      "counts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "7dbe9e31094347a4e33bd51aac1054fd42792a1989e7b7dd38b2a75434f32c71"
+    },
+    {
+      "file": "scripts/test-custom-presets.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 287,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c81122053a2f4de1d7fb41bcb8a21bb555229c8c56b87c73428c5a167927ca94"
+    },
+    {
+      "file": "scripts/test-desktop-pet.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 6029,
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c2e345c1dec97e32a1f88817cfb039d267f611205347485889f63b8f46f2b7e5"
+    },
+    {
+      "file": "scripts/test-douyin.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 16502,
+      "counts": {
+        "tests": 42,
+        "pass": 42,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "35598a17f47ff657c6827a597e75b4800a3af49bf06c9995a3844e116679cf87"
+    },
+    {
+      "file": "scripts/test-dual-platform-owner-and-links.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 580,
+      "counts": {},
+      "sha256": "a31bc12024c0c6b9d94461fbf9b6b85c4e904a15b7d3383247ce38c583628964"
+    },
+    {
+      "file": "scripts/test-e2e-console-smoke.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 415,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c979b47d8b5ccdcaf67f2b28a17594163f05890b545b7ce23946122ba070a9ae"
+    },
+    {
+      "file": "scripts/test-extension-market.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 7077,
+      "counts": {
+        "tests": 27,
+        "pass": 27,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "969b71e11a4394983b6f7a2e475f66d6d53ca60bf831b8bfe78efd9e82380d88"
+    },
+    {
+      "file": "scripts/test-extension-menu-metadata.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 311,
+      "counts": {},
+      "sha256": "b3dd5fa59be47ce538be4b3b6f67551f910ede406bdeaa5cc41bab519112fdeb"
+    },
+    {
+      "file": "scripts/test-extension-publisher.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3464,
+      "counts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "0395e6348cb7cda0a380c1a71c011e9569eb41387d045386cccb17c5c55b7e07"
+    },
+    {
+      "file": "scripts/test-external-session-sticker-bili.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 173,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "ad401ef1b45fbcf8477e900d92989153e2a9c53bd737ce7b67b41e8e22b15fa4"
+    },
+    {
+      "file": "scripts/test-fact-check.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 103,
+      "counts": {},
+      "sha256": "c465d589005162355eb25d70c0ab079fc580f51bfffca4379d47c58b1f0917ef"
+    },
+    {
+      "file": "scripts/test-first-batch.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 193,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c4a1e857ec9cde3fc08d03413b8f8304a2afd00cc38d65c1166574aa1fc940aa"
+    },
+    {
+      "file": "scripts/test-forward-multi-video-hardening.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1153,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b64fc3b12a75b0de5c8485bf68f1517b859c10c99c08a00563836c3216a9e97b"
+    },
+    {
+      "file": "scripts/test-forward.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 99,
+      "counts": {},
+      "sha256": "ee916506c2462605b59edef08c146a05e6f7b3bc0cd4c5fbecc290256c91bb53"
+    },
+    {
+      "file": "scripts/test-generic-adapter.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 168,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "ab97fc5490a4fbab06c5e465ee26dffc785bf4e7fb2c232f2cf7a73e237907e6"
+    },
+    {
+      "file": "scripts/test-generic-extension-panel-and-prompt.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 415,
+      "counts": {},
+      "sha256": "ef0a79a4ec9510086204895fa58dd5589a7fa87e73b6dbcecbb7b319be15ed07"
+    },
+    {
+      "file": "scripts/test-generic-extension-scheduler.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 373,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "ec942caa4e369866fb10833dfd24ea418aaf0744ae3b50c4495c9ad3ab62657f"
+    },
+    {
+      "file": "scripts/test-group-episodes.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 738,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "007316cc837d05657b5df7fa0f8898cca166d9d7734c0670c95801c5ff518cfd"
+    },
+    {
+      "file": "scripts/test-group-style-and-rrf.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 230,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c1ff57d1207ef2a53ccb69b2b3fe54c6a869d97536467a94cb4f4044ea964ac1"
+    },
+    {
+      "file": "scripts/test-hakimi-heart.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 888,
+      "counts": {
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "cbd3c5ade2901bf1ba1ccfb0af76886ab92252dd414b72661ddc23652c551761"
+    },
+    {
+      "file": "scripts/test-idiom-analyzer.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 233,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "9c62b9cfc216482eb660e555422ebf575f2bba848782ff2d3e302c6886662ff4"
+    },
+    {
+      "file": "scripts/test-imagegen-guard-and-prompt-profile.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 332,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "62a6a97337c2456685bf938555293d67707e52f6b4feec39b05f88d67ab4f985"
+    },
+    {
+      "file": "scripts/test-issue-155-rotated-archive-cleanup.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 243,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "d4a1dd09f8cc502a470398da75cd2d92af313c1f93e5a225e5e961c633976d02"
+    },
+    {
+      "file": "scripts/test-issue-165-multiuser-resend.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 130,
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "5469984990010880d999d5cb001fca4650effd665e99216d40df875fe322d610"
+    },
+    {
+      "file": "scripts/test-issue-168-extension-history.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 396,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "6c07a55a4b8b0bcf8185e1f117b7fc08b685e754a2af793592f4ea231670e751"
+    },
+    {
+      "file": "scripts/test-issue-204-meme-suspect-notices.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 84,
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b7a8ac95e97949b11aa9f73350dfad8df2687ec7ef4878e17a01afdc40bb74d1"
+    },
+    {
+      "file": "scripts/test-issue-205-ext-history-sqlite.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 603,
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "40f0b7646ee034b3e97a389daddbee3674a01fac6d0a002c5accb443e18dc69c"
+    },
+    {
+      "file": "scripts/test-issue-207-voice-intent.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 114,
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "d4c855bdff65a6c9dd816ff8e8df4c2b0db784c6507b55c768deecf82540187e"
+    },
+    {
+      "file": "scripts/test-issue-214-tts-dynamic-tone.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 391,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "42d4f44adf89c3b60a8260e68e682ffc9fccb0c0b691070599f18da5841a903f"
+    },
+    {
+      "file": "scripts/test-issue-255-global-help-and-commands.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 528,
+      "counts": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "27ede48ff990d98e201490727d267f6ec33b0e8225db11029c5b132697ed84fc"
+    },
+    {
+      "file": "scripts/test-issue-30-openai-gemini-backend.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 713,
+      "counts": {},
+      "sha256": "e6fdf2dd0b6e367a1732afa85f4324775b1547686d9014b52b404d927ed55991"
+    },
+    {
+      "file": "scripts/test-issue-56-57-58.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 290,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "023398b1e58dab347970eff5f7537d2ffd7772a6cb7ef6fdbc8aec673f8d1177"
+    },
+    {
+      "file": "scripts/test-issue-69-plugin-avatar-and-subagent-send.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1482,
+      "counts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "307cc9282a78dd2399ad8fc7054949f9e8207b81e3fa824d7bff9d3322e349f2"
+    },
+    {
+      "file": "scripts/test-issue115-context-guard.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 174,
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "fe0424f08278b8d4988e3a5fe7481dbbe7e9a6288aebcda11aca0aa31b83e60d"
+    },
+    {
+      "file": "scripts/test-issue123-permissions-hydration.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 105,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "be1b282e6a0b3f9abba67439baf0a1bc4ae2684542eb2a2cb87fbc0fe442b2f0"
+    },
+    {
+      "file": "scripts/test-issue85-self-update-lock.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 535,
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "595a9482979aa8570c3fd79907f03d22ce05ac62ac569bcbda44c1bc6e17e6b8"
+    },
+    {
+      "file": "scripts/test-issue90-runtime-init.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2023,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "a9f2332b92842cd38fd8e77ccf96020678cac1ba6553adb7007a7ee23f67a540"
+    },
+    {
+      "file": "scripts/test-issue92-history.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 870,
+      "counts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b85131244d238d826e89135dab9fb71e116416998a7855de78ed3c5be8b9e075"
+    },
+    {
+      "file": "scripts/test-issue92-tool-stall.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 648,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "467c83d29aaf974a2ed99b8c41c1b4bafdbc075f46a1e9b4b65985c5ff10d951"
+    },
+    {
+      "file": "scripts/test-issues-218-219-220.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 704,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "ba77f5b9aaf6b95eb78a62b3096b28778f2b52590d1f1067811561cf47f083c0"
+    },
+    {
+      "file": "scripts/test-issues-229-230-231.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1343,
+      "counts": {},
+      "sha256": "6e3f12f72c9f21a5dcd75215642a3aad88c742efec57737cea4e61d503951bf8"
+    },
+    {
+      "file": "scripts/test-issues-236-237-238-239.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 519,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "e5cfc6fe1cb46a501e9e7c6835a7d95f2a3c61c85e149e1bd897fce02a28b8e6"
+    },
+    {
+      "file": "scripts/test-issues-271-279.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1573,
+      "counts": {
+        "tests": 28,
+        "pass": 28,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "fab8153fe40d1c891731c40fbe63b8b9362dff865adf92477847d39940320327"
+    },
+    {
+      "file": "scripts/test-issues-46-47-and-slang-datadir.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 932,
+      "counts": {
+        "tests": 18,
+        "pass": 18,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "a8c3c4a76f609f27218d7a28fa3d22596da263bbb9899227107df70220416da9"
+    },
+    {
+      "file": "scripts/test-join-requests-and-group-admin.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 561,
+      "counts": {},
+      "sha256": "c05c408ca9f394a0da6c6a395eb274603e7b0b6809ba306224f22c87361c5b59"
+    },
+    {
+      "file": "scripts/test-live-fast-reply-and-proxy-translate.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1260,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "df021b3eaecf0d8fd03afe8a6e483a185c403e227ca5a97a9025ee20b515365b"
+    },
+    {
+      "file": "scripts/test-local-native-video-cache.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1109,
+      "counts": {},
+      "sha256": "244995ed4c898d772452de0642ee5ffc643a0cd6aeacad46f3d11ede2dd22bf0"
+    },
+    {
+      "file": "scripts/test-long-image-and-forward-pagination.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1560,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "664a763f60eb1217490c3835e7af6c4fab6c3ab7f603424b54add8c2a12d1a2e"
+    },
+    {
+      "file": "scripts/test-market-frontend.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 112,
+      "counts": {
+        "tests": 19,
+        "pass": 19,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "5018059a1413eb681aa046315df3e9f7fadafd07b8a54c47d9febd88deca712f"
+    },
+    {
+      "file": "scripts/test-mcp-console-compactor.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1093,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "9bd4491fa2250b5d968e1e4342041d83685d5a1bf7ccc2b7e6fd136bd8d07d3b"
+    },
+    {
+      "file": "scripts/test-mcp-console-handshake.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1884,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "642cac0d1a862961fab66c63071d7dad615b29b35070b2d08fb6bf4fc3455c62"
+    },
+    {
+      "file": "scripts/test-mcp-session-token.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 4552,
+      "counts": {
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "cf7d9ffc2e4d5148971b376b118aa02974099b1a75b7b7a22e05b42e9682002c"
+    },
+    {
+      "file": "scripts/test-md-to-plain.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 87,
+      "counts": {},
+      "sha256": "f457283d24dc0c2d5450418e594663e51e4a07ee4d7ca28d5a886179aa23264d"
+    },
+    {
+      "file": "scripts/test-memory-flush-and-private-consolidate.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1039,
+      "counts": {},
+      "sha256": "931fb942606540f13c1d725ca9ab80adaccc1d7638008d167e00fcb4d9ca505b"
+    },
+    {
+      "file": "scripts/test-native-remote-task.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1142,
+      "counts": {
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c646b7adce345ad0f1bdda6737aa7acde3b188cca8ebd332c249174905f476d4"
+    },
+    {
+      "file": "scripts/test-neutral-default-persona.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 623,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b0e87b2e08492a87f3a3234531d991084cb4d250359250649815fdbbfae80222"
+    },
+    {
+      "file": "scripts/test-official-sticker-packs.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 941,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "51954f3c791238a86f03b296440f52450ddfd6c68d57c7e3a77900ee34190587"
+    },
+    {
+      "file": "scripts/test-onebot-client.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 11191,
+      "counts": {},
+      "sha256": "e9efec1be96d3d243e9ea37ce0bf0aed32d950186289bd3ccfadfd3b94f7fce6"
+    },
+    {
+      "file": "scripts/test-onebot-launcher.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 705,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "852fda1200ad24612eeaff4e03c131ab88aecc4b82a2c31c0169914e99e9558e"
+    },
+    {
+      "file": "scripts/test-open-issues-34-39.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 5238,
+      "counts": {
+        "tests": 59,
+        "pass": 59,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "678e93aba2ff548013c95bc09c02cbbd81c96488c0c6f497cfe8a1ab0e9e807b"
+    },
+    {
+      "file": "scripts/test-optional-chat-tool-intents.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 369,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "13fa9a800e786a38f2616b61bfa47f988743e6c2755bd8f93280fbc6fdfe5071"
+    },
+    {
+      "file": "scripts/test-owner-context.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 331,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "77976ebfa27575fc1bb9104d91bd767f143e413044490b5d67319a423a3340d7"
+    },
+    {
+      "file": "scripts/test-p2-architecture-and-behavior.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 369,
+      "counts": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "fbfef86e0ec04d53faa9b3922e7e106d59d18882a629ab1b1093eccecba55154"
+    },
+    {
+      "file": "scripts/test-p2-intake.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2690,
+      "counts": {
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c7a722e5671a03d9130ac32d02753f0034f5dbac04408974a44bd767abfaaa70"
+    },
+    {
+      "file": "scripts/test-p3-cancellation.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3241,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "7c50485c8bdfb1cb1bc6c35b2fc6a12b44c0621071274cc19335bb93d1e49977"
+    },
+    {
+      "file": "scripts/test-p3-load.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 136,
+      "counts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "f1e79d0da7f7778dc65573189ef918c3b50c54189dc25819406a0db3e562fe18"
+    },
+    {
+      "file": "scripts/test-p4-next-level.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 169,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "7facdadd232f8d064f42206d47220fc7b990b3d25715a0175e3eddf33c0ef6b3"
+    },
+    {
+      "file": "scripts/test-p4.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 290,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "2dd61e0a0421aa46fb6f0f1bb21d0a5ccc14dd1f46ce2e5a35e0d08748dc6144"
+    },
+    {
+      "file": "scripts/test-p5-batch4.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 82,
+      "counts": {},
+      "sha256": "3a52f8f640afea8842e153625aaae00ca94a01980499f98dffde61cf060c98d6"
+    },
+    {
+      "file": "scripts/test-p5-batch5.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 182,
+      "counts": {},
+      "sha256": "2961aacec61384925618b71e5fe3dec561b04ea279f20cfe2694256dcfee740e"
+    },
+    {
+      "file": "scripts/test-p5-batch6.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 284,
+      "counts": {},
+      "sha256": "d2d4147365f1987163dac9618d3122a70b0e8080048a542a0b67c996b33317fe"
+    },
+    {
+      "file": "scripts/test-p5-heart-v3.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 71,
+      "counts": {},
+      "sha256": "da6af1ff76702910456d44516253c05007375b29a71f96462385ac1d6c1bc063"
+    },
+    {
+      "file": "scripts/test-p6-0-wiring.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 406,
+      "counts": {},
+      "sha256": "41331f6518efa9e4fbb921698d9618e8f4c0931b5af09b4138fcb1de6d612afc"
+    },
+    {
+      "file": "scripts/test-p6-1-4-5.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 140,
+      "counts": {
+        "tests": 12,
+        "pass": 12,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "458dec0239365a8365efe8a2cd3d0c5eb71269793d9a614fe0e0f62451c9946e"
+    },
+    {
+      "file": "scripts/test-per-group-wake-persistence.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 370,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "4822e0e11b46fcfc370a84376d168155eb09ec27a0ff805d85b3579094982ea4"
+    },
+    {
+      "file": "scripts/test-per-session-model.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2112,
+      "counts": {},
+      "sha256": "7afc008cfd133cc2c1fb5cd8c01f5329b70c7239b628bb97c7ce6b99c7d74b1c"
+    },
+    {
+      "file": "scripts/test-perf-08-12.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 265,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c8fea1cac4528f36cee9363c59c5681ec04e0f016d7d8ffb1777e6d482e5ecf1"
+    },
+    {
+      "file": "scripts/test-personality-growth.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 437,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "457241a5b0451b3c30cfba1b262a905e657c3703114859904f2b29bc0eab8b10"
+    },
+    {
+      "file": "scripts/test-plugin-reload-bridge-restart.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 6838,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "cc5829421c2ce440dedd37825d98693254734d65bd2578a91ed62058a7453203"
+    },
+    {
+      "file": "scripts/test-pr63-layout-flash-and-pet-updater.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3186,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c787613dd772be530ccc1fa6bc7212cce3b00d97fcdc1623925aeb8e6d2b6040"
+    },
+    {
+      "file": "scripts/test-proactive-topic-preview.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 375,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "f784157ca27815f700aece12e9e3fe7d254722d8af780ee058b1196783c1546d"
+    },
+    {
+      "file": "scripts/test-qq-faces.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 77,
+      "counts": {},
+      "sha256": "b73f5b9da0d4d128e53c98e51b3cf64c5af5bd37901ba7a1bdbadcf1aedeafff"
+    },
+    {
+      "file": "scripts/test-qq-model-view.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 656,
+      "counts": {
+        "tests": 11,
+        "pass": 11,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "146f86113b94cbfba21ca9ec54cea3abf79880a13bc0905890d1cd9974ec198a"
+    },
+    {
+      "file": "scripts/test-qzone-and-douyin-at.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 326,
+      "counts": {},
+      "sha256": "e6d845441f6f9d1f456781ef2a64c4acbc62903343c0e8b243307ff2312c6948"
+    },
+    {
+      "file": "scripts/test-qzone-browse-history.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 817,
+      "counts": {
+        "tests": 22,
+        "pass": 22,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "649cde1c4d53ec087b370bb37d7404682df4b71dc90a1e1d21e7e004775874fe"
+    },
+    {
+      "file": "scripts/test-qzone-browse-resilience.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 619,
+      "counts": {
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "33d44dcfa4eb5f88c18f36b95d1dd8c5cf65e3b70938410dbcc49da0529197e5"
+    },
+    {
+      "file": "scripts/test-release-441.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 199,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "17d8fdccb3299861f369b591c92f26edbbf5fd84919625111e0b37fdd090d5d2"
+    },
+    {
+      "file": "scripts/test-release-443.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 228,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "a44bdb2a7542c1db9b6af90fdd6360aecccacffdd125b1eac9ec4aac1b5cc07c"
+    },
+    {
+      "file": "scripts/test-remote-task-routing.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 433,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "13923d7b6ea631a28a419f48dff0d5d2c748a567466df44816665a3eb0fbc391"
+    },
+    {
+      "file": "scripts/test-repeat-chain-at-only-and-wechat.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 164,
+      "counts": {},
+      "sha256": "4abe4d3c1fecc2f065543d880b63e1c87c62d000016a562f391f982aede51f1d"
+    },
+    {
+      "file": "scripts/test-reply-delivery.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1927,
+      "counts": {
+        "tests": 20,
+        "pass": 20,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b07cbf1e2741e86e686a12b0ef00cbe4f5ab246e425e95ace0a297698111326e"
+    },
+    {
+      "file": "scripts/test-reply-p0.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 386,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "60f7ffb926ca35b558881f7bb200a975c10f656e7967fd0e5a11725abb89671d"
+    },
+    {
+      "file": "scripts/test-role-card.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 117,
+      "counts": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "921b203fd0a7e0c9b45677c9525fc543e6ba9b97a713a0c9e96654a1756f30dc"
+    },
+    {
+      "file": "scripts/test-second-batch-p2.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1694,
+      "counts": {
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "fd3190ffaf03578446c9cb06941a0bdef08e40bbef619fb1f128d9cbbdef10e1"
+    },
+    {
+      "file": "scripts/test-second-batch-p3.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3364,
+      "counts": {
+        "tests": 22,
+        "pass": 22,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "9bab0fec3d8ca9fb01e2aae137f6dfde6d44deeb9ead17fb82f3826deecc8e98"
+    },
+    {
+      "file": "scripts/test-second-batch-p4.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2515,
+      "counts": {
+        "tests": 16,
+        "pass": 16,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "729fcf141aa4b01fd43fb5f3fa558b53461239197ccd63371c42e065c951d356"
+    },
+    {
+      "file": "scripts/test-second-batch-p5.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2069,
+      "counts": {
+        "tests": 30,
+        "pass": 30,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "181a513f78c6188269fc7625d88e9fad226f55952be7775bc26c5f73d50a2ad4"
+    },
+    {
+      "file": "scripts/test-second-batch-p6.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1638,
+      "counts": {
+        "tests": 17,
+        "pass": 17,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "f9d7f65a8591f08830544d37d8b6f54264afb25da0d85e2c68132b04b57c8b34"
+    },
+    {
+      "file": "scripts/test-second-batch.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2613,
+      "counts": {
+        "tests": 37,
+        "pass": 37,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c6172e5c5ae3ba81e81596fe82cb102af105d9f376933aa54a463917e3777169"
+    },
+    {
+      "file": "scripts/test-semantic-aux-fallbacks.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3693,
+      "counts": {
+        "tests": 40,
+        "pass": 40,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "a09e6878bb1c20a9917ca92c5d9576a6fccf2a5a2b2f5dc12a0bfb685ad14947"
+    },
+    {
+      "file": "scripts/test-shared-memory.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 463,
+      "counts": {},
+      "sha256": "54b0c4a420e30f66f18ba41721682f1283694c315aab7caf4c171a4f6b9e7d60"
+    },
+    {
+      "file": "scripts/test-sidebar-nav.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 150,
+      "counts": {
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "c667fc25897cf7d4ec786753e7eec87e6d96337112aeb883fa73f34826848b29"
+    },
+    {
+      "file": "scripts/test-sidecar-host-and-entrypoints.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 283,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "8a166d3a3228bb478a276a214882593bcb98742529213de5f98c25dcbcbd6abc"
+    },
+    {
+      "file": "scripts/test-slang-extraction-window.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 119,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "ccc1bc221abf046c9b7536da7b1eee6cf40bcbc514dba8ccbc47de463716c4a9"
+    },
+    {
+      "file": "scripts/test-slang-v2.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 157,
+      "counts": {},
+      "sha256": "f61daa141d7477f27b756ef207d2fbd5303b9837d9aa7ad5b99c0cd69c392397"
+    },
+    {
+      "file": "scripts/test-social-conversation-replay.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 336,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "df4f3e8273fbdbf2b3de57c987562aaebcfb1607195749276b5451f392883ba2"
+    },
+    {
+      "file": "scripts/test-social-video-extractor.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1012,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "d0dc1ec4d6eb7f1d866d1e7ca680a4a5b4d246bc9aada96ead758e1cafb6e185"
+    },
+    {
+      "file": "scripts/test-stepwise-optimizations.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1516,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "70f19f16347a18e1d065eb7e30ad550556a7da160ad53a3e9441c89162d44222"
+    },
+    {
+      "file": "scripts/test-sticker-dedup-and-pet-persona-sync.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 965,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "57bc63362c58102640854e2a7d70de5f175f384f61018a1bdb1fb4ddafeb8635"
+    },
+    {
+      "file": "scripts/test-studio-and-perf-fixes.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2157,
+      "counts": {
+        "tests": 12,
+        "pass": 12,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "9dce90b96bbc4ebaf08bf8f03bf9c5605c96dae156e437af6ce500d360bf2f39"
+    },
+    {
+      "file": "scripts/test-tabletop-games.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 470,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "2a192a08a110a53b1d05f05f99d0d45b14e045d1a65759bedecb3f58467a1517"
+    },
+    {
+      "file": "scripts/test-tabletop-per-game-and-prefixless.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 113,
+      "counts": {},
+      "sha256": "74635b58d2c7efb4fff7930d05979887351b2653b699437efa754c86714a1264"
+    },
+    {
+      "file": "scripts/test-token-usage.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 278,
+      "counts": {},
+      "sha256": "c314b47856a4dd53f3327c859a41638bb042e4e01fc52d93d172c205fc5d7456"
+    },
+    {
+      "file": "scripts/test-trpg-dice.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 165,
+      "counts": {},
+      "sha256": "739f558d2e6c5fca7ca4770df11bacdb298779baba8c9b499783605e2f8c1383"
+    },
+    {
+      "file": "scripts/test-trpg-sealdice-core.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 498,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "aa98943912ca7f4bf5cea796552c5deef581ce8c4301bfa51636c855d5b182c0"
+    },
+    {
+      "file": "scripts/test-trpg-weizaima-parity.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 403,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "75ac98bd18b4fc79b32ca2aaaa728d057f244733433705bf3775fbc0e209e820"
+    },
+    {
+      "file": "scripts/test-tts-engine.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 374,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "d00b8d64b944540d447a5d11ab3df298e499434fc9d5239cf765e9556de1870b"
+    },
+    {
+      "file": "scripts/test-upstream-proposal-20.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 262,
+      "counts": {},
+      "sha256": "f4e0ed0ec3c405ea14010f9c571d9f2b2d07e4190ba8a488b1d8e5569ee7a72b"
+    },
+    {
+      "file": "scripts/test-v2-hybrid-architecture.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1836,
+      "counts": {
+        "tests": 23,
+        "pass": 23,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "a1848a244bcdb5465915bc784bb4a223968b31fecb6ed37f5db487da2526a7ff"
+    },
+    {
+      "file": "scripts/test-v2-unified-autosave-presets.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 283,
+      "counts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "372b5dfa1ca786c67436f1efc84f402476749d28ec3b282af3887a1179c1c335"
+    },
+    {
+      "file": "scripts/test-v2-wait.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 88,
+      "counts": {},
+      "sha256": "5d1d88f2a9b26317cae8e1c78715b6f08e4fafbc0464a33fd27d3d67d48d3fd7"
+    },
+    {
+      "file": "scripts/test-v20-four-gems-batch3.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 580,
+      "counts": {},
+      "sha256": "f4acf98808e5c1a79f891e71126cde7e2a5b3025c0f60725a2ae345f25799179"
+    },
+    {
+      "file": "scripts/test-v20-frontend-batch4.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 288,
+      "counts": {},
+      "sha256": "28d40aa4132ee61b83d0c97e4c7f90c7f6790f2282e06ad5cc1d7202d84a0a9c"
+    },
+    {
+      "file": "scripts/test-v401-proxy-ssrf-pet-and-media-limits.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 286,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "1b4f11ce808ee2ee5447b0cbcdcdc88a83c01418dd3520150f00dca27a1e395a"
+    },
+    {
+      "file": "scripts/test-v402-ui-presets-pet-and-cache.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 293,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "a0a36b577fee5b8c0ef78ed512b338d53b0f12d2c99fd97f456a5819c060a7af"
+    },
+    {
+      "file": "scripts/test-v403-ci-and-group-lurk-energy.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 797,
+      "counts": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "27a4bfd2ebfca08c7d9ae0cdcca548126bf883a5c6ff5eaba59d9f820547bb8e"
+    },
+    {
+      "file": "scripts/test-v404-message-delivery-speedup.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1269,
+      "counts": {
+        "tests": 12,
+        "pass": 12,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "49cea7f60d51fff9c395b2721fc26ea20fd9b399753a66c77ccfb76297a76323"
+    },
+    {
+      "file": "scripts/test-v405-issues-65-66-67-and-bili.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 694,
+      "counts": {
+        "tests": 12,
+        "pass": 12,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b6d1977cd6a4129a923f06ef8e44c1f4f1fce698b02a0dee3a66668769b13835"
+    },
+    {
+      "file": "scripts/test-v406-soul-bond-diary-pet-and-discussions.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1342,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "38d58550daa4a37920c5b9aee902f4377606a3e384ce42bdde29fa23675dcc83"
+    },
+    {
+      "file": "scripts/test-v406-soul-cocreate-optimistic-lock-and-share.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2263,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b30242e6e6bba79f22f600dcdf8891345fe85495f0ca7ce86d211cd2d7e6c6fe"
+    },
+    {
+      "file": "scripts/test-v406-soul-market-and-role-frontmatter.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1133,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "3f4723d6828075c8060458de4fd7194a5d55958f07d06a4d2d5336a27dd3cfb8"
+    },
+    {
+      "file": "scripts/test-v411-beta-vision-wallpaper-theme-archive.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 185,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "53e6272b39428cfc8508e7a350414365b10e7bf694457f68aa8f9c1fa5ab4eaf"
+    },
+    {
+      "file": "scripts/test-v411-whale-phase2-and-multi-image.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1683,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "3bd89de3c4390b363e6c7450a8381a075149835b5f9b68365f18882bae5d2046"
+    },
+    {
+      "file": "scripts/test-v411-whale-wechat-webhook.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1604,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "063ed2f753164f5c17cfd90820484a441a7d8b2af82f2017048fa0a7b30e6b7c"
+    },
+    {
+      "file": "scripts/test-v413-all-fixes-speedup-and-arch.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2567,
+      "counts": {
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "26f9e92da66987422dd99c4aa4024576867287a7bd4b84c1c16d0dda3c5cce96"
+    },
+    {
+      "file": "scripts/test-v414-wallpaper-ui-memory-archive.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 379,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "7b521e7c1e30d63ea244753e617358285e56295dd53be7bfc3542c763747b39c"
+    },
+    {
+      "file": "scripts/test-v416-market-and-autovoice.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1412,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "7f05885f1f829900a606d58bc687a45c269bd48e14e4923412eac5ef22debde1"
+    },
+    {
+      "file": "scripts/test-v417-small-model-hub-and-sidebar-customizer.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 262,
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "2f06d740bf211ea77d3dfd5325dca1e854203dd14b0a3d76895e4ff5e7ea724f"
+    },
+    {
+      "file": "scripts/test-v417-unread-bili-theme-wallpaper.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 381,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "20db58802140521bc98bf22c5927dc7439f6ceea0a924069707b63662a1bc88f"
+    },
+    {
+      "file": "scripts/test-v449-fixes-and-bili-bindings.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 298,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "9fe5a312f8bc20553ee54ff24fea122358e58b189675222d7b2133e8ba27c950"
+    },
+    {
+      "file": "scripts/test-v450-prs-and-issues.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 662,
+      "counts": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "4af9f37af264c94bd93ea01d18446eb48eec63a15c69c8999e4a763f6ee29010"
+    },
+    {
+      "file": "scripts/test-v452-meme-and-bugfixes.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 426,
+      "counts": {
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b2cf9ee8621b89ec6f34793b4411fd4c5d548ae7b5b50fac224977da53a7ab67"
+    },
+    {
+      "file": "scripts/test-v454-tts-and-desktop-auth.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 969,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "4026bd5dc77bed4d1929c26957dfe2e5f80534e931e2bb5b5e83b85268ed9feb"
+    },
+    {
+      "file": "scripts/test-v455-audio-voice-and-resend.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 651,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "998e44f7806a1629018cef54580d1a2d9cabc5e6cf40cbbc0f19cab61c167313"
+    },
+    {
+      "file": "scripts/test-v456-audit-and-first-output-stall.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1710,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "454a404ab8387dd5d87fea5fccf96799eb85e4e82c4a64c9534843895e365e07"
+    },
+    {
+      "file": "scripts/test-v456-audit-batch2-fixes-and-perf.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2073,
+      "counts": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "de8d81abe2953aaf350ed83e278e2c4a889180d655956bf6c57cbd74b1f53271"
+    },
+    {
+      "file": "scripts/test-v456-p0-p1-optimizations.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1191,
+      "counts": {
+        "tests": 12,
+        "pass": 12,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "4706d6491ad19152d0cc0dc679756101f5cf3f868f36b981195dc964d87186d3"
+    },
+    {
+      "file": "scripts/test-v456-p2-optimizations.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 225,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "8573e981b37928bdfad7ae2ecf7e797ba9867f766172e3a5158e82a158b31a52"
+    },
+    {
+      "file": "scripts/test-v458-group-card-and-qzone-image.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 821,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b3435bac4ed33dfc79bf2c0d377d0429838952d4cbadf1295963cebf605056fe"
+    },
+    {
+      "file": "scripts/test-v462-audit-bugfixes-and-speedup.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1294,
+      "counts": {
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "e7dd1bcf20367e4ed5af5aa67da93a6f3819351fa10c0649a320e0783dbff416"
+    },
+    {
+      "file": "scripts/test-v462-phase2-issue254-and-speedups.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2180,
+      "counts": {
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "a28819e49242565e789e7814a1ded89a900c6d471c54c98d4e5b6099bd34f6fb"
+    },
+    {
+      "file": "scripts/test-v480-hotfixes.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 547,
+      "counts": {},
+      "sha256": "6e85c1fe62cc3577ca9ba8860afb69ff5be35b3b8f70e75a1cb1fca80e193d0d"
+    },
+    {
+      "file": "scripts/test-v491-issues-and-ui.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 100,
+      "counts": {},
+      "sha256": "1beae1585447377fadf170597a3baa738312adafb81ffbd0af7f952cbb8ad39a"
+    },
+    {
+      "file": "scripts/test-v492-soak-and-recovery.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 265,
+      "counts": {},
+      "sha256": "215950a579e185b223c71f92faf20dcefafd924b71811f8d8cc00f8c53547b23"
+    },
+    {
+      "file": "scripts/test-wallpaper-prism.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1188,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "b47c6e535ef2c4320c951cd17f8859569156281a21e485877c931578aab0a071"
+    },
+    {
+      "file": "scripts/test-wechat-bridge.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 12682,
+      "counts": {},
+      "sha256": "6640c1eabd1dc0560dee0d9f110f4e7bb4fe054b964b798c8abf284e4d0ad630"
+    },
+    {
+      "file": "scripts/test-wechat-contact-pagination.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 408,
+      "counts": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "912ccb422d37f973774f3462b2fb74bec9c536464ab45035fb63adc75b7f41e3"
+    },
+    {
+      "file": "scripts/test-wechat-vision-and-openai-image-compat.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 653,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "8669fb257afc0d0a828c440034d530eb1be32590cc1f8e93ae9ca39a3ffe956a"
+    },
+    {
+      "file": "scripts/test-whale-4x-speedup-and-bugfixes.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1266,
+      "counts": {
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "81c3cfc56303686402b352fb0a717501eff723ba6114f15aaae9ab47ff33fb11"
+    },
+    {
+      "file": "scripts/test-wmi-multiref-ffmpeg-and-antigravity-stop.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 499,
+      "counts": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "3d70b359e35bb6ea2a4b6c24d512c5460f22552d898d404b70fb0f15204b99eb"
+    },
+    {
+      "file": "src/core/session-router.test.mjs",
+      "code": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 104,
+      "counts": {
+        "tests": 33,
+        "pass": 33,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "sha256": "09024c7ed996928c03db5462a43c1d1d42b081e15c10a7391d6c9eb94427e26c"
+    }
+  ]
+}
