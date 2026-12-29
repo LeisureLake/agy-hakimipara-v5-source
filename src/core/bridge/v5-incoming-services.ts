@@ -6,7 +6,7 @@ import { createPriorityCommands } from './priority-commands.js';
 import { createMessageIntake } from './message-intake.js';
 import { createBotLoopGuard } from '../group-intelligence.js';
 import { assembleIntake } from './incoming-preprocess.js';
-import { assembleAdminHandlers } from './admin-legacy-and-poke.js';
+import { assembleAdminHandlers, createPokeFilter } from './admin-legacy-and-poke.js';
 import { loadMonitor } from '../load-monitor.js';
 import { createTabletopStage } from './incoming-tabletop.js';
 import type { Options, InboundSources } from './v5-incoming-contracts.js';
@@ -236,6 +236,7 @@ function wireLegacy(sources: InboundSources) {
       sendQueueHintOnce: inboundDelivery.sendQueueHintOnce,
     },
     poke: {
+      rejectPoke: createPokeFilter(inboundRuntime.STATE_DIR, inboundMessages.isGroupMutedNow ?? (() => true), inboundDelivery.sendToQQ),
       getSocialV2State: inboundWake.getSocialV2State,
       isOwnerUser: inboundMessages.isOwnerUser ?? null,
       getCurrentMode: inboundRuntime.getCurrentMode,

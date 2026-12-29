@@ -126,11 +126,17 @@ export interface Member {
   pageBundle?: Bundle | null;
 }
 export interface AsyncMember extends Member {
+  drainAllBatches?: boolean;
+  resetWatermark?: boolean;
+  maxBatches?: number;
+  batchIndex?: number;
+  onProgress?:(row:{batchesProcessed:number;totalProcessedEvents:number;remaining:number})=>void;
   llmConsolidate?:
     | ((input: {
         groupId: string;
         userId: string;
         nickname: string;
+        batchMeta?: {batchIndex:number;ownCount:number;dialogueCount:number;fromTs:number;toTs:number};
         messages: { text: string; ts: number }[];
         dialogueEvents: Dialogue[];
         peerDirectory: Peer[];

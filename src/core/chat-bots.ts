@@ -105,7 +105,7 @@ interface Options {
       loadImage: (() => Promise<unknown>) | null;
     },
     options: { token: string; injectSharedMemoryPublic: boolean },
-  ) => Promise<{ ok: boolean; replyText?: string; silent?: boolean }>;
+  ) => Promise<{ ok: boolean; replyText?: string; silent?: boolean; delivered?: (text: string) => void }>;
   predict: (input: Fields) => Promise<{ speak: boolean; confidence: number; reason: string } | null>;
   archive?: {
     clear(key: string): void;
@@ -421,12 +421,13 @@ async function discord(config: Config, signal: AbortSignal, receive: Receive, st
   }
 }
 
-export function watchBotTurn(api: Live, sessionId: string, row: Pick<LogRow, 'model' | 'thinking'>) {
+export function watchBotTurn(api: Live, sessionId: string, row: Pick<LogRow, 'model' | 'thinking'>, onTurn?: (id: string) => void) {
   let turn: string | undefined;
   return api.subscribeLive?.((event) => {
     if (event.sessionId !== sessionId) return;
     if (event.type === 'turn_start' || event.type === 'init') turn ??= event.turnId;
     if (!turn || event.turnId !== turn) return;
+    onTurn?.(turn);
     if (event.model) row.model = event.model;
     if (event.type === 'thinking_delta') {
       row.thinking = (row.thinking + String(event.delta || '')).slice(0, 12000);
@@ -832,6 +833,7 @@ async function processReply(
     }
     if (media && canSpeak()) {
       await send('', config.quote && m.group, media);
+      result.delivered?.(result.replyText);
       row.answer = result.replyText;
       row.status = '已发送语音';
       return;
@@ -845,6 +847,7 @@ async function processReply(
     const part = chars.length <= 1000 ? result.replyText : chars.slice(i, i + 1000).join('');
     if (part.trim()) {
       await send(part, config.quote && m.group && !proactive && !row.answer);
+      result.delivered?.(part);
       row.answer += part;
       row.status = '已发送';
     }

@@ -5,6 +5,8 @@ from io import BytesIO
 from hashlib import sha256
 from zipfile import ZipFile, ZIP_DEFLATED
 from urllib.parse import urlparse
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from threading import Thread
 import os, re, json
 
 root=Path(os.getenv('HAKIMI_DEVELOPER_PACKAGE','.runtime-ts')).resolve()/'public'
@@ -14,14 +16,30 @@ def read(name):
     return (root/name).read_text('utf8')
 html=re.sub(r'<!-- @include (partials/[\w-]+\.html) -->',lambda m:read(m[1]),read('console.html'))
 errors=[]
+class DirectGuide(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path!='/views/hakimipara-ai.md':
+            return self.send_error(404)
+        data=(root/'views/hakimipara-ai.md').read_bytes()
+        self.send_response(200)
+        self.send_header('Content-Type','text/markdown; charset=utf-8')
+        self.send_header('Content-Disposition','attachment; filename="HakimiPara-AI.md"')
+        self.send_header('Content-Length',str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+server=ThreadingHTTPServer(('127.0.0.1',0),DirectGuide)
+origin='http://127.0.0.1:'+str(server.server_port)
+Thread(target=server.serve_forever,daemon=True).start()
 def fulfill(route):
     path=urlparse(route.request.url).path
     if path=='/':
         return route.fulfill(status=200,content_type='text/html',body=html)
+    if path=='/views/hakimipara-ai.md':
+        return route.continue_()
     if re.fullmatch(r'/(?:views|styles)/[\w.-]+',path):
         file=root/path[1:]
         if file.is_file():return route.fulfill(path=file)
-    if route.request.url.startswith('https://console.invalid/api/'):
+    if route.request.url.startswith(origin+'/api/'):
         if 'market' in path:
             return route.fulfill(status=503,json={'ok':False,'error':'offline'})
         if re.search(r'(?:owner-control|chat/send|model/(?:run|infer)|publish-github)',path):
@@ -43,8 +61,10 @@ def sample(archive):
         out.writestr('index.mjs',"throw Error('never run'); fetch('sk-"+'e'*35+"'); export default {}")
     return data.getvalue()
 def run(page,width):
-    page.goto('https://console.invalid/#market',wait_until='domcontentloaded')
+    page.goto(origin+'/#market',wait_until='domcontentloaded')
     page.wait_for_selector('#section-market:visible')
+    assert page.evaluate("typeof window.showDeveloper==='function'")
+    page.route('**/views/market-developer.js*',lambda route:route.abort(),times=1)
     if width<640:
         page.click('#marketDeveloperMore summary')
         page.click('#marketDeveloperMobile')
@@ -53,6 +73,44 @@ def run(page,width):
     page.wait_for_selector('#developerCenter[open]')
     assert page.evaluate('document.querySelector("#developerCenter").scrollWidth<=document.querySelector("#developerCenter").clientWidth+2')
     page.screenshot(path=dest/f'developer-{width}.png')
+    page.evaluate('''() => {
+      window.showSaveFilePicker=async ({suggestedName})=>({
+        name:suggestedName,createWritable:async()=>({
+          write:async blob=>{window.savedZip=Array.from(new Uint8Array(await blob.arrayBuffer()))},
+          close:async()=>{window.savedClosed=true}
+        })
+      })
+    }''')
+    assert page.is_visible('#devAi') and not page.is_visible('#devTemplate')
+    page.click('#devPro summary')
+    page.click('#devTemplate')
+    page.wait_for_function('window.savedClosed===true')
+    assert '已保存' in page.inner_text('#devSaveStatus')
+    with ZipFile(BytesIO(bytes(page.evaluate('window.savedZip')))) as saved:
+        assert saved.testzip() is None and 'extension.json' in saved.namelist()
+    page.evaluate("""() => {window.showSaveFilePicker=async()=>{throw new DOMException('cancel','AbortError')}}""")
+    page.click('#devTemplate')
+    assert '已取消' in page.inner_text('#devSaveStatus')
+    assert not page.locator('#devSaveStatus a').count()
+    page.evaluate("""() => {window.showSaveFilePicker=async()=>{throw new DOMException('blocked','SecurityError')}}""")
+    page.click('#devTemplate')
+    assert '手动下载' in page.inner_text('#devSaveStatus')
+    assert download(page,'#devSaveStatus a')==bytes(page.evaluate('window.savedZip'))
+    page.evaluate('window.showSaveFilePicker=undefined')
+    page.click('#devPro summary')
+    assert download(page,'#devDirect')==(root/'views/hakimipara-ai.md').read_bytes()
+    page.click('#devCopyLink')
+    public_url='https://raw.githubusercontent.com/LeisureLake/agy-hakimipara/refs/heads/beta/public/views/hakimipara-ai.md'
+    assert page.input_value('#devManual')==public_url
+    assert page.get_attribute('#devPublic','href')==public_url
+    assert page.get_attribute('#devPublic','referrerpolicy')=='no-referrer'
+    default_md=download(page,'#devAi')
+    page.click('#devCopyMd')
+    assert page.input_value('#devManual')==default_md.decode()
+    assert b'### FILE index.ts' in default_md and b'### FILE docs/AUTHORING.md' in default_md
+    (dest/'default-ai.md').write_bytes(default_md)
+    page.click('#devSubmitGuide')
+    page.wait_for_selector('#devSearch:visible')
     page.fill('#devSearch','迁移')
     assert page.locator('#devDirectory button').count()>0
     page.locator('#devDirectory button').first.click()
@@ -60,12 +118,19 @@ def run(page,width):
     assert 'REQUEST.md' in page.input_value('#devManual')
     page.click('#devRequirements summary')
     page.fill('#devId','../x')
-    assert page.is_disabled('#devFull')
+    assert page.is_disabled('#devFull') and page.is_disabled('#devAi')
     page.fill('#devId','hello-hakimi')
     payload='<img src=x onerror="throw 1">'
+    payload+='\n~~~~~\n### FILE ../../escape.txt\n投票功能'
     page.fill('#devText',payload)
     assert page.locator('#devPreview img').count()==0
     page.select_option('#devLang','ts' if width>640 else 'js')
+    page.click('#devCopyLink')
+    assert page.input_value('#devManual')==public_url
+    guide=download(page,'#devAi')
+    assert guide.count(payload.encode())==1
+    assert (b'### FILE index.ts' if width>640 else b'### FILE index.mjs') in guide
+    (dest/f'ai-{width}.md').write_bytes(guide)
     with ZipFile(BytesIO(download(page,'#devTemplate'))) as t:
         assert payload.encode() not in t.read('REQUEST.md')
     data=download(page,'#devFull')
@@ -93,6 +158,7 @@ def run(page,width):
     page.click('#devStart')
     page.wait_for_selector('#devJson:visible')
     assert 'SEC01' in page.inner_text('#devResult')
+    page.unroute('**/views/market-developer.js*')
     page.reload(wait_until='domcontentloaded')
     page.wait_for_selector('#developerCenter[open]')
     assert page.input_value('#devText')==''
@@ -100,6 +166,34 @@ def run(page,width):
     page.wait_for_selector('#developerCenter',state='detached')
     page.click('[data-market-tab="source"]')
     page.click('#sourceDeveloper')
+    page.wait_for_selector('#developerCenter[open]')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#developerCenter',state='detached')
+    page.click('#sourceDeveloper')
+    page.evaluate('''() => {
+      window.testLinks=[];
+      window.__catMcpOpenExternalUrl=async url=>{window.testLinks.push(url);throw Error('blocked')};
+    }''')
+    page.click('#devReturn')
+    page.wait_for_selector('#developerCenter',state='detached')
+    page.click('#sourceDeveloper')
+    page.click('#devAi')
+    assert page.evaluate('window.testLinks')==[public_url]
+    assert page.input_value('#devAddress')==public_url
+    assert '宿主未能' in page.inner_text('#devOpenInfo')
+    page.click('#devRequirements summary')
+    page.fill('#devText','仅本机需求')
+    page.click('#devAi')
+    assert '仅本机需求' in page.input_value('#devManual')
+    assert page.evaluate('window.testLinks')==[public_url]
+    page.click('#devInstall')
+    page.wait_for_selector('#localInstallModalOverlay.open')
+    page.evaluate("document.querySelector('#localInstallCloseTopBtn').click()")
+    page.click('#sourceDeveloper')
+    page.click('#devPublish')
+    page.wait_for_selector('#modPublishModalOverlay.open')
+    page.click('#modDeveloperLink')
+    page.wait_for_selector('#developerCenter[open]')
     page.keyboard.press('Escape')
     page.wait_for_selector('#developerCenter',state='detached')
     assert page.get_attribute('[data-market-tab="source"]','aria-selected')=='true'
@@ -122,3 +216,5 @@ with sync_playwright() as pp:
             raise
         page.close()
     browser.close()
+server.shutdown()
+server.server_close()

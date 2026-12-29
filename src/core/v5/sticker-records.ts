@@ -17,6 +17,7 @@ export interface Sticker {
   usage?: string;
   tags?: string[] | undefined;
   disabled?: boolean;
+  hiddenReason?: string;
   source?: string;
   builtin?: boolean;
   noteScope?: string;
@@ -207,6 +208,8 @@ export function filterStickerEntries(
 
 function stickerScopes(entry: Record<string,unknown>){
   return {
+    ...(entry.disabled === true && ['dedup', 'deleted'].includes(String(entry.hiddenReason))
+      ? { hiddenReason: String(entry.hiddenReason) } : {}),
     noteScope: normalizeNoteScope(entry.noteScope),
     ...(entry.imagePublic === true && entry.collectedScope === 'global' ? {imagePublic:true} : {}),
     ...(entry.collectedScope ? { collectedScope: normalizeNoteScope(entry.collectedScope) } : {}),

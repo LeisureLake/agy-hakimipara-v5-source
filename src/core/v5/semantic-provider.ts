@@ -8,6 +8,7 @@ interface SendOptions {
   stillActive?: () => boolean | undefined;
 }
 interface Channel extends SendOptions {
+  memoryOnly?:boolean;
   id?: string;
   baseUrl: string;
   apiKey: string;
@@ -116,6 +117,9 @@ async function rejectedThinkingParam(res: Response, field: string) {
   return (Array.isArray(detail) ? detail : [detail]).some((err) => isThinkingRejection(err, field));
 }
 
+function redirectPolicy(position:number,channel:Channel):RequestRedirect{
+  return position>1||channel.memoryOnly?'manual':'follow';
+}
 function createSend({ fetchImpl, log }: SemanticContext) {
   // 两次请求复用同一信号和原始载荷，不延长当前通道的总预算，也不改变下一通道的设置。
   async function postChat(
@@ -155,7 +159,7 @@ function createSend({ fetchImpl, log }: SemanticContext) {
     });
     let res, text;
     try {
-      const redirect: RequestRedirect = position > 1 ? 'manual' : 'follow';
+      const redirect: RequestRedirect = redirectPolicy(position,channel);
       const init = { method: 'POST', headers, signal: controller.signal, redirect };
       res = await postChat(endpoint, init, payload, channel, timeout);
       if (res.ok) text = await Promise.race([res.text(), timeout]);
@@ -280,6 +284,7 @@ export function createSemanticProvider(context: SemanticContext) {
         apiKey,
         model: model || 'gpt-4o-mini',
         position: 1,
+        memoryOnly:taskKind==='memory_override',
         disableThinking: cfg.disableThinking && applyDisableThinking,
         stillActive: () => primaryUnchanged(saved),
       },

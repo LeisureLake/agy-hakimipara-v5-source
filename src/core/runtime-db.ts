@@ -591,7 +591,19 @@ function createTaskCompletion(store: ReturnType<typeof openRuntimeStorage>) {
       throw err;
     }
   }
-  return { completeTask, failTask };
+  type Claim={id:number;attempts:number};
+  function heartbeatTask(task:Claim,nowMs=Date.now()){
+    if(store.closed)return false;
+    return !!db.prepare("UPDATE task_queue SET updated_at=? WHERE id=? AND status='running' AND attempts=?")
+      .run(nowMs,task.id,task.attempts).changes;
+  }
+  function continueTask(task:Claim,payload:object,nowMs=Date.now()){
+    if(store.closed)return false;
+    return !!db.prepare(`UPDATE task_queue SET payload_json=?,updated_at=?,next_run_at=?,attempts=0,status='pending'
+      WHERE id=? AND status='running' AND attempts=?`)
+      .run(JSON.stringify(payload),nowMs,nowMs+1000,task.id,task.attempts).changes;
+  }
+  return { completeTask, failTask,heartbeatTask,continueTask };
 }
 
 export function createRuntimeDb(
@@ -686,6 +698,7 @@ export function createRuntimeDb(
     claimNextTask,
     completeTask,
     failTask,
+    heartbeatTask:taskCompletion.heartbeatTask,continueTask:taskCompletion.continueTask,
     recoverStaleRunningTasks,
     getQueueStats,
     getRawDb: () => (store.closed ? null : db),

@@ -128,7 +128,7 @@ function formatChannelReply(
 ) {
   const { isSilentMarker, hasKnownTokenFragment, log, redactKnownTokensOnly, appendActivity } = ports;
   const plain = mdToPlain(String(rawReply || '')).trim();
-  if (payload.loadImage && /agy-bot-[\w-]+[\\/]/i.test(plain)) return { ok: true, silent: true };
+  if (payload.loadImage && /agy-bot-[\w-]+[\\/]|img_[a-f0-9]{32}\.(?:png|jpe?g|webp)/i.test(plain)) return { ok: true, silent: true };
   if (!plain || isSilentMarker(plain)) {
     return { ok: true, replyText: '', segments: [], silent: true };
   }
@@ -195,6 +195,7 @@ function createChannelHandler(ports: ChannelServices, getCompanion: () => Compan
     genericChannelLocks.set(sessionId, chainEntry);
     await prevChain;
     let unsubscribe;
+    let liveTurn = '';
 
     try {
       learnerSessions.add(sessionId);
@@ -249,7 +250,7 @@ function createChannelHandler(ports: ChannelServices, getCompanion: () => Compan
       let needStopTurn = true;
       let accepted;
       try {
-        if (payload.row) unsubscribe = watchBotTurn(api, sessionId, payload.row);
+        if (payload.row) unsubscribe = watchBotTurn(api, sessionId, payload.row, id => { liveTurn = id; });
         accepted = await api.sessions.prompt({
           sessionId,
           mode: 'queue',
@@ -290,7 +291,18 @@ function createChannelHandler(ports: ChannelServices, getCompanion: () => Compan
         throw waitErr;
       }
 
-      return formatChannelReply(ports, rawReply, payload, gCfg, sessionId, safeSender);
+      const reply = formatChannelReply(ports, rawReply, payload, gCfg, sessionId, safeSender);
+      if (!liveTurn || !reply.ok || !reply.replyText) return reply;
+      // Only a successful transport send is a delivery receipt, including partial sends.
+      return { ...reply, delivered(text: string) {
+        try {
+          const entries = splitForQQ(ports.redactKnownTokensOnly(text));
+          if (entries.length) api.emitLive?.({ type: 'fast_reply', sessionId, key: sessionId,
+            turnId: liveTurn, text: entries[0]!, entries, streamed: false });
+        } catch (cause) {
+          fallbackChannel.publish('generic-channel:receipt', cause);
+        }
+      } };
     } catch (err) {
       return { ok: false, status: 500, error: messageOf(err) };
     } finally {

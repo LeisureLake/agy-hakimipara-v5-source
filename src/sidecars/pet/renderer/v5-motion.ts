@@ -60,14 +60,14 @@ function createPetArt(pet: PetRuntime) {
       resizeHeight: 256,
       resizeQuality: 'high',
     });
-    if (state.running) fx.setCloneImage(image);
+    if (state.running && fx.setCloneImage) fx.setCloneImage(image);
     else image.close();
   }
   function usePose(name: string) {
     if (state.wantedPose === name || !name) return;
     state.wantedPose = name;
     ensurePose(name).then((pose) => {
-      if (!pose || state.wantedPose !== name || state.current === pose) return;
+      if (!state.running || !pose || state.wantedPose !== name || state.current === pose) return;
       state.previous = state.current;
       state.current = pose;
       // Her clickable outline follows the pose. The browser does the hit-testing, so it works
@@ -127,7 +127,7 @@ function createPetArt(pet: PetRuntime) {
 }
 
 function createPetLayout(pet: PetRuntime) {
-  const { SIZES, STAGE, MARGIN, stage, hit, bodyCanvas, rig, fx, clamp, home } = pet.base;
+  const { SIZES, STAGE, MARGIN, stage, hit, rig, fx, clamp, home } = pet.base;
   const { state } = pet;
   function applySize() {
     const height = SIZES[state.settings.size as keyof typeof SIZES] || SIZES.m;
@@ -146,10 +146,6 @@ function createPetLayout(pet: PetRuntime) {
     hit.style.top = `${MARGIN * state.scale}px`;
     hit.style.width = `${STAGE.w * state.scale}px`;
     hit.style.height = `${state.spriteH}px`;
-    if (bodyCanvas.width !== pixelW || bodyCanvas.height !== pixelH) {
-      bodyCanvas.width = pixelW;
-      bodyCanvas.height = pixelH;
-    }
     rig.resize(pixelW, pixelH);
     fx.resize(pixelW, pixelH);
     keepInBounds();

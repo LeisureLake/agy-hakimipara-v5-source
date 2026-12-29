@@ -1,3 +1,4 @@
+import {memoryReady} from './semantic-memory-channel.js';
 import type { Fields } from '../contracts/http.js';
 import { applyAffectionMood } from '../affection-mood.js';
 import { normalizeProfileGroupId, memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
@@ -203,6 +204,47 @@ export async function postMemoryV2AffectionEval({
   return true;
 }
 
+type MemberStore=MemoryV2RoutesInputs['sqliteMemory'];
+type Tick=(row:{batchesProcessed:number;totalProcessedEvents:number;remaining:number})=>void;
+type Job={taskId:string;key:string;expires:number;result:Fields};
+const jobs=new WeakMap<MemberStore,Map<string,Job>>();
+export function memberJobStatus(store:MemberStore,id:string|null,send:MemoryV2RoutesInputs['sendJson']){
+  const job=jobs.get(store)?.get(id??'');
+  if(job&&job.expires>Date.now())send(job.result);
+  else send({ok:false,error:'任务已过期或服务已重启，可从上次进度继续'},404);
+  return true;
+}
+function newMemberJob(store:MemberStore,key:string,work:(onProgress:Tick)=>Promise<Fields>){
+  const all=jobs.get(store)??new Map<string,Job>();
+  jobs.set(store,all);
+  const active=[];
+  const finished=[];
+  for(const job of all.values()){
+    if(job.expires<=Date.now())all.delete(job.taskId);
+    else if(job.expires===Infinity)active.push(job);
+    else finished.push(job.taskId);
+  }
+  const running=active.find(j=>j.key===key);
+  if(running)return {...running.result,deduplicated:true};
+  if(active.length>=4)return {ok:false,error:'已有 4 个画像整理任务，请稍后重试'};
+  while(finished.length>=64)all.delete(finished.shift()!);
+  const taskId=crypto.randomUUID();
+  const job:Job={taskId,key,expires:Infinity,result:{ok:true,status:'running',taskId,batchesProcessed:0,totalProcessedEvents:0}};
+  all.set(taskId,job);
+  const done=(row:Fields)=>{
+    const result:Fields={...job.result,ok:!!row.ok,status:row.ok?'completed':'failed'};
+    // Keep only aggregate results and local UI messages. Never retain fact text or provider diagnostics.
+    for(const k of ['mode','warning','noEvents','relationUpdated','summaryUpdated','aliasesAdded','tagsAdded',
+      'factsAdded','jokesAdded','relationsAdded','remaining','batchesProcessed','totalProcessedEvents']){
+      if(row[k]!==undefined)result[k]=row[k];
+    }
+    if(!row.ok)result.error='整理中断，可从上次已保存的进度继续。';
+    job.result=result;
+    job.expires=Date.now()+600000;
+  };
+  void work(progress=>{job.result={...job.result,...progress};}).then(done,()=>done({ok:false}));
+  return job.result;
+}
 export async function postMemoryV2MemberConsolidate({
   readBody,
   cfg,
@@ -229,15 +271,17 @@ export async function postMemoryV2MemberConsolidate({
   const useSemantic =
     body?.ruleOnly !== true &&
     typeof semanticAux?.consolidateMemberProfileWithLlm === 'function' &&
-    (sc.backend !== 'openai-compatible' || Boolean(String(sc.openaiBaseUrl || '').trim()));
+    memoryReady({...sc,enabled:true});
   const targetGroupId = String(body?.groupId || '').trim();
   const targetUserId = String(body?.userId || '').trim();
-  const res: Awaited<ReturnType<typeof sqliteMemory.consolidateMemberAsync>> & {
-    pendingPrivateEvents?: number;
-  } = await sqliteMemory.consolidateMemberAsync({
+  const run=async(onProgress:Tick)=>{
+  const res = await sqliteMemory.consolidateMemberAsync({
+    onProgress,
     groupId: targetGroupId,
     userId: targetUserId,
     forceOverwrite: body?.forceOverwrite === true,
+    drainAllBatches: body?.drainAllBatches===true||body?.background===true,
+    resetWatermark: body?.resetWatermark===true,
     allowBootstrapPrivate: true,
     llmConsolidate: useSemantic
       ? (args) =>
@@ -251,15 +295,20 @@ export async function postMemoryV2MemberConsolidate({
     embedRecentMemberFacts(targetGroupId, targetUserId, res.addedFacts);
   }
   const warning = res?.ok && restorePrivateFriend(normalizeProfileGroupId(targetGroupId), targetUserId);
-  const backlogHint =
-    res?.ok && Number(res.pendingPrivateEvents) > 0
+  const backlogHint = memberBacklogHint(res);
+  return warning || backlogHint ? { ...res, warning: [warning, backlogHint].filter(Boolean).join('；') } : res;
+  };
+  const key=JSON.stringify([normalizeProfileGroupId(targetGroupId),targetUserId]);
+  const result:Fields=body?.background===true?newMemberJob(sqliteMemory,key,run):await run(()=>undefined);
+  sendJson(result,result.ok?200:400);
+  return true;
+}
+function memberBacklogHint(res:Awaited<ReturnType<MemoryV2RoutesInputs['sqliteMemory']['consolidateMemberAsync']>>){
+  if(res.ok && Number(res.pendingGroupEvents)>0)return `已处理 ${res.totalProcessedEvents??0} 条群发言，仍有 ${res.pendingGroupEvents} 条待整理，请检查模型配置后继续。`;
+  if(res.ok&&Number(res.batchesProcessed)>1&&!res.remaining)return `已整理 ${res.batchesProcessed} 批，共 ${res.totalProcessedEvents} 条发言。`;
+  return res?.ok && Number(res.pendingPrivateEvents) > 0
       ? `本批整理${res.mode === 'llm' ? '完成' : '未完成'}，仍有 ${res.pendingPrivateEvents} 条私聊待 AI 整理，可再次点击整理继续。`
       : '';
-  sendJson(
-    warning || backlogHint ? { ...res, warning: [warning, backlogHint].filter(Boolean).join('；') } : res,
-    res.ok ? 200 : 400,
-  );
-  return true;
 }
 
 export async function postMemoryV2Relation({

@@ -1,3 +1,4 @@
+import { createMentionFilter } from '../v5/mention-guard.js';
 import { releaseWake } from '../v5/wake-ownership.js';
 type Id = string | number;
 type Role = { role: string | null; mode: string };
@@ -56,6 +57,7 @@ type LegacyInput = {
 type Delivery = { eventId?: string; userText?: string; selfUserId?: string; media?: unknown[] };
 type State = { phase: string; lastActiveMessageAt: number; probeDeadline: number };
 interface Dependencies {
+  rejectPoke?: ReturnType<typeof createPokeFilter>;
   ROOT: string;
   DSH_CONTROL_TIMEOUT_MS: number;
   SILENT_MARKER: string;
@@ -309,6 +311,7 @@ type HandlerGroups = {
   >;
   poke: Pick<
     Dependencies,
+    | 'rejectPoke'
     | 'getSocialV2State'
     | 'isOwnerUser'
     | 'getCurrentMode'
@@ -741,7 +744,18 @@ function createLegacyHandler(input: Pick<Services,
   }
   return routeNonV2IncomingMessage;
 }
+export function createPokeFilter(...ports: Parameters<typeof createMentionFilter>) {
+  const reject = createMentionFilter(...ports);
+  return (key: string, event: Poke, userId: string, groupId: string, owner: boolean) => {
+    if (event._channel && event._channel !== 'qq') return false;
+    const mention = { self_id: event.self_id, group_id: groupId, user_id: userId, sender: event.sender,
+      message: [{ type: 'at', data: { qq: event.self_id } }] };
+    return reject(key, mention, owner, Date.now(), null);
+  };
+}
+
 function createPokeHandler(input: Pick<Services,
+  | 'rejectPoke'
   | 'ignoredSender' | 'convKey' | 'getCurrentMode' | 'modeAllowed'
   | 'appendActivity' | 'resolveGroupMemberName' | 'isOwnerUser' | 'appendSocialV2Poke'
   | 'getSocialV2' | 'isPokeBlockedByOverride' | 'getSocialV2State' | 'saveSocialV2State'
@@ -768,6 +782,11 @@ function createPokeHandler(input: Pick<Services,
       senderId: String(event.sender_id ?? event.user_id ?? event.sender?.user_id ?? ''),
       targetId: String(event.target_id ?? event.targetId ?? ''),
     };
+  }
+  function isPokeOwner(senderId: string, channel: 'wechat' | 'qq', cfg: Config) {
+    if (typeof isOwnerUser === 'function') return Boolean(isOwnerUser(senderId, channel));
+    const owner = String(cfg.ownerQQ ?? '').trim();
+    return channel === 'qq' && !!owner && senderId === owner;
   }
   async function handlePokeNoticeImpl(event: Poke, cfg: Config) {
     if (!event || event.sub_type !== 'poke') return;
@@ -796,6 +815,9 @@ function createPokeHandler(input: Pick<Services,
       appendActivity(`${key} 收到拍一拍事件（非 reserved2，仅记录）：${senderId} -> ${targetId}`);
       return;
     }
+    const targetIsSelf = !!targetId && selfId != null && String(targetId) === String(selfId);
+    const isOwner = isPokeOwner(senderId, pokeChannel, cfg);
+    if (targetIsSelf && kind === 'group' && await input.rejectPoke?.(key, event, senderId, id, isOwner)) return;
     const POKE_MEMBER_NAME_BUDGET_MS = 450;
     let sender = senderId;
     if (kind === 'group' && senderId) {
@@ -814,11 +836,6 @@ function createPokeHandler(input: Pick<Services,
         if (pokeTimer) clearTimeout(pokeTimer);
       }
     }
-    const targetIsSelf = !!targetId && selfId != null && String(targetId) === String(selfId);
-    const isOwner =
-      typeof isOwnerUser === 'function'
-        ? Boolean(isOwnerUser(senderId, pokeChannel))
-        : pokeChannel === 'qq' && cfg.ownerQQ != null && String(cfg.ownerQQ).trim() !== '' && String(senderId) === String(cfg.ownerQQ).trim();
     const msg = appendSocialV2Poke(key, {
       sender,
       userId: senderId || null,
@@ -877,7 +894,7 @@ export function createAdminLegacyAndPokeHandlers(options: Dependencies) {
       'appendActivity', 'isSocialEnabled', 'appendRecentMessage', 'socialState',
       'appendSummary', 'triggerActiveDurationExit', 'scheduleSocialReply', 'isDirectAddress',
       'enterActive', 'buildContextBlock', 'deliverPrompt', 'sendQueueHintOnce'),
-    poke: pickInbound(options,
+    poke: pickInbound(options, 'rejectPoke',
       'getSocialV2State', 'isOwnerUser', 'getCurrentMode', 'saveSocialV2State',
       'getSocialV2', 'appendActivity', 'ignoredSender', 'convKey',
       'modeAllowed', 'resolveGroupMemberName', 'appendSocialV2Poke', 'isPokeBlockedByOverride',

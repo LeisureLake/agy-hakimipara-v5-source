@@ -679,6 +679,12 @@ async function run(width, { scripts, html, exercise }) {
       mobile: false,
       deviceScaleFactor: 1,
     });
+    // The motion scenarios require animations, even if the CI desktop disables them.
+    // Scope the preference to the disposable page, and check reduced mode separately.
+    const setMotion = value => page("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value }],
+    });
+    if (exercise !== exercisePet) await setMotion("no-preference");
     await page("Profiler.enable");
     await page("Profiler.startPreciseCoverage", {
       callCount: true,
@@ -722,6 +728,14 @@ async function run(width, { scripts, html, exercise }) {
     } else {
       assert.deepEqual(checks.problems, []);
       assert.equal(checks.passed, 41);
+      await setMotion("reduce");
+      assert.equal(await evaluate(`(async () => {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        return matchMedia("(prefers-reduced-motion: reduce)").matches &&
+          new RangeMotion().isBypassed();
+      })()`), true, "Reduced motion must disable the range spring");
+      assert.deepEqual(await evaluate("window.failures"), []);
+      await setMotion("no-preference");
     }
     const coverage = await page("Profiler.takePreciseCoverage");
     const result = coverage.result.filter((script) => scripts.has(script.url));

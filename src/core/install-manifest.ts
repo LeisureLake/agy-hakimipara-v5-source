@@ -6,6 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** 在写入触发版本指纹变更的 package.json / plugin.json 之前优先同步的目录与文件 */
+export const SIDECAR_PROFILE = '.hakimi-sidecar-only';
+export function desktopEntryAllowed(relative: string) {
+  return !['mcp_config.json','hooks.json','hooks','skills'].includes(relative);
+}
 export const PRE_MANIFEST_SYNC_ITEMS = Object.freeze([
   'mcp_config.json',
   'hooks.json',
@@ -125,7 +129,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
     'proactive-actions.js', 'memory-private-topics.js', 'memory-archives.js', 'memory-fact-writes.js',
     'group-memory.js', 'shared-group-context.js',
     'memory-event-writes.js', 'console-sections.js', 'memory-storage.js', 'memory-records.js',
-    'memory-search.js', 'memory-housekeeping.js', 'sleep-async-member.js', 'sleep-batches.js',
+    'memory-search.js', 'semantic-memory-channel.js', 'memory-housekeeping.js', 'sleep-async-member.js', 'sleep-batches.js',
     'sleep-cursors.js', 'sleep-nightly.js', 'sleep-profile.js', 'sleep-queries.js',
     'sleep-types.js', 'idiom-online.js', 'slang-matching.js', 'slang-scope.js',
     'tabletop-soups-first.js', 'tabletop-soups-second.js', 'qq-context.js',
@@ -253,6 +257,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ['src', 'market-remote-import.js'],
   ['public', 'views', 'market-publish.js'],
   ['src', 'onebot-mcp', 'runtime-config-and-http.js'],
+  ['src', 'memory', 'mentioned-members.js'],
   ['src', 'memory', 'schema-and-migrations.js'],
   ['src', 'memory', 'erasure-guards.js'],
   ['src', 'memory', 'affection-sync.js'],
@@ -359,6 +364,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ['public', 'views', 'updater-shared.js'],
   ['public', 'views', 'market.js'],
   ['public', 'views', 'market-developer.js'],
+  ['public', 'views', 'hakimipara-ai.md'],
   ['public', 'views', 'v5-developer-worker.js'],
   ['public', 'views', 'market-cards.js'],
   ['public', 'views', 'market-panels.js'],

@@ -23,7 +23,11 @@ function createPetLifecycle(pet: PetRuntime) {
     clearTimeout(state.unhideTimer);
     abort.abort();
     disposeArt();
+    for (const pose of pet.base.poses.values()) rig.freePose(pose);
+    pet.base.poses.clear();
+    state.current = state.previous = null;
     rig.destroy();
+    fx.setCloneImage?.(null);
     fx.clear();
     host.remove();
     if (desk) {
@@ -291,11 +295,6 @@ function drawPet(pet: PetRuntime, dt: number, clock: number, now: number) {
     rig,
     fx,
     MARGIN,
-    bodyCtx,
-    bodyCanvas,
-    backCanvas,
-    glCanvas,
-    frontCanvas,
   } = pet.base;
   const { state } = pet;
   const frameData = animator.update(dt, clock, { vx: state.vx, vy: state.vy });
@@ -331,7 +330,7 @@ function drawPet(pet: PetRuntime, dt: number, clock: number, now: number) {
     state.pixelRatio,
     state.scale,
   );
-  const fxLayers = fx.draw(
+  fx.draw(
     dt,
     clock,
     state.scale * state.pixelRatio,
@@ -343,10 +342,4 @@ function drawPet(pet: PetRuntime, dt: number, clock: number, now: number) {
       sleeping: frameData.sleeping,
     },
   );
-  if (bodyCtx && bodyCanvas.width > 0 && bodyCanvas.height > 0) {
-    bodyCtx.clearRect(0, 0, bodyCanvas.width, bodyCanvas.height);
-    if (fxLayers?.hasBack) bodyCtx.drawImage(backCanvas, 0, 0);
-    bodyCtx.drawImage(glCanvas, 0, 0);
-    if (fxLayers?.hasFront) bodyCtx.drawImage(frontCanvas, 0, 0);
-  }
 }

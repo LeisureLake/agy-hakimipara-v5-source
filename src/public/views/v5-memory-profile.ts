@@ -118,6 +118,15 @@ window.toggleMemMoreMenu = toggleMemMoreMenu;
   syncMemMoreBadge();
   syncMemMoreTabState(memUiState.topTab || 'starmap');
 })();
+async function runMemberJob(btn:HTMLButtonElement,payload:Record<string,unknown>){
+  let row=await api('/api/memory-v2/member-consolidate','POST',{...payload,background:true});
+  while(row.status==='running'&&row.taskId){
+    btn.textContent=`整理中 · 已处理 ${row.batchesProcessed} 批 / ${row.totalProcessedEvents} 条`;
+    await new Promise(resolve=>setTimeout(resolve,1600));
+    row=await api(`/api/memory-v2/member-consolidate/status?taskId=${encodeURIComponent(row.taskId)}`);
+  }
+  return row;
+}
 function bindMemberManagement({ prof, isPrivProf, dmGroupId }: MemberView) {
   const runMemberConsolidate = async (
     btn: HTMLButtonElement | null,
@@ -130,10 +139,11 @@ function bindMemberManagement({ prof, isPrivProf, dmGroupId }: MemberView) {
     btn.disabled = true;
     btn.textContent = 'AI 深度整理中…';
     try {
-      const r = await api('/api/memory-v2/member-consolidate', 'POST', {
+      const r = await runMemberJob(btn, {
         groupId: targetGroupId,
         userId: prof.userId,
         forceOverwrite: Boolean(forceOverwrite),
+        drainAllBatches:true, resetWatermark:Boolean(forceOverwrite),
       });
       if (r?.ok) {
         const parts = [];

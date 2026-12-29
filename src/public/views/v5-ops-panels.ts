@@ -258,6 +258,16 @@ function showDamagedConfigBackup(node: HTMLElement | null, result: OpsResult) {
       '。此文件可能含私密数据，请妥善保管。';
 }
 
+async function localArchivePrompt(safeApi: OpsServices['safeApi'], receipt:string, categories:string[], restore:boolean) {
+  if(!categories.length || (categories.includes('raw')&&!categories.includes('memory'))) {
+    throw new Error('请勾选类别，聊天原文需与长期记忆一起选择。');
+  }
+  if(!restore) return '确认在数据目录旁创建明文备份？请先确认目录权限仅限本人。';
+  const preview=await safeApi('/api/ops/local-archive','POST',{confirm:true,receipt,categories,mode:'preview'});
+  if(!preview?.ok || !preview.archiveResult) throw new Error(preview?.error || '无法校验备份');
+  return preview.archiveResult;
+}
+
 function bindLocalArchive(safeApi: OpsServices['safeApi']) {
   const receipt = opsNode('opsMigReceipt');
   const status = opsNode('opsArchiveStatus');
@@ -267,25 +277,26 @@ function bindLocalArchive(safeApi: OpsServices['safeApi']) {
     if (!button) continue;
     button.addEventListener('click', async () => {
       const restore = mode === 'restore';
-      const prompt = restore ? '确认校验并恢复到独立新目录？不会切换当前运行目录。' :
-        '确认在数据目录旁创建包含私人记忆的明文备份？请先确认目录权限仅限本人。';
-      if (!window.confirm(prompt)) return;
+      const categories=Array.from(document.querySelectorAll<HTMLInputElement>('#opsArchiveCategories input:checked'), n=>n.value);
+      const request = {confirm:true, receipt:restore ? receipt.value.trim() : '', categories};
       button.disabled = true;
       status.textContent = '正在本机处理，请勿重复操作…';
       try {
-        const result = await safeApi('/api/ops/local-archive', 'POST', {
-          mode, confirm:true, receipt:restore ? receipt.value.trim() : '',
-        });
+        const prompt=await localArchivePrompt(safeApi,request.receipt,categories,restore);
+        status.textContent=prompt;
+        if(!window.confirm(prompt)) return;
+        status.textContent='处理中…';
+        const result = await safeApi('/api/ops/local-archive', 'POST', {mode,...request});
         if (!result?.ok || !result.archiveResult) {
           status.textContent = result?.error || '本机操作失败';
           return;
         }
         if (!restore) receipt.value = result.archiveResult;
         status.textContent = restore ?
-          '已恢复至同级目录 ' + result.archiveResult + '。核对后停桥，补回密钥，再将 QQ_CAT_DATA_DIR 指向新目录。主人互通保持关闭。' :
+          '已恢复至同级目录 ' + result.archiveResult + '。先核对数据、角色和插件，补回凭据、路径及未勾选的配置。停桥后才能切换 QQ_CAT_DATA_DIR。主人互通保持关闭。' :
           '备份已校验。请单独保存完整凭据，冒号前为备份目录名。';
-      } catch {
-        status.textContent = '未收到结果，请先检查本机备份目录。';
+      } catch (err) {
+        status.textContent = err instanceof Error ? err.message : '未收到结果，请先检查本机备份目录。';
       } finally {
         button.disabled = false;
       }

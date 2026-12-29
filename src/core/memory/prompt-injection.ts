@@ -1,3 +1,4 @@
+import { mentionedMemberHints } from './mentioned-members.js';
 import type { Id, Search, Profile, Ports } from './prompt-injection-contracts.js';
 export type { Profile, Ports } from './prompt-injection-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
@@ -681,6 +682,7 @@ export function createPromptInjectionMethods(ports: Ports) {
     const prompt = { ...speakers, lines };
     appendPersonalContext(services, prompt);
     appendProfile(services, prompt, lines);
+    lines.push(...mentionedMemberHints(services.db, prompt));
     const hints = appendRelationshipHints(services, prompt);
     return deliverPrompt(services, { ...prompt, ...hints });
   }

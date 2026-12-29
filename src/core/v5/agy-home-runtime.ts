@@ -30,6 +30,7 @@ function isolateWindowsProfile(env: NodeJS.ProcessEnv, root:string) {
     APPDATA:join(root,'AppData','Roaming'),
     LOCALAPPDATA:join(root,'AppData','Local'),
     HOME:root, USERPROFILE:root, AGY_HOME:root, BOT_AGY_HOME:root,
+    XDG_CACHE_HOME:join(root,'.cache'), XDG_STATE_HOME:join(root,'.local','state'),
     XDG_CONFIG_HOME:join(root,'.config'), XDG_DATA_HOME:join(root,'.local','share'),
   };
   for (const name of Object.keys(env)) {
@@ -74,6 +75,8 @@ export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
       BOT_AGY_HOME: root,
       XDG_CONFIG_HOME: join(root, '.config'),
       XDG_DATA_HOME: join(root, '.local', 'share'),
+      XDG_CACHE_HOME: join(root, '.cache'),
+      XDG_STATE_HOME: join(root, '.local', 'state'),
     });
   }
   if (options.boundKey) env.QQ_BRIDGE_SELF_KEY = options.boundKey;

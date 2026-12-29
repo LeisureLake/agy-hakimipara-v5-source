@@ -1,3 +1,4 @@
+import {memoryReady} from '../v5/semantic-memory-channel.js';
 import type { watchBotTurn } from '../chat-bots.js';
 import type { normalizeCompanionConfig } from '../companion-state.js';
 import type { normalizeGroupStyleConfig } from '../group-style.js';
@@ -29,6 +30,7 @@ export type Options = {
   onHistorySaved?(id: string): void;
 };
 export type Chat = Parameters<typeof watchBotTurn>[0] & {
+  emitLive?(event: { type: 'fast_reply'; sessionId: string; key: string; turnId: string; text: string; entries: string[]; streamed: boolean }): void;
   sessions: {
     create(input: object): Promise<unknown>;
     prompt(input: object): Promise<{ result?: { ok: boolean; error?: { message?: string } } }>;
@@ -53,6 +55,9 @@ export type Input = {
   loadImage?: (() => Promise<unknown>) | null;
 };
 export type InputOptions = { token?: string; replyTimeoutMs?: number; injectSharedMemoryPublic?: boolean };
+export function memoryTaskReady(sc:Config['semanticAux'],allowBuiltin=false){
+  return memoryReady({...sc,enabled:allowBuiltin||!!sc?.enabled});
+}
 export type Config = {
   liteRuntime?: boolean;
   genericChannel?: object;

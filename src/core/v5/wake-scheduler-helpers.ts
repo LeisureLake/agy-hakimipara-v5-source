@@ -590,7 +590,7 @@ function collectOwnerMemory(
       .split('\n')
       .map((s) => s.trim())
       .find(
-        (s) => s.startsWith('- ') && !s.includes('[私聊画像]') && !s.includes('[画像]') && !s.includes('[记忆残影·') && !s.includes('[模糊印象·'),
+        (s) => s.startsWith('- ') && !/\[(?:私聊画像|画像|提及群友)\]/.test(s) && !s.includes('[记忆残影·') && !s.includes('[模糊印象·'),
       ) || '';
   const memoryHint = rawMemBullet
     .replace(/^-\s*(?:\[私聊\]\s*)?(?:\[[^\]]+\]\s*)?/, '')

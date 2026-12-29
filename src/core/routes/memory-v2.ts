@@ -23,7 +23,7 @@ import {
   postMemoryV2FactUndoSupersede,
   postMemoryV2AffectionSet,
   postMemoryV2AffectionEval,
-  postMemoryV2MemberConsolidate,
+  postMemoryV2MemberConsolidate, memberJobStatus,
   postMemoryV2Relation,
   postMemoryV2GroupSummary,
   postMemoryV2ConflictResolve,
@@ -654,6 +654,9 @@ async function handleProfiles(input: RouteRequest) {
 
   if (req.method === 'POST' && url.pathname === '/api/memory-v2/profile-delete')
     return postMemoryV2ProfileDelete({ readBody, sqliteMemory, dismissFriendProfile, sendJson });
+
+  if (req.method === 'GET' && url.pathname === '/api/memory-v2/member-consolidate/status')
+    return memberJobStatus(sqliteMemory,url.searchParams.get('taskId'),sendJson);
 
   if (req.method === 'POST' && url.pathname === '/api/memory-v2/member-consolidate')
     return postMemoryV2MemberConsolidate({

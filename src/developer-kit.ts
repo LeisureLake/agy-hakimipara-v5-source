@@ -1,4 +1,5 @@
 import {readFile,writeFile} from 'node:fs/promises';
+import {build} from 'esbuild';
 import {stripTypeScriptTypes} from 'node:module';
 import {sdkVersion} from './core/v5/developer-check.js';
 
@@ -21,7 +22,7 @@ export async function developerAssets(version:string) {
   return {version,sdkVersion,guides,sdk};
 }
 export async function writeDeveloperView(input:string,out:string,version:string) {
-  // Inline only allowlisted files into the lazy entry. No code from the inspected project runs here.
+  // Include only the built-in kit. The browser never executes files under inspection.
   const ui=await source(input);
   const data=await developerAssets(version);
   const codec=data.sdk['developer-zip.mjs']!.replace(/^export /gm,'');
@@ -29,7 +30,18 @@ export async function writeDeveloperView(input:string,out:string,version:string)
     const rules=data.sdk['developer-check.mjs']!.replace(/^export /gm,'');
     await writeFile(out,[codec,rules,ui].join('\n'));
   }else{
+    const guide=(await source('dist/developer-guide.js')).replace(/^export /gm,'');
     const json=JSON.stringify(data).replaceAll('<','\\u003c');
-    await writeFile(out,codec+'\nconst developerKit='+json+';\n'+ui);
+    // Keep only the ZIP writer in the view. TextEncoder and CRC tables are needed
+    // for downloads, never during MCP bootstrap or a console reload.
+    const writer=await build({
+      stdin:{contents:"import {developerPack} from './dist/core/v5/developer-zip.js';export {developerPack};",resolveDir:process.cwd()},
+      bundle:true,write:false,format:'esm',target:'esnext',charset:'utf8',
+    });
+    const code=writer.outputFiles[0]!.text;
+    const footer=/export\s*\{\s*developerPack\s*\};?\s*$/;
+    if(!footer.test(code))throw Error('ZIP writer entry missing');
+    const pack='const developerPack = (files) => {\n'+code.replace(footer,'')+'\nreturn developerPack(files);\n};';
+    await writeFile(out,["'use strict';",'{',pack,guide,'let kit; function getDeveloperKit(){return kit ??= '+json+';}',ui,'}'].join('\n'));
   }
 }

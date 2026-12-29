@@ -58,7 +58,7 @@ export async function executeCliTurnWithSlot(this: CliHost, session: AgSession, 
     const localJob = guide ? Object.assign({}, job, { botImageGuide: guide }) : job;
     if (chosenBackend === 'client-ls') return this._runTurnViaClientLs(session, localJob);
     return runSelectedCli.call(this, session, localJob, isRetryWithoutConversation);
-  });
+  }, this.dataDir);
 }
 
 async function runSelectedCli(this: CliHost, session: AgSession, job: AgJob, isRetryWithoutConversation: boolean) {

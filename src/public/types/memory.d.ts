@@ -143,6 +143,10 @@ type MemoryFact = StarClarity & {
   updated_at?: number;
 };
 type MemberChangeReply = {
+  taskId?:string;
+  status?:string;
+  batchesProcessed?:number;
+  totalProcessedEvents?:number;
   supersededIds?: number[];
   merged?: boolean;
   ok: boolean;

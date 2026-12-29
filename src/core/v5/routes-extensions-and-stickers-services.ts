@@ -21,7 +21,7 @@ export type RouteFailure = {
 
 type State = Fields & {
   extensions?: { scheduler?: ReturnType<typeof normalizeSchedulerSettings> };
-  socialV2?: { sticker?: { collect?: {shareAcrossGroups?:boolean}; includeBuiltinStickers?: boolean; disabledPacks?: string[] } };
+  socialV2?: { sticker?: { maxListCount?: number; collect?: {shareAcrossGroups?:boolean}; includeBuiltinStickers?: boolean; disabledPacks?: string[] } };
   updater?: { repo?: string };
 };
 
@@ -82,6 +82,10 @@ export interface Context extends ConfigFiles<State> {
   extensionManager: ReturnType<typeof import('../extensions-loader.js').createExtensionManager>;
   extensionMarket: ReturnType<typeof import('../extension-market.js').createExtensionMarket>;
   refImageStore: ReturnType<typeof import('../ref-image-lib.js').createRefImageStore>;
+  semanticAux?: { describeImageWithLlm?(args: {
+    base64Data: string; mimeType: string; sender: string; contextText: string;
+  }): Promise<string> };
+  toModelMedia?(buffer: Buffer, mime: string, label: string): Promise<{ok: boolean; buffer?: Buffer; mimeType?: string}>;
   getStickerEntries(): Sticker[];
   setStickerEntries(entries: Sticker[]): void;
   commitStickerEntries?(entries: Sticker[]): void;

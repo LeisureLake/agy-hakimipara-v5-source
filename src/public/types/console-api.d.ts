@@ -329,6 +329,7 @@ declare function api(
   method: 'POST',
   payload: Record<string, unknown>,
 ): Promise<MemberChangeReply>;
+declare function api(path: `/api/memory-v2/member-consolidate/status?${string}`):Promise<MemberChangeReply>;
 declare function api(path: `/api/memory-v2/member-detail?${string}`): Promise<MemberDetail & { ok: boolean }>;
 declare function api(path: `/api/memory-v2/episodes?${string}`): Promise<EpisodeReport>;
 declare function api(path: `/api/memory-v2/group-detail?${string}`): Promise<MemoryGroupDetail>;

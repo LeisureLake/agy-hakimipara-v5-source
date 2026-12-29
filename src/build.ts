@@ -1,5 +1,7 @@
 import { portableEntries } from './portable-entries.js';
 import { format } from 'prettier';
+import { transform } from 'esbuild';
+import {readFile, writeFile} from 'node:fs/promises';
 import ts from 'typescript';
 import { describeCompatibility } from './compatibility.js';
 
@@ -122,8 +124,11 @@ const version: string = JSON.parse(
   readFileSync(standalone ? 'resources/package.json' : 'compat/package.json', 'utf8'),
 ).version;
 const additions = new Map<string, string>();
-import { writeDeveloperView } from './developer-kit.js';
-const internalModule = (file: string) => file === 'public/views/market-developer.js' ||
+import { developerMarkdownKit } from './developer-guide.js';
+const guideFile='public/views/hakimipara-ai.md';
+const generatedAssets = [guideFile];
+import { developerAssets, writeDeveloperView } from './developer-kit.js';
+const internalModule = (file: string) => file === 'public/views/market-developer.js' || file === 'src/memory/mentioned-members.js' ||
   file.startsWith('sidecars/wechat-bridge/v5-') ||
   file.startsWith('sidecars/pet/renderer/v5-') ||
   file.startsWith('src/onebot-mcp/tool-') || file.startsWith('src/v5/') || file.startsWith('src/bridge/v5-') || file.startsWith('public/views/v5-') || file === 'sidecars/pet/lib/host-client.mjs';
@@ -154,6 +159,7 @@ for (const [source, runtime] of [
   }
 }
 const installed = new Set(REQUIRED_RUNTIME_FILES.map((parts) => parts.join('/')));
+for(const asset of generatedAssets) if(!installed.has(asset)) throw Error('缺少静态文件 '+asset);
 for (const file of additions.keys()) {
   if (!installed.has(file)) throw Error('安装清单缺少新增文件 ' + file);
 }
@@ -285,7 +291,7 @@ function includeViewModules(page: string): string {
   'sticker-manager': ['v5-sticker-cards', 'sticker-manager'],
   'models': ['v5-model-engine','models','v5-effort-control','v5-model-scopes'],
   'sessions': ['sessions','v5-session-list','v5-session-details','v5-session-editors','v5-session-actions'],
-  'market': ['market','v5-extension-capsule','v5-market-browser','v5-market-library'],
+  'market': ['market-developer','market','v5-extension-capsule','v5-market-browser','v5-market-library'],
   'social-v2-proactive-and-groups': ['v5-proactive-groups','v5-owner-status','v5-owner-settings','social-v2-proactive-and-groups','v5-reply-speed'],
   'onboarding-presets-and-doctor': ['onboarding-presets-and-doctor','v5-wake-presets','v5-wake-cards','v5-console-doctor'],
   'persona': ['persona','v5-role-editor','v5-role-composition','v5-role-sharing'],
@@ -359,13 +365,15 @@ if (existsSync(generated)) {
     if (existsSync(emitted) && readFileSync(emitted).equals(readFileSync(output))) unlinkSync(output);
   }
 }
-for (const file of [...outputFiles, ...additions.keys()]) {
+for (const file of [...outputFiles, ...additions.keys(), ...generatedAssets]) {
   const out = resolve(target, file);
   if (!out.startsWith(target + sep)) throw Error(file);
   mkdirSync(dirname(out), { recursive: true });
   const input =
     additions.get(file) ?? replacements.get(file) ?? resolve(standalone ? 'resources' : 'compat', file);
-  if (file === 'public/console.html') {
+  if (file === guideFile) {
+    await writeFile(out,developerMarkdownKit(await developerAssets(version),'ts','# 开发需求\n请按使用者在对话中提出的需求开发。'));
+  } else if (file === 'public/console.html') {
     const html = readFileSync(input, 'utf8');
     const sidebar = '<script src="/views/sidebar-nav.js" defer></script>';
     if (html.split(sidebar).length !== 2) throw Error('控制台缺少唯一的侧栏入口');
@@ -390,6 +398,13 @@ for (const file of [...outputFiles, ...additions.keys()]) {
     writeFileSync(out, includeViewModules(groups.replace(glass, helpers + '\n' + glass)));
   } else if (['public/views/market-developer.js','public/views/v5-developer-worker.js'].includes(file)) {
     await writeDeveloperView(input, out, version);
+  } else if (file.startsWith('public/views/v5-') && file.endsWith('.js') && !file.startsWith('public/views/v5-glass-')) {
+    // Classic scripts share top-level names across views. Only shorten local bindings.
+    // Preserve property names, global functions and layout text for both Web and MCP.
+    const view = await transform(await readFile(input, 'utf8'), {
+      sourcefile: file, target: 'esnext', charset: 'utf8', minifyIdentifiers: true,
+    });
+    await writeFile(out, view.code);
   } else if (file === 'desktop/preload.cjs') {
     // Electron sandbox preload has require, but may have no CommonJS exports object.
     const source = readFileSync(input, 'utf8');
@@ -447,6 +462,7 @@ if (standalone) {
         rewritten,
         commonJs: outputFiles.filter((f) => f.endsWith('.cjs')),
         additions: [...additions.keys()],
+        generatedAssets,
         omitted: remaining,
         auxiliaryScripts,
         migratedEntries: [...compatPaths],
@@ -465,4 +481,4 @@ if (standalone) {
     remaining.length,
   );
 }
-console.log(version + ' • assembled', outputFiles.length + additions.size, 'runtime files');
+console.log(version + ' • assembled', outputFiles.length + additions.size + generatedAssets.length, 'runtime files');

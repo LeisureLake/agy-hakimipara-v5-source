@@ -70,7 +70,7 @@ export function assembleFiles(source,pin) {
   const app=path.join(source,'.runtime-ts');
   const manifest=json(path.join(source,'dist/standalone.json'));
   check(!manifest.omitted.length,'missing-runtime');
-  const names=[...lines(fs.readFileSync(path.join(source,'baseline.txt'))),...manifest.additions];
+  const names=[...lines(fs.readFileSync(path.join(source,'baseline.txt'))),...manifest.additions,...manifest.generatedAssets];
   check(new Set(names).size===names.length,'duplicate-build-entry');
   const files=new Map();
   for(const name of names){
