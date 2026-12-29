@@ -104,7 +104,7 @@ export function sourceGates({source,report,dir,gate,env,repo,pin,oldFile}){
   for(const [i,args] of steps.entries()){
     // Chrome needs Windows known-folder locations to initialize. Browser tests use
     // disposable user-data directories and offline pages, never the default profile.
-    const browser=process.platform==='win32' && args.some(name=>/^tools\/verify-(?:browser|owner-browser|lite|developer|console|pet|appearance|sidebar-glass)\d+\.(?:mjs|py)$/.test(name));
+    const browser=process.platform==='win32' && args.some(name=>/^tools\/verify-(?:browser|owner-browser|lite|developer|console|pet|appearance|sidebar-glass|journey)\d+\.(?:mjs|py)$/.test(name));
     const runtime=browser?{...env,APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,USERPROFILE:process.env.USERPROFILE}:env;
     const result=gate(source,'source-'+(i+1),args,runtime);
     if(i<4)report.versions[args[0]]=lines(result.output)[0]?.split(' ').slice(0,3).join(' ');
