@@ -25,7 +25,7 @@ import {
   resolveWakePorts, createWakeServices, initWakeRuntime, wakeApi, type WakeServices } from './v5-wake-services.js';
 import {
   createWakeRequest, resolveReplyPolicy, composeSleepGuidance, resolveWakeIdentity, collectWakeHistory, selectWakeMemories, type SelectWakeMemoriesResult, describeWakeStatus, type DescribeWakeStatusResult } from './v5-wake-context.js';
-import { renderWakeReason, applyChatStyle, finalizeWakePrompt } from './v5-wake-reason.js';
+import { wakeTone, renderWakeReason, applyChatStyle, finalizeWakePrompt } from './v5-wake-reason.js';
 
 export function createWakePromptAndScheduler(deps: Ports) {
   // Keep the internal async preparation port out of the public scheduler API.
@@ -263,9 +263,7 @@ function composeWakeHints(services: Pick<WakeServices,
     : '';
   const participationText = promptHints.participationHintEnabled ? formatParticipationV2(scopedSt, key) : '';
   const participationLine = !thinShellActive && participationText ? `${participationText}\n\n` : '';
-  const antiAiLine = thinShellActive
-    ? ''
-    : '【反AI味】你不是客服：不用有求必应，认真求助时先回应具体问题，闲聊按角色自然接话；少用“一绝/真管用/保证/绝对”这类词。\n\n';
+  const antiAiLine = wakeTone(thinShellActive,lastIncomingMsg);
   const hasNativeSearchWeb = !isExternalChatBackendMode(cfg.agy?.backendMode || cfg.agy?.mode);
   const chineseThinkingLine =
     cfg.socialV2?.wake?.chineseThinkingEnabled !== false
@@ -568,6 +566,10 @@ function composeWakeProtocol(services: Pick<WakeServices,
   });
 }
 export type ComposeWakeProtocolResult = ReturnType<typeof composeWakeProtocol>;
+function hasLaterSpeaker(turn:ComposeWakeProtocolResult,seq:number) {
+  return seq>0 && turn.lastIncomingMsg?.seq===seq &&
+    turn.scopedSt.recentMessages.some(row=>!row.isSelf && Number(row.seq)>seq);
+}
 function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'findV2MessageBySeq'>, turn: ComposeWakeProtocolResult) {
   const { hashDietTextSig, findV2MessageBySeq } = services;
   const {
@@ -691,7 +693,7 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'f
   const triggeredSeq = turn.triggerSeq;
   const triggeredMsg = triggeredSeq ? findV2MessageBySeq(st, triggeredSeq) : null;
   const triggeredAgo = triggeredMsg ? describeAge(triggeredMsg.time, Date.now()) : '';
-  const triggeredLine = triggeredSeq && turn.lastIncomingMsg?.seq === triggeredSeq
+  const triggeredLine = hasLaterSpeaker(turn,triggeredSeq)
     ? `（优先回应本群触发消息 seq=${triggeredSeq}，后续插话仅作上下文）`
     : triggeredAgo
     ? `（触发这条是 ${triggeredAgo} 前发的${triggeredMsg?.sender ? `，来自「${triggeredMsg.sender}」` : ''}，不是刚刚）`

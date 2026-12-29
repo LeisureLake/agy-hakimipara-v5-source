@@ -33,6 +33,12 @@ type AssembleWakeContextResult = DescribeWakeStatusResult &
     effWakeLine: string;
     participationLine: string;
   };
+export function wakeTone(thin:boolean, speaker?:{plain?:string;text?:string}){
+  if(thin)return '';
+  const {mode}=evaluateTurnMicroTactic({latestText:speaker?.plain || speaker?.text || ''});
+  if(mode==='help'||mode==='sad_advice')return '【接话】保留角色语气，先回应具体问题，信息不足时问清关键条件。\n\n';
+  return '【反AI味】你不是客服：不用有求必应，可以装傻、已读乱回、拒绝推荐；少用“一绝/真管用/保证/绝对”这类词。\n\n';
+}
 export function renderWakeReason(services: Pick<WakeServices,
   | 'pendingFactCheckByKey' | 'pendingIdiomByKey' | 'pendingNcmEventByKey' | 'ncmTogether' | 'sqliteMemory'
   | 'cfg' | 'companionState' | 'agyDailySchedule' | 'ownerProactiveScheduler' | 'checkOwnerChat'
