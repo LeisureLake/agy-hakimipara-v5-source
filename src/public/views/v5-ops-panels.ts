@@ -306,7 +306,7 @@ function bindLocalArchive(safeApi: OpsServices['safeApi']) {
 
 function bindSnapshotTools({ escHtml, safeApi, notify }: OpsServices) {
   bindLocalArchive(safeApi);
-  const check = document.querySelector<HTMLButtonElement>('#opsUpgradeCheck');
+  const check = document.getElementById('opsUpgradeCheck') as HTMLButtonElement | null;
   const report = opsNode('opsUpgradeReport');
   if (check && report) check.addEventListener('click', async () => {
     check.disabled = true;

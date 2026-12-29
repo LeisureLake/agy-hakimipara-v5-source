@@ -692,6 +692,13 @@ function renderWakeCard(
 }
 let lastDoctorReportCache: V2DoctorReply | null = null;
 
+function redactDoctorText(raw: unknown) {
+  return String(raw || '')
+    .replace(/\/Users\/[^/\s)]+/g, '~')
+    .replace(/\/home\/[^/\s)]+/g, '~')
+    .replace(/[A-Za-z]:\\Users\\[^\\\s)]+/g, '~');
+}
+
 function cancelWakeEdits() {
   if (typeof window !== 'undefined') {
     window.__cancelWakeSlidersAutoSave?.();
