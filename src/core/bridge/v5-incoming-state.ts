@@ -88,6 +88,17 @@ function markGroupOrigin(row:unknown, role:string|undefined, bot:unknown, reply:
     Object.assign(row, {controlRole:role,controlBot:String(bot),controlReply:String(reply??'')});
   }
 }
+function incomingMetadata(
+  append: RecordIncomingPorts['appendSocialV2Message'],
+  atSelf: unknown,
+  waitForMemory: (write: Promise<void>) => void,
+) {
+  if ('supportsMemoryBarrier' in append && append.supportsMemoryBarrier === true) {
+    return { atSelf: Boolean(atSelf), waitForMemory };
+  }
+  return atSelf ? { atSelf: true } : null;
+}
+
 export async function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) {
   const {
     sanitizeDisplayName,
@@ -145,9 +156,7 @@ export async function recordIncoming(runtime: RecordIncomingPorts, input: Social
     receivedAt,
     habitEvidence,
     quotedMessageId,
-    'supportsMemoryBarrier' in appendSocialV2Message && appendSocialV2Message.supportsMemoryBarrier === true
-      ? { atSelf: Boolean(explicitAtSelfForBot), waitForMemory: write => { pending = write; } }
-      : explicitAtSelfForBot ? { atSelf: true } : null,
+    incomingMetadata(appendSocialV2Message, explicitAtSelfForBot, write => { pending = write; }),
   );
   markGroupOrigin(incoming,ticket.controlRole,event.self_id,quotedMessageId);
   if (pending) await pending;
