@@ -4,7 +4,8 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const output='docs/V5-SYNC-IO-AUDIT.csv';
 const check=process.argv.includes('--check');
-const source=check?output:'docs/V5-SYNC-IO-BASELINE85.csv';
+const enumerate=process.argv.includes('--sites');
+const source=check||enumerate?output:'docs/V5-SYNC-IO-BASELINE85.csv';
 const [header,...input]=fs.readFileSync(source,'utf8').trimEnd().split(/\r?\n/);
 const columns=header.split(',');
 const rows=input.map(line=>Object.fromEntries(line.split(',').map((value,i)=>[columns[i],value])));
@@ -20,11 +21,11 @@ function scan(file) {
   function walk(node,chain) {
     if(ts.isFunctionLike(node))chain=chain.concat(node.name?.getText()||node.parent?.name?.getText()||'@'+(ast.getLineAndCharacterOfPosition(node.getStart()).line+1));
     if(ts.isCallExpression(node)){
-      const name=node.expression.getText();
+      const name=node.expression.getText().replace(/\s/g,'');
       const last=name.split('.').at(-1);
       if(!callers.has(last))callers.set(last,new Set());
       callers.get(last).add(chain.at(-1)||'module');
-      if(/^(?:fs\.)?(?:access|appendFile|chmod|chown|close|copyFile|cp|exists|fchmod|fchown|fdatasync|fstat|fsync|ftruncate|futimes|lchmod|lchown|link|lstat|lutimes|mkdir|mkdtemp|open|opendir|read|readFile|readdir|readlink|readv|realpath|rename|rm|rmdir|stat|statfs|symlink|truncate|unlink|utimes|write|writeFile|writev)Sync$/.test(name)){
+      if(/^(?:fs\.)?(?:access|appendFile|chmod|chown|close|copyFile|cp|exists|fchmod|fchown|fdatasync|fstat|fsync|ftruncate|futimes|lchmod|lchown|link|lstat|lutimes|mkdir|mkdtemp|open|opendir|read|readFile|readdir|readlink|readv|realpath|rename|rm|rmdir|stat|statfs|symlink|truncate|unlink|utimes|write|writeFile|writev)Sync$/.test(name)||/^(?:fs\.)?realpathSync\.native$/.test(name)){
         const {line,character}=ast.getLineAndCharacterOfPosition(node.getStart());
         let fn=node.parent;
         while(fn&&!ts.isFunctionLike(fn))fn=fn.parent;
@@ -42,6 +43,9 @@ function scan(file) {
   }
 }
 for(const f of fs.readdirSync('src/core',{recursive:true}).sort())if(/\.m?ts$/.test(f))scan('src/core/'+f.replaceAll('\\','/'));
+if(enumerate) {
+ process.stdout.write(JSON.stringify(sites));
+} else {
 const loc=s=>idOf(s.file,s.line,s.column);
 const remaining=new Map(sites.map(s=>[loc(s),s]));
 const ids=new Set(rows.map(r=>r.id));
@@ -55,6 +59,8 @@ if(check){
     remaining.delete(row.current);
   }
   assert.deepEqual([...remaining.keys()],[]);
+  const {verifyLedger}=await import('./check-io88.mjs');
+  verifyLedger(rows);
   console.log('Reviewed',rows.length,'active',sites.length);
   process.exit(0);
 }
@@ -157,3 +163,4 @@ function assess(r){
 const lines=rows.map(r=>[...columns.map(c=>r[c]),...assess(r),traces.get(r.site)?.chain].map(clean).join(','));
 fs.writeFileSync(output,[columns.concat(audit,'observedStack').join(','),...lines,''].join('\n'));
 console.log('rows',rows.length,'sites',sites.length);
+}

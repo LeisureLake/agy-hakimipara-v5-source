@@ -3,17 +3,23 @@
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { join, resolve } from 'node:path';
-import { threadId } from 'node:worker_threads';
+import { createHash, randomUUID } from 'node:crypto';
+import workers, { threadId } from 'node:worker_threads';
 
 const output = process.env.HAKIMI_IO_PROFILE;
-if (output && process.env.NODE_TEST_CONTEXT) {
-  const root = resolve('.runtime-ts/src').replaceAll('\\', '/') + '/';
+const scenario = process.env.HAKIMI_IO_SYNTHETIC;
+if (output && (process.env.NODE_TEST_CONTEXT || scenario==='bridge-full' || scenario==='bridge-lite')) {
+  const root = resolve(import.meta.dirname,'../.runtime-ts/src').replaceAll('\\', '/') + '/';
   const samples = new Map();
   const write = fs.writeFileSync;
+  const hashes = new Map();
+  const read = fs.readFileSync;
   let nested = false;
-  for (const method of ['accessSync','appendFileSync','chmodSync','closeSync','copyFileSync','existsSync','fstatSync','fsyncSync','linkSync','lstatSync','mkdirSync','mkdtempSync','openSync','readSync','readFileSync','readdirSync','realpathSync','renameSync','rmSync','rmdirSync','statSync','statfsSync','unlinkSync','writeFileSync']) {
-    const original = fs[method];
-    fs[method] = function profiled(...args) {
+  for (const method of ['accessSync','appendFileSync','chmodSync','closeSync','copyFileSync','existsSync','fstatSync','fsyncSync','linkSync','lstatSync','mkdirSync','mkdtempSync','openSync','readSync','readFileSync','readdirSync','realpathSync','realpathSync.native','renameSync','rmSync','rmdirSync','statSync','statfsSync','unlinkSync','writeFileSync']) {
+    const target=method.endsWith('.native')?fs.realpathSync:fs;
+    const prop=method.split('.').at(-1);
+    const original = target[prop];
+    target[prop] = function profiled(...args) {
       if (nested) return original.apply(this, args);
       nested = true;
       try {
@@ -24,6 +30,10 @@ if (output && process.env.NODE_TEST_CONTEXT) {
         if (index < 0) return original.apply(this, args);
         const site = caller.slice(index + root.length).match(/^([\w./-]+\.m?js:\d+:\d+)/);
         if (!site) return original.apply(this, args);
+        const mod=site[1].split(':')[0];
+        if (!hashes.has(mod)) {
+          hashes.set(mod,createHash('sha256').update(read(join(root,mod))).digest('hex'));
+        }
         const frames=String(error.stack).replaceAll('\\','/').split('\n').slice(1).map(line=>{
           const offset=line.indexOf(root);
           return offset<0?null:line.slice(offset+root.length).match(/^([\w./-]+\.m?js:\d+:\d+)/)?.[1];
@@ -41,10 +51,30 @@ if (output && process.env.NODE_TEST_CONTEXT) {
         nested = false;
       }
     };
-    Object.assign(fs[method],original);
+    Object.assign(target[prop],original);
+  }
+  // A few product workers intentionally start with an empty execArgv. In the
+  // explicit synthetic sampling run only, preload this observer in those workers.
+  if (threadId===0 && process.env.HAKIMI_IO_WORKERS==='1') {
+    const Worker=workers.Worker;
+    workers.Worker=class extends Worker {
+      constructor(source,options) {
+        const task=options?.workerData;
+        const eligible=task?.wallpaperJob===true||task?.kind==='extract-tar-gz';
+        const settings=eligible&&options.execArgv?.length===0?
+          {...options,execArgv:['--import',import.meta.url]}:options;
+        super(source,settings);
+      }
+    };
   }
   process.getBuiltinModule('node:module').syncBuiltinESMExports();
   process.once('exit', () => {
-    if (samples.size) write(join(output, process.pid + '-' + threadId + '.json'), JSON.stringify(Object.fromEntries(samples)));
+    if (!samples.size) return;
+    const name=join(output,randomUUID()+'-'+process.pid+'-'+threadId);
+    const entry=/^(?:audit-|review-)?[\w.-]+\.(?:js|mjs)$/.test(process.argv[1]?.split(/[\\/]/).at(-1)) ?
+      process.argv[1].split(/[\\/]/).at(-1) : 'worker';
+    write(name+'.meta',JSON.stringify({entry,scenario:scenario==='bridge-full'||scenario==='bridge-lite'?scenario:'suite',
+      hashes:Object.fromEntries(hashes)}));
+    write(name+'.json', JSON.stringify(Object.fromEntries(samples)));
   });
 }

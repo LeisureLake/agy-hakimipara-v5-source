@@ -64,7 +64,7 @@ if (isMainThread) {
    process.send({rssMiB:process.memoryUsage().rss/1048576,
      cpuPct:(used.user+used.system)/(performance.now()-start)/10,
      handles:resources.filter(k=>!['Timeout','Immediate'].includes(k)).length,
-     workers:workers.size,pluginHosts:hosts.size,timers:timers.size,lagP99ms:lag.percentile(99)/1e6,resources,workerStarts});
+     workers:workers.size,pluginHosts:hosts.size,timers:timers.size,lagP95ms:lag.percentile(95)/1e6,lagP99ms:lag.percentile(99)/1e6,lagMaxMs:lag.max/1e6,resources,workerStarts});
  });
 }`;
 async function request(route='/api/system/lite-runtime',body) {
@@ -110,10 +110,21 @@ async function qqProbe(id){
    return latency.sort((a,b)=>a-b)[Math.ceil(.95*latency.length)-1];
  } finally {ws.close()}
 }
+async function consoleScenario() {
+ const name='SyntheticCard',renamed='SyntheticCardNew';
+ await request('/api/roles/create',{name,content:'This is a synthetic profile for the single test user.'});
+ await request('/api/roles/update',{name,content:'An altered sample card for the isolated test user.'});
+ await request('/api/roles/content?name='+name);
+ await request('/api/roles/rename',{from:name,to:renamed});
+ await request('/api/roles/delete',{name:renamed});
+}
 async function measure(dir,active,id,next) {
  const t0=performance.now();
- const child=fork(path.join(root,'src/bridge.js'),[],{cwd:dir,silent:true,execArgv:['--import',pathToFileURL(meter).href],
-   env:{SystemRoot:process.env.SystemRoot,HOME:dir,USERPROFILE:dir,APPDATA:dir,LOCALAPPDATA:dir,TEMP:dir,TMP:dir,PATH:dir,
+ const capture=process.env.HAKIMI_IO_PROFILE;
+ const extra=capture?['--import',new URL('./profile-io86.mjs',import.meta.url).href]:[];
+ const child=fork(path.join(root,'src/bridge.js'),[],{cwd:dir,silent:true,execArgv:['--import',pathToFileURL(meter).href,...extra],
+   env:{...(capture?{HAKIMI_IO_PROFILE:capture,HAKIMI_IO_SYNTHETIC:active?'bridge-lite':'bridge-full'}:{}),
+       SystemRoot:process.env.SystemRoot,HOME:dir,USERPROFILE:dir,APPDATA:dir,LOCALAPPDATA:dir,TEMP:dir,TMP:dir,PATH:dir,
      QQ_CAT_DATA_DIR:dir,QQ_CAT_SUPERVISED:'1',NO_COLOR:'1'}});
  const exit=once(child,'exit');
  let restarting=false;
@@ -129,8 +140,9 @@ async function measure(dir,active,id,next) {
    const {resources,workerStarts,...rest}=await ask(child,'measure');
    if (active) assert.equal(workerStarts.some(s=>/extension|plugin-host|ncm-together/.test(s)),false);
    console.error(workerStarts);
-   const replyP95ms=await qqProbe(id);
-   const {lagP99ms}=await ask(child,'measure');
+   const exercise=process.env.HAKIMI_IO_SCENARIOS==='1';
+   const [replyP95ms]=await Promise.all([qqProbe(id),exercise?consoleScenario():null]);
+   const {lagP99ms,lagP95ms,lagMaxMs}=await ask(child,'measure');
    if(next!==null){
      const state=await request(undefined,{liteRuntime:next});
      assert.equal(state.active,active);assert.equal(state.pending,next!==active);assert.equal(state.saved,next);
@@ -140,7 +152,7 @@ async function measure(dir,active,id,next) {
    }
    const disk=JSON.parse(await fs.readFile(path.join(dir,'config.json'),'utf8'));
    assert.equal(disk.consolePort,port);assert.equal(disk.extensions.scheduler.enabled,true);
-   return {mode:active?'lite':'full',bootMs,...rest,lagP99ms,replyP95ms};
+   return {mode:active?'lite':'full',bootMs,...rest,lagP99ms,lagP95ms,lagMaxMs,replyP95ms};
  }catch(error){console.error(log.replaceAll(token,'[fixture]'));throw error}
  finally{
    if(child.connected&&!restarting)child.send('stop');
