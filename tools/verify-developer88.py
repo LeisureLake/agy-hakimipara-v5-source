@@ -4,9 +4,7 @@ from pathlib import Path
 from io import BytesIO
 from hashlib import sha256
 from zipfile import ZipFile, ZIP_DEFLATED
-from urllib.parse import urlparse
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from threading import Thread
+from console_fixture90 import serve
 import os, re, json
 
 root=Path(os.getenv('HAKIMI_DEVELOPER_PACKAGE','.runtime-ts')).resolve()/'public'
@@ -16,53 +14,14 @@ def read(name):
     return (root/name).read_text('utf8')
 html=re.sub(r'<!-- @include (partials/[\w-]+\.html) -->',lambda m:read(m[1]),read('console.html'))
 errors=[]
-class DirectGuide(BaseHTTPRequestHandler):
-    def log_message(self,*args):
-        pass
-    def do_GET(self):
-        path=urlparse(self.path).path
-        if re.fullmatch(r'/(?:styles|views)/[\w.-]+\.(?:js|css)',path):
-            file=root/path[1:]
-            if not file.is_file():
-                return self.send_error(404)
-            data=file.read_bytes()
-            self.send_response(200)
-            self.send_header('Content-Type','text/css' if path.endswith('.css') else 'text/javascript')
-            self.send_header('Content-Length',str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            return
-        if self.path!='/views/hakimipara-ai.md':
-            return self.send_error(404)
-        data=(root/'views/hakimipara-ai.md').read_bytes()
-        self.send_response(200)
-        self.send_header('Content-Type','text/markdown; charset=utf-8')
-        self.send_header('Content-Disposition','attachment; filename="HakimiPara-AI.md"')
-        self.send_header('Content-Length',str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-class AssetServer(ThreadingHTTPServer):
-    request_queue_size=64
-server=AssetServer(('127.0.0.1',0),DirectGuide)
-origin='http://127.0.0.1:'+str(server.server_port)
-Thread(target=server.serve_forever,daemon=True).start()
-def fulfill(route):
-    path=urlparse(route.request.url).path
-    if path=='/':
-        return route.fulfill(status=200,content_type='text/html',body=html)
-    if path=='/views/hakimipara-ai.md':
-        return route.continue_()
-    if re.fullmatch(r'/(?:views|styles)/[\w.-]+',path):
-        file=root/path[1:]
-        if file.is_file():return route.fulfill(path=file)
-    if route.request.url.startswith(origin+'/api/'):
-        if 'market' in path:
-            return route.fulfill(status=503,json={'ok':False,'error':'offline'})
-        if re.search(r'(?:owner-control|chat/send|model/(?:run|infer)|publish-github)',path):
-            errors.append('unexpected action '+path)
-        return route.fulfill(json={'ok':True,'liteRuntime':True,'config':{'liteRuntime':True},
-            'data':{},'sessions':[],'roles':[],'items':[],'groups':[],'friends':[],'messages':[]})
-    return route.abort()
+def api(path):
+    if 'market' in path:
+        return 503,json.dumps({'ok':False,'error':'offline'}).encode()
+    if re.search(r'(?:owner-control|chat/send|model/(?:run|infer)|publish-github)',path):
+        errors.append('unexpected action '+path)
+    return 200,json.dumps({'ok':True,'liteRuntime':True,'config':{'liteRuntime':True},
+        'data':{},'sessions':[],'roles':[],'items':[],'groups':[],'friends':[],'messages':[]}).encode()
+server,origin=serve(root,html,api)
 def download(page,selector):
     with page.expect_download() as d:
         page.click(selector)
@@ -217,14 +176,11 @@ def run(page,width):
     print('PASS',width)
 with sync_playwright() as pp:
     binary=os.getenv('CHROMIUM_PATH') or next((Path(os.getenv('LOCALAPPDATA','~')).expanduser()/'ms-playwright').rglob('chrome-headless-shell.exe'),None)
-    browser=pp.chromium.launch(executable_path=str(binary) if binary else None)
+    browser=pp.chromium.launch(executable_path=str(binary) if binary else None,args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
     print(browser.version)
     for width in (1240,360):
         page=browser.new_page(viewport={'width':width,'height':820},color_scheme='dark' if width<640 else 'light')
         page.set_default_timeout(6500)
-        # Avoid hundreds of Playwright IPC round trips during cold startup.
-        assets=re.escape(origin)+r'/(?:styles|views)/[\w.-]+\.(?:js|css)(?:\?.*)?$'
-        page.route(re.compile('^(?!'+assets+')'),fulfill)
         page.add_init_script("Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('denied')}}})")
         page.on('pageerror',lambda e:errors.append(str(e)))
         try:run(page,width)

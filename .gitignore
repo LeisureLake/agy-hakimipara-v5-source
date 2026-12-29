@@ -10,3 +10,4 @@ config.json
 .env*
 state/
 artifacts/
+/tools/__pycache__/

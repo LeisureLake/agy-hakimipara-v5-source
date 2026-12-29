@@ -9,19 +9,16 @@ def read(file):
     return (root/file).read_text(encoding='utf8')
 html = re.sub(r'<!-- @include (partials/[\w-]+\.html) -->', lambda m:read(m[1]), read('console.html'))
 
+from console_fixture90 import serve
+server,origin=serve(root,html)
+
 def run(page):
     policy = dict(enabled=False, threshold=4, windowSec=10, cooldownSec=60, warning='稍候', exemptOwner=True, exemptAdmin=True)
     blocked = [dict(key='901/202/303',until=1800000000000)]
     published = []
     def route(r):
         uri = urlsplit(r.request.url)
-        if uri.hostname != 'console.invalid':
-            return r.abort()
         path = uri.path
-        if path=='/':
-            return r.fulfill(content_type='text/html',body=html)
-        if re.fullmatch(r'/(?:views|styles)/[\w.-]+',path) and (root/path[1:]).is_file():
-            return r.fulfill(path=root/path[1:])
         body = dict(ok=True,config={},data={},sessions=[],messages=[],groups=[],friends=[],roles=[],items=[])
         if path=='/api/mention-guard':
             if r.request.method=='POST':
@@ -41,9 +38,9 @@ def run(page):
         if path=='/api/stickers/update':
             published.append(json.loads(r.request.post_data))
         return r.fulfill(json=body)
-    page.route('**/*',route)
+    page.route(origin+'/api/**',route)
     page.set_default_timeout(8000)
-    page.goto('https://console.invalid/#social-v2',wait_until='domcontentloaded')
+    page.goto(origin+'/#social-v2',wait_until='domcontentloaded')
     box=page.locator('#mentionGuard')
     box.locator('summary').click()
     box.locator('[name=enabled]').check()
@@ -54,7 +51,7 @@ def run(page):
     box.locator('[data-blocked] button').click()
     expect(box.locator('[role=status]')).to_contain_text('冷却 0')
     assert not blocked
-    page.goto('https://console.invalid/?test=1#persona',wait_until='domcontentloaded')
+    page.goto(origin+'/?test=1#persona',wait_until='domcontentloaded')
     page.locator('[data-persona-tab=stickers]').click()
     page.fill('#stickerScopeKey','group:303')
     page.locator('#stickerScopeKey').blur()
@@ -76,3 +73,5 @@ with sync_playwright() as pw:
         run(browser.new_page(viewport={'width':1240,'height':820}))
     finally:
         browser.close()
+        server.shutdown()
+        server.server_close()
