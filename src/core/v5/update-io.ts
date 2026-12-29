@@ -481,9 +481,12 @@ export async function rollbackTrackedFiles(
         const stat = fs.lstatSync(dstItem);
         if (stat.isSymbolicLink() || stat.isDirectory() !== directory) continue;
         if (!directory) {
-          fs.rmSync(dstItem, { force: true, maxRetries: 2, retryDelay: 30 });
-        } else if (!fs.readdirSync(dstItem).length) {
-          fs.rmdirSync(dstItem);
+          await fs.promises.rm(dstItem, { force: true, maxRetries: 2, retryDelay: 30 });
+        } else {
+          // rmdir is atomic and refuses non-empty directories. Do not enumerate unrelated files.
+          await fs.promises.rmdir(dstItem).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOTEMPTY' && error.code !== 'EEXIST') throw error;
+          });
         }
       } catch (cause) {
         const err = cause as UpdateError;

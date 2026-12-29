@@ -126,54 +126,62 @@ function bootOverview() {
     void fetchContactsQuietly({ manual: false });
   }
 }
+const pageBootHandlers: Record<string, () => void> = {
+  overview: bootOverview,
+  'persona': () => {
+    if (typeof refreshRoles === 'function') void refreshRoles();
+    if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
+    if (typeof refreshSimPrompt === 'function') void refreshSimPrompt();
+  },
+  'memory': () => {
+    if (typeof refreshSqliteMemoryOverview === 'function') void refreshSqliteMemoryOverview();
+    if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
+  },
+  'bilibili': () => {
+    if (typeof refreshBiliAdmin === 'function') void refreshBiliAdmin({ verify: true, fillForm: true });
+  },
+  telegram: () => void loadChatBotSettings('telegram'),
+  discord: () => void loadChatBotSettings('discord'),
+  'wechat': () => {
+    if (typeof loadWechatDualPanel === 'function')
+      void loadWechatDualPanel({ fillForm: true, loadContacts: true });
+  },
+  'ncm': () => {
+    if (typeof refreshNcmAdmin === 'function') void refreshNcmAdmin({ fillForm: true });
+  },
+  'sessions': () => {
+    if (typeof refreshSessions === 'function') void refreshSessions();
+    if (typeof loadSecurity === 'function') void loadSecurity();
+    if (typeof loadRemoteTaskPanel === 'function') void loadRemoteTaskPanel({ fillForm: true });
+    if (typeof loadJoinRequestsPanel === 'function') void loadJoinRequestsPanel({ fillForm: true });
+  },
+  'social-v2': () => {
+    if (typeof loadV2Config === 'function') void loadV2Config({ preserveFocused: true });
+    if (typeof refreshV2Activity === 'function') void refreshV2Activity();
+    if (typeof loadV2ToolLog === 'function') void loadV2ToolLog();
+    if (typeof loadQzoneStatus === 'function') void loadQzoneStatus({ fillForm: true });
+  },
+  'slang': () => {
+    if (typeof refreshSlang === 'function') void refreshSlang();
+    if (typeof loadSlangConfig === 'function') void loadSlangConfig();
+  },
+  'operations': () => {
+    if (typeof refreshPresets === 'function') void refreshPresets();
+    if (typeof refreshSimPrompt === 'function') void refreshSimPrompt();
+  },
+  'usage': () => {
+    if (typeof refreshUsage === 'function') void refreshUsage();
+    if (typeof refreshUsageChart === 'function') void refreshUsageChart();
+    if (typeof refreshUsageRecent === 'function') void refreshUsageRecent();
+  },
+};
+
 function ensurePageBootLoaded(page: string) {
   const rawPage = normalizeConsolePage(page);
   page = rawPage === 'access' ? 'sessions' : rawPage;
   if (!window.__allViewsBootstrapped || pageLifecycle.booted.has(page)) return;
   pageLifecycle.booted.add(page);
-  if (page === 'overview') {
-    bootOverview();
-  } else if (page === 'persona') {
-    if (typeof refreshRoles === 'function') void refreshRoles();
-    if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
-    if (typeof refreshSimPrompt === 'function') void refreshSimPrompt();
-  } else if (page === 'memory') {
-    if (typeof refreshSqliteMemoryOverview === 'function') void refreshSqliteMemoryOverview();
-    if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
-  } else if (page === 'bilibili') {
-    if (typeof refreshBiliAdmin === 'function') void refreshBiliAdmin({ verify: true, fillForm: true });
-  } else if (page === 'telegram' || page === 'discord') {
-    void loadChatBotSettings(page);
-  } else if (page === 'wechat') {
-    if (typeof loadWechatDualPanel === 'function')
-      void loadWechatDualPanel({ fillForm: true, loadContacts: true });
-  } else if (page === 'ncm') {
-    if (typeof refreshNcmAdmin === 'function') void refreshNcmAdmin({ fillForm: true });
-  } else if (page === 'sessions') {
-    if (typeof refreshSessions === 'function') void refreshSessions();
-    if (typeof loadSecurity === 'function') void loadSecurity();
-    if (typeof loadRemoteTaskPanel === 'function') void loadRemoteTaskPanel({ fillForm: true });
-    if (typeof loadJoinRequestsPanel === 'function') void loadJoinRequestsPanel({ fillForm: true });
-  } else if (page === 'social-v2') {
-    if (typeof loadV2Config === 'function') void loadV2Config({ preserveFocused: true });
-    if (typeof refreshV2Activity === 'function') void refreshV2Activity();
-    if (typeof loadV2ToolLog === 'function') void loadV2ToolLog();
-    if (typeof loadQzoneStatus === 'function') void loadQzoneStatus({ fillForm: true });
-  } else if (page === 'slang') {
-    if (typeof refreshSlang === 'function') void refreshSlang();
-    if (typeof loadSlangConfig === 'function') void loadSlangConfig();
-  } else if (page === 'access') {
-    if (typeof loadSecurity === 'function') void loadSecurity();
-    if (typeof loadRemoteTaskPanel === 'function') void loadRemoteTaskPanel({ fillForm: true });
-    if (typeof loadJoinRequestsPanel === 'function') void loadJoinRequestsPanel({ fillForm: true });
-  } else if (page === 'operations') {
-    if (typeof refreshPresets === 'function') void refreshPresets();
-    if (typeof refreshSimPrompt === 'function') void refreshSimPrompt();
-  } else if (page === 'usage') {
-    if (typeof refreshUsage === 'function') void refreshUsage();
-    if (typeof refreshUsageChart === 'function') void refreshUsageChart();
-    if (typeof refreshUsageRecent === 'function') void refreshUsageRecent();
-  }
+  if (Object.hasOwn(pageBootHandlers, page)) pageBootHandlers[page]!();
 }
 window.ensurePageBootLoaded = ensurePageBootLoaded;
 

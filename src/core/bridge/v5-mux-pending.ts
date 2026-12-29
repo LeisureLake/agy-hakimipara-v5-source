@@ -154,11 +154,11 @@ export function createLearner(ports: Pick<MuxPorts, 'learnerSessions' | 'learner
     if (!learnerCollector && frame.event.type === 'turn/start') {
       learnerCollector = createTurnCollector();
       learnerCollectors.set(frame.sessionId, learnerCollector);
-      const activeWaiter = (learnerWaiters.get(frame.sessionId) ?? [])[0];
+      const activeWaiter = learnerWaiters.get(frame.sessionId)?.[0];
       if (activeWaiter) activeWaiter._accumText = '';
     }
     if (frame.event.type === 'assistant/text_delta') {
-      const activeWaiter = (learnerWaiters.get(frame.sessionId) ?? [])[0];
+      const activeWaiter = learnerWaiters.get(frame.sessionId)?.[0];
       if (activeWaiter && typeof activeWaiter.onDelta === 'function') {
         const delta = String(frame.event.data?.delta ?? '');
         const fullText = typeof frame.event.data?.fullText === 'string' ? frame.event.data.fullText : `${activeWaiter._accumText || ''}${delta}`;
@@ -174,8 +174,8 @@ export function createLearner(ports: Pick<MuxPorts, 'learnerSessions' | 'learner
         }
       }
     }
-    const learnerEnded = learnerCollector ? learnerCollector.push(frame.event) : null;
-    if (learnerEnded && learnerEnded.reason && typeof learnerEnded.reason === 'object' && 'kind' in learnerEnded.reason) {
+    const learnerEnded = learnerCollector?.push(frame.event);
+    if (learnerEnded?.reason && typeof learnerEnded.reason === 'object' && 'kind' in learnerEnded.reason) {
       learnerCollectors.delete(frame.sessionId);
       const waiters = learnerWaiters.get(frame.sessionId) ?? [];
       const waiter = waiters.shift();

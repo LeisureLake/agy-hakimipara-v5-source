@@ -43,10 +43,10 @@ type DecisionInputs = {
   }: DecisionRequest) => Promise<DecisionAnswer>;
 };
 function createContacts({ stateDir, ROOT, getBot, getSocialV2 }: DecisionInputs) {
-  function readJsonFileQuietly(filePath: string) {
+  async function readJsonFileQuietly(filePath: string) {
     try {
-      if (!filePath || !fs.existsSync(filePath)) return null;
-      return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+      const source = await fs.promises.readFile(filePath, 'utf8');
+      return JSON.parse(source.replace(/^\uFEFF/, ''));
     } catch {
       return null;
     }
@@ -71,6 +71,14 @@ function createContacts({ stateDir, ROOT, getBot, getSocialV2 }: DecisionInputs)
       }
     };
 
+    const mergeQq = (groups: unknown, friends: unknown) => {
+      if (Array.isArray(groups)) {
+        for (const g of groups) upsert('qq', 'group', g.group_id ?? g.id, g.group_name ?? g.name);
+      }
+      if (Array.isArray(friends)) {
+        for (const f of friends) upsert('qq', 'private', f.user_id ?? f.id, f.remark || f.nickname || f.name);
+      }
+    };
     const baseStateDir = stateDir || (ROOT ? path.join(ROOT, 'state') : '');
     if (fetchLive) {
       const bot = getBot?.();
@@ -80,12 +88,7 @@ function createContacts({ stateDir, ROOT, getBot, getSocialV2 }: DecisionInputs)
             typeof bot.getGroupList === 'function' ? bot.getGroupList({ timeoutMs: 3000 }).catch(() => []) : [],
             typeof bot.getFriendList === 'function' ? bot.getFriendList({ timeoutMs: 3000 }).catch(() => []) : [],
           ]);
-          if (Array.isArray(groups)) {
-            for (const g of groups) upsert('qq', 'group', g.group_id ?? g.id, g.group_name ?? g.name);
-          }
-          if (Array.isArray(friends)) {
-            for (const f of friends) upsert('qq', 'private', f.user_id ?? f.id, f.remark || f.nickname || f.name);
-          }
+          mergeQq(groups, friends);
         } catch (cause) {
           fallbackChannel.publish('remote-task-runner:write:collectContacts.upsert', cause);
         }
@@ -93,14 +96,11 @@ function createContacts({ stateDir, ROOT, getBot, getSocialV2 }: DecisionInputs)
     }
 
     if (baseStateDir) {
-      const contactsCache = readJsonFileQuietly(path.join(baseStateDir, 'contacts-cache.json'));
-      if (Array.isArray(contactsCache?.groups)) {
-        for (const g of contactsCache.groups) upsert('qq', 'group', g.group_id ?? g.id, g.group_name ?? g.name);
-      }
-      if (Array.isArray(contactsCache?.friends)) {
-        for (const f of contactsCache.friends) upsert('qq', 'private', f.user_id ?? f.id, f.remark || f.nickname || f.name);
-      }
-      const wechatMap = readJsonFileQuietly(path.join(baseStateDir, 'wechat-id-map.json'));
+      const [contactsCache, wechatMap] = await Promise.all([
+        readJsonFileQuietly(path.join(baseStateDir, 'contacts-cache.json')),
+        readJsonFileQuietly(path.join(baseStateDir, 'wechat-id-map.json')),
+      ]);
+      mergeQq(contactsCache?.groups, contactsCache?.friends);
       if (wechatMap?.entries && typeof wechatMap.entries === 'object') {
         for (const entry of Object.values(wechatMap.entries) as Fields[]) {
           if (!entry || entry.platform !== 'wechat') continue;

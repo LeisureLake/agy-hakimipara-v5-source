@@ -13,6 +13,9 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
     const parsed = parsePlatformKey(key);
     if (!parsed) return {};
     seedWechatEntityIdsFromIdMap();
+    const isWechatContact = (kind: 'groups' | 'friends') =>
+      parsed.platform === 'wechat' ||
+      (!parsed.explicit && wechatEntityIds[kind].has(parsed.id) && !qqEntityIds[kind].has(parsed.id));
     const resolveGroupDisplay = () => {
       const gid = parsed.id;
       let gNameRaw = parsed.explicit ? contacts.groupPlatformMap?.get(contactCompositeKey(parsed.platform, gid)) : contacts.groupMap?.get(gid);
@@ -20,7 +23,7 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
         const oppositeHas = parsed.platform === 'qq' ? wechatEntityIds.groups.has(gid) : qqEntityIds.groups.has(gid);
         if (!oppositeHas) gNameRaw = contacts.groupMap?.get(gid);
       }
-      const isWechatGroup = parsed.platform === 'wechat' || (!parsed.explicit && wechatEntityIds.groups.has(gid) && !qqEntityIds.groups.has(gid));
+      const isWechatGroup = isWechatContact('groups');
       if (!gNameRaw && isWechatGroup && !cache.contactPauses.wechat.groups) {
         gNameRaw = wechatIdMapNames.groups.get(gid) || '';
       }
@@ -53,7 +56,7 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
       const remark = sanitizeDisplayName(fInfo?.remark || '', 40);
       let nickname = sanitizeDisplayName(fInfo?.nickname || '', 40);
       if (nickname === '私聊') nickname = '';
-      const isWechatFriend = parsed.platform === 'wechat' || (!parsed.explicit && wechatEntityIds.friends.has(uid) && !qqEntityIds.friends.has(uid));
+      const isWechatFriend = isWechatContact('friends');
       if (!remark && !nickname && isWechatFriend && !cache.contactPauses.wechat.contacts) {
         nickname = sanitizeDisplayName(wechatIdMapNames.friends.get(uid) || '', 40);
       }

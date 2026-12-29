@@ -328,7 +328,12 @@ export function createLocalInstaller(ctx: MarketContext) {
       } catch (err) {
         const detail = errorDetail(err);
         try {
-          if (swapped && fs.existsSync(target)) await renameWithWinRetry(target, stage);
+          if (swapped) {
+            // The failed candidate may already have been removed by the loader.
+            await renameWithWinRetry(target, stage).catch((error: NodeJS.ErrnoException) => {
+              if (error?.code !== 'ENOENT') throw error;
+            });
+          }
           for (const item of movedBackups.reverse()) {
             await renameWithWinRetry(item.bakPath, item.origPath);
           }

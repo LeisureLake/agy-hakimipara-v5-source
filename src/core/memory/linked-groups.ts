@@ -1,3 +1,4 @@
+import { storedContactId } from '../v5/legacy-storage.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 type Id = string | number;
 type Alias = { qqUserId?: string; wxUserId?: string; note?: string };
@@ -434,7 +435,7 @@ export function inspectLinkedGroupDiagnostics({
   const collectLinkDiagnostics = () => {
     for (const f of Array.isArray(friends) ? friends : []) {
       if (!f) continue;
-      const uid = String(f.id ?? f.user_id ?? '').trim();
+      const uid = storedContactId(f).trim();
       if (!uid) continue;
       const plat = f.platform === 'wechat' ? 'wechat' : 'qq';
       const rawRemark = String(f.remark || '').trim();
@@ -689,7 +690,7 @@ export function resolveCachedGroupCard({
       (f) =>
         f &&
         (f.platform === 'wechat' ? 'wechat' : 'qq') === plat &&
-        String(f.id ?? f.user_id ?? '').trim() === candId,
+        storedContactId(f).trim() === candId,
     );
     if (hit) {
       const rawNick = String(hit.nickname || hit.name || '').trim();

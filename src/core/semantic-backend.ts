@@ -150,18 +150,12 @@ export function normalizeSemanticAuxConfig(
   const rawTimeout = src.timeoutMs !== undefined ? Number(src.timeoutMs) : Number(prev.timeoutMs);
   const timeoutMs = Number.isFinite(rawTimeout) ? Math.min(60_000, Math.max(1500, Math.round(rawTimeout))) : DEFAULT_SEMANTIC_AUX_CONFIG.timeoutMs;
 
-  const nextOpenaiKey =
-    src.clearOpenaiApiKey === true
-      ? ''
-      : src.openaiApiKey !== undefined
-        ? String(src.openaiApiKey || '').trim() || String(prev.openaiApiKey || '').trim()
-        : String(prev.openaiApiKey || '').trim();
-  const nextEmbedKey =
-    src.clearEmbeddingApiKey === true
-      ? ''
-      : src.embeddingApiKey !== undefined
-        ? String(src.embeddingApiKey || '').trim() || String(prev.embeddingApiKey || '').trim()
-        : String(prev.embeddingApiKey || '').trim();
+  const nextOpenaiKey = src.clearOpenaiApiKey === true
+    ? ''
+    : String(src.openaiApiKey || '').trim() || String(prev.openaiApiKey || '').trim();
+  const nextEmbedKey = src.clearEmbeddingApiKey === true
+    ? ''
+    : String(src.embeddingApiKey || '').trim() || String(prev.embeddingApiKey || '').trim();
 
   const wakeBudget = (key: 'wakeEmbedTimeoutMs' | 'historyEmbedTimeoutMs') => {
     const value = Number(src[key] ?? prev[key]);

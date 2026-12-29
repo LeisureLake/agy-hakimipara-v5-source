@@ -413,16 +413,13 @@ function createRecentContext(
     let lastOwnerGroupActiveAt = 0;
     let lastOwnerGroupSnippet = '';
     const combined = [];
-    if (Array.isArray(qqSt?.recentMessages)) {
-      for (const m of qqSt.recentMessages.slice(-20)) {
+    for (const state of [qqSt, wxSt]) {
+      if (!Array.isArray(state?.recentMessages)) continue;
+      for (const m of state.recentMessages.slice(-20)) {
         if (m) combined.push(m);
       }
     }
-    if (Array.isArray(wxSt?.recentMessages)) {
-      for (const m of wxSt.recentMessages.slice(-20)) {
-        if (m) combined.push(m);
-      }
-    }
+    const historyTime = (m: NonNullable<Conversation['recentMessages']>[number]) => Number(m?.time || m?.at) || 0;
     // #281: 感知白名单群聊中近期与主人的互动，避免群里刚聊完私聊却误判失联/睡醒没
     if (cfg?.socialV2?.context?.privateReadGroupMemory !== false && socialV2?.conversations instanceof Map) {
       const nowMs = Date.now();
@@ -437,7 +434,7 @@ function createRecentContext(
           let groupAiNearOwnerAt = 0;
           for (const m of msgs) {
             if (!m) continue;
-            const ts = Number(m.time || m.at) || 0;
+            const ts = historyTime(m);
             if (!ts || nowMs - ts > recentGroupWindowMs) continue;
             if (m.isOwner) {
               if (ts > groupOwnerLastAt) {
@@ -450,16 +447,16 @@ function createRecentContext(
               if (ts > groupAiNearOwnerAt) groupAiNearOwnerAt = ts;
             }
           }
-          if (groupOwnerLastAt > lastOwnerAt) lastOwnerAt = groupOwnerLastAt;
+          lastOwnerAt = Math.max(groupOwnerLastAt, lastOwnerAt);
           if (groupOwnerLastAt > lastOwnerGroupActiveAt) {
             lastOwnerGroupActiveAt = groupOwnerLastAt;
             lastOwnerGroupSnippet = groupOwnerLastText;
           }
-          if (groupAiNearOwnerAt > lastAiAt) lastAiAt = groupAiNearOwnerAt;
+          lastAiAt = Math.max(groupAiNearOwnerAt, lastAiAt);
           if (groupOwnerLastAt > 0 && nowMs - groupOwnerLastAt <= snippetWindowMs) {
             for (const m of msgs.slice(-6)) {
               if (!m || (!m.isOwner && !m.isSelf)) continue;
-              const ts = Number(m.time || m.at) || 0;
+              const ts = historyTime(m);
               if (!ts || nowMs - ts > snippetWindowMs) continue;
               const rawText = String(m.plain || m.text || '').trim();
               if (!rawText) continue;
@@ -476,7 +473,7 @@ function createRecentContext(
       collectGroupHistory();
     }
     const lastChatTime = Math.max(Number(op.lastChatTime) || 0, lastOwnerAt, lastAiAt);
-    combined.sort((a, b) => (Number(a?.time || a?.at) || 0) - (Number(b?.time || b?.at) || 0));
+    combined.sort((a, b) => historyTime(a) - historyTime(b));
     return {
       op,
       lastOwnerAt,

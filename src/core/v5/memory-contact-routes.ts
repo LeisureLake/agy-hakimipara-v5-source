@@ -346,6 +346,12 @@ function collectStarContacts({
       .filter(Boolean),
   );
   const privContactMap = new Map<string, string>();
+  const addPrivateContact = (uid: string, nickname?: unknown) => {
+    const friend = memoryFriend(contacts, 'private', uid, true);
+    if (friend && isVirtualSystemFriend(friend)) return;
+    const label = cleanNameFn(friend?.remark || nickname || friend?.nickname || uid, 28);
+    privContactMap.set(uid, label || uid);
+  };
   const pendingWxAllowIds = [];
   const allowPrivCandidates = [
     ...allowListEntries(cfg.allow?.users),
@@ -362,9 +368,7 @@ function collectStarContacts({
     }
     const u = rawStr.replace(/^(?:qq:)?(?:private:)?/i, '').replace(/\D/g, '');
     if (!u) continue;
-    const fInfo = memoryFriend(contacts, 'private', u, true);
-    if (fInfo && isVirtualSystemFriend(fInfo)) continue;
-    privContactMap.set(u, cleanNameFn(fInfo?.remark || fInfo?.nickname || u, 28) || u);
+    addPrivateContact(u);
   }
   for (const u of ownerSet) {
     if (/^\d{5,12}$/.test(u) && !privContactMap.has(u)) {
@@ -376,10 +380,7 @@ function collectStarContacts({
     for (const p of sqliteMemory.listProfiles({ groupId: 'private', limit: 60 })) {
       const u = String(p?.userId || '').trim();
       if (!u || u.startsWith('name:')) continue;
-      const fInfo = memoryFriend(contacts, 'private', u, true);
-      if (fInfo && isVirtualSystemFriend(fInfo)) continue;
-      const lbl = cleanNameFn(fInfo?.remark || p.nickname || fInfo?.nickname || u, 28) || u;
-      privContactMap.set(u, lbl);
+      addPrivateContact(u, p.nickname);
     }
   }
   const resolvedOwnerWx =

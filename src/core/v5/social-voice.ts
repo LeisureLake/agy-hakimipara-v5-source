@@ -465,11 +465,11 @@ async function previewTts({ ctx, req, readBody, sendJson }: VoiceRequest) {
       cacheDir,
       log: ctx.log,
     });
-    const buf = fs.readFileSync(res.filePath);
+    const buf = await fs.promises.readFile(res.filePath);
     try {
-      fs.unlinkSync(res.filePath);
+      await fs.promises.unlink(res.filePath);
     } catch (cause) {
-      fallbackChannel.publish('v5.social-voice:cleanup:handleSocialVoice.unlinkSync', cause);
+      fallbackChannel.publish('v5.social-voice:cleanup:handleSocialVoice.unlink', cause);
     }
     sendJson({
       ok: true,

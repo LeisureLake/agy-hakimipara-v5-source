@@ -87,6 +87,10 @@ function createContactSnapshots({
   };
   persistContactsCacheSnapshot: () => void;
 }) {
+  function contactPlatform(value?: string) {
+    const platform = String(value ?? '').trim().toLowerCase();
+    return supportedPlatform(platform) ? platform : 'qq';
+  }
   function applyContactsSnapshotImpl({
     friends = null,
     groups = null,
@@ -104,10 +108,7 @@ function createContactSnapshots({
       for (const f of filterRealFriends(friends)) {
         const uid = String(f?.user_id ?? '').trim();
         if (!uid) continue;
-        const pRaw = String(f?.platform ?? '')
-          .trim()
-          .toLowerCase();
-        const platform = supportedPlatform(pRaw) ? pRaw : 'qq';
+        const platform = contactPlatform(f?.platform);
         const cKey = contactCompositeKey(platform, uid);
         if (!cKey || nextFriendPlatMap.has(cKey)) continue;
         if (platform === 'qq') qqEntityIds.friends.add(uid);
@@ -126,7 +127,7 @@ function createContactSnapshots({
       }
       const nextFriendMap = new Map<string, Friend>();
       for (const info of nextFriends) {
-        if ((uidCounts.get(info.user_id) || 0) === 1) {
+        if (uidCounts.get(info.user_id) === 1) {
           nextFriendMap.set(info.user_id, info);
         }
       }
@@ -144,10 +145,7 @@ function createContactSnapshots({
       for (const g of groups) {
         const gid = String(g?.group_id ?? '').trim();
         if (!gid) continue;
-        const pRaw = String(g?.platform ?? '')
-          .trim()
-          .toLowerCase();
-        const platform = supportedPlatform(pRaw) ? pRaw : 'qq';
+        const platform = contactPlatform(g?.platform);
         const cKey = contactCompositeKey(platform, gid);
         const gName = sanitizeDisplayName(g?.group_name ?? '', 50);
         if (platform === 'qq') qqEntityIds.groups.add(gid);
@@ -165,7 +163,7 @@ function createContactSnapshots({
       }
       const nextGroupMap = new Map<string, string>();
       for (const g of nextGroups) {
-        if ((gidCounts.get(g.group_id) || 0) === 1) {
+        if (gidCounts.get(g.group_id) === 1) {
           nextGroupMap.set(g.group_id, g.group_name);
         }
       }

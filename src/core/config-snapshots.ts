@@ -131,6 +131,13 @@ function extractConfigSummary(cfgObj: unknown) {
   };
 }
 
+// A portable bundle never carries local executable paths. The secret flag
+// only affects credentials, including those nested inside provider lists.
+function omitPortableField(key: string, value: unknown, includeSecrets: boolean) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  return MACHINE_PATH_KEY_RE.test(key) || (!includeSecrets && SECRET_KEY_RE.test(key));
+}
+
 function sanitizeConfigTree(
   node: unknown,
   { includeSecrets = false, prefix = '', strippedFields = [] }: Filter = {},
@@ -148,12 +155,7 @@ function sanitizeConfigTree(
   const out: Tree = {};
   for (const [k, v] of Object.entries(node)) {
     const fieldPath = prefix ? `${prefix}.${k}` : k;
-    if (MACHINE_PATH_KEY_RE.test(k) && typeof v === 'string' && v.trim()) {
-      out[k] = '';
-      strippedFields.push(fieldPath);
-      continue;
-    }
-    if (!includeSecrets && SECRET_KEY_RE.test(k) && typeof v === 'string' && v.trim()) {
+    if (omitPortableField(k, v, includeSecrets)) {
       out[k] = '';
       strippedFields.push(fieldPath);
       continue;
@@ -360,6 +362,17 @@ function createSnapshotStore({
   return { defaultConfigPath, snapDir, captureBeforeWrite, absDataDir, getAppVersion, listSnapshots };
 }
 
+function legacyRoleWarnings(roles: Record<string, string>) {
+  // 4.9.10 filters names on import and applies a byte limit on re-export.
+  const incompatible = Object.entries(roles).filter(
+    ([name, text]) =>
+      !/^[a-zA-Z0-9_\u4e00-\u9fa5 .\-()（）]{1,80}\.md$/.test(name) ||
+      name.includes('..') ||
+      Buffer.byteLength(text) > 512 * 1024,
+  );
+  return incompatible.map(([name]) => name);
+}
+
 function createSnapshotRestore({
   defaultConfigPath,
   snapDir,
@@ -447,14 +460,8 @@ function createSnapshotRestore({
     if (includeRoles && absDataDir) {
       const roles = exportRoles(absDataDir);
       bundle.roles = roles;
-      // 4.9.10 filters names on import and applies a byte limit on re-export.
-      const incompatible = Object.entries(roles).filter(
-        ([name, text]) =>
-          !/^[a-zA-Z0-9_\u4e00-\u9fa5 .\-()（）]{1,80}\.md$/.test(name) ||
-          name.includes('..') ||
-          Buffer.byteLength(text) > 512 * 1024,
-      );
-      if (incompatible.length) bundle.legacyRoleWarnings = incompatible.map(([name]) => name);
+      const warnings = legacyRoleWarnings(roles);
+      if (warnings.length) bundle.legacyRoleWarnings = warnings;
     }
     if (includeSlang && absDataDir) {
       const file = path.join(absDataDir, 'slang.json');

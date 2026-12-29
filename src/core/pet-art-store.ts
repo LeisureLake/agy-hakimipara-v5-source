@@ -33,7 +33,6 @@ import crypto from 'node:crypto';
 import { CODE_ROOT } from './runtime-paths.js';
 import { proxyAwareFetch } from './system-proxy.js';
 import {
-  copyTreeSafeSync,
   DEFAULT_GITHUB_REPO,
   extractTarGzBufferSync,
   findReparsePointInPath,
@@ -305,12 +304,28 @@ export function inspectCrossPetArtPack(stateDir = '', { strictStateOnly = false 
   };
 }
 
-function validateExtractedCrossPetDirSync(stageDir: string) {
+async function validateArtMetadata(fp: string, name: string, size: number) {
+  const lower = name.toLowerCase();
+  if (size === 0 || size > 4 * 1024 * 1024) {
+    throw new Error(`立绘元数据文件体积异常: ${name}`);
+  }
+  if (lower.endsWith('.json')) {
+    const parsed = JSON.parse(await fs.promises.readFile(fp, 'utf8'));
+    if (!parsed || typeof parsed !== 'object') throw new Error(`${name} JSON 结构无效`);
+  } else if (lower.endsWith('.png')) {
+    if (!isValidStickerImageMagic(await fs.promises.readFile(fp))) {
+      throw new Error(`托盘图标 ${name} 魔数校验未通过`);
+    }
+  }
+}
+
+async function validateExtractedCrossPetDir(stageDir: string) {
   let validWebps = 0;
-  const checkDir = (dir: string, relPrefix = '') => {
-    for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+  const required = new Set(['idle.webp', 'compact.webp']);
+  const checkDir = async (dir: string, relPrefix = ''): Promise<void> => {
+    for (const d of await fs.promises.readdir(dir, { withFileTypes: true })) {
       const fp = path.join(dir, d.name);
-      const st = fs.lstatSync(fp);
+      const st = await fs.promises.lstat(fp);
       if (st.isSymbolicLink()) {
         throw new Error(`桌宠立绘包内包含非法符号链接: ${d.name}`);
       }
@@ -320,7 +335,7 @@ function validateExtractedCrossPetDirSync(stageDir: string) {
         if (!isAllowedTop && !isAllowedOutfitSub) {
           throw new Error(`桌宠立绘包内包含不允许的子目录: ${relPrefix ? `${relPrefix}/${d.name}` : d.name}`);
         }
-        checkDir(fp, relPrefix ? `${relPrefix}/${d.name}` : d.name);
+        await checkDir(fp, relPrefix ? `${relPrefix}/${d.name}` : d.name);
         continue;
       }
       if (!st.isFile()) {
@@ -329,17 +344,7 @@ function validateExtractedCrossPetDirSync(stageDir: string) {
       const lower = d.name.toLowerCase();
       const isOutfitRig = ALLOWED_OUTFIT_DIRS.has(relPrefix) && d.name === 'rig.json';
       if ((!relPrefix && ALLOWED_ROOT_META.has(d.name)) || isOutfitRig) {
-        if (st.size === 0 || st.size > 4 * 1024 * 1024) {
-          throw new Error(`立绘元数据文件体积异常: ${d.name}`);
-        }
-        if (lower.endsWith('.json')) {
-          const parsed = JSON.parse(fs.readFileSync(fp, 'utf8'));
-          if (!parsed || typeof parsed !== 'object') throw new Error(`${d.name} JSON 结构无效`);
-        } else if (lower.endsWith('.png')) {
-          if (!isValidStickerImageMagic(fs.readFileSync(fp))) {
-            throw new Error(`托盘图标 ${d.name} 魔数校验未通过`);
-          }
-        }
+        await validateArtMetadata(fp, d.name, st.size);
         continue;
       }
       if (!/^[a-z0-9_-]{1,40}\.webp$/i.test(d.name)) {
@@ -348,19 +353,17 @@ function validateExtractedCrossPetDirSync(stageDir: string) {
       if (st.size < 16 || st.size > 10 * 1024 * 1024) {
         throw new Error(`立绘文件体积异常: ${d.name}`);
       }
-      const buf = fs.readFileSync(fp);
+      const buf = await fs.promises.readFile(fp);
       if (!isValidStickerImageMagic(buf)) {
         throw new Error(`立绘文件魔数校验未通过: ${d.name}`);
       }
+      if (!relPrefix) required.delete(process.platform === 'win32' ? lower : d.name);
       validWebps += 1;
     }
   };
 
-  checkDir(stageDir, '');
-  if (
-    !fs.existsSync(path.join(stageDir, 'idle.webp')) ||
-    !fs.existsSync(path.join(stageDir, 'compact.webp'))
-  ) {
+  await checkDir(stageDir);
+  if (required.size) {
     throw new Error('下载的桌宠立绘包缺少核心姿态文件 (idle.webp / compact.webp)');
   }
   if (validWebps < 2) {
@@ -500,7 +503,7 @@ export async function installCrossPetArtPack({
 
   const stateAbs = path.resolve(stateDir);
   const assetsRoot = path.join(stateAbs, 'pet-assets');
-  fs.mkdirSync(assetsRoot, { recursive: true });
+  await fs.promises.mkdir(assetsRoot, { recursive: true });
   const dstDir = path.join(assetsRoot, 'crosspet-art');
   if (findReparsePointInPath(stateAbs, dstDir)) {
     throw new Error(`拒绝写入符号链接或重解析点目录: ${dstDir}`);
@@ -536,28 +539,32 @@ export async function installCrossPetArtPack({
   const runTag = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const stageDir = path.join(assetsRoot, `.stage-crosspet-${runTag}`);
   const backupDir = path.join(assetsRoot, `.bak-crosspet-${runTag}`);
-  let movedOldToBackup = false;
+  const completed: [string, string][] = [];
 
   try {
-    fs.mkdirSync(stageDir, { recursive: true });
+    await fs.promises.mkdir(stageDir);
     extractTarGzBufferSync(gzBuf, stageDir, { stripComponents: 1 });
-    const verified = validateExtractedCrossPetDirSync(stageDir);
+    const verified = await validateExtractedCrossPetDir(stageDir);
+    if (findReparsePointInPath(stateAbs, dstDir)) throw new Error('桌宠安装目录已变更');
 
-    if (fs.existsSync(dstDir)) {
-      fs.renameSync(dstDir, backupDir);
-      movedOldToBackup = true;
+    // Same-volume moves form a single synchronous publication step. An inverse
+    // exists only for completed moves, including installs without an older tree.
+    const moves: [string, string][] = [[stageDir, dstDir]];
+    const replacing = fs.existsSync(dstDir);
+    if (replacing) moves.unshift([dstDir, backupDir]);
+    for (const [from, to] of moves) {
+      fs.renameSync(from, to);
+      completed.push([to, from]);
     }
-    fs.mkdirSync(dstDir, { recursive: true });
-    copyTreeSafeSync(stageDir, dstDir, { guardRoot: assetsRoot });
+    const statusAfter = inspectCrossPetArtPack(stateAbs, { strictStateOnly: true });
 
-    if (movedOldToBackup) {
+    if (replacing) {
       try {
         removeTreeSafeSync(backupDir, assetsRoot);
       } catch (cause) {
         fallbackChannel.publish('pet-art-store:cleanup:installCrossPetArtPack.removeTreeSafeSync', cause);
       }
     }
-    const statusAfter = inspectCrossPetArtPack(stateAbs, { strictStateOnly: true });
     return {
       ok: true,
       packId: CROSSPET_ART_PACK_ID,
@@ -567,13 +574,10 @@ export async function installCrossPetArtPack({
       artPack: statusAfter,
     };
   } catch (err) {
-    if (movedOldToBackup && fs.existsSync(backupDir)) {
-      try {
-        if (fs.existsSync(dstDir)) removeTreeSafeSync(dstDir, assetsRoot);
-        fs.renameSync(backupDir, dstDir);
-      } catch (cause) {
-        fallbackChannel.publish('pet-art-store:write:installCrossPetArtPack.renameSync', cause);
-      }
+    try {
+      for (const [from, to] of completed.reverse()) fs.renameSync(from, to);
+    } catch (cause) {
+      fallbackChannel.publish('pet-art-store:write:installCrossPetArtPack.renameSync', cause);
     }
     throw err;
   } finally {

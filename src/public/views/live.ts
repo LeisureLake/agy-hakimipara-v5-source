@@ -655,6 +655,75 @@ function formatUsageSummary(usage?: Record<string, number>) {
 }
 
 let onLiveEventSession: ((ev: LiveEventData)=>void) | undefined;
+function beginLiveTurn(view: ReturnType<typeof getOrCreateLiveTurn>, ev: LiveEventData) {
+  view.el.className = 'live-turn is-running';
+  view.el.dataset.outcome = 'running';
+  view.el.hidden = shouldHideLiveNode(view.el);
+  view.running = true;
+  view.startedAt = Number(ev.ts) || view.startedAt || Date.now();
+  view.statusPill.className = 'pill b';
+  view.statusPill.textContent = '思考中';
+  renderLiveDecisionBox(view, { final: false });
+  updateLiveTurnActivityBar(view, '正在等待模型思考…', { show: true });
+  ensureLiveActivityTicker();
+  if (ev.promptPreview) {
+    const parsedPrompt = formatLivePromptPreview(ev.promptPreview);
+    view.promptEl.replaceChildren();
+    if (parsedPrompt.badge) {
+      const badgeEl = document.createElement('span');
+      badgeEl.className = 'live-trigger-badge';
+      badgeEl.textContent = parsedPrompt.badge;
+      view.promptEl.appendChild(badgeEl);
+    }
+    const txtEl = document.createElement('span');
+    txtEl.textContent = parsedPrompt.text || String(ev.promptPreview);
+    view.promptEl.appendChild(txtEl);
+    view.promptEl.hidden = false;
+  }
+}
+
+function finishLiveTurn(view: ReturnType<typeof getOrCreateLiveTurn>, ev: LiveEventData) {
+  clearLiveStreamingMarkers(view);
+  view.running = false;
+  updateLiveTurnActivityBar(view, '', { show: false });
+  stopLiveActivityTickerIfIdle();
+  view.el.classList?.remove('is-running', 'is-error', 'is-aborted');
+  view.el.classList?.add('is-done');
+  view.statusPill.className = 'pill g';
+  view.statusPill.textContent = ev.status === 'ABORTED' ? '已中止' : '已完成';
+  if (!view.hasTextDelta && ev.response) {
+    const bubble = document.createElement('div');
+    bubble.className = 'live-block-text';
+    bubble.textContent = String(ev.response);
+    view.bodyEl.appendChild(bubble);
+  }
+  const metaParts = [];
+  if (Number.isFinite(Number(ev.durationSeconds)))
+    metaParts.push(`耗时 ${Number(ev.durationSeconds).toFixed(2)}s`);
+  metaParts.push(...formatUsageSummary(ev.usage));
+  if (metaParts.length) {
+    view.footerEl.textContent = metaParts.join(' · ');
+    view.footerEl.hidden = false;
+  }
+  renderLiveDecisionBox(view, { final: true, aborted: ev.status === 'ABORTED' });
+}
+
+function recordFastReplies(view: ReturnType<typeof getOrCreateLiveTurn>, ev: LiveEventData) {
+  const rawItems = Array.isArray(ev.entries) && ev.entries.length > 0 ? ev.entries : ev.text ? [ev.text] : [];
+  const added = rawItems
+    .map((t) => String(t ?? '').trim())
+    .filter(Boolean)
+    .map((text) => ({ text, failed: false }));
+  if (added.length > 0) {
+    view.spokenEntries.push(...added);
+    renderLiveDecisionBox(view, { final: !view.running });
+    if (view.running) {
+      updateLiveTurnActivityBar(view, `已极速发出 ${view.spokenEntries.length} 条回复…`, { show: true });
+      ensureLiveActivityTicker();
+    }
+  }
+}
+
 function handleLiveEvent(ev: LiveEventData) {
   if (!ev || typeof ev !== 'object') return;
   const seq = Number(ev.seq);
@@ -680,30 +749,7 @@ function handleLiveEvent(ev: LiveEventData) {
   if (ev.conversationId) view.convEl.textContent = 'conv:' + String(ev.conversationId).slice(0, 8);
 
   if (type === 'turn_start') {
-    view.el.className = 'live-turn is-running';
-    view.el.dataset.outcome = 'running';
-    view.el.hidden = shouldHideLiveNode(view.el);
-    view.running = true;
-    view.startedAt = Number(ev.ts) || view.startedAt || Date.now();
-    view.statusPill.className = 'pill b';
-    view.statusPill.textContent = '思考中';
-    renderLiveDecisionBox(view, { final: false });
-    updateLiveTurnActivityBar(view, '正在等待模型思考…', { show: true });
-    ensureLiveActivityTicker();
-    if (ev.promptPreview) {
-      const parsedPrompt = formatLivePromptPreview(ev.promptPreview);
-      view.promptEl.replaceChildren();
-      if (parsedPrompt.badge) {
-        const badgeEl = document.createElement('span');
-        badgeEl.className = 'live-trigger-badge';
-        badgeEl.textContent = parsedPrompt.badge;
-        view.promptEl.appendChild(badgeEl);
-      }
-      const txtEl = document.createElement('span');
-      txtEl.textContent = parsedPrompt.text || String(ev.promptPreview);
-      view.promptEl.appendChild(txtEl);
-      view.promptEl.hidden = false;
-    }
+    beginLiveTurn(view, ev);
   } else if (type === 'init') {
     view.running = true;
     updateLiveTurnActivityBar(view, '模型连接已就绪，等待思考输出…', { show: true });
@@ -717,43 +763,9 @@ function handleLiveEvent(ev: LiveEventData) {
   } else if (type === 'tool_result') {
     finishLiveTool(view, ev);
   } else if (type === 'fast_reply') {
-    const rawItems = Array.isArray(ev.entries) && ev.entries.length > 0 ? ev.entries : ev.text ? [ev.text] : [];
-    const added = rawItems
-      .map((t) => String(t ?? '').trim())
-      .filter(Boolean)
-      .map((text) => ({ text, failed: false }));
-    if (added.length > 0) {
-      view.spokenEntries.push(...added);
-      renderLiveDecisionBox(view, { final: !view.running });
-      if (view.running) {
-        updateLiveTurnActivityBar(view, `已极速发出 ${view.spokenEntries.length} 条回复…`, { show: true });
-        ensureLiveActivityTicker();
-      }
-    }
+    recordFastReplies(view, ev);
   } else if (type === 'turn_end') {
-    clearLiveStreamingMarkers(view);
-    view.running = false;
-    updateLiveTurnActivityBar(view, '', { show: false });
-    stopLiveActivityTickerIfIdle();
-    view.el.classList?.remove('is-running', 'is-error', 'is-aborted');
-    view.el.classList?.add('is-done');
-    view.statusPill.className = 'pill g';
-    view.statusPill.textContent = ev.status === 'ABORTED' ? '已中止' : '已完成';
-    if (!view.hasTextDelta && ev.response) {
-      const bubble = document.createElement('div');
-      bubble.className = 'live-block-text';
-      bubble.textContent = String(ev.response);
-      view.bodyEl.appendChild(bubble);
-    }
-    const metaParts = [];
-    if (Number.isFinite(Number(ev.durationSeconds)))
-      metaParts.push(`耗时 ${Number(ev.durationSeconds).toFixed(2)}s`);
-    metaParts.push(...formatUsageSummary(ev.usage));
-    if (metaParts.length) {
-      view.footerEl.textContent = metaParts.join(' · ');
-      view.footerEl.hidden = false;
-    }
-    renderLiveDecisionBox(view, { final: true, aborted: ev.status === 'ABORTED' });
+    finishLiveTurn(view, ev);
   } else if (type === 'turn_error') {
     failLiveTurn(view, ev);
   } else if (type === 'turn_aborted') {

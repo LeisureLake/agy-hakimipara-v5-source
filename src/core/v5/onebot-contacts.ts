@@ -184,7 +184,13 @@ export async function getOnebotContacts({
     return true;
   }
   const groups = collectContactGroups(ctx, gRes, wxGRes, whaleAvailable, paused);
-  const seenFriendKeys = new Set();
+  const seenFriendKeys = new Set<string>();
+  const registerFriend = (platform: 'qq' | 'wechat', uid: string) => {
+    const key = contactCompositeKey(platform, uid);
+    if (!key || seenFriendKeys.has(key)) return;
+    seenFriendKeys.add(key);
+    return { platform, contactKey: key, sessionKey: makePlatformKey(platform, 'private', uid) };
+  };
   if (fRes.status === 'fulfilled' && Array.isArray(fRes.value)) {
     for (const f of filterRealFriends(
       fRes.value
@@ -200,14 +206,11 @@ export async function getOnebotContacts({
         .filter((item) => item.user_id),
     )) {
       ctx.qqEntityIds?.friends?.add(f.user_id);
-      const cKey = contactCompositeKey('qq', f.user_id);
-      if (!cKey || seenFriendKeys.has(cKey)) continue;
-      seenFriendKeys.add(cKey);
+      const identity = registerFriend('qq', f.user_id);
+      if (!identity) continue;
       friends.push({
         ...f,
-        platform: 'qq',
-        contactKey: cKey,
-        sessionKey: makePlatformKey('qq', 'private', f.user_id),
+        ...identity,
       });
     }
   }
@@ -216,16 +219,13 @@ export async function getOnebotContacts({
       const uid = String(f.user_id ?? '').trim();
       if (!uid) continue;
       ctx.wechatEntityIds?.friends?.add(uid);
-      const cKey = contactCompositeKey('wechat', uid);
-      if (!cKey || seenFriendKeys.has(cKey)) continue;
-      seenFriendKeys.add(cKey);
+      const identity = registerFriend('wechat', uid);
+      if (!identity) continue;
       friends.push({
         user_id: uid,
         nickname: `[微信] ${String(f.nickname ?? '')}`.trim(),
         remark: String(f.remark ?? ''),
-        platform: 'wechat',
-        contactKey: cKey,
-        sessionKey: makePlatformKey('wechat', 'private', uid),
+        ...identity,
       });
     }
   }
@@ -234,9 +234,8 @@ export async function getOnebotContacts({
       const uid = String(f.user_id ?? '').trim();
       if (!uid) continue;
       ctx.wechatEntityIds?.friends?.add(uid);
-      const cKey = contactCompositeKey('wechat', uid);
-      if (!cKey || seenFriendKeys.has(cKey)) continue;
-      seenFriendKeys.add(cKey);
+      const identity = registerFriend('wechat', uid);
+      if (!identity) continue;
       const rawNick = String(f.nickname ?? '').trim();
       friends.push({
         user_id: uid,
@@ -244,9 +243,7 @@ export async function getOnebotContacts({
         remark: String(f.remark ?? ''),
         wxid: String(f.wxid ?? ''),
         rawId: String(f.rawId ?? ''),
-        platform: 'wechat',
-        contactKey: cKey,
-        sessionKey: makePlatformKey('wechat', 'private', uid),
+        ...identity,
       });
     }
   }

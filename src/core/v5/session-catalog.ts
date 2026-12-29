@@ -244,11 +244,34 @@ export async function getEngineModel(request: SessionRequest) {
   }
   return getDshModel(request);
 }
+async function readModelCatalog(
+  { api, modelCatalogErrorLogged, log }: SessionRequest,
+  force: boolean,
+  externalMode?: string,
+) {
+  let models: { id: string; name?: string; group?: string }[] = [];
+  let catalogSource = externalMode ? `${externalMode}-curated` : 'fallback';
+  let catalogProbed = false;
+  try {
+    const fetched = await api.fetchAvailableModels({ force });
+    if (Array.isArray(fetched?.models)) models = fetched.models;
+    if (typeof fetched?.source === 'string' && fetched.source) catalogSource = fetched.source;
+    catalogProbed = fetched?.probed === true || catalogSource === 'agy-cli';
+  } catch (failure) {
+    const error = failure as RouteFailure;
+    const reason = String(error?.message ?? error);
+    if (!modelCatalogErrorLogged.has(reason)) {
+      modelCatalogErrorLogged.add(reason);
+      log(`读取${externalMode ? '外部 API' : ' AGY CLI'} 模型列表失败：${reason}`);
+    }
+  }
+  return { models, catalogSource, catalogProbed };
+}
+
 async function getAgyModel(request: SessionRequest, forceRefresh: boolean) {
   const {
     api,
     cfg,
-    modelCatalogErrorLogged,
     log,
     collectConnectedChatTargets,
     sendJson,
@@ -267,20 +290,7 @@ async function getAgyModel(request: SessionRequest, forceRefresh: boolean) {
     const provider = activeBackendMode;
     const model = activeBackendMode === 'gemini-api' ? extFull.geminiModel : extFull.openaiModel;
     const reasoningEffort = REASONING_EFFORT_NONE;
-    let models: { id: string; name?: string; group?: string }[] = [];
-    let catalogSource = `${activeBackendMode}-curated`;
-    try {
-      const fetched = await api.fetchAvailableModels({ force: forceRefresh });
-      if (Array.isArray(fetched?.models)) models = fetched.models;
-      if (typeof fetched?.source === 'string' && fetched.source) catalogSource = fetched.source;
-    } catch (failure) {
-      const error = failure as RouteFailure;
-      const reason = String(error?.message ?? error);
-      if (!modelCatalogErrorLogged.has(reason)) {
-        modelCatalogErrorLogged.add(reason);
-        log(`读取外部 API 模型列表失败：${reason}`);
-      }
-    }
+    const { models, catalogSource } = await readModelCatalog(request, forceRefresh, activeBackendMode);
     const sessionTargets = await collectConnectedChatTargets(model, reasoningEffort);
     sendJson({
       backend: cfg.backend,
@@ -308,23 +318,8 @@ async function getAgyModel(request: SessionRequest, forceRefresh: boolean) {
   const provider = 'antigravity';
   let model = String(cfg.agy?.model || AGY_DEFAULT_MODEL);
   let reasoningEffort = String(cfg.agy?.effort || AGY_DEFAULT_EFFORT);
-  let models: { id: string; name?: string; group?: string }[] = [];
-  let catalogSource = 'fallback';
-  let catalogProbed = false;
-  try {
-    const fetched = await api.fetchAvailableModels({ force: forceRefresh });
-    if (Array.isArray(fetched?.models)) models = fetched.models;
-    if (typeof fetched?.source === 'string' && fetched.source) catalogSource = fetched.source;
-    catalogProbed = fetched?.probed === true || catalogSource === 'agy-cli';
-  } catch (failure) {
-    const error = failure as RouteFailure;
-    const reason = String(error?.message ?? error);
-    if (!modelCatalogErrorLogged.has(reason)) {
-      modelCatalogErrorLogged.add(reason);
-      log(`读取 AGY CLI 模型列表失败：${reason}`);
-    }
-  }
-  models = models.filter((m) => !/^gpt(?:-|_|$)|\bgpt-oss\b/i.test(String(m?.id || m || '').trim()));
+  const { models: available, catalogSource, catalogProbed } = await readModelCatalog(request, forceRefresh);
+  const models = available.filter((m) => !/^gpt(?:-|_|$)|\bgpt-oss\b/i.test(String(m?.id || m || '').trim()));
   const isRetiredLegacyModel =
     /^gemini-3\.8-flash/i.test(model) ||
     /^gemini-4-argon-(?:low|medium|high)$/i.test(model) ||

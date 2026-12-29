@@ -587,9 +587,9 @@ function createBiliTheme({
     var simple = styleMode === 'simple';
     var frosted = styleMode === 'frosted';
     var dark = root.dataset.theme !== 'light';
-    if (root.style.colorScheme !== (dark ? 'dark' : 'light')) {
-      root.style.colorScheme = dark ? 'dark' : 'light';
-    }
+    const curTone = dark ? 'dark' : 'light';
+    const hideLiquidControls = simple || frosted;
+    if (root.style.colorScheme !== curTone) root.style.colorScheme = curTone;
     var modeLabel = frosted ? '清透磨砂' : simple ? '省电简洁' : '液态玻璃';
     var toneLabel = dark ? '深色' : '浅色';
     if (button) {
@@ -662,10 +662,10 @@ function createBiliTheme({
       simpleCardAlphaWrap.hidden = !simple;
     }
     if (ccLiquidTierBar) {
-      ccLiquidTierBar.hidden = simple || frosted;
+      ccLiquidTierBar.hidden = hideLiquidControls;
     }
     if (ccLiquidSliders) {
-      ccLiquidSliders.hidden = simple || frosted;
+      ccLiquidSliders.hidden = hideLiquidControls;
     }
     if (bgStyleTabs) {
       var tabs = bgStyleTabs.querySelectorAll<HTMLElement>('[data-style-mode]');
@@ -677,7 +677,6 @@ function createBiliTheme({
     }
     if (bgColorToneTabs) {
       var toneBtns = bgColorToneTabs.querySelectorAll<HTMLElement>('[data-color-tone]');
-      var curTone = dark ? 'dark' : 'light';
       for (var j = 0; j < toneBtns.length; j++) {
         var toneOn = toneBtns[j]!.getAttribute('data-color-tone') === curTone;
         toneBtns[j]!.classList.toggle('is-active', toneOn);
@@ -685,7 +684,7 @@ function createBiliTheme({
       }
     }
     var lgPanel = biliNode('lgTunerPop');
-    if ((simple || frosted) && lgPanel && !lgPanel.hidden) {
+    if (hideLiquidControls && lgPanel && !lgPanel.hidden) {
       if (window.__lgPopover && typeof window.__lgPopover.close === 'function') {
         window.__lgPopover.close(lgPanel, biliNode('lgTunerBtn'));
       } else {

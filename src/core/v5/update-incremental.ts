@@ -8,10 +8,12 @@ import {
   type Single,
   type Fields,
   type Incremental,
+  compareVersions,
   createRelativeSyncFilter,
 } from './update-base.js';
 import { proxyAwareFetch } from '../system-proxy.js';
-import { verifyStagingIntegrity, copyToStage } from './update-io.js';
+import { copyToStage } from './update-io.js';
+import { MINIMAL_CORE_VERIFY_FILES, REQUIRED_RUNTIME_FILES } from '../install-manifest.js';
 
 function parseByteToken(numStr: string | undefined, unitStr: string | undefined) {
   const num = Number(numStr);
@@ -416,6 +418,33 @@ async function compareRelease(
   return cmpJson.files;
 }
 
+// Incremental staging can yield between probes. The synchronous final commit
+// verifier uses the same manifests but must not yield between check and swap.
+export async function verifyStagedFiles(root: string) {
+  const pkg = path.join(root, 'package.json');
+  let version = '0.0.0';
+  try {
+    const parsed: Fields = JSON.parse(await fs.promises.readFile(pkg, 'utf8'));
+    version = String(parsed?.version || version);
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    fallbackChannel.publish('self-updater:lookup:verifyStagingIntegrity.parse', cause);
+  }
+  const full = compareVersions(version, '4.5.0') >= 0 ||
+    await fs.promises.access(path.join(root, 'public', 'partials')).then(() => true, () => false);
+  const manifest = full ? REQUIRED_RUNTIME_FILES : MINIMAL_CORE_VERIFY_FILES;
+  const batch = 16;
+  for (let start = 0; start < manifest.length; start += batch) {
+    const results = await Promise.all(manifest.slice(start, start + batch).map(parts =>
+      fs.promises.stat(path.join(root, ...parts)).then(stat => stat.size !== 0, () => false),
+    ));
+    const missing = results.indexOf(false);
+    if (missing >= 0) {
+      throw new Error(`下载的更新包不完整：缺失或空文件 ${manifest[start + missing]!.join('/')}`);
+    }
+  }
+}
+
 export async function tryIncrementalPatchToStaging(
   {
     slug,
@@ -428,12 +457,12 @@ export async function tryIncrementalPatchToStaging(
   }: Incremental,
   items: readonly string[],
 ) {
-  if (!baseDir || !fs.existsSync(path.join(baseDir, 'package.json'))) return null;
+  if (!baseDir) return null;
   if (!/^[0-9a-f]{40}$/i.test(String(baseSha || '')) || !/^[0-9a-f]{40}$/i.test(String(headSha || '')))
     return null;
   if (String(baseSha).toLowerCase() === String(headSha).toLowerCase()) return null;
   try {
-    verifyStagingIntegrity(baseDir);
+    await verifyStagedFiles(baseDir);
   } catch {
     return null;
   }
@@ -531,8 +560,7 @@ export async function tryIncrementalPatchToStaging(
     const failure = outcomes.find((outcome) => outcome.status === 'rejected');
     if (failure) throw failure.reason;
 
-    verifyStagingIntegrity(incStagingDir);
-    if (!fs.existsSync(path.join(incStagingDir, 'package.json'))) return null;
+    await verifyStagedFiles(incStagingDir);
     return {
       method: 'incremental-patch',
       stagingDir: incStagingDir,

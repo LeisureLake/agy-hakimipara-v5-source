@@ -87,9 +87,8 @@ function applyUsageScrubState() {
   if (eyebrowEl) {
     eyebrowEl.textContent = `${rangeStr} · ${turnsStr}${usageScrubPinnedTs != null ? ' · 已锁定' : ''}`;
   }
-  if (totalEl) {
-    totalEl.textContent = metric === 'tokens' ? `${usageNum(v)} Token` : usageMoney(v, sym);
-  }
+  const valStr = metric === 'tokens' ? `${usageNum(v)} Token` : usageMoney(v, sym);
+  if (totalEl) totalEl.textContent = valStr;
   const newIn = (Number(b.cacheMiss) || 0) + (Number(b.cacheWrite) || 0);
   const hitIn = Number(b.cacheHit) || 0;
   const outTok = Number(b.output) || 0;
@@ -110,7 +109,6 @@ function applyUsageScrubState() {
   }
 
   if (calloutEl) {
-    const valStr = metric === 'tokens' ? `${usageNum(v)} Token` : usageMoney(v, sym);
     const subStr =
       v > 0
         ? metric === 'tokens'

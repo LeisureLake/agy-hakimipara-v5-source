@@ -166,22 +166,20 @@ function createTriggerEvaluator(ports: TriggerPorts) {
             now: nowMs,
           })
         : { allowed: true, blockedReason: null };
-      if (rhythmGuard.blockedReason !== 'burst_cap' && matchNameMention()) {
-        recordCatchReplyParticipant(st, speakerUid, nowMs);
-        return 'nameMention';
-      }
-      if (rhythmGuard.blockedReason !== 'burst_cap' && evaluateCatchReplyFollowup(st, speakerUid, event, effectiveSelfId, nowMs)) {
-        return 'direct:followup';
+      if (rhythmGuard.blockedReason !== 'burst_cap') {
+        if (matchNameMention()) {
+          recordCatchReplyParticipant(st, speakerUid, nowMs);
+          return 'nameMention';
+        }
+        if (evaluateCatchReplyFollowup(st, speakerUid, event, effectiveSelfId, nowMs)) return 'direct:followup';
       }
       if (!rhythmGuard.allowed) return null;
       const kwReason = matchKeyword();
       if (kwReason) return kwReason;
       if (tr.question && isDirectedAtAi(plainContent)) return 'question';
-      if (Array.isArray(tr.speakerIds) && tr.speakerIds.length) {
-        if (speakerUid && tr.speakerIds.some((id) => String(id) === speakerUid)) {
-          const senderLabel = sanitizeDisplayName(event?.sender?.card || event?.sender?.nickname) || speakerUid;
-          return `speaker:${senderLabel}`;
-        }
+      if (Array.isArray(tr.speakerIds) && speakerUid && tr.speakerIds.some((id) => String(id) === speakerUid)) {
+        const senderLabel = sanitizeDisplayName(event?.sender?.card || event?.sender?.nickname) || speakerUid;
+        return `speaker:${senderLabel}`;
       }
       if (quotaBrakeState.active) return null;
       return chimeChance(ports, key, st, tr, plainContent, nowMs, isOwnerSpeaker, sessionOv, scCfg, hasSmartChime);
@@ -244,22 +242,25 @@ export function createWakeTriggerAndDigestHelpers(ports: TriggerPorts) {
     const directMinuteFloor = isOwnerDirectWake ? 6 : 5;
     const effMaxPerMinute = isDirectWake ? (maxPerMinute > 0 ? Math.max(maxPerMinute, directMinuteFloor) : 0) : maxPerMinute;
     const effMaxPerHour = isDirectWake ? (maxPerHour > 0 ? Math.max(maxPerHour * 3, 60) : 0) : maxPerHour;
-    const recentMinute = (st.wakeTimes || []).filter((t) => now - t < 60000).length;
-    const recentHour = (st.wakeTimes || []).filter((t) => now - t < 3600000).length;
-    if ((effMaxPerMinute > 0 && recentMinute >= effMaxPerMinute) || (effMaxPerHour > 0 && recentHour >= effMaxPerHour)) {
-      let retryAfterMs = 0;
-      if (effMaxPerMinute > 0 && recentMinute >= effMaxPerMinute) {
-        const times = (st.wakeTimes || []).filter((t) => now - t < 60000).sort((a, b) => a - b);
-        if (times.length) retryAfterMs = Math.max(retryAfterMs, 60000 - (now - times[0]!) + 500);
+    if (!(effMaxPerMinute > 0 || effMaxPerHour > 0)) return { waitMs: 0, isDirectWake };
+    let minuteCount = 0, hourCount = 0;
+    let oldestMinuteAge = 0, oldestHourAge = 0;
+    for (const t of st.wakeTimes || []) {
+      const age = now - t;
+      if (age < 3600000) {
+        hourCount++;
+        oldestHourAge = Math.max(oldestHourAge, age);
       }
-      if (effMaxPerHour > 0 && recentHour >= effMaxPerHour) {
-        const times = (st.wakeTimes || []).filter((t) => now - t < 3600000).sort((a, b) => a - b);
-        if (times.length) retryAfterMs = Math.max(retryAfterMs, 3600000 - (now - times[0]!) + 500);
+      if (age < 60000) {
+        minuteCount++;
+        oldestMinuteAge = Math.max(oldestMinuteAge, age);
       }
-      const waitMs = Math.min(60000, Math.max(1000, Math.round(retryAfterMs) || 5000));
-      return { waitMs, isDirectWake };
     }
-    return { waitMs: 0, isDirectWake };
+    const minuteRetry = effMaxPerMinute > 0 && minuteCount >= effMaxPerMinute ? 60500 - oldestMinuteAge : 0;
+    const hourRetry = effMaxPerHour > 0 && hourCount >= effMaxPerHour ? 3600500 - oldestHourAge : 0;
+    const retryAfterMs = Math.max(minuteRetry, hourRetry);
+    const waitMs = retryAfterMs ? Math.min(60000, Math.max(1000, Math.round(retryAfterMs))) : 0;
+    return { waitMs, isDirectWake };
   }
 
   return {

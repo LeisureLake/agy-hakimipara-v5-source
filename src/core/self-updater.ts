@@ -30,6 +30,7 @@ import {
   releaseSelfUpdateLock,
 } from './v5/update-base.js';
 import {
+  verifyStagedFiles,
   tryIncrementalPatchToStaging,
   parseGitProgressChunk,
   readResponseBytesWithIdleTimeout,
@@ -48,7 +49,6 @@ import {
   rollbackTrackedFiles,
 } from './v5/update-io.js';
 import { CODE_ROOT } from './runtime-paths.js';
-import { spawnSync } from 'node:child_process';
 import { fetchRemoteLatestInfo } from './v5/update-remote.js';
 export {
   DEFAULT_GITHUB_REPO,
@@ -216,7 +216,7 @@ async function downloadSourceToStaging({
         },
       },
     );
-    if (gitClone.status === 0 && fs.existsSync(path.join(gitStagingDir, 'package.json'))) {
+    if (gitClone.status === 0 && await updatePathExists(path.join(gitStagingDir, 'package.json'))) {
       return { method: 'git-clone', stagingDir: gitStagingDir, removedRelPaths: [] };
     }
     // Windows 下被杀死的 git 进程可能短暂持有目录句柄，忽略清理异常并改用全新独立目录 staging-tarball，根除 EPERM！
@@ -316,7 +316,7 @@ async function downloadTarball({
     const err = errValue as UpdateError;
     throw new Error(`解压更新包失败：${err?.message ?? err}`);
   }
-  if (!fs.existsSync(path.join(tarStagingDir, 'package.json'))) {
+  if (!await updatePathExists(path.join(tarStagingDir, 'package.json'))) {
     throw new Error('解压更新包失败：未找到有效插件根目录 package.json');
   }
   return { method: 'tarball', stagingDir: tarStagingDir, removedRelPaths: [] };
@@ -324,7 +324,11 @@ async function downloadTarball({
 
 type Emit = (stage: string, percent: number, detail: string, extra?: Fields) => void;
 
-function prepareUpdate(
+async function updatePathExists(file: string) {
+  return fs.promises.access(file).then(() => true, () => false);
+}
+
+async function prepareUpdate(
   {
     codeRoot = CODE_ROOT,
     targetPluginDir = '',
@@ -350,13 +354,13 @@ function prepareUpdate(
   const standalone = requireUpdateChannel(codeRoot, dstDir, repo);
 
   // 安全保护：若当前直接在带有 .git 的本地开发仓库运行且目标也是该开发仓库，检查是否有未提交改动
-  if (path.resolve(codeRoot) === dstDir && fs.existsSync(path.join(dstDir, '.git'))) {
-    const dirty = spawnSync('git', ['status', '--porcelain'], {
+  if (path.resolve(codeRoot) === dstDir && await updatePathExists(path.join(dstDir, '.git'))) {
+    const dirty = await runCommandAsync('git', ['status', '--porcelain'], {
       cwd: dstDir,
-      encoding: 'utf8',
-      windowsHide: true,
+      timeoutMs: 30000,
     });
-    if (dirty.status === 0 && dirty.stdout.trim()) {
+    if (dirty.status !== 0) throw new Error('无法确认开发仓库工作区状态，已停止更新');
+    if (dirty.stdout.trim()) {
       throw new Error('当前处于 Git 开发仓库且存在未提交的本地修改，已拒绝覆盖以保护你的代码');
     }
   }
@@ -373,10 +377,10 @@ function prepareUpdate(
 
   let tmpBase = '';
   try {
-    fs.mkdirSync(dstParentDir, { recursive: true });
-    tmpBase = fs.mkdtempSync(path.join(dstParentDir, '.hakimipara-online-update-'));
+    await fs.promises.mkdir(dstParentDir, { recursive: true });
+    tmpBase = await fs.promises.mkdtemp(path.join(dstParentDir, '.hakimipara-online-update-'));
   } catch {
-    tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimipara-online-update-'));
+    tmpBase = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimipara-online-update-'));
   }
 
   return {
@@ -391,7 +395,7 @@ function prepareUpdate(
   };
 }
 
-type Target = ReturnType<typeof prepareUpdate>;
+type Target = Awaited<ReturnType<typeof prepareUpdate>>;
 
 async function stageRelease(
   { effectiveBranch, effectiveChannel, slug, standalone, dstDir, tmpBase, localBefore }: Target,
@@ -403,7 +407,7 @@ async function stageRelease(
 
   let method = 'local-mock';
   let removedRelPaths: string[] = [];
-  if (sourceTarballDir && fs.existsSync(sourceTarballDir)) {
+  if (sourceTarballDir && await updatePathExists(sourceTarballDir)) {
     emit('download', 32, '读取离线更新源…');
     await copyToStage(sourceTarballDir, stagingDir, tmpBase);
     const pkg: Fields & { repository?: string | Fields } = JSON.parse(
@@ -480,15 +484,15 @@ async function stageRelease(
   if (standalone && !isStandalonePackage(stagingDir)) {
     throw new Error('待安装包不是 5.0 独立版，已停止更新');
   }
-  verifyStagingIntegrity(stagingDir);
+  await verifyStagedFiles(stagingDir);
 
-  fs.mkdirSync(dstDir, { recursive: true });
+  await fs.promises.mkdir(dstDir, { recursive: true });
   const depsUnchanged =
-    fs.existsSync(path.join(dstDir, 'node_modules', '@modelcontextprotocol', 'sdk')) &&
+    await updatePathExists(path.join(dstDir, 'node_modules', '@modelcontextprotocol', 'sdk')) &&
     sameDependencies(path.join(dstDir, 'package.json'), path.join(stagingDir, 'package.json'));
 
   const prebuiltOfflineMods = Boolean(
-    sourceTarballDir && fs.existsSync(path.join(stagingDir, 'node_modules', '@modelcontextprotocol', 'sdk')),
+    sourceTarballDir && await updatePathExists(path.join(stagingDir, 'node_modules', '@modelcontextprotocol', 'sdk')),
   );
   if (!depsUnchanged && !prebuiltOfflineMods) {
     emit('deps', 70, '检测到依赖变更，正在预安装并校验依赖…');
@@ -719,7 +723,7 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
     }
   };
 
-  const target = prepareUpdate(options, emit);
+  const target = await prepareUpdate(options, emit);
   const { tmpBase, dstDir, localBefore } = target;
   let keepRollbackMaterial = false;
   let selfUpdateLockPath = '';

@@ -97,13 +97,14 @@ function groupOverviewTurns(r: OvLiveResult) {
     const sessionKey = String(ev.key || ev.sessionId || '').trim();
     if (!sessionKey) continue;
     const turnKey = ev.turnId ? String(ev.turnId) : `${sessionKey}:turn`;
+    const ts = Number(ev.ts) || 0;
     let item = byTurn.get(turnKey);
     if (!item) {
       item = {
         turnKey,
         sessionKey,
-        model: ev.model ? String(ev.model) : '',
-        ts: Number(ev.ts) || 0,
+        model: '',
+        ts,
         state: 'running',
         stateLabel: '思考中',
         didReply: false,
@@ -114,7 +115,6 @@ function groupOverviewTurns(r: OvLiveResult) {
       byTurn.set(turnKey, item);
     }
     if (ev.model) item.model = String(ev.model);
-    const ts = Number(ev.ts) || 0;
     if (ts > item.ts) item.ts = ts;
     const type = String(ev.type || '');
     const finishOverviewTurn = () => {

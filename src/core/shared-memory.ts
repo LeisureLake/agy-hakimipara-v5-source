@@ -1,3 +1,4 @@
+import { createLedgerCodec } from './v5/legacy-storage.js';
 type Visibility = 'owner' | 'public';
 interface Entry {
   id: string;
@@ -129,6 +130,7 @@ function createSharedStorage({
 }: Options = {}) {
   if (!filePath) throw new Error('shared-memory filePath is required');
 
+  const codec = createLedgerCodec(normalizeEntry, sightingFingerprint);
   let cache: Entry[] | null = null;
   /** 群聊来源写入限频窗口：source -> number[] (timestamps) */
   const groupWriteBuckets = new Map<string, number[]>();
@@ -159,17 +161,7 @@ function createSharedStorage({
         return cache;
       }
       const raw: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
-      const list: unknown[] =
-        isRecord(raw) && Array.isArray(raw.entries) ? raw.entries : Array.isArray(raw) ? raw : [];
-      const index = !isRecord(raw) || raw.qzoneIndexVersion == null ? readSightingIndex() : null;
-      cache = list
-        .map((row) => {
-          const entry = normalizeEntry(row);
-          if (entry && isRecord(row) && row.category === 'note' && index?.has(sightingFingerprint(entry)))
-            entry.category = 'qzone';
-          return entry;
-        })
-        .filter((entry) => entry !== null);
+      cache = codec.decode(raw, readSightingIndex);
     } catch {
       // 若磁盘原文件非空但 JSON 损坏，先自动留存备份，绝不静默覆盖丢失用户原有记忆
       try {
@@ -204,7 +196,7 @@ function createSharedStorage({
   function saveAll(entries: Entry[]) {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     // 新版账本的分类始终权威。旧版重新保存会移除版本标记，此时才需要读取索引。
-    writeJson(filePath, { version: 1, qzoneIndexVersion: 1, updatedAt: Date.now(), entries });
+    writeJson(filePath, codec.encode(entries));
     cache = entries;
     const fingerprints = entries.filter((e) => e.category === 'qzone').map(sightingFingerprint);
     if (fingerprints.length || fs.existsSync(indexPath)) {
@@ -253,6 +245,7 @@ function createSharedStorage({
     GROUP_WRITE_WINDOW_MS,
     GROUP_WRITE_MAX_PER_WINDOW,
     enforceCapacity,
+    inherit: codec.inherit,
     saveAll,
   };
 }
@@ -325,6 +318,7 @@ function createMemoryWriter({
   GROUP_WRITE_WINDOW_MS,
   GROUP_WRITE_MAX_PER_WINDOW,
   enforceCapacity,
+  inherit,
   saveAll,
 }: ReturnType<typeof createSharedStorage>) {
   /**
@@ -406,6 +400,7 @@ function createMemoryWriter({
         pinned: finalPinned || list[dupIdx]!.pinned,
         updatedAt: now,
       };
+      inherit(list[dupIdx]!, record);
       list[dupIdx] = record;
     } else {
       record = {
@@ -445,7 +440,7 @@ function createMemoryWriter({
   return { upsert };
 }
 
-function createMemoryEditor({ getConfig, loadAll, saveAll }: ReturnType<typeof createSharedStorage>) {
+function createMemoryEditor({ getConfig, loadAll, saveAll, inherit }: ReturnType<typeof createSharedStorage>) {
   function updateById(id: string, patch: Write = {}, { canWriteOwner = false } = {}) {
     const cfg = normalizeSharedMemoryConfig(getConfig());
     const targetId = String(id || '').trim();
@@ -485,6 +480,7 @@ function createMemoryEditor({ getConfig, loadAll, saveAll }: ReturnType<typeof c
       pinned: patch.pinned !== undefined && canWriteOwner ? Boolean(patch.pinned) : cur.pinned,
       updatedAt: Date.now(),
     };
+    inherit(cur, updated);
     list[idx] = updated;
     saveAll(list);
     return { ok: true, entry: { ...updated } };

@@ -1,3 +1,4 @@
+import { storedMessageSender } from '../v5/legacy-storage.js';
 import type { Id, Wiki, Recall, Database, Base, Profiles } from './star-map-and-backfill-contracts.js';
 export type { Wiki, Base, Profiles } from './star-map-and-backfill-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
@@ -187,7 +188,7 @@ function importInitialData(
       for (const m of msgs) {
         if (!m || typeof m !== 'object') continue;
         const sender = String(m.sender || '').trim();
-        const rawUid = String(m.userId ?? m.senderId ?? '');
+        const rawUid = storedMessageSender(m);
         const digitsUid = rawUid.replace(/\D/g, '');
         if (sender && digitsUid) nameToUid.set(sender, digitsUid);
         if (groupId && wasDeleted(groupId, digitsUid || `name:${sender}`)) continue;

@@ -1,3 +1,4 @@
+import { parsePlatformKey } from './platform-key.js';
 type Contact = Partial<
   Record<
     | 'id'
@@ -58,7 +59,7 @@ interface Resolved extends Link {
  *    自动合并双端主人身份，并严格拦截任何试图把非主人账号绑定到主人 QQ/微信的提权配置。
  */
 import { DESKTOP_PET_SESSION_KEY } from './desktop-pet.js';
-import { parsePlatformKey } from './platform-key.js';
+import { matchesStoredWechatRef, storedContactId, storedIdentityFields } from './v5/legacy-storage.js';
 
 export const MAX_IDENTITY_LINKS = 200;
 
@@ -85,15 +86,16 @@ export function cleanWechatAccountRef(raw: unknown) {
 export function normalizeIdentityLinkItem(input: unknown, index = 0): Link | null {
   const raw = input as Record<string, unknown> | null;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const qq = cleanQqAccountRef(raw.qq ?? raw.qqId ?? raw.qqUid ?? '');
-  const wechat = cleanWechatAccountRef(raw.wechat ?? raw.wechatId ?? raw.wx ?? raw.wxId ?? '');
+  const fields = storedIdentityFields(raw);
+  const qq = cleanQqAccountRef(fields.qq);
+  const wechat = cleanWechatAccountRef(fields.wechat);
   if (!qq || !wechat) return null;
   const rawId = String(raw.id ?? '')
     .trim()
     .replace(/[^a-zA-Z0-9_:-]/g, '')
     .slice(0, 48);
   const id = rawId || `link_${qq}_${index + 1}`;
-  const label = String(raw.label ?? raw.name ?? raw.remark ?? '')
+  const label = String(fields.label)
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .trim()
     .slice(0, 40);
@@ -135,22 +137,17 @@ export function resolveWechatUidFromSources(
   if (Array.isArray(friends)) {
     const hit = friends.find((f) => {
       if (!f || (f.platform && f.platform !== 'wechat')) return false;
-      const uid = String(f.id ?? f.user_id ?? '').trim();
-      const wxAlias = String(f.wechatId ?? f.alias ?? f.account ?? '').trim();
-      const wxid = String(f.wxid ?? '').trim();
+      const uid = storedContactId(f).trim();
       const rawId = String(f.rawId ?? '').trim();
       return (
         rawId === clean ||
-        wxid === clean ||
-        wxAlias === clean ||
-        (wxAlias && wxAlias.toLowerCase() === cleanLower) ||
-        (wxid && wxid.toLowerCase() === cleanLower) ||
+        matchesStoredWechatRef(f, cleanLower) ||
         uid === clean ||
         f.remark === clean ||
         f.nickname === clean
       );
     });
-    const mapped = hit ? String(hit.id ?? hit.user_id ?? '').trim() : '';
+    const mapped = hit ? storedContactId(hit).trim() : '';
     if (/^\d+$/.test(mapped)) return mapped;
   }
 
@@ -168,14 +165,9 @@ export function resolveWechatUidFromSources(
       if (entry.is_group === true || String(k).startsWith('g:')) continue;
       const num = String(entry.id ?? '').trim();
       if (!/^\d+$/.test(num)) continue;
-      const wxAlias = String(entry.wechatId ?? entry.alias ?? entry.account ?? '').trim();
-      const wxid = String(entry.wxid ?? '').trim();
       if (
         entry.key === clean ||
-        wxid === clean ||
-        wxAlias === clean ||
-        (wxAlias && wxAlias.toLowerCase() === cleanLower) ||
-        (wxid && wxid.toLowerCase() === cleanLower) ||
+        matchesStoredWechatRef(entry, cleanLower) ||
         entry.remark === clean ||
         entry.raw_id === clean ||
         entry.rawId === clean ||

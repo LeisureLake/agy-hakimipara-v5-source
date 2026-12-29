@@ -116,7 +116,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ['src', 'config-snapshots.js'],
   ...v5Files(
     'migration-files.js', 'migration-plan.js', 'whale-learner.js', 'role-import-and-prompts.js',
-    'whitelist-settings.js', 'workspace-settings.js', 'role-management.js', 'onebot-contacts.js',
+    'whitelist-settings.js', 'workspace-settings.js', 'role-management.js', 'onebot-contacts.js', 'legacy-storage.js',
     'agy-settings.js', 'extension-controls.js', 'sticker-official-packs.js', 'memory-edits.js',
     'memory-recall-tools.js', 'session-controls.js', 'message-history.js', 'image-delivery.js',
     'image-generation.js', 'sticker-delivery.js', 'wake-settings.js', 'message-actions.js',
@@ -782,18 +782,11 @@ export function verifyPluginRuntimeFiles(
   } = {},
 ) {
   const list = requireFull ? REQUIRED_RUNTIME_FILES : MINIMAL_CORE_VERIFY_FILES;
-  for (const segs of list) {
-    const f = path.join(rootDir, ...segs);
-    if (!fs.existsSync(f) || fs.statSync(f).size === 0) {
+  const required = includeDeps ? [...list, ...REQUIRED_DEP_FILES] : list;
+  for (const segs of required) {
+    const file = path.join(rootDir, ...segs);
+    if (!fs.statSync(file, { throwIfNoEntry: false })?.size) {
       throw new Error(`${errorPrefix}：缺失或空文件 ${segs.join('/')}`);
-    }
-  }
-  if (includeDeps) {
-    for (const segs of REQUIRED_DEP_FILES) {
-      const f = path.join(rootDir, ...segs);
-      if (!fs.existsSync(f) || fs.statSync(f).size === 0) {
-        throw new Error(`${errorPrefix}：缺失或空文件 ${segs.join('/')}`);
-      }
     }
   }
 }
