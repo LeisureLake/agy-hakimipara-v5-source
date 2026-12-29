@@ -298,7 +298,7 @@ async function handleFlush({
               ...args,
               roleName:
                 (typeof ctx.resolveSessionRole === 'function'
-                  ? ctx.resolveSessionRole(args?.groupId || p.groupId)
+                  ? ctx.resolveSessionRole(groupRoleKey(p.groupId))
                   : '') ||
                 (typeof ctx.getSelfDisplayName === 'function' ? ctx.getSelfDisplayName() : '') ||
                 '',
@@ -882,4 +882,9 @@ async function handleHakimiHeart({
     return true;
   }
   return false;
+}
+
+function groupRoleKey(id: unknown) {
+  const raw = String(id ?? '').trim();
+  return /^\d+$/.test(raw) ? 'qq:group:' + raw : raw;
 }

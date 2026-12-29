@@ -158,14 +158,19 @@ export function createSessionDisplay(input: Pick<RunnerOptions,
       const k = String(h?.key || h?.sessionId || '').trim();
       if (k) keySet.add(k);
     }
-    for (const k of keySet) {
+    const canonical = (key: string) => {
+      const resolved = resolveSessionPlatform(key);
+      return resolved?.ok && resolved.key ? resolved.key : key;
+    };
+    for (const k of new Set([...keySet].map(canonical))) {
       const dn = resolveSessionDisplayMetaImpl(k, contacts, overviewCacheRef).displayName;
       if (dn) sessionNames[k] = dn;
     }
     const enrichedSessions = rawSessions.map((s) => {
       const k = String(s?.key || s?.sessionId || '').trim();
-      const dn = k ? sessionNames[k] : '';
-      return dn ? { ...s, displayName: dn } : s;
+      const key = canonical(k);
+      const dn = sessionNames[key];
+      return dn ? { ...s, key, displayName: dn } : { ...s, key };
     });
     return {
       status: rawStatus && typeof rawStatus === 'object' ? { ...rawStatus, sessions: enrichedSessions } : rawStatus,

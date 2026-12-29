@@ -27,6 +27,7 @@ type Config = {
 };
 type Bot = { _connectionEpoch?: number; _httpEpoch?: number } | null;
 type Ticket = import('./message-intake.js').Ticket & {
+  liveOneBot?: boolean;
   admitEpoch?: number | undefined;
   quotes?: Set<string>;
   resolvedQuotes?: Set<string>;
@@ -393,24 +394,25 @@ function createNameResolver({
         sourceBot._httpEpoch === httpEpoch)) &&
     isSessionAllowedInCurrentMode(key);
   const commits: Effect[] = [];
+  function selfNickname(id:string) {
+    const wechat = incomingChannel === 'wechat';
+    const selfId = wechat ? wechatHealth.selfId : getSelfUserId();
+    if (id !== String(event.self_id ?? selfId ?? '')) return null;
+    return wechat ? wechatHealth.nickname || cfg.wechat?.selfName || '' : getSelfDisplayName();
+  }
   const atPromiseByQq = new Map<string, Promise<string | null>>();
   const resolveAtName = (qq: Id) => {
     if (kind !== 'group') return Promise.resolve(null);
     const qqKey = String(qq ?? '');
     if (atPromiseByQq.has(qqKey)) return atPromiseByQq.get(qqKey)!;
     const p = (async () => {
-      const activeNick =
-        incomingChannel === 'wechat'
-          ? wechatHealth.nickname || cfg.wechat?.selfName || ''
-          : getSelfDisplayName();
-      const activeSelfId = incomingChannel === 'wechat' ? wechatHealth.selfId || '' : getSelfUserId();
-      if (activeNick && qqKey === String(event.self_id ?? activeSelfId ?? '')) {
-        return activeNick;
-      }
-      if (!bounded) return resolveGroupMemberName(event.group_id, qq, incomingChannel);
-      return readBefore('intakeNameMs', start + NAME_BUDGET_MS, current, commits, (scope) =>
+      const fallback = selfNickname(qqKey);
+      if (fallback && (!ticket?.liveOneBot || typeof resolveGroupMemberName !== 'function')) return fallback;
+      if (!bounded) return (await resolveGroupMemberName(event.group_id, qq, incomingChannel)) || fallback;
+      const name = await readBefore('intakeNameMs', start + NAME_BUDGET_MS, current, commits, (scope) =>
         resolveGroupMemberName(event.group_id, qq, incomingChannel, scope),
       );
+      return name || fallback;
     })();
     atPromiseByQq.set(qqKey, p);
     return p;

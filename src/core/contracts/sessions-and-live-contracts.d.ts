@@ -25,6 +25,7 @@ type Override = { model: string; effort: string };
 export type Overrides = Record<string, Override>;
 
 type Config = {
+  socialV2?: { fastPath?: { enabled?: boolean; scopedReadOnlyMcp?: boolean | 'auto'; denyWritesWithoutLease?: boolean } };
   agy?: {
     backendMode?: string;
     model?: string;
@@ -70,7 +71,6 @@ type CleanupStores = Partial<
     | 'slangExtractionCooldowns'
     | 'slangSubmitTimes'
     | 'selfRefShownSessions'
-    | 'activeTurnReadOnlyLeases'
     | 'hostLookupUsedKeys'
     | 'factCheckAutoCooldown'
     | 'pendingFactCheckPrevCooldown'
@@ -93,6 +93,7 @@ type CleanupStores = Partial<
 type Resolver = NonNullable<Parameters<typeof validateRouteSessionTarget>[2]>;
 
 export interface Context extends CleanupStores, Resolver {
+  activeTurnReadOnlyLeases?: Deletable & { get?(key: string): { expiresAt: number; enforceTextReadOnly?: boolean } | undefined };
   ROOT: string;
   DSH_CONTROL_TIMEOUT_MS: number;
   api: Api;
@@ -136,7 +137,7 @@ export interface Context extends CleanupStores, Resolver {
   roleForWake(k: string): { text: string; full: boolean };
   selfIdentityTextV2(k: string): string;
   getSocialV2State(k: string): { agentToken: string };
-  buildV2TargetTokenHeader(k: string, token: string): string;
+  buildV2TargetTokenHeader(k: string, token: string, opts?: { readOnlyFastTurn?: boolean }): string;
   isCliProcessIdentityBound?(): boolean;
   deliverPrompt(k: string, p: string, o: Fields): Promise<{ queued?: boolean; ok: boolean; error?: string }>;
   disarmPendingWakeLease?(k: string): void;

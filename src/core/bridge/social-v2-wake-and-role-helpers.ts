@@ -25,6 +25,7 @@ type Preset = Partial<Triggers> & {
   proactiveDisabled?: boolean;
 };
 type Config = {
+  ownerQQ?: string | number;
   socialV2?: { wake?: GlobalWake; memoryV2?: { enabled?: boolean } };
   role?: { userName?: string };
 };
@@ -694,6 +695,11 @@ function createMemoryFormat({
   }
   return { extractContextQueryV2, formatMemoryV2 };
 }
+function ownerPrivateAddress(key: string | null, id: string | number | undefined) {
+  const owner = String(id ?? '').trim();
+  return /^\d+$/.test(owner) && key === 'qq:private:' + owner;
+}
+
 function createRoleHints(
   {
     readRoleState,
@@ -756,6 +762,7 @@ function createRoleHints(
     const cfgObj = typeof getCfg === 'function' ? getCfg() : {};
     const explicitUser = String(cfgObj?.role?.userName || '').trim();
     if (explicitUser) return { charName, userName: explicitUser, meta };
+    const ownerChat = ownerPrivateAddress(sessionKey, cfgObj.ownerQQ);
     let userName = '';
     if (sessionKey) {
       const st = findSocialV2StateReadOnly(sessionKey);
@@ -764,18 +771,13 @@ function createRoleHints(
         const m = pool[i];
         if (!m || m.isSelf) continue;
         const sName = String(m.sender || '').trim();
-        if (sName && !/^\d{4,}$/.test(sName)) {
+        if (sName && !/^(?:\d+|主人)$/.test(sName)) {
           userName = sName;
           break;
         }
       }
-      if (!userName) {
-        userName = String(sessionKey).includes('private:') ? '主人' : '你';
-      }
-    } else {
-      userName = '主人';
     }
-    return { charName, userName, meta };
+    return { charName, userName: userName || (ownerChat ? '主人' : '你'), meta };
   }
 
   function roleHintForMode(mode: string, roleNameOverride: string | null | undefined = undefined, sessionKey: string | null = null) {

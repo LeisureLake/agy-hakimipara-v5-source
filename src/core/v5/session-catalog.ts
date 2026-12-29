@@ -1,5 +1,4 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_AGY_MODEL, pickBestAvailableAgyModel } from '../agy-client.js';
 import {
@@ -268,6 +267,10 @@ async function readModelCatalog(
   return { models, catalogSource, catalogProbed };
 }
 
+function sameModel(config:Context['cfg'], model:string, effort:string) {
+  return String(config.agy?.model || config.dsh?.model || model) === model &&
+    String(config.agy?.effort || config.dsh?.reasoningEffort || effort) === effort;
+}
 async function getAgyModel(request: SessionRequest, forceRefresh: boolean) {
   const {
     api,
@@ -318,13 +321,17 @@ async function getAgyModel(request: SessionRequest, forceRefresh: boolean) {
   const provider = 'antigravity';
   let model = String(cfg.agy?.model || AGY_DEFAULT_MODEL);
   let reasoningEffort = String(cfg.agy?.effort || AGY_DEFAULT_EFFORT);
+  const initialEffort = reasoningEffort;
   const { models: available, catalogSource, catalogProbed } = await readModelCatalog(request, forceRefresh);
   const models = available.filter((m) => !/^gpt(?:-|_|$)|\bgpt-oss\b/i.test(String(m?.id || m || '').trim()));
   const isRetiredLegacyModel =
     /^gemini-3\.8-flash/i.test(model) ||
     /^gemini-4-argon-(?:low|medium|high)$/i.test(model) ||
     /^gpt(?:-|_|$)|\bgpt-oss\b/i.test(model);
-  if (models.length > 0 && (catalogProbed || isRetiredLegacyModel)) {
+  if (!sameModel(cfg,model,initialEffort)) {
+    model = String(cfg.agy?.model || AGY_DEFAULT_MODEL);
+    reasoningEffort = String(cfg.agy?.effort || AGY_DEFAULT_EFFORT);
+  } else if (models.length > 0 && (catalogProbed || isRetiredLegacyModel)) {
     const adaptedModel = pickBestAvailableAgyModel(model, models);
     if (adaptedModel && adaptedModel !== model) {
       const oldModel = model;
@@ -336,8 +343,8 @@ async function getAgyModel(request: SessionRequest, forceRefresh: boolean) {
       api.setDefaultModel?.({ model, effort: reasoningEffort });
       try {
         const configFile = path.join(ROOT, 'config.json');
-        if (fs.existsSync(configFile)) {
-          const file = readConfigObject(configFile);
+        const file = readConfigObject(configFile);
+        if (sameModel(file,oldModel,initialEffort)) {
           file.agy = { ...(file.agy ?? {}), model, effort: reasoningEffort };
           file.dsh = { ...(file.dsh ?? {}), model, reasoningEffort };
           atomicWriteJson(configFile, file);
