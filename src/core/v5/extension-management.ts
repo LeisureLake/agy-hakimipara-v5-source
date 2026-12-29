@@ -388,22 +388,28 @@ export function createExtensionAdmin<Stats>(
     registry,
     subscriptions,
     saveDisabledState,
-    saveConfigStore,
   } = runtime;
   const { discardObservations } = runtime.observations;
   const { pauseWatch, resumeWatch } = watch;
+  function persistEnabled(clean:string,enabled:boolean) {
+    const wasDisabled=disabledIds.has(clean);
+    if (enabled) disabledIds.delete(clean);
+    else disabledIds.add(clean);
+    if (saveDisabledState()) return true;
+    if (wasDisabled) disabledIds.add(clean);
+    else disabledIds.delete(clean);
+    return false;
+  }
+
   function purgeState(id: string) {
     const clean = String(id || '').trim();
     if (!clean) return false;
     let changed = false;
-    if (disabledIds.delete(clean)) {
-      saveDisabledState();
-      changed = true;
+    if (configsById.has(clean)) {
+      if (!commitExtensionConfig(runtime,clean)) return false;
+      changed=true;
     }
-    if (configsById.delete(clean)) {
-      saveConfigStore();
-      changed = true;
-    }
+    if (disabledIds.has(clean)) return persistEnabled(clean,true);
     return changed;
   }
 
@@ -495,14 +501,12 @@ export function createExtensionAdmin<Stats>(
     const clean = String(id || '').trim();
     const rec = registry.get(clean);
     if (!rec) return { ok: false, error: '扩展不存在' };
-    if (enabled) disabledIds.delete(clean);
-    else {
-      disabledIds.add(clean);
-      discardObservations(clean);
+    if (!persistEnabled(clean,enabled)) {
+      return {ok:false,error:'扩展启停状态保存失败，请检查文件或权限'};
     }
+    if (!enabled) discardObservations(clean);
     const wasEnabled = rec.enabled;
     rec.enabled = Boolean(enabled) && !rec.loadFailed;
-    saveDisabledState();
     if (
       (enabled && rec.skippedDisabled) ||
       (wasEnabled !== rec.enabled && useSandbox && hostForEntry(rec.fileName) !== 'shared')
@@ -514,17 +518,26 @@ export function createExtensionAdmin<Stats>(
 
   return { purgeState, createScaffold, setEnabled, updateConfig: createConfigUpdater(runtime) };
 }
+function commitExtensionConfig(runtime:ExtensionServices,id:string,next?:Data) {
+  const {configsById,saveConfigStore}=runtime;
+  const previous=configsById.get(id);
+  if (next) configsById.set(id,next);
+  else configsById.delete(id);
+  if (saveConfigStore()) return true;
+  if (previous) configsById.set(id,previous);
+  else configsById.delete(id);
+  return false;
+}
+
 function createConfigUpdater(runtime: ExtensionServices) {
   const {
     log,
     useSandbox,
     sandboxHost,
     disabledIds,
-    configsById,
     registry,
     subscriptions,
     waitForPlugin,
-    saveConfigStore,
     getConfig,
     getSecretConfiguredMap,
   } = runtime;
@@ -541,13 +554,12 @@ function createConfigUpdater(runtime: ExtensionServices) {
     if (!isPlainObject(patch)) return { ok: false, status: 400, error: 'config 必须是 JSON 对象' };
 
     const prevFull = getConfig(clean, { maskSecrets: false });
-    let nextFull: Data;
+    let nextFull: Data = replaceAll ? {} : { ...prevFull };
 
     if (Array.isArray(rec.settings) && rec.settings.length > 0) {
       const clearSet = new Set(
         Array.isArray(clearSecrets) ? clearSecrets.map((x) => String(x || '').trim()) : [],
       );
-      nextFull = replaceAll ? {} : { ...prevFull };
       for (const s of rec.settings) {
         const hasVal = Object.hasOwn(patch, s.key);
         if (s.secret) {
@@ -562,11 +574,12 @@ function createConfigUpdater(runtime: ExtensionServices) {
         }
       }
     } else {
-      nextFull = replaceAll ? { ...patch } : { ...prevFull, ...patch };
+      nextFull = { ...nextFull, ...patch };
     }
 
-    configsById.set(clean, nextFull);
-    saveConfigStore();
+    if (!commitExtensionConfig(runtime,clean,nextFull)) {
+      return {ok:false,status:500,error:'扩展配置保存失败，请检查文件或权限'};
+    }
 
     let hookError = '';
     if (sandboxHost && rec.hasOnConfigChange && !disabledIds.has(clean) && !rec.loadFailed) {
