@@ -405,6 +405,7 @@ export type Ports = {
     opts: {
       providerScopeContext: Mask | null;
       compactHistory: boolean;
+      triggerSeq?: number;
       snapshotRecent: ModelRow[] | undefined;
       episodeLine: string;
       maxPromptChars: number;

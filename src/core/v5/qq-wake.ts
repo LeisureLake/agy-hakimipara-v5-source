@@ -104,6 +104,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
   });
 
   return {
+    effectiveWakeTriggerSeq,
     wakeState,
     wakeToken,
     auditSections,
@@ -119,11 +120,19 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
 
 export type WakeSnapshot = ReturnType<typeof selectSnapshot>;
 
+function visibleHumans(snapshot: WakeSnapshot) {
+  const shown=new Set(snapshot.wakeSnapshot?.messages?.map(m=>m.seq));
+  return (snapshot.wakeState.unread || []).filter(row=>!row.isSelf && shown.has(row.seq));
+}
+function selectQuestion(rows:Row[],trigger:number){
+  return rows.find(row=>row.seq===trigger) ?? rows.findLast(row=>
+    /上午|下午|早上|昨天|前天|记得|之前|说过|答应|当时|上次/.test(row.plain || row.text)) ?? rows.at(-1);
+}
 export function groupWakeContext(base:Pick<DeliveryServices,'isAgyBackend'|'groupContext'>,turn:Turn, snapshot:WakeSnapshot|undefined, promptLength:number) {
   const {key,opts,providerActive}=turn;
   if(!base.isAgyBackend || !snapshot?.wakeSnapshot || opts.silent || opts.lookupContinuation || providerActive || !/^qq:group:\d+$/.test(key))return {};
-  const shown=new Set(snapshot.wakeSnapshot.messages.map(m=>m.seq));
-  const question=snapshot.wakeState.unread.findLast(row=>!row.isSelf && shown.has(row.seq));
+  const shown=visibleHumans(snapshot);
+  const question=shown.find(row=>row.seq===snapshot.effectiveWakeTriggerSeq) ?? shown.at(-1);
   const groupContext=base.groupContext?.(key,question);
   if(!groupContext)return {};
   return {groupContext:(session:string)=>{
@@ -269,12 +278,8 @@ function buildWakeText(
     cfg.socialV2?.memoryV2?.groupEpisodes !== false &&
     typeof sqliteMemory?.episodes?.recall === 'function'
   ) {
-    const shownSeqs = new Set(wakeSnapshot?.messages?.map((m) => m.seq));
-    const shownRows = (wakeState.unread || []).filter((m) => shownSeqs.has(m.seq) && !m.isSelf);
-    const question =
-      shownRows.findLast((m) =>
-        /上午|下午|早上|昨天|前天|记得|之前|说过|答应|当时|上次/.test(m.plain || m.text),
-      ) || shownRows.at(-1);
+    const shownRows = visibleHumans(snapshot);
+    const question = selectQuestion(shownRows,snapshot.effectiveWakeTriggerSeq);
     if (question) {
       const hit = sqliteMemory.episodes.recall({
         key,
@@ -311,6 +316,7 @@ function buildWakeText(
         getSelfUserId?.(),
       ),
     ),
+    triggerSeq: snapshot.effectiveWakeTriggerSeq,
     snapshotRecent: wakeSnapshot?.recent,
     episodeLine: episode?.block || '',
     maxPromptChars: isAgyBackend && snapBlock ? promptCharBudget - snapBlock.length : Infinity,
@@ -360,7 +366,7 @@ function previewWake(
       typeof mapWakeReasonToPreviewTag === 'function'
         ? mapWakeReasonToPreviewTag(opts.wakeReason)
         : 'message';
-    const trigSeq = typeof wakeReasonSeq === 'function' ? wakeReasonSeq(opts.wakeReason) : 0;
+    const trigSeq = opts.triggerSeq || opts.retry?.triggerSeq || wakeReasonSeq?.(opts.wakeReason) || 0;
     const unreadIn = (Array.isArray(wakeState?.unread) ? wakeState.unread : []).filter((m) => m && !m.isSelf);
     const recentIn = (Array.isArray(wakeState?.recentMessages) ? wakeState.recentMessages : []).filter(
       (m) => m && !m.isSelf,

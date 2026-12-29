@@ -170,6 +170,7 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices, lega
   ) {
     // Only this request is enriched in place. Keep caller-owned options and the scheduler separate.
     const request = createWakeRequest(key, reason, options);
+    request.triggerSeq ||= services.wakeReasonSeq(reason);
     const wakeIdentity = resolveWakeIdentity(services, request);
     const wakeHistory = collectWakeHistory(services, wakeIdentity, legacyGroupContext);
     const wakeMemories = selectWakeMemories(services, wakeHistory);
@@ -264,7 +265,7 @@ function composeWakeHints(services: Pick<WakeServices,
   const participationLine = !thinShellActive && participationText ? `${participationText}\n\n` : '';
   const antiAiLine = thinShellActive
     ? ''
-    : '【反AI味】你不是客服：不用有求必应，可以装傻、已读乱回、拒绝推荐；少用“一绝/真管用/保证/绝对”这类词。\n\n';
+    : '【反AI味】你不是客服：不用有求必应，认真求助时先回应具体问题，闲聊按角色自然接话；少用“一绝/真管用/保证/绝对”这类词。\n\n';
   const hasNativeSearchWeb = !isExternalChatBackendMode(cfg.agy?.backendMode || cfg.agy?.mode);
   const chineseThinkingLine =
     cfg.socialV2?.wake?.chineseThinkingEnabled !== false
@@ -567,8 +568,8 @@ function composeWakeProtocol(services: Pick<WakeServices,
   });
 }
 export type ComposeWakeProtocolResult = ReturnType<typeof composeWakeProtocol>;
-function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'wakeReasonSeq' | 'findV2MessageBySeq'>, turn: ComposeWakeProtocolResult) {
-  const { hashDietTextSig, wakeReasonSeq, findV2MessageBySeq } = services;
+function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'findV2MessageBySeq'>, turn: ComposeWakeProtocolResult) {
+  const { hashDietTextSig, findV2MessageBySeq } = services;
   const {
     companionLine,
     scheduleLine,
@@ -687,10 +688,12 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'w
   const dynamicTurnBlock = effectiveTokenLine + providerMemLine + effAffectionGuideLine + ownerProactiveGuideLine + effSharedMemLine + memoryLine + effGroupStyleLine + effCrossGroupLine + effScheduleLine + effCompanionLine + extExtraPromptLine + effWakeLine + imageGenLine + refImageLine + ttsLine + reminderLine + musicLine + biliLine + localVideoLine + videoExtractLine + composerLine + effLazyToolHintLine + loreLine + effSqliteMemLine + episodeLine + stickerLine + kaomojiLine + qqFaceLine + carryoverLine + collectStickerHintLine + effReplyLine + participationLine + statusLine + suspectedMemeLine + timeSenseLine;
   const base = staticPrefixBlock + dynamicTurnBlock;
   const effBase = useDiet ? roleLine + initialPromptLine + effPreSleepLine + dynamicTurnBlock : base;
-  const triggeredSeq = wakeReasonSeq(reason);
+  const triggeredSeq = turn.triggerSeq;
   const triggeredMsg = triggeredSeq ? findV2MessageBySeq(st, triggeredSeq) : null;
   const triggeredAgo = triggeredMsg ? describeAge(triggeredMsg.time, Date.now()) : '';
-  const triggeredLine = triggeredAgo
+  const triggeredLine = triggeredSeq && turn.lastIncomingMsg?.seq === triggeredSeq
+    ? `（优先回应本群触发消息 seq=${triggeredSeq}，后续插话仅作上下文）`
+    : triggeredAgo
     ? `（触发这条是 ${triggeredAgo} 前发的${triggeredMsg?.sender ? `，来自「${triggeredMsg.sender}」` : ''}，不是刚刚）`
     : '';
   return Object.assign(turn, { effBase, triggeredLine, loreLine });

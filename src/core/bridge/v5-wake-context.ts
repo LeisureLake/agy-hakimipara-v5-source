@@ -246,12 +246,10 @@ export function selectWakeMemories(services: Pick<WakeServices, 'sqliteMemory' |
   if (isFreshRotation || reason === 'bootstrap') {
     sqliteMemory.clearRecentInjections?.(key);
   }
-  const lastIncomingMsg = [...(Array.isArray(scopedSt.recentMessages) ? scopedSt.recentMessages : [])]
-    .reverse()
-    .find((m) => m && !m.isSelf);
-  const recentHumanLines = (Array.isArray(scopedSt.recentMessages) ? scopedSt.recentMessages : [])
-    .filter((m) => m && !m.isSelf)
-    .slice(-4)
+  const humans = scopedSt.recentMessages?.filter(m => m && !m.isSelf) ?? [];
+  const target = (m: typeof humans[number]) => m && !m.isSelf && m.seq === turn.triggerSeq;
+  const lastIncomingMsg = humans.find(target) ?? (providerActive ? undefined : st.unread?.find(target)) ?? humans.at(-1);
+  const recentHumanLines = humans.slice(-4)
     .map((m) => String(m.plain || m.text || ''));
   const specBundle =
     !providerActive && !onDemandActive && !isFreshRotation && reason !== 'bootstrap'
@@ -491,6 +489,7 @@ export function createWakeRequest(
     dietMeta = null,
     maxPromptChars = Infinity,
     directSeq = null,
+    triggerSeq = 0,
     snapshotRecent = [],
     episodeLine = '',
     providerScopeContext = null,
@@ -498,6 +497,7 @@ export function createWakeRequest(
 ) {
   return {
     key,
+    triggerSeq,
     providerScopeContext,
     episodeLine,
     rotatedReason,

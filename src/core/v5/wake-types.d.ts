@@ -166,6 +166,7 @@ export type PromptOptions = {
   dietMeta?: DietMeta | null;
   maxPromptChars?: number;
   directSeq?: number | null;
+  triggerSeq?: number;
   snapshotRecent?: Partial<Message>[] | undefined;
   episodeLine?: string;
   providerScopeContext?: OwnerMask | null;

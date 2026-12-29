@@ -607,7 +607,7 @@ function createWakeWindow(deps: WakeDeps, key: string, opts: SnapshotOptions) {
     const item = compactModelMessage(msg, modelMsgOpts);
     const count = packet.messages.length + (field === 'messages' ? 1 : 0);
     const through = cursor.preview(item?.seq);
-    const partial = count < st.unread.length;
+    const partial = field === 'recent' ? packet.partial : count < st.unread.length;
     const size =
       chars +
       JSON.stringify([item]).length -
@@ -698,42 +698,36 @@ function resolveWakeTriggerIdx({ st, opts, maxUnread, deps }: WakeWindow) {
 function fillAnchoredUnreadWindow(window: WakeWindow, targetTriggerIdx: number) {
   const { st, maxUnread, packet, cursor, modelMsgOpts, maxChars, deps } = window;
   const { compactModelMessage, createReadCursor } = deps;
-  const endExclusive =
-    st.unread.length - targetTriggerIdx <= maxUnread
-      ? st.unread.length
-      : Math.min(st.unread.length, targetTriggerIdx + maxUnread);
-  const minStart = Math.max(0, endExclusive - maxUnread);
-  const pickedRev = [];
-  for (let i = endExclusive - 1; i >= minStart; i -= 1) {
-    const item = compactModelMessage(st.unread[i]!, modelMsgOpts);
-    const nextMsgs = [item, ...pickedRev.slice().reverse()];
-    const actualStart = i;
-    const nextPartial = endExclusive < st.unread.length;
-    const probeCursor = createReadCursor(st);
-    for (let k = 0; k < actualStart; k += 1) probeCursor.add(st.unread[k]?.seq);
-    for (const m of nextMsgs) probeCursor.add(m?.seq);
-    const probePacket = {
-      ...packet,
-      messages: nextMsgs,
-      includedUnreadCount: nextMsgs.length,
-      readThroughSeq: probeCursor.through,
-      partial: nextPartial,
-      ...(actualStart > 0 ? { skippedOlderUnreadCount: actualStart } : {}),
-    };
-    if (JSON.stringify(probePacket).length > maxChars) {
-      if (pickedRev.length === 0) {
-        // 至少尝试保留触发消息本身（若单条仍超限则放弃聚焦回退原逻辑）
-        break;
-      }
-      break;
-    }
-    pickedRev.push(item);
+  // Reserve the question first. Grow a contiguous window right, then left.
+  const end = Math.min(st.unread.length, targetTriggerIdx + maxUnread);
+  const first = Math.max(0, end - maxUnread);
+  const picked: ReturnType<typeof compactModelMessage>[] = [];
+  let actualStart = targetTriggerIdx;
+  let endExclusive = targetTriggerIdx;
+  const fits = (from: number, to: number, messages: typeof picked) => {
+    const preview = createReadCursor(st);
+    for (let i = 0; i < to; i++) preview.add(st.unread[i]?.seq);
+    return JSON.stringify({
+      ...packet, messages, includedUnreadCount: messages.length, readThroughSeq: preview.through,
+      partial: to < st.unread.length, ...(from ? { skippedOlderUnreadCount: from } : {}),
+    }).length <= maxChars;
+  };
+  while (endExclusive < end) {
+    const item = compactModelMessage(st.unread[endExclusive]!, modelMsgOpts);
+    if (!fits(actualStart, endExclusive + 1, [...picked,item])) break;
+    picked.push(item);
+    endExclusive++;
   }
-  if (!pickedRev.length) return false;
-  const actualStart = endExclusive - pickedRev.length;
+  if (!picked.length) return false;
+  while (actualStart > first) {
+    const item = compactModelMessage(st.unread[actualStart-1]!, modelMsgOpts);
+    if (!fits(actualStart-1, endExclusive, [item,...picked])) break;
+    picked.unshift(item);
+    actualStart--;
+  }
   const skippedOlder = actualStart > 0 ? st.unread.slice(0, actualStart) : [];
   for (const sm of skippedOlder) cursor.add(sm?.seq);
-  const chronMsgs = pickedRev.reverse();
+  const chronMsgs = picked;
   for (const m of chronMsgs) cursor.add(m?.seq);
   packet.messages = chronMsgs;
   packet.includedUnreadCount = chronMsgs.length;
