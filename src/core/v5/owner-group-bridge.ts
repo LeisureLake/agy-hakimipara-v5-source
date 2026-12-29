@@ -479,6 +479,16 @@ class OwnerSession {
     return this.active(ticket,plan.kind) && (!historicalActivity || this.active(ticket,'history'));
   }
 
+  private async readWindow(q:OwnerQuery, g:OwnerGrant, plan:QueryPlan, range:ReturnType<typeof bounds>) {
+    // Only an undated recent query may include rows created during the host read.
+    const live=!plan.day && plan.kind==='recent';
+    if (range.since>range.until) return [];
+    if (live) delete q.until;
+    const found=await this.ports.read(q);
+    const window=live ? bounds(this.now(),g,plan) : range;
+    return found.slice(-q.limit).filter(row=>row.at>=window.since && validRow(row,q,window.until));
+  }
+
   private async page(g: OwnerGrant, plan: QueryPlan, budget: number, ref?: View) {
     const ticket=this.ticket(g);
     const active=()=>this.canRead(ticket,plan);
@@ -489,13 +499,8 @@ class OwnerSession {
       before:plan.earlier ? ref?.oldestId ?? '' : '', after:plan.newer ? ref?.newestId ?? '' : '',
       replyTo:plan.kind==='replies' ? ref?.reply ?? '' : '', active };
     if (plan.kind==='replies' && !q.replyTo) return null;
-    // A live snapshot is taken inside the host read. A date-specific query keeps its fixed cutoff.
-    const live=!plan.day && plan.kind==='recent';
-    if (live) delete q.until;
-    const found=range.since>range.until ? [] : await this.ports.read(q);
+    const rows=await this.readWindow(q,g,plan,range);
     if (!active()) return null;
-    const window=live ? bounds(this.now(),g,plan) : range;
-    const rows=found.slice(-q.limit).filter(row=>row.at>=window.since && validRow(row,q,window.until));
     const rendered=renderRows(rows,g,budget,plan);
     const cursor=anchors(rendered.ids,plan,ref);
     const view:View={...ticket,...cursor,kind:plan.kind,keyword:q.keyword,ids:rendered.ids,

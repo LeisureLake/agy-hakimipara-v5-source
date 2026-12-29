@@ -112,7 +112,7 @@ export function packConsoleSections(html: string) {
     if (openEnd < 0) continue;
     const openTag = out.slice(openStart, openEnd + 1);
     if (openTag.includes('data-mcp-html=')) continue;
-    // 按标签深度匹配对应 </section>
+    // Match nested sections and details without consuming adjacent controls.
     let depth = 1;
     let cursor = openEnd + 1;
     let closeStart = -1;
@@ -121,18 +121,18 @@ export function packConsoleSections(html: string) {
       const nextClose = out.indexOf('</'+tag+'>', cursor);
       if (nextClose < 0) break;
       if (nextOpen >= 0 && nextOpen < nextClose) {
-        const chAfter = out[nextOpen + 8];
-        if (chAfter === ' ' || chAfter === '>' || chAfter === '\n' || chAfter === '\r' || chAfter === '\t') {
+        const chAfter = out.charAt(nextOpen + tag.length + 1);
+        if (/[\t\n\r >]/.test(chAfter)) {
           depth += 1;
         }
-        cursor = nextOpen + 8;
+        cursor = nextOpen + tag.length + 1;
       } else {
         depth -= 1;
         if (depth === 0) {
           closeStart = nextClose;
           break;
         }
-        cursor = nextClose + 10;
+        cursor = nextClose + tag.length + 3;
       }
     }
     if (closeStart < 0) continue;
