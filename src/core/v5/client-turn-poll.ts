@@ -241,7 +241,7 @@ async function sampleTrajectory(input: Cycle, probes: ReturnType<typeof startPro
       const kind = await transcriptWatcher.wait(Math.max(5, waitMs));
       if (lifecycle.active() && kind !== 'rpc') {
         if (kind === 'fs_event') metrics.fsWatchWakes += 1;
-        await consumeAvailableSteps();
+        await consumeAvailableSteps(null, kind === 'fs_event');
       }
     }
   }

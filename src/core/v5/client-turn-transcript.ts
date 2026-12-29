@@ -1,6 +1,6 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { TrajectoryStep, TranscriptEntry } from '../client-ls/transcript-and-trajectory.js';
-import { readPollingTranscript, createTrajectoryReader, formatCascadeErrorMessage } from '../client-ls/transcript-and-trajectory.js';
+import { resolveGeminiRootDirs, readPollingTranscript, createTrajectoryReader, formatCascadeErrorMessage } from '../client-ls/transcript-and-trajectory.js';
 import { shouldRefreshMcpOnToolError } from '../client-ls/conversation-archiver.js';
 import type { Fields, Tool, Guard } from './client-ls-runner-services.js';
 import type { Session } from './client-turn-session.js';
@@ -416,11 +416,18 @@ export function createTranscript(input: Thinking) {
     return idx;
   };
 
-  const consumeAvailableSteps = async (fallbackTrajSteps: TrajectoryStep[] | null = null) => {
+  const prepareAvailableSteps = async (forceRootProbe = false) => {
+    if (!lifecycle.active()) return () => false;
+    if (session.missingTranscriptRoot && (forceRootProbe || Date.now() >= session.nextRootCheck)) {
+      session.missingTranscriptRoot = !resolveGeminiRootDirs(homeDir, { existingPrimaryOnly: true }).length;
+      session.nextRootCheck = Date.now() + 250;
+    }
+    const disk = session.missingTranscriptRoot ? null : await readPollingTranscript(session.convId, homeDir, () => !lifecycle.active());
+    return (fallbackTrajSteps: TrajectoryStep[] | null = null) => applySteps(disk?.entries ?? [], fallbackTrajSteps);
+  };
+
+  function applySteps(diskEntries: TranscriptEntry[], fallbackTrajSteps: TrajectoryStep[] | null) {
     if (!lifecycle.active()) return false;
-    const disk = await readPollingTranscript(session.convId, homeDir, () => !lifecycle.active());
-    if (!lifecycle.active()) return false;
-    const diskEntries = disk?.entries ?? [];
     if (diskEntries.length > 0 || output.usingDiskTranscript) {
       output.usingDiskTranscript = true;
       output.processedIdx = processEntryList(diskEntries, output.processedIdx, 'transcript');
@@ -433,7 +440,12 @@ export function createTranscript(input: Thinking) {
       return output.trajectoryReader.progressed;
     }
     return false;
-  };
-  return { ...input, consumeAvailableSteps };
+  }
+
+  async function consumeAvailableSteps(steps: TrajectoryStep[] | null = null, forceRootProbe = false) {
+    const consume = await prepareAvailableSteps(forceRootProbe);
+    return consume(steps);
+  }
+  return { ...input, consumeAvailableSteps, prepareAvailableSteps };
 }
 export type ActiveTurn = ReturnType<typeof createTranscript>;

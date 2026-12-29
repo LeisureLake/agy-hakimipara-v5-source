@@ -105,8 +105,13 @@ function noteProfileFailure(cause: unknown) {
   }
 }
 
-export function resolveGeminiRootDirs(homeDir = os.homedir(), opts: { includeEnv?: boolean } = {}) {
+export function resolveGeminiRootDirs(homeDir = os.homedir(), opts: { includeEnv?: boolean; existingPrimaryOnly?: boolean } = {}) {
   const source = primaryRoots(homeDir, opts);
+  if (opts.existingPrimaryOnly) {
+    const present: string[] = [];
+    for (const root of source.roots) if (fs.existsSync(root)) present.push(root);
+    return present;
+  }
   if (source.usersDir) {
     try {
       addProfiles(source, fs.readdirSync(source.usersDir, { withFileTypes: true }));
@@ -142,13 +147,13 @@ export function resolveTranscriptFile(conversationId: string, homeDir = os.homed
   if (cachedFull) return cachedFull;
   for (const geminiRoot of resolveGeminiRootDirs(homeDir)) {
     for (const prod of DAEMON_PRODUCT_DIRS) {
-      const full = path.join(geminiRoot, prod, 'brain', conversationId, '.system_generated', 'logs', 'transcript_full.jsonl');
-      if (fs.existsSync(full)) {
-        rememberFull(cacheKey, full);
-        return full;
+      const dir = path.join(geminiRoot, prod, 'brain', conversationId, '.system_generated', 'logs');
+      for (const name of ['transcript_full.jsonl', 'transcript.jsonl']) {
+        const file = path.join(dir, name);
+        if (!fs.existsSync(file)) continue;
+        if (name === 'transcript_full.jsonl') rememberFull(cacheKey, file);
+        return file;
       }
-      const compact = path.join(geminiRoot, prod, 'brain', conversationId, '.system_generated', 'logs', 'transcript.jsonl');
-      if (fs.existsSync(compact)) return compact;
     }
   }
   return '';
@@ -288,27 +293,49 @@ function validSnapshot(stamp: FileStamp, latest: FileStamp | undefined, polling:
   return latest.size === stamp.size && latest.mtimeMs === stamp.mtimeMs && latest.ctimeMs === stamp.ctimeMs;
 }
 
+// 热读只订阅这一段新增字节，流关闭后才允许提交，避免持续追加时追赶文件尾。
+async function readTailRange(file: string, initial: number, size: number, cancelled: Cancel) {
+  const stream = fs.createReadStream(file, { start: initial, end: size - 1, highWaterMark: TRANSCRIPT_CHUNK_BYTES });
+  const chunks: Buffer[] = [];
+  let offset = initial;
+  try {
+    for await (const chunk of stream) {
+      if (cancelled()) return null;
+      chunks.push(chunk);
+      offset += chunk.length;
+    }
+    return offset === size ? chunks : false;
+  } finally {
+    stream.destroy();
+  }
+}
+
 // 冷读使用独立解码器。增量字节待身份、代际和取消状态复核后再提交给共享解码器。
 async function loadTurnLog(file: string, stamp: FileStamp, previous: Transcript | undefined, cancelled: Cancel, polling: boolean) {
   const state = previous && sameTranscript(previous, stamp) && previous.byteOffset < stamp.size
     ? previous : newTranscript(stamp);
   const initial = state.byteOffset;
   let offset = initial;
-  const chunks: Buffer[] = [];
+  let chunks: Buffer[] = [];
   let handle;
   try {
-    handle = await fs.promises.open(file, 'r');
-    while (offset < stamp.size) {
-      if (cancelled()) return null;
-      const length = Math.min(TRANSCRIPT_CHUNK_BYTES, stamp.size - offset);
-      const buf = Buffer.allocUnsafe(length);
-      const { bytesRead } = await handle.read(buf, 0, length, offset);
-      if (cancelled()) return null;
-      if (!bytesRead) return false;
-      offset += bytesRead;
-      const bytes = buf.subarray(0, bytesRead);
-      if (state === previous) chunks.push(bytes);
-      else appendTranscriptChunk(state, bytes, offset === stamp.size);
+    if (state === previous) {
+      const tail = await readTailRange(file, initial, stamp.size, cancelled);
+      if (!tail) return tail;
+      chunks = tail;
+    } else {
+      handle = await fs.promises.open(file, 'r');
+      while (offset < stamp.size) {
+        if (cancelled()) return null;
+        const length = Math.min(TRANSCRIPT_CHUNK_BYTES, stamp.size - offset);
+        const buf = Buffer.allocUnsafe(length);
+        const { bytesRead } = await handle.read(buf, 0, length, offset);
+        if (cancelled()) return null;
+        if (!bytesRead) return false;
+        offset += bytesRead;
+        const bytes = buf.subarray(0, bytesRead);
+        appendTranscriptChunk(state, bytes, offset === stamp.size);
+      }
     }
   } catch (cause) {
     if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {

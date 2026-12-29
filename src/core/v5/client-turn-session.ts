@@ -4,7 +4,7 @@ import { buildFirstTurnSystemEnvelope } from './client-models.js';
 import type { TranscriptEntry } from '../client-ls/transcript-and-trajectory.js';
 import type { Endpoint } from '../client-ls/model-catalog-and-bootstrap.js';
 import { registerCatClientConversation, unregisterCatClientConversation } from '../client-ls/conversation-registry.js';
-import { lookupCachedTrajectoryBaseline, rememberTrajectoryBaseline, readTranscriptState } from '../client-ls/transcript-and-trajectory.js';
+import { lookupCachedTrajectoryBaseline, rememberTrajectoryBaseline, readTranscriptState, resolveGeminiRootDirs } from '../client-ls/transcript-and-trajectory.js';
 import { resolveFirstOutputStallTimeoutMs } from '../client-ls/first-output-stall.js';
 import type { Archive, TurnOptions } from './client-ls-runner-services.js';
 export function createTurnTiming(input: TurnOptions) {
@@ -108,6 +108,8 @@ export function openSession(input: ReturnType<typeof createTurnTiming>, candidat
     endpoint,
     convId,
     baselineCount: 0,
+    missingTranscriptRoot: false,
+    nextRootCheck: 0,
     rawTrajBaselineLen: 0,
     maxDiskStepIdx: -1,
     effectiveModel,
@@ -160,7 +162,9 @@ export async function readBaseline(input: Session) {
     session.rawTrajBaselineLen = 0;
     session.maxDiskStepIdx = -1;
   } else {
-    const disk = await readTranscriptState(session.convId, homeDir, () => !input.lifecycle.active());
+    session.missingTranscriptRoot = !resolveGeminiRootDirs(homeDir, { existingPrimaryOnly: true }).length;
+    session.nextRootCheck = Date.now() + 250;
+    const disk = session.missingTranscriptRoot ? null : await readTranscriptState(session.convId, homeDir, () => !input.lifecycle.active());
     if (!input.lifecycle.active()) {
       return { conversationId: session.convId, model: session.effectiveModel, aborted: true as const };
     }

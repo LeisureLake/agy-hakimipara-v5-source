@@ -158,3 +158,31 @@ test('a failed exclusive open never unlinks a swap file it did not create', asyn
   assert.equal(manager.captureBeforeWrite(), null);
   assert.equal(fs.readFileSync(collision, 'utf8'), 'another operation');
 });
+
+test('busy timeout keeps the console responsive and leaves no snapshot, journal or pending writer', async t => {
+  const { root, file, manager, request, bundle, cfg, assertClean } = fixture(t);
+  const before = fs.readFileSync(file);
+  const lock = new DatabaseSync(join(root, '.hakimi-import.lock'));
+  lock.exec('BEGIN IMMEDIATE');
+  let ticks = 0;
+  const heartbeat = setInterval(() => ticks++, 50);
+  try {
+    const started = performance.now();
+    const result = await request('migration/import', { bundle });
+    assert.ok(performance.now() - started >= 4900);
+    assert.equal(result.status, 400);
+    assert.match(result.data.error, /正在迁移/);
+    assert.ok(ticks > 10);
+  } finally {
+    clearInterval(heartbeat);
+    lock.close();
+  }
+  await delay(150);
+  assert.deepEqual(fs.readFileSync(file), before);
+  assert.equal(cfg.rev, 1);
+  assert.deepEqual(manager.listSnapshots(), []);
+  assertClean();
+  assert.equal((await request('migration/import', { bundle })).status, 200);
+  assert.equal(cfg.rev, 2);
+  assertClean();
+});

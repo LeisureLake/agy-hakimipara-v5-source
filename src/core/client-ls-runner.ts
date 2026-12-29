@@ -345,7 +345,7 @@ async function sendExisting(input: Session) {
   }
 }
 async function waitNext(input: PollResult) {
-  const { thinkingStartByStep, output, needsFirstBubble, basePollMs, session, turnState, metrics, consumeAvailableSteps } = input.turn;
+  const { thinkingStartByStep, output, needsFirstBubble, basePollMs, session, turnState } = input.turn;
   const {
     resolveFastProbeMs,
     inFirstBubbleSprint,
@@ -384,14 +384,23 @@ async function waitNext(input: PollResult) {
   if (alignProbes && wakeKind === 'timeout' && !turnState?.aborted && Date.now() < nextProbeAt) {
     wakeKind = await transcriptWatcher.wait(5);
   }
-  if (!input.turn.lifecycle.active()) return;
-  let { fsWatchWakes } = metrics;
+  return wakeKind;
+}
+
+// 文件唤醒和定时轮询只读同一份快照，消费后再记录有效唤醒。
+async function consumeWake(input: ActiveTurn, wakeKind: string) {
+  const consumeAvailableSteps = await input.prepareAvailableSteps(wakeKind === 'fs_event');
+  if (!input.lifecycle.active()) return;
+  let { fsWatchWakes } = input.metrics;
   if (wakeKind === 'fs_event') {
     fsWatchWakes += 1;
-    await consumeAvailableSteps();
-    metrics.fsWatchWakes = fsWatchWakes;
+    consumeAvailableSteps();
+    input.metrics.fsWatchWakes = fsWatchWakes;
+  } else {
+    consumeAvailableSteps();
   }
 }
+
 async function waitForImageCallback(input: PollResult) {
   const { turn, transcriptWatcher, effectivePollMs } = input;
   const { output, effAsyncImageGraceMs, log, absoluteMaxDeadline } = turn;
@@ -427,6 +436,7 @@ async function runPollLoop(input: ActiveTurn) {
   const transcriptWatcher = createTranscriptFileWatcher(session.convId, homeDir);
   const pollLoopStartedAt = Date.now();
   let lastKnownRunState = '';
+  let wakeKind = 'initial';
   try {
     while (input.lifecycle.active()) {
       metrics.pollTicks += 1;
@@ -437,7 +447,7 @@ async function runPollLoop(input: ActiveTurn) {
         throw timeoutErr;
       }
 
-      await consumeAvailableSteps();
+      await consumeWake(input, wakeKind);
       if (!input.lifecycle.active()) break;
 
       const cycle = { turn: input, probe, transcriptWatcher, pollLoopStartedAt, ...createCadence(input, pollLoopStartedAt, lastKnownRunState) };
@@ -452,25 +462,25 @@ async function runPollLoop(input: ActiveTurn) {
         updateRunning(result);
       } else if (runState === 'RUN_STATE_IDLE') {
         if (output.sawRunningOrNewStep) {
-          await consumeAvailableSteps(latestTrajSteps);
+          await consumeAvailableSteps(latestTrajSteps, true);
           if (!input.lifecycle.active()) break;
           if (!output.sawPlannerSuccess) {
             await transcriptWatcher.wait(Math.min(35, basePollMs));
             if (!input.lifecycle.active()) break;
-            await consumeAvailableSteps(latestTrajSteps);
+            await consumeAvailableSteps(latestTrajSteps, true);
             if (!input.lifecycle.active()) break;
           }
           if (await waitForImageCallback(result)) continue;
           break;
         }
         output.idlePollsAfterNewUserInput += 1;
-        const progressed = await consumeAvailableSteps(latestTrajSteps);
+        const progressed = await consumeAvailableSteps(latestTrajSteps, true);
         if (progressed || output.idlePollsAfterNewUserInput >= 6) {
           break;
         }
       }
 
-      await waitNext(result);
+      wakeKind = await waitNext(result);
     }
     await checkFinal(input);
   } finally {

@@ -56,12 +56,12 @@ test('cancelled append does not mutate a shared UTF-8 tail or consume another tu
   const before = await read();
   const offset = before.byteOffset;
   fs.appendFileSync(file, split.subarray(cut));
-  const open = fs.promises.open;
+  const stream = fs.createReadStream;
   let aborted = false;
-  t.mock.method(fs.promises, 'open', async (...args) => {
-    const handle = await open(...args);
-    aborted = true;
-    return handle;
+  t.mock.method(fs, 'createReadStream', (...args) => {
+    const tail = stream(...args);
+    tail.once('open', () => { aborted = true; });
+    return tail;
   });
   assert.equal(await read(() => aborted), null);
   assert.equal(before.byteOffset, offset);
@@ -80,11 +80,11 @@ test('in-flight read cannot overwrite an intervening synchronous tail update', a
   fs.writeFileSync(file, line(0, 'first'));
   await read();
   fs.appendFileSync(file, line(1, 'second'));
-  const open = fs.promises.open;
-  t.mock.method(fs.promises, 'open', async (...args) => {
-    const handle = await open(...args);
+  const stream = fs.createReadStream;
+  t.mock.method(fs, 'createReadStream', (...args) => {
+    const tail = stream(...args);
     assert.equal(readTranscriptEntries('session', home).length, 2);
-    return handle;
+    return tail;
   });
   assert.deepEqual((await read()).entries.map(x => x.content), ['first', 'second']);
 });
@@ -131,4 +131,32 @@ test('a missing watcher tree probes each directory at most once on attachment', 
   const watcher = createTranscriptFileWatcher('session', home);
   watcher.close();
   assert.deepEqual(probes, [...new Set(probes)]);
+});
+
+test('a hot reader only touches newly appended bytes after a large cold history', async t => {
+  const { log, read } = fixture(t);
+  const file = log();
+  const old = Buffer.from(line(0, '历史'.repeat(80000)));
+  fs.writeFileSync(file, old);
+  assert.equal((await read()).byteOffset, old.length);
+  const bytes = Buffer.from(line(1, '回复 🐈'));
+  fs.appendFileSync(file, bytes);
+  const ranges = [];
+  const stream = fs.createReadStream;
+  t.mock.method(fs, 'createReadStream', (path, options) => {
+    const tail = stream(path, options);
+    ranges.push({ path, ...options, tail });
+    return tail;
+  });
+  const opens = t.mock.method(fs.promises, 'open');
+  assert.equal((await read()).entries[1].content, '回复 🐈');
+  assert.equal((await read()).entries.length, 2);
+  assert.equal(opens.mock.callCount(), 0);
+  assert.equal(ranges.length, 1);
+  const [range] = ranges;
+  assert.equal(range.path, file);
+  assert.equal(range.start, old.length);
+  assert.equal(range.end, old.length + bytes.length - 1);
+  assert.equal(range.tail.bytesRead, bytes.length);
+  assert.ok(range.tail.closed);
 });
