@@ -536,8 +536,10 @@ function bindSegmentDrag(
     let moved = false;
     const gesture = startSegmentGesture(model, list, activeClass, wake, snap);
     const { follow } = gesture;
+    const ownsPointer = (event: PointerEvent) =>
+      event.pointerId === ev.pointerId || (event.pointerId == null && ev.pointerType !== 'touch');
     const onMove = (mv: PointerEvent) => {
-      if (mv.pointerId !== ev.pointerId || window.__catTouchCanceled?.(mv)) return;
+      if (!ownsPointer(mv) || window.__catTouchCanceled?.(mv)) return;
       const nowTs = performance.now();
       const dt = Math.max(0.004, (nowTs - lastTs) / 1000);
       gestureVx = gestureVx * 0.45 + ((mv.clientX - lastX) / dt) * 0.55;
@@ -567,7 +569,7 @@ function bindSegmentDrag(
       }
     };
     const onUp = (upEv: PointerEvent) => {
-      if (upEv.pointerId !== ev.pointerId) return;
+      if (!ownsPointer(upEv)) return;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);

@@ -26,7 +26,7 @@ core/v5/session-model-settings.ts:79 applyModelSelection,实际轮换前置,133
 core/agy/unary-rpc-router.ts:304 selectModel,实际轮换前置,306|307|322|323|332|334|336|342
 core/platform-key.ts:71 validateRouteSessionTarget,实际轮换前置,86|97
 core/agy/unary-rpc-router.ts:236 archiveSession,实际轮换前置,238|239|243|251|253|254|255
-core/routes/sessions-and-live.ts:388 liveKey,实际轮换前置,390
+core/routes/sessions-and-live.ts:384 liveKey,实际轮换前置,386
 core/memory/prompt-injection.ts:158 prepareRequest,实际轮换前置|推理,192
 core/companion-state.ts:603 applyMoodDecay,实际轮换前置|消息收发|推理|定时器,603|604
 core/companion-state.ts:702 getCurrentSlotInfo,实际轮换前置|消息收发|推理|定时器,702
@@ -43,7 +43,7 @@ core/v5/qq-prompt.ts:282 recentSlangQuery,实际轮换前置,284
 core/bridge/qq-send-chain-and-prompt-queue.ts:303 submitAndTrackPrompt,实际轮换前置,306|312|329|334|336|337|342|346|347|348|349|351
 core/bridge/bootstrap-fs-and-lock.ts:404 @404,实际轮换前置|日志,404
 core/routes/sessions-and-live.ts:162 reserveLiveStreamSlot,实际轮换前置,172
-core/routes/sessions-and-live.ts:454 cleanup,实际轮换前置|定时器,464
+core/routes/sessions-and-live.ts:450 cleanup,实际轮换前置|定时器,460
 core/v5/live-translation.ts:226 runSingleProviderTranslate,实际轮换前置,233
 core/client-ls/conversation-archiver.ts:273 archiveClientConversationQuietly,实际轮换前置|推理|定时器,280
 core/memory/linked-groups.ts:511 appendLinkedGroupInjections,实际轮换前置|推理|群记忆,535|544

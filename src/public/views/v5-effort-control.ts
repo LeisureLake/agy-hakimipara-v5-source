@@ -25,8 +25,10 @@
     let moved = false;
 
     const updateDragAt = startEffortDrag(track, allPills, enabledPills);
+    const ownsPointer = (event: PointerEvent) =>
+      event.pointerId === ev.pointerId || (event.pointerId == null && ev.pointerType !== 'touch');
     const onMove = (mv: PointerEvent) => {
-      if (mv.pointerId !== ev.pointerId || window.__catTouchCanceled?.(mv)) return;
+      if (!ownsPointer(mv) || window.__catTouchCanceled?.(mv)) return;
       const nowTs = performance.now();
       const dt = Math.max(0.004, (nowTs - lastMoveTs) / 1000);
       gestureVx = gestureVx * 0.45 + ((mv.clientX - lastClientX) / dt) * 0.55;
@@ -52,7 +54,7 @@
     };
 
     const onUp = (upEv: PointerEvent) => {
-      if (upEv.pointerId !== ev.pointerId) return;
+      if (!ownsPointer(upEv)) return;
       window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', onUp, true);
       window.removeEventListener('pointercancel', onUp, true);

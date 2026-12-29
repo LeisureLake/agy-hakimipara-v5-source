@@ -293,17 +293,13 @@ async function handleSessionList(request: SessionRequest) {
         'routes.sessions-and-live:fallback:handleSessionsAndLiveRoutes.getMemContactsCached', cause,
       );
     }
-    if (isAgyBackend && 'preparePromptTokens' in api && typeof api.preparePromptTokens==='function')
-      await api.preparePromptTokens();
+    if (isAgyBackend) await api.preparePromptTokens?.();
     const overviewCacheRef = { profiles: null };
     const list: Array<Fields & { key: string; sessionId: string }> = [];
     const seenSessionIds = new Set();
     for (const [key, sessionId] of displaySessions(ctx,state.sessions)) {
       seenSessionIds.add(sessionId);
-      const ctxStats =
-        isAgyBackend && typeof api.getSessionContextStats === 'function'
-          ? api.getSessionContextStats(sessionId)
-          : null;
+      const ctxStats = isAgyBackend ? api.getSessionContextStats?.(sessionId) : null;
       list.push({
         key,
         sessionId,

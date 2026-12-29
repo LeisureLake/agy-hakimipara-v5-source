@@ -425,7 +425,7 @@ interface Window {
     window.addEventListener(
       'pointermove',
       function (ev) {
-        if (!activeDrag || activeDrag.pointerId !== ev.pointerId || window.__catTouchCanceled?.(ev)) return;
+        if (!activeDrag || (ev.pointerId ?? activeDrag.pointerId) !== activeDrag.pointerId || window.__catTouchCanceled?.(ev)) return;
         var d = activeDrag;
         if (d.host.viaLabelText) return;
         var st = d.st;
@@ -486,7 +486,7 @@ interface Window {
     if (d.moved && st.dragging) {
       st.dragging = false;
       var nowTs = performance.now();
-      var canceled = ev.type !== 'pointerup' || window.__catTouchCanceled?.(ev);
+      var canceled = ['pointercancel','blur'].includes(ev.type) || window.__catTouchCanceled?.(ev);
       var freshFlick = nowTs - d.lastTs < 90 ? d.vx : 0;
       var normVel = freshFlick / Math.max(12, d.span);
       var projectedTp = st.tp + normVel * 0.095;
