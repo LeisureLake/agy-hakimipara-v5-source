@@ -130,6 +130,26 @@ async function prepareProvider(
     ensureSession,
   } = base;
 
+  function clearPreviousScope(key: string, eventId: Options['eventId']) {
+    const stSwitch = getSocialV2State(key);
+    if (stSwitch) {
+      stSwitch.carryoverSummary = '';
+      delete stSwitch._promptDietCursor;
+    }
+    social.silentContext?.delete?.(key);
+    social.pendingSummaries?.delete?.(key);
+    if (social.recentMessages?.has?.(key)) {
+      const curMsgId = eventId ? String(eventId) : '';
+      const curList = social.recentMessages.get(key) || [];
+      const kept = curMsgId ? curList.filter((m) => m && String(m.messageId || '') === curMsgId) : [];
+      if (kept.length > 0) social.recentMessages.set(key, kept);
+      else social.recentMessages.delete(key);
+    }
+    if (typeof elasticRollover?.clearPreWashedSummary === 'function') {
+      elasticRollover.clearPreWashedSummary(key);
+    }
+  }
+
   let providerTurn: Provider | null = null;
   if (opts.isProviderContinuation) {
     const activeTurn = ownerContext.getActiveTurn?.(key);
@@ -161,33 +181,13 @@ async function prepareProvider(
       return { ok: false, error: providerTurn.error || '外部角色上下文不可用' };
     }
     if (providerTurn.active && providerTurn.ok && providerTurn.scopeChanged) {
-      const stSwitch = getSocialV2State(key);
-      if (stSwitch) {
-        stSwitch.carryoverSummary = '';
-        delete stSwitch._promptDietCursor;
-      }
-      social.silentContext?.delete?.(key);
-      social.pendingSummaries?.delete?.(key);
-      if (social.recentMessages?.has?.(key)) {
-        const curMsgId = opts.eventId ? String(opts.eventId) : '';
-        const curList = social.recentMessages.get(key) || [];
-        const kept = curMsgId ? curList.filter((m) => m && String(m.messageId || '') === curMsgId) : [];
-        if (kept.length > 0) social.recentMessages.set(key, kept);
-        else social.recentMessages.delete(key);
-      }
-      if (typeof elasticRollover?.clearPreWashedSummary === 'function') {
-        elasticRollover.clearPreWashedSummary(key);
-      }
-      if (isAgyBackend && typeof api.rotateSessionConversation === 'function') {
-        const rot = api.rotateSessionConversation(sessionId, 'provider_scope_switch');
-        if (rot?.rotated) {
-          rotatedReason = 'provider_scope_switch';
-        } else if (rot?.queued && typeof retireSession === 'function') {
-          retireSession(key);
-          sessionId = await ensureSession(key);
-          rotatedReason = 'provider_scope_switch';
-        }
-      } else if (typeof retireSession === 'function') {
+      clearPreviousScope(key, opts.eventId);
+      const rotation = isAgyBackend && typeof api.rotateSessionConversation === 'function'
+        ? api.rotateSessionConversation(sessionId, 'provider_scope_switch')
+        : { queued: true, rotated: false };
+      if (rotation?.rotated) {
+        rotatedReason = 'provider_scope_switch';
+      } else if (rotation?.queued && typeof retireSession === 'function') {
         retireSession(key);
         sessionId = await ensureSession(key);
         rotatedReason = 'provider_scope_switch';

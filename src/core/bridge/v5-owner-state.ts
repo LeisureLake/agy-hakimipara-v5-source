@@ -294,23 +294,11 @@ function normalizeLocalOwnerProactiveObject(st: Conversation) {
 
 function mergeSiblingOwnerProactiveInto(canonOp: Owner, siblingOp: Owner) {
   if (!siblingOp || typeof siblingOp !== 'object' || siblingOp === canonOp) return;
-  canonOp.lastChatTime = Math.max(Number(canonOp.lastChatTime) || 0, Number(siblingOp.lastChatTime) || 0);
-  canonOp.lastOwnerIncomingAt = Math.max(
-    Number(canonOp.lastOwnerIncomingAt) || 0,
-    Number(siblingOp.lastOwnerIncomingAt) || 0,
-  );
-  canonOp.lastFarewellAt = Math.max(
-    Number(canonOp.lastFarewellAt) || 0,
-    Number(siblingOp.lastFarewellAt) || 0,
-  );
-  canonOp.ownerGoodnightAt = Math.max(
-    Number(canonOp.ownerGoodnightAt) || 0,
-    Number(siblingOp.ownerGoodnightAt) || 0,
-  );
-  canonOp.tempActiveUntil = Math.max(
-    Number(canonOp.tempActiveUntil) || 0,
-    Number(siblingOp.tempActiveUntil) || 0,
-  );
+  for (const field of [
+    'lastChatTime', 'lastOwnerIncomingAt', 'lastFarewellAt', 'ownerGoodnightAt', 'tempActiveUntil',
+  ] as const) {
+    canonOp[field] = Math.max(Number(canonOp[field]) || 0, Number(siblingOp[field]) || 0);
+  }
   if (!canonOp.lastSpecialDayGreetTag && siblingOp.lastSpecialDayGreetTag) {
     canonOp.lastSpecialDayGreetTag = String(siblingOp.lastSpecialDayGreetTag);
   }
@@ -336,13 +324,15 @@ function mergeSiblingOwnerProactiveInto(canonOp: Owner, siblingOp: Owner) {
     }
   }
   if (Array.isArray(siblingOp.logs) && siblingOp.logs.length) {
-    const existingTexts = new Set(
-      (canonOp.logs || []).map((l) => `${logEntry(l).ts || 0}:${logEntry(l).text || ''}`),
-    );
+    const signature = (entry: unknown) => {
+      const { ts, text } = logEntry(entry);
+      return `${ts || 0}:${text || ''}`;
+    };
+    const existingTexts = new Set((canonOp.logs || []).map(signature));
     const mergedLogs = [...(canonOp.logs || [])];
     for (const l of siblingOp.logs) {
       if (!l || typeof l !== 'object') continue;
-      const sig = `${logEntry(l).ts || 0}:${logEntry(l).text || ''}`;
+      const sig = signature(l);
       if (!existingTexts.has(sig)) {
         existingTexts.add(sig);
         mergedLogs.push(l);

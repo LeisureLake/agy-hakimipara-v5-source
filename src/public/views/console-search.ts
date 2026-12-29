@@ -441,7 +441,7 @@ if (searchInput && searchResults) {
     if (firstBtn) syncConsoleSearchHighlight(firstBtn, true);
   });
 
-  searchResults.addEventListener('pointerover', (event) => {
+  const activateResult = (event: Event) => {
     const btn = (event.target as HTMLElement | null)?.closest?.('button');
     if (!btn || !searchResults.contains(btn)) return;
     searchResults
@@ -449,17 +449,9 @@ if (searchInput && searchResults) {
       .forEach((b) => b.classList.remove('is-search-active'));
     btn.classList.add('is-search-active');
     syncConsoleSearchHighlight(btn, false);
-  });
-
-  searchResults.addEventListener('focusin', (event) => {
-    const btn = (event.target as HTMLElement | null)?.closest?.('button');
-    if (!btn || !searchResults.contains(btn)) return;
-    searchResults
-      .querySelectorAll('button.is-search-active')
-      .forEach((b) => b.classList.remove('is-search-active'));
-    btn.classList.add('is-search-active');
-    syncConsoleSearchHighlight(btn, false);
-  });
+  };
+  searchResults.addEventListener('pointerover', activateResult);
+  searchResults.addEventListener('focusin', activateResult);
 
   searchInput.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closeConsoleSearch();

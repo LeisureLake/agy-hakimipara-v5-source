@@ -32,7 +32,6 @@ async function collectEvidence(runtime: CollectEvidencePorts, input: TurnState) 
     mediaList,
     allForwardIds,
     quotedMetaList,
-    st,
     replySegIds,
     effectiveBuiltinText,
     key,
@@ -65,16 +64,7 @@ async function collectEvidence(runtime: CollectEvidencePorts, input: TurnState) 
   let effFcMediaList = Array.isArray(mediaList) ? [...mediaList] : [];
   let effFcForwardIds = [...allForwardIds];
   let resolvedQuoteMeta = quotedMetaList[0] || null;
-  const findLocalMsgByMessageId = (msgId: string | undefined) => {
-    if (!msgId) return null;
-    for (const pool of [st.recentMessages, st.unread]) {
-      if (!Array.isArray(pool)) continue;
-      const hit = pool.findLast((m) => m && !m.recalled && String(m.messageId ?? '') === String(msgId));
-      if (hit) return hit;
-    }
-    return null;
-  };
-  const localQuotedMsg = replySegIds.length > 0 ? findLocalMsgByMessageId(replySegIds[0]) : null;
+  const localQuotedMsg = replySegIds.length > 0 ? input.findLocalMsgByMessageIdEarly(replySegIds[0]) : null;
   if (replySegIds.length > 0 && localQuotedMsg) {
     if (!effFcMediaList.length && Array.isArray(localQuotedMsg.media) && localQuotedMsg.media.length) {
       effFcMediaList = [...localQuotedMsg.media].slice(0, MAX_MEDIA_COUNT);

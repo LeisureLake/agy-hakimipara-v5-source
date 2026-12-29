@@ -1,3 +1,4 @@
+import { parseStoredSessionScope } from '../platform-key.js';
 export interface Sticker {
   id: string;
   md5?: string;
@@ -265,27 +266,6 @@ const NOTE_SCOPE_QUARANTINE = 'invalid:';
 const QUARANTINED_NOTE_SCOPE_MAX = NOTE_SCOPE_QUARANTINE.length + 40;
 
 /**
- * 解析合法的备注会话归属（内部辅助）：
- * - `group:<id>` / `qq:group:<id>` / `private:<id>` / `qq:private:<id>` -> `group:<id>` / `private:<id>`
- * - `wechat:group:<id>` / `wechat:private:<id>` -> `wechat:<kind>:<id>`（与 QQ 数字 ID 严格隔离）
- */
-function parseValidNoteScope(raw: unknown) {
-  const s = String(raw ?? '').trim();
-  const qqMatch = /^(?:qq:)?(group|private):(\d{1,20})$/.exec(s);
-  if (qqMatch) {
-    const id = Number(qqMatch[2]);
-    if (Number.isSafeInteger(id) && id > 0) return `${qqMatch[1]}:${id}`;
-    return '';
-  }
-  const wxMatch = /^wechat:(group|private):(\d{1,20})$/.exec(s);
-  if (wxMatch) {
-    const id = Number(wxMatch[2]);
-    if (Number.isSafeInteger(id) && id > 0) return `wechat:${wxMatch[1]}:${id}`;
-  }
-  return '';
-}
-
-/**
  * 判断隔离态 scope 是否属于历史 `qq:`/`wechat:` 前缀误隔离条目（可自动迁移恢复）。
  */
 function recoverQuarantinedNoteScope(rawScope: unknown) {
@@ -293,7 +273,7 @@ function recoverQuarantinedNoteScope(rawScope: unknown) {
   if (!s.startsWith(NOTE_SCOPE_QUARANTINE)) return '';
   const inner = s.slice(NOTE_SCOPE_QUARANTINE.length);
   if (!/^(?:qq|wechat):/.test(inner)) return '';
-  return parseValidNoteScope(inner);
+  return parseStoredSessionScope(inner);
 }
 
 /**
@@ -309,7 +289,7 @@ export function normalizeNoteScope(value: unknown) {
     if (recovered) return recovered;
     return s.slice(0, QUARANTINED_NOTE_SCOPE_MAX);
   }
-  const parsed = parseValidNoteScope(s);
+  const parsed = parseStoredSessionScope(s);
   if (parsed) return parsed;
   return `${NOTE_SCOPE_QUARANTINE}${s.slice(0, 40)}`;
 }

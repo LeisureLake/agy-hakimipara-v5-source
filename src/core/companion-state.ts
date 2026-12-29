@@ -505,12 +505,23 @@ function createCompanionStore({
 
   function saveState() {
     if (!storePath) return;
+    let tmp = '';
+    let written = false;
     try {
       fs.mkdirSync(path.dirname(storePath), { recursive: true });
-      const tmp = `${storePath}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
+      const body = JSON.stringify(state, null, 2);
+      tmp = `${storePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+      fs.writeFileSync(tmp, body, { encoding: 'utf8', flag: 'wx' });
+      written = true;
       fs.renameSync(tmp, storePath);
     } catch (cause) {
+      if (tmp && (written || (cause as NodeJS.ErrnoException)?.code !== 'EEXIST')) {
+        try {
+          fs.rmSync(tmp, { force: true });
+        } catch (cleanup) {
+          fallbackChannel.publish('companion-state:cleanup:saveState.rmSync', cleanup);
+        }
+      }
       fallbackChannel.publish('companion-state:write:saveState.mkdirSync', cause);
     }
   }
@@ -518,7 +529,6 @@ function createCompanionStore({
   function loadState() {
     if (!storePath) return;
     try {
-      if (!fs.existsSync(storePath)) return;
       const parsed: Partial<CompanionState> = JSON.parse(fs.readFileSync(storePath, 'utf8'));
       if (parsed && typeof parsed === 'object') {
         state = {
@@ -552,6 +562,7 @@ function createCompanionStore({
         };
       }
     } catch (cause) {
+      if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return;
       fallbackChannel.publish('companion-state:lookup:loadState.parse', cause);
     }
   }

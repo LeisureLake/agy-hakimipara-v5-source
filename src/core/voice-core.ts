@@ -275,8 +275,8 @@ export async function probeAudio(
   let dir = null;
   for (const d of dirs) {
     try {
-      fs.mkdirSync(d, { recursive: true });
-      fs.accessSync(d, fs.constants.W_OK);
+      await fs.promises.mkdir(d, { recursive: true });
+      await fs.promises.access(d, fs.constants.W_OK);
       dir = d;
       break;
     } catch (cause) {
@@ -318,40 +318,7 @@ export async function probeAudio(
         resolve({ code: -1, error: `ffprobe 启动失败：${describeError(error)}` });
         return;
       }
-      let settled = false;
-      let onAbort: (() => void) | null = null;
-      const finish = (val: ProcessResult) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (signal && onAbort) {
-          try {
-            signal.removeEventListener('abort', onAbort);
-          } catch (cause) {
-            fallbackChannel.publish('voice-core:cleanup:finish.removeEventListener', cause);
-          }
-        }
-        resolve(val);
-      };
-      const timer = setTimeout(() => {
-        try {
-          child.kill();
-        } catch (cause) {
-          fallbackChannel.publish('voice-core:cleanup:run.kill', cause);
-        }
-        finish({ code: -2, error: 'ffprobe 超时' });
-      }, timeoutMs);
-      if (signal) {
-        onAbort = () => {
-          try {
-            child.kill();
-          } catch (cause) {
-            fallbackChannel.publish('voice-core:cleanup:run.kill', cause);
-          }
-          finish({ code: -3, aborted: true, error: 'aborted' });
-        };
-        signal.addEventListener('abort', onAbort, { once: true });
-      }
+      const finish = watchAudioProcess(child, signal, timeoutMs, 'ffprobe', resolve);
       child.on('error', (e) => finish({ code: -1, error: `ffprobe 不可用：${e.message}` }));
       child.on('close', (code) => finish({ code }));
     });
@@ -362,7 +329,8 @@ export async function probeAudio(
     if (res.error) return { ok: false, reason: res.error };
     let raw = '';
     try {
-      raw = fs.readFileSync(outFile, 'utf8');
+      raw = await fs.promises.readFile(outFile, 'utf8');
+      if (signal?.aborted) return { ok: false, aborted: true, reason: 'aborted' };
     } catch (error) {
       return { ok: false, reason: `ffprobe 未产出结果（退出码 ${res.code}，${describeError(error)}）` };
     }
@@ -385,7 +353,7 @@ export async function probeAudio(
     return { ok: false, reason: `ffprobe 输出解析失败：${describeError(error)}` };
   } finally {
     try {
-      fs.unlinkSync(outFile);
+      await fs.promises.rm(outFile, { force: true });
     } catch (cause) {
       fallbackChannel.publish('voice-core:cleanup:probeAudio.unlinkSync', cause);
     }
@@ -452,7 +420,7 @@ export async function inspectAudio(
   const warnings: string[] = [];
   let st;
   try {
-    st = fs.statSync(file);
+    st = await fs.promises.stat(file);
   } catch (error) {
     return { ok: false, error: `文件不存在或不可读：${describeError(error)}` };
   }
@@ -613,6 +581,41 @@ export function resolveAudioProcessing({
   }
   return { volume: v, loudness: null, loudnessKey: null };
 }
+function watchAudioProcess(
+  child: ReturnType<typeof spawn>,
+  signal: AbortSignal | null,
+  timeoutMs: number,
+  tool: 'ffmpeg' | 'ffprobe',
+  resolve: (result: ProcessResult) => void,
+) {
+  let settled = false;
+  const finish = (result: ProcessResult) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    try {
+      signal?.removeEventListener('abort', onAbort);
+    } catch (cause) {
+      fallbackChannel.publish('voice-core:cleanup:finish.removeEventListener', cause);
+    }
+    resolve(result);
+  };
+  function stop(result: ProcessResult) {
+    if (settled) return;
+    try {
+      child.kill();
+    } catch (cause) {
+      fallbackChannel.publish('voice-core:cleanup:watchAudioProcess.kill', cause);
+    }
+    finish(result);
+  }
+  const onAbort = () => stop({ code: -3, aborted: true, error: 'aborted' });
+  const timer = setTimeout(() => stop({ code: -2, error: `${tool} 超时` }), timeoutMs);
+  signal?.addEventListener('abort', onAbort, { once: true });
+  if (signal?.aborted) onAbort();
+  return finish;
+}
+
 function createVolumeRunner(ffmpeg: string, signal: AbortSignal | null, timeoutMs: number) {
   const spawnFfmpegWithAbort = (ffArgs: string[]) =>
     new Promise<ProcessResult>((resolve) => {
@@ -627,40 +630,7 @@ function createVolumeRunner(ffmpeg: string, signal: AbortSignal | null, timeoutM
         resolve({ code: -1, error: `ffmpeg 启动失败：${describeError(error)}` });
         return;
       }
-      let settled = false;
-      let onAbort: (() => void) | null = null;
-      const finish = (val: ProcessResult) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (signal && onAbort) {
-          try {
-            signal.removeEventListener('abort', onAbort);
-          } catch (cause) {
-            fallbackChannel.publish('voice-core:cleanup:finish.removeEventListener', cause);
-          }
-        }
-        resolve(val);
-      };
-      const timer = setTimeout(() => {
-        try {
-          child.kill();
-        } catch (cause) {
-          fallbackChannel.publish('voice-core:cleanup:spawnFfmpegWithAbort.kill', cause);
-        }
-        finish({ code: -2, error: 'ffmpeg 超时' });
-      }, timeoutMs);
-      if (signal) {
-        onAbort = () => {
-          try {
-            child.kill();
-          } catch (cause) {
-            fallbackChannel.publish('voice-core:cleanup:spawnFfmpegWithAbort.kill', cause);
-          }
-          finish({ code: -3, aborted: true, error: 'aborted' });
-        };
-        signal.addEventListener('abort', onAbort, { once: true });
-      }
+      const finish = watchAudioProcess(child, signal, timeoutMs, 'ffmpeg', resolve);
       child.on('error', (e: NodeJS.ErrnoException) =>
         finish({
           code: -1,

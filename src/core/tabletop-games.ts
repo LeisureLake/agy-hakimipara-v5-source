@@ -1,3 +1,4 @@
+import { parseAllowedGroupIds } from './platform-key.js';
 import type { Config } from './tabletop-games-operations.js';
 export type { Config, TableOperations } from './tabletop-games-operations.js';
 import type { Row, Pack, Settings, Player, Turtle, Table, TableReply } from './tabletop-games-contracts.js';
@@ -77,27 +78,6 @@ export function normalizeTabletopConfig(raw: unknown = {}, existing: Settings = 
       ? src.enabledGames
       : null;
 
-  const parseGroups = (val: unknown) => {
-    const arr = Array.isArray(val)
-      ? val
-      : typeof val === 'string'
-        ? val.split(/[\s,，、;；]+/).filter(Boolean)
-        : [];
-    const parsed = [
-      ...new Set(
-        arr
-          .map((x) =>
-            String(x || '')
-              .trim()
-              .replace(/^(?:(?:qq|wechat):)?group:/i, ''),
-          )
-          .filter((x) => /^\d{4,20}$/.test(x)),
-      ),
-    ].slice(0, 100);
-    if (arr.length > 0 && parsed.length === 0) return ['__invalid_none__'];
-    return parsed;
-  };
-
   const rawMin =
     src.idleTimeoutMinutes !== undefined
       ? Number(src.idleTimeoutMinutes)
@@ -112,7 +92,7 @@ export function normalizeTabletopConfig(raw: unknown = {}, existing: Settings = 
 
   return {
     enabled: src.enabled !== undefined ? Boolean(src.enabled) : Boolean(prev.enabled),
-    allowGroups: src.allowGroups !== undefined ? parseGroups(src.allowGroups) : parseGroups(prev.allowGroups),
+    allowGroups: src.allowGroups !== undefined ? parseAllowedGroupIds(src.allowGroups) : parseAllowedGroupIds(prev.allowGroups),
     idleTimeoutMinutes,
     aiHost: src.aiHost !== undefined ? Boolean(src.aiHost) : prev.aiHost !== false,
     enabledGames: {
