@@ -376,38 +376,29 @@ export async function handleExtDeliverVoiceRoute(
     sendJson({ ok: false, error: '目标会话不在当前模式允许范围内' }, 403);
     return true;
   }
-  if (kind === 'group' && typeof ctx.botPermissions?.evaluate === 'function') {
+  const checkPermission = (commit: boolean) => {
+    if (kind !== 'group' || typeof ctx.botPermissions?.evaluate !== 'function') return true;
     const pPre = ctx.botPermissions.evaluate({
       action: 'sendVoice',
       actorRole: 'autonomous',
       groupId: String(id),
       sessionKey: key,
-      commit: false,
+      commit,
     });
     if (!pPre.allowed) {
       sendJson({ ok: false, error: pPre.reason || '群权限矩阵禁止发送语音' }, 403);
-      return true;
+      return false;
     }
-  }
+    return true;
+  };
+  if (!checkPermission(false)) return true;
   const audio = decodeVoicePayload(body?.audioBase64, voice, sendJson);
   if (!audio) return true;
   const { audioBuf, detectedExt } = audio;
   const tmpFile = path.join(os.tmpdir(), `hakimi-ext-voice-${ticketRes.jti}${detectedExt}`);
   try {
     ctx.voiceBudgetCheck(key, voice);
-    if (kind === 'group' && typeof ctx.botPermissions?.evaluate === 'function') {
-      const pCommit = ctx.botPermissions.evaluate({
-        action: 'sendVoice',
-        actorRole: 'autonomous',
-        groupId: String(id),
-        sessionKey: key,
-        commit: true,
-      });
-      if (!pCommit.allowed) {
-        sendJson({ ok: false, error: pCommit.reason || '群权限矩阵禁止发送语音' }, 403);
-        return true;
-      }
-    }
+    if (!checkPermission(true)) return true;
     await fs.promises.writeFile(tmpFile, audioBuf, { mode: 0o600 });
     const sent = await ctx.sendVoiceV2(key, tmpFile, {
       guard: true,

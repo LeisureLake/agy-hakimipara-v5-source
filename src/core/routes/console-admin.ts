@@ -393,10 +393,10 @@ async function updateAccess({ readBody, ROOT, readConfigObject, cfg, ctx, sendJs
     return false;
   };
   const curProactive = Array.isArray(cfg.proactiveGroupIds) ? cfg.proactiveGroupIds.map(String) : [];
-  const removed = curProactive.filter((id) => !isProactiveGroupAllowed(id));
-  if (removed.length) {
-    file.proactiveGroupIds = curProactive.filter((id) => isProactiveGroupAllowed(id));
-  }
+  const { allowed = [], denied: removed = [] } = Object.groupBy(curProactive, (id) =>
+    isProactiveGroupAllowed(id) ? 'allowed' : 'denied',
+  );
+  if (removed.length) file.proactiveGroupIds = allowed;
   atomicWriteJson(configFile, file);
   if (removed.length) {
     cfg.proactiveGroupIds = file.proactiveGroupIds!;

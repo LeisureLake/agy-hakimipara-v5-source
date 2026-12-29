@@ -521,6 +521,7 @@ function coerceRawObjectItem(obj: unknown): Imported | null {
       obj['解释'] ??
       '',
   ).trim();
+  if (!content || !meaning) return null;
   const usage = String(obj.usage ?? obj.scene ?? obj.context ?? obj['用法'] ?? obj['语境'] ?? '').trim();
   const example = String(obj.example ?? obj.sample ?? obj['示例'] ?? obj['例句'] ?? '').trim();
   const risk = String(obj.risk ?? obj['风险'] ?? '').trim();
@@ -528,7 +529,6 @@ function coerceRawObjectItem(obj: unknown): Imported | null {
   const sources = Array.isArray(obj.sources)
     ? obj.sources.map((s) => String(s || '').trim()).filter(Boolean)
     : [];
-  if (!content || !meaning) return null;
   return {
     content,
     meaning,
@@ -547,8 +547,9 @@ export function parseImportedSlangPayload(input: unknown): Parsed {
   if (Array.isArray(input)) {
     const items = [];
     let skipped = 0;
-    for (const raw of input.slice(0, SLANG_IMPORT_MAX_BATCH)) {
-      const item = coerceRawObjectItem(raw);
+    const count = Math.min(input.length, SLANG_IMPORT_MAX_BATCH);
+    for (let i = 0; i < count; i++) {
+      const item = coerceRawObjectItem(input[i]);
       if (item) items.push(item);
       else skipped += 1;
     }

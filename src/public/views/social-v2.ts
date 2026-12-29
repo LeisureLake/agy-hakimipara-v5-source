@@ -227,13 +227,8 @@ async function loadV2Config(options: V2SaveOptions = {}) {
     if (mmEl) mmEl.checked = w.messageMergeEnabled !== false;
     const mmWaitEl = document.getElementById('v2MessageMergeWaitSec') as HTMLInputElement | null;
     if (mmWaitEl) mmWaitEl.value = String(Math.round(((Number(w.messageMergeWaitMs) || 2000) / 1000) * 10) / 10);
-    const pmSecVal = String(
-      Math.round(
-        ((Number.isFinite(Number(w.privateMessageMergeWaitMs)) ? Number(w.privateMessageMergeWaitMs) : 600) /
-          1000) *
-          10,
-      ) / 10,
-    );
+    const privateWaitMs = Number(w.privateMessageMergeWaitMs);
+    const pmSecVal = String(Math.round(((Number.isFinite(privateWaitMs) ? privateWaitMs : 600) / 1000) * 10) / 10);
     const pmWaitEl = document.getElementById('v2PrivateMergeWaitSec') as HTMLInputElement | null;
     if (pmWaitEl) pmWaitEl.value = pmSecVal;
     const pmCardEl = document.getElementById('v2PrivateMergeWaitCardSec') as HTMLInputElement | null;
@@ -253,10 +248,11 @@ async function loadV2Config(options: V2SaveOptions = {}) {
       hourSlider.value = String(Math.min(60, Math.max(5, Math.round(Number(w.maxWakePerHour ?? 12)))));
     if (concSlider && !isActivelyDraggingSlider(concSlider)) {
       const rawC = r.maxConcurrentTurns;
+      const concurrent = Number(rawC);
       const cVal =
         rawC === 0
           ? 0
-          : Number.isFinite(Number(rawC)) && Number(rawC) > 0
+          : Number.isFinite(concurrent) && concurrent > 0
             ? Math.min(16, Math.max(1, Math.round(Number(rawC))))
             : 2;
       concSlider.value = String(cVal);

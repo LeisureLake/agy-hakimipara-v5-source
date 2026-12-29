@@ -155,8 +155,6 @@ export async function serveStatus(
 ) {
   const rs = readRoleState();
   const dshReady = getDshReady();
-  const isAgyBackend = getIsAgyBackend();
-  const api = getApi();
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
     sendJson({
       mode: currentMode,
@@ -167,6 +165,8 @@ export async function serveStatus(
     });
     return;
   }
+  const isAgyBackend = getIsAgyBackend();
+  const api = getApi();
   if (isAgyBackend) {
     try {
       await api.refreshClientLsStatus?.({ force: false });

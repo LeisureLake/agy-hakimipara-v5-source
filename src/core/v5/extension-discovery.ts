@@ -178,7 +178,7 @@ export async function reloadExtensionsSandboxed({
 }
 
 type LocalDiscovery = Required<ReloadOptions> & { extDir: string; nextMap: Registry };
-function readDirectoryEntry(fn: string, { extDir, log }: LocalDiscovery) {
+async function readDirectoryEntry(fn: string, { extDir, log }: LocalDiscovery) {
   if (SKIP_DIR_NAMES.has(fn)) return null;
   const dirFull = path.join(extDir, fn);
   const manifest = readJsonFileSafe(path.join(dirFull, 'extension.json'));
@@ -187,7 +187,7 @@ function readDirectoryEntry(fn: string, { extDir, log }: LocalDiscovery) {
     .trim()
     .replace(/[^\w.-]/g, '_');
 
-  let entryFile = String(manifest?.entry || 'index.mjs').trim();
+  const entryFile = String(manifest?.entry || 'index.mjs').trim();
   const baseDirResolved = path.resolve(dirFull);
   const entryResolved = path.resolve(dirFull, entryFile);
   const entryRel = path.relative(baseDirResolved, entryResolved);
@@ -195,17 +195,16 @@ function readDirectoryEntry(fn: string, { extDir, log }: LocalDiscovery) {
     log(`[extensions] 拒绝越界入口路径: ${fn} -> ${entryFile}`);
     return null;
   }
-  if (!fs.existsSync(entryResolved)) {
-    if (fs.existsSync(path.join(dirFull, 'index.mjs'))) entryFile = 'index.mjs';
-    else if (fs.existsSync(path.join(dirFull, 'index.js'))) entryFile = 'index.js';
-    else return null;
+  for (const candidate of new Set([entryFile, 'index.mjs', 'index.js'])) {
+    const fullPath = path.join(dirFull, candidate);
+    if (await fs.promises.access(fullPath).then(() => true, () => false)) {
+      return { fullPath, dirFull, manifest, marketSource, entryFile: candidate, extId };
+    }
   }
-  const fullPath = path.join(dirFull, entryFile);
-
-  return { fullPath, dirFull, manifest, marketSource, entryFile, extId };
+  return null;
 }
 async function loadDirectory(fn: string, discovery: LocalDiscovery) {
-  const entry = readDirectoryEntry(fn, discovery);
+  const entry = await readDirectoryEntry(fn, discovery);
   if (!entry) return;
   const { fullPath, dirFull, manifest, marketSource, entryFile, extId } = entry;
   const { log, prevStats, disabledIds, nextMap } = discovery;

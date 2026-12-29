@@ -393,6 +393,7 @@ function renderOwnerSignals(st: OwnerStatus) {
   const gateSum = document.getElementById('v2OpGateSummary');
   const transHint = document.getElementById('v2OpTransientHint');
   if (gateBadge && gateSum && transHint) {
+    const dueCount = Number(st.duePromisesCount) || 0;
     const lg = st.localGate || null;
     if (!st.configured) {
       gateBadge.className = 'mem-clarity-pill is-trace';
@@ -409,12 +410,12 @@ function renderOwnerSignals(st: OwnerStatus) {
       gateSum.textContent = lg.reason || '本地门卫已短路拦截本轮唤醒（0 LLM Token 消耗）';
     } else {
       gateBadge.className = 'mem-clarity-pill is-clear';
-      gateBadge.textContent = (Number(st.duePromisesCount) || 0) > 0 ? '到期约定优先放行' : '放行就绪 (0 空转)';
+      gateBadge.textContent = (dueCount) > 0 ? '到期约定优先放行' : '放行就绪 (0 空转)';
       gateSum.textContent = lg?.reason || '当前无忙碌/道别静默阻断，到达排期时间点才会按需唤醒';
     }
     const tsState = st.transientUserState;
     const tsLabel = tsState?.label ? `${tsState.label}（2h 镜像生效中）` : '暂无';
-    transHint.textContent = `瞬时状态镜像：${tsLabel} · 到期约定：${Number(st.duePromisesCount) || 0} 项`;
+    transHint.textContent = `瞬时状态镜像：${tsLabel} · 到期约定：${dueCount} 项`;
   }
 
   const recBadge = document.getElementById('v2OpReceptivityBadge');

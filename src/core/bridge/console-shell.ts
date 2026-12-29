@@ -230,9 +230,11 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
   }
   const body = await readBody();
   const act = String(body?.action || 'auto_heal').trim();
+  const autoHeal = act === 'auto_heal';
+  const replayRequested = act === 'replay_dlq';
   const healed = [];
 
-  if (act === 'refresh_mcp' || act === 'auto_heal') {
+  if (act === 'refresh_mcp' || autoHeal) {
     try {
       if (cfg?.socialV2?.fastPath?.clientLsSlimMcp !== false) {
         const syncRes = ensureClientLsSlimMcpConfigSynced();
@@ -266,10 +268,10 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
     }
   }
 
-  if (act === 'replay_dlq' || act === 'auto_heal') {
+  if (replayRequested || autoHeal) {
     try {
       const pendingCnt = Number(sqliteMemory?.getDlqStats?.()?.pending) || 0;
-      if (pendingCnt > 0 || act === 'replay_dlq') {
+      if (pendingCnt > 0 || replayRequested) {
         const sc = cfg.semanticAux || {};
         const activeRole = (sc = '') =>
           (typeof resolveSessionRole === 'function' ? resolveSessionRole(sc) : '') ||
@@ -295,14 +297,14 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
         );
       }
     } catch (err) {
-      if (act === 'replay_dlq') {
+      if (replayRequested) {
         sendJson({ ok: false, error: (err as { message?: unknown } | null)?.message ?? String(err) }, 500);
         return true;
       }
     }
   }
 
-  if (act === 'recover_tasks' || act === 'auto_heal') {
+  if (act === 'recover_tasks' || autoHeal) {
     try {
       const rec = runtimeDb?.recoverStaleRunningTasks?.({ staleAfterMs: 1000 }) || 0;
       const drained = await drainSlowRuntimeQueue();

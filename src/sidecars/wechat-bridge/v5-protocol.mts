@@ -443,14 +443,14 @@ export function attachmentScope(msg: Incoming, roots: string[], now: number, isE
       const imgYm = path.join(msgAttachChat, 'Image', ym);
       const thYm = path.join(msgAttachChat, 'Thumb', ym);
       try {
-        if (fs.existsSync(imgYm) && fs.statSync(imgYm).isDirectory()) {
+        if (fs.statSync(imgYm, { throwIfNoEntry: false })?.isDirectory()) {
           scopedDirs.push({ dir: imgYm, priority: 2, chatHash });
         }
       } catch {
         traceFallback('sidecars.wechat-bridge.bridge:lookup:_resolveMsgAttachDatImage.statSync');
       }
       try {
-        if (fs.existsSync(thYm) && fs.statSync(thYm).isDirectory()) {
+        if (fs.statSync(thYm, { throwIfNoEntry: false })?.isDirectory()) {
           scopedDirs.push({ dir: thYm, priority: 1, chatHash });
         }
       } catch {
@@ -472,7 +472,7 @@ export function attachmentScope(msg: Incoming, roots: string[], now: number, isE
         if (!ent.isDirectory()) continue;
         const maDir = path.join(root, ent.name, 'FileStorage', 'MsgAttach');
         try {
-          if (fs.existsSync(maDir) && fs.statSync(maDir).isDirectory()) {
+          if (fs.statSync(maDir, { throwIfNoEntry: false })?.isDirectory()) {
             attachAccounts.push({ acc: ent.name, maDir });
           }
         } catch {
@@ -494,14 +494,14 @@ export function attachmentScope(msg: Incoming, roots: string[], now: number, isE
       const imgYm = path.join(base, 'Image', ym);
       const thYm = path.join(base, 'Thumb', ym);
       try {
-        if (fs.existsSync(imgYm) && fs.statSync(imgYm).isDirectory()) {
+        if (fs.statSync(imgYm, { throwIfNoEntry: false })?.isDirectory()) {
           scopedDirs.push({ dir: imgYm, priority: 2, chatHash: hd.name });
         }
       } catch {
         traceFallback('sidecars.wechat-bridge.bridge:lookup:_resolveMsgAttachDatImage.statSync');
       }
       try {
-        if (fs.existsSync(thYm) && fs.statSync(thYm).isDirectory()) {
+        if (fs.statSync(thYm, { throwIfNoEntry: false })?.isDirectory()) {
           scopedDirs.push({ dir: thYm, priority: 1, chatHash: hd.name });
         }
       } catch {

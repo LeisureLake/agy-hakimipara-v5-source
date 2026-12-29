@@ -145,13 +145,14 @@ export function normalizeOwnerProactiveSchedule(
     const defT = DEFAULT_OWNER_PROACTIVE_SCHEDULE.tiers[key];
     const bT = baseTiers[key] || defT;
     const sT = srcTiers[key] && typeof srcTiers[key] === 'object' ? srcTiers[key] : {};
+    const label = String(sT.label || bT.label || (key === 'sleep' ? '休眠' : defT.label)).slice(0, 12);
     if (key === 'sleep') {
-      tiers.sleep = { label: String(sT.label || bT.label || '休眠').slice(0, 12), minMs: 0, maxMs: 0 };
+      tiers.sleep = { label, minMs: 0, maxMs: 0 };
     } else {
       const minMs = clampInt(sT.minMs, bT.minMs ?? defT.minMs, 60 * 1000, 12 * 60 * 60 * 1000);
       const maxMs = Math.max(minMs, clampInt(sT.maxMs, bT.maxMs ?? defT.maxMs, minMs, 12 * 60 * 60 * 1000));
       tiers[key] = {
-        label: String(sT.label || bT.label || defT.label).slice(0, 12),
+        label,
         minMs,
         maxMs,
       };

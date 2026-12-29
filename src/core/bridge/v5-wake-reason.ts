@@ -56,6 +56,7 @@ export function renderWakeReason(services: Pick<WakeServices,
     stickerGate,
   } = turn;
 
+  const fastReadOnly = fastTagEnabled && turnRoPolicy.enforceTextReadOnly;
   let resultPrompt = '';
   const describeMusicEvent = () => {
     const ev = pendingNcmEventByKey.get(key) || null;
@@ -86,7 +87,7 @@ export function renderWakeReason(services: Pick<WakeServices,
     resultPrompt = `${effBase}【唤醒】${key}\n原因：有人拍了一拍（可能拍了你，也可能拍了别人）。\n先看未读/最近消息里的 [拍一拍] 事件：如果是拍你，可以自然回应一句（想顺手拍回去可直接在标签加 poke="对方QQ号或昵称"，如 <cat-reply seq="快照readThroughSeq" poke="对方昵称">回应内容</cat-reply>，或只回拍不说话 <cat-silent seq="快照readThroughSeq" poke="对方昵称"/>，也可调 qq_send_poke(key, targetUserId, throughSeq)）；如果是拍别人，觉得有趣也可以接梗。除了回应，偶尔也可以主动戳一下正在聊的人/熟人，像真人手贱/提醒/逗一下，但别频繁。不想接就直接 <cat-silent seq="快照readThroughSeq"/> 安静收尾。`;
   } else if (reason === 'group_increase') {
     const giFinish =
-      fastTagEnabled && turnRoPolicy.enforceTextReadOnly
+      fastReadOnly
         ? '直接输出 <cat-reply seq="快照readThroughSeq">欢迎内容</cat-reply>；若群里冷场或不想插话，输出 <cat-silent seq="快照readThroughSeq"/> 收尾。'
         : '用符合人设的简短语气欢迎一下新人（并用 throughSeq 一步收尾）；若群里刚好冷场或不想插话，也可 qq_mark_read 或 <cat-silent seq="快照readThroughSeq"/> 收尾。';
     resultPrompt = `${effBase}【唤醒】${key}\n原因：有新成员加入群聊。\n查看未读消息里的 [新人入群] 事件，${giFinish}`;
@@ -128,7 +129,7 @@ export function renderWakeReason(services: Pick<WakeServices,
       ? pendingIdiom.directive
       : '请查看未读消息里的成语查询请求，核实准确拼音、含义与一条现代样句后，按纯文本「📖 成语（拼音） / 【释义】 / 【样句】」格式简洁回复。';
     const finishTip =
-      fastTagEnabled && turnRoPolicy.enforceTextReadOnly
+      fastReadOnly
         ? '完成后请直接输出 <cat-reply seq="快照readThroughSeq">回复内容</cat-reply>（若需先联网核实，调用 web_search 后再输出标签，严禁调用 qq_send_message）。'
         : fastTagEnabled
           ? '完成后请直接单轮输出 <cat-reply seq="快照readThroughSeq">回复内容</cat-reply>（若需先联网核实，调用 web_search 后再回复；已调 qq_send_message 收尾则仅输出单个句号「。」）。'

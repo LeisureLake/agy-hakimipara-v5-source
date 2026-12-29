@@ -186,8 +186,9 @@ export function handleInitiativeAndStats({
     };
   }
 
+  const rollCount = () => Math.min(5, Math.max(1, Number(rest) || 1));
   if (cmd === 'coc') {
-    const count = Math.min(5, Math.max(1, Number(rest) || 1));
+    const count = rollCount();
     const lines = [`📜 ${who} 的 CoC 7 调查员属性车卡：`];
     for (let i = 0; i < count; i += 1) {
       const c = formatCocAttributeRoll();
@@ -200,7 +201,7 @@ export function handleInitiativeAndStats({
   }
 
   if (cmd === 'dnd') {
-    const count = Math.min(5, Math.max(1, Number(rest) || 1));
+    const count = rollCount();
     const lines = [`⚔️ ${who} 的 D&D 5e 属性车卡（4d6k3）：`];
     for (let i = 0; i < count; i += 1) {
       const d = formatDndArray();

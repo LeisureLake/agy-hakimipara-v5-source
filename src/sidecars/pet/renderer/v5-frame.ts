@@ -115,7 +115,7 @@ function createPetPackets(pet: PetRuntime) {
           mood: message.mood,
           ai: message.ai,
           ms: message.ms,
-          queuedAt: performance.now(),
+          queuedAt: state.lastMessageAt,
         });
         if (state.speechQueue.length > 2) state.speechQueue.shift();
         break;

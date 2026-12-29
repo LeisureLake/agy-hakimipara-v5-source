@@ -540,9 +540,10 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
 
     // Forget tails of finished conversations so a long session does not accumulate them. A recent
     // one is kept a little longer, so a second quick command does not report the first again.
+    const eventIds = new Set(events.map(event => event.id));
     for (const id of this.tails.keys()) {
       const conversation = next.get(id);
-      if (conversation?.status === 'running' || events.some(e => e.id === id)) continue;
+      if (conversation?.status === 'running' || eventIds.has(id)) continue;
       if (conversation && now - conversation.modifiedAt < QUICK_LOOK_MS) continue;
       this.tails.delete(id);
     }

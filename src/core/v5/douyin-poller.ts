@@ -275,16 +275,17 @@ function createUnreadPoll(
           continue;
         }
 
-        if (item.sharedVideoId && /^\d{15,24}$/.test(String(item.sharedVideoId)) && cfg.autoWatchSharedVideo !== false) {
+        const sharedId = String(item.sharedVideoId ?? '');
+        if (/^\d{15,24}$/.test(sharedId) && cfg.autoWatchSharedVideo !== false) {
           if (typeof cdp.openVideo === 'function' && typeof cdp.observeVideo === 'function') {
             try {
-              const shareUrl = `https://www.douyin.com/video/${item.sharedVideoId}`;
+              const shareUrl = `https://www.douyin.com/video/${sharedId}`;
               await cdp!.openVideo({ url: shareUrl });
               const obs = await cdp!.observeVideo({ seconds: 2, frames: 4 });
               if (obs?.state && !obs.state.captchaDetected && !obs.state.loginRequired) {
                 runtime.lastState = obs.state;
                 item.watchedSharedVideo = {
-                  videoId: String(item.sharedVideoId),
+                  videoId: sharedId,
                   url: shareUrl,
                   title: cleanShortText(obs.state.title || obs.state.pageTitle || '', 140),
                   author: cleanShortText(obs.state.author || '', 50),

@@ -29,9 +29,10 @@ export function createCadence(input: ActiveTurn, pollLoopStartedAt: number, last
   const mayBeRunning = awaitingStatus || lastKnownRunState === 'RUN_STATE_RUNNING' || !output.sawRunningOrNewStep;
   // Speedup 3: 推理模型正处于思考阶段 (thinkingStartByStep.size > 0) 时自动续期首泡冲刺窗口至 6500ms；
   // 首泡捕获后若已有磁盘 transcript 监听 (usingDiskTranscript)，立即停掉 180ms 高频轨迹采样，交由 fs.watch 零 RPC 驱动。
+  const streaming = typeof onTextDelta === 'function' && mayBeRunning;
   const getSprintWindowMs = () => (thinkingStartByStep.size > 0 ? 6500 : 2500);
   const wantLiveStreamPre =
-    typeof onTextDelta === 'function' && mayBeRunning && pollElapsed < 8000 && (!output.usingDiskTranscript || needsFirstBubble());
+    streaming && pollElapsed < 8000 && (!output.usingDiskTranscript || needsFirstBubble());
   const inFirstBubbleSprint = wantLiveStreamPre && pollElapsed < getSprintWindowMs() && needsFirstBubble();
   const ultraEarlySprint = inFirstBubbleSprint && pollElapsed < 750;
   const effectivePollMs =
@@ -42,12 +43,12 @@ export function createCadence(input: ActiveTurn, pollLoopStartedAt: number, last
   const resolveFastProbeMs = () => {
     const curElapsed = Date.now() - pollLoopStartedAt;
     const activeSprint =
-      typeof onTextDelta === 'function' && mayBeRunning && configuredProbeMs >= 350 && curElapsed < getSprintWindowMs() && needsFirstBubble();
+      streaming && configuredProbeMs >= 350 && curElapsed < getSprintWindowMs() && needsFirstBubble();
     if (activeSprint) {
       return curElapsed < 750 && output.totalStreamedRespChars < 32 ? 35 : 65;
     }
     const activeLivePre =
-      typeof onTextDelta === 'function' && mayBeRunning && curElapsed < 8000 && (!output.usingDiskTranscript || needsFirstBubble());
+      streaming && curElapsed < 8000 && (!output.usingDiskTranscript || needsFirstBubble());
     return ((!output.usingDiskTranscript && curElapsed < 4000) || activeLivePre) && configuredProbeMs >= 350 ? 180 : Math.max(150, configuredProbeMs);
   };
   const fastProbeMs = resolveFastProbeMs();

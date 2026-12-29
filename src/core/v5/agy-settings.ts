@@ -364,7 +364,7 @@ export async function postAgyBotHomeLogin({
     return true;
   }
   const targetHome = check.value;
-  fs.mkdirSync(path.join(targetHome, '.gemini'), { recursive: true, mode: 0o700 });
+  await fs.promises.mkdir(path.join(targetHome, '.gemini'), { recursive: true, mode: 0o700 });
   const live = api.getLiveStatus?.() || {};
   const binPath = live.binaryPath || cfg.agy?.binaryPath || '';
   const loginCommand = buildIsolatedAgyLoginCommand({

@@ -180,8 +180,9 @@ export function loadAndPruneLocalVideoCache({
   const unlinkCachedVideo = (fp?: string) => {
     if (fp && LOCAL_VIDEO_FILE_RE.test(path.basename(fp))) {
       try {
-        if (fs.existsSync(fp)) fs.unlinkSync(fp);
+        fs.unlinkSync(fp);
       } catch (cause) {
+        if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return;
         fallbackChannel.publish('native-media:cleanup:unlinkCachedVideo.unlinkSync', cause);
       }
     }
@@ -210,9 +211,10 @@ export function loadAndPruneLocalVideoCache({
       const fileExp =
         Number(nextItem.fileExpiresAt) ||
         (Number(nextItem.fileCreatedAt || nextItem.createdAt) || 0) + fileTtlMs;
-      if (!fileExp || fileExp <= nowMs || !fs.existsSync(nextItem.filePath)) {
+      const expired = !fileExp || fileExp <= nowMs;
+      if (expired || !fs.existsSync(nextItem.filePath)) {
         dirty = true;
-        unlinkCachedVideo(nextItem.filePath);
+        if (expired) unlinkCachedVideo(nextItem.filePath);
         nextItem.filePath = '';
         nextItem.bytes = 0;
         nextItem.fileExpiresAt = 0;
@@ -238,7 +240,7 @@ export function loadAndPruneLocalVideoCache({
       continue;
     }
     const fileSize = item.filePath ? Number(item.bytes) || 0 : 0;
-    if (item.filePath && fileSize > 0 && totalBytes + fileSize > LOCAL_VIDEO_POLICY_DEFAULTS.cacheMaxBytes) {
+    if (fileSize > 0 && totalBytes + fileSize > LOCAL_VIDEO_POLICY_DEFAULTS.cacheMaxBytes) {
       // 超出本地视频容量上限时仅清理较旧视频文件，保留 3 天看片笔记
       dirty = true;
       unlinkCachedVideo(item.filePath);

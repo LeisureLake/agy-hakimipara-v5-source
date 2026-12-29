@@ -464,14 +464,15 @@ function appendPersonalContext(
     if (openPromises.length > 0) {
       const qToks = qTrim ? new Set(tokenizeMultilingual(qTrim).filter((t) => t.length >= 2)) : new Set();
       let shownPromises = 0;
+      const promiseNow = Number(nowMs) || Date.now();
       for (const p of openPromises) {
         const dueAt = Number(p.due_at) || 0;
-        const isDueSoon = dueAt > 0 && dueAt <= (Number(nowMs) || Date.now()) + 12 * 3600_000;
+        const isDueSoon = dueAt > 0 && dueAt <= promiseNow + 12 * 3600_000;
         const hasLexOverlap =
           qToks.size > 0 && tokenizeMultilingual(p.content).some((t) => t.length >= 2 && qToks.has(t));
         if (!isDueSoon && !hasLexOverlap) continue;
         const actorLabel = p.actor === 'bot' ? '你答应过' : '对方约好';
-        const dueNote = dueAt > 0 ? (dueAt <= (Number(nowMs) || Date.now()) ? '·已到点' : '·即将到期') : '';
+        const dueNote = dueAt > 0 ? (dueAt <= promiseNow ? '·已到点' : '·即将到期') : '';
         lines.push(`- [未了约定${dueNote}] ${actorLabel}：${p.content}`);
         shownPromises += 1;
         if (shownPromises >= 2) break;

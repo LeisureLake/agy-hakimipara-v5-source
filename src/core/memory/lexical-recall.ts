@@ -477,15 +477,15 @@ function rankCandidates(
   { dated, supersededChainHits }: ReturnType<typeof findRelatedFacts>,
 ): Fact[] {
   const { q, lim, includeNoInject, isPrivate, cleanOwner, rawQ, isWechatScope } = plan;
-  const allCandidates = [...pool.values()];
-  if (!allCandidates.length) return [];
-
-  const aliveCandidates = allCandidates.filter((r) => factDecay(r) > 0);
+  const aliveCandidates: Fact[] = [];
+  for (const candidate of pool.values()) {
+    if (factDecay(candidate) > 0) aliveCandidates.push(candidate);
+  }
   if (!aliveCandidates.length) return [];
 
   // 无 query（如全局列表/概览拉取）：维持重要度 + 时间 + MMR 多样性排序
   if (!q) {
-    const recencyRanked = [...aliveCandidates].sort(
+    const recencyRanked = aliveCandidates.sort(
       (a, b) =>
         Number(b.importance) - Number(a.importance) ||
         (Number(b.updated_at) || Number(b.created_at) || 0) -
@@ -509,7 +509,7 @@ function rankCandidates(
   });
   const bm25Hits = bm25Ranked.map((x) => x.item);
   let wgHits: Fact[] = [];
-  if (wgExpandedItems.length > 0 && aliveCandidates.length > 0) {
+  if (wgExpandedItems.length > 0) {
     const nDocs = aliveCandidates.length;
     const candTexts = aliveCandidates.map((r) => `${r.fact_key || ''} ${r.hooks || ''} ${r.content || ''}`);
     const activeTerms = [];

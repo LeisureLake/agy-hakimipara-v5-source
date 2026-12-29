@@ -482,7 +482,6 @@ function createMarketIndex({
   function readSource(id: string): SourceMeta | null {
     try {
       const p = path.join(dirOf(id), SOURCE_FILE);
-      if (!fs.existsSync(p)) return null;
       const parsed = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
       return isPlainObject(parsed) ? parsed : null;
     } catch {

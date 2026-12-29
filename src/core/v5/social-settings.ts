@@ -391,9 +391,10 @@ function rejectInvalidDeliverySettings({ body, current, merged, sendJson }: Soci
     for (const k of ['checkIntervalMinMs', 'checkIntervalMaxMs', 'idleThresholdMs', 'probability']) {
       if (merged.proactive[k] !== undefined) {
         const n = Number(merged.proactive[k]);
-        merged.proactive[k] = Number.isFinite(n) ? n : (current.proactive?.[k] ?? 0);
-        // 毫秒类字段统一非负取整；概率字段单独 clamp。
-        if (k !== 'probability') merged.proactive[k] = Math.max(0, Math.round(Number(merged.proactive[k])));
+        const parsed = Number.isFinite(n) ? n : Number(current.proactive?.[k] ?? 0);
+        merged.proactive[k] = k === 'probability'
+          ? Math.min(1, Math.max(0, parsed || 0))
+          : Math.max(0, Math.round(parsed));
       }
     }
     if (merged.proactive.enabled !== undefined) merged.proactive.enabled = merged.proactive.enabled === true;
@@ -401,8 +402,6 @@ function rejectInvalidDeliverySettings({ body, current, merged, sendJson }: Soci
       merged.proactive.ownerPrivateEnabled = merged.proactive.ownerPrivateEnabled === true;
     if (merged.proactive.friendPrivateEnabled !== undefined)
       merged.proactive.friendPrivateEnabled = merged.proactive.friendPrivateEnabled === true;
-    if (merged.proactive.probability !== undefined)
-      merged.proactive.probability = Math.min(1, Math.max(0, Number(merged.proactive.probability) || 0));
     if (body.proactive.ownerSchedule !== undefined) {
       merged.proactive.ownerSchedule = normalizeOwnerProactiveSchedule(
         body.proactive.ownerSchedule,

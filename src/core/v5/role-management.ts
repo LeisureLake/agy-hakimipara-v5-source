@@ -130,7 +130,7 @@ export async function getRolesContent({
   const meta = extractRoleMetadata(content, name);
   const stateDir = ctx.STATE_DIR || (ctx.ROLE_SNAPSHOTS_DIR ? path.dirname(ctx.ROLE_SNAPSHOTS_DIR) : '');
   const hasAvatar = Boolean(
-    meta.avatar && stateDir && fs.existsSync(path.join(stateDir, 'role-avatars', meta.avatar)),
+    meta.avatar && stateDir && await fs.promises.access(path.join(stateDir, 'role-avatars', meta.avatar)).then(() => true, () => false),
   );
   sendJson({
     ok: true,

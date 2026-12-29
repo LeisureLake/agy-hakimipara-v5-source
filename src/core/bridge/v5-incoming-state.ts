@@ -204,16 +204,17 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
     return null;
   }
   if (socialV2.paused) {
+    const preview = textContent.slice(0, 80);
     globalThis.__hakimiDecisionTrace?.record?.({
       key,
       category: 'wake',
       outcome: 'blocked',
       stage: 'global_paused',
       reason: 'AI 已全局暂停，消息仅入库不唤醒',
-      detail: textContent.slice(0, 80),
+      detail: preview,
       actionHint: { label: '打开运行总览', view: 'overview' },
     });
-    appendActivity(`${key} [reserved2] AI 已暂停，消息仅入库不唤醒：${textContent.slice(0, 80)}`);
+    appendActivity(`${key} [reserved2] AI 已暂停，消息仅入库不唤醒：${preview}`);
     return null;
   }
 

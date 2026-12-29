@@ -336,18 +336,18 @@ export async function synthesizeGeminiTts(
     typeof o === 'object' &&
     o.data &&
     (o.type === 'audio' || String(o.mime_type || o.mimeType || '').startsWith('audio/'));
-  const stepParts = [];
+  let lastAudio: AudioPart | undefined;
   if (Array.isArray(json?.steps)) {
     for (const step of json.steps) {
       const contents = Array.isArray(step?.content) ? step.content : [];
       for (const c of contents) {
-        if (isAudioObj(c) || (c?.data && c?.type === 'audio')) stepParts.push(c);
+        if (isAudioObj(c)) lastAudio = c;
       }
     }
   }
   const outputs = Array.isArray(json?.outputs) ? json.outputs : [];
   const audioPart =
-    (stepParts.length ? stepParts[stepParts.length - 1] : null) ||
+    lastAudio ||
     (json?.output_audio?.data ? json.output_audio : null) ||
     (json?.outputAudio?.data ? json.outputAudio : null) ||
     outputs.find((o) => isAudioObj(o));

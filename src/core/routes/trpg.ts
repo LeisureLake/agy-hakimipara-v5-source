@@ -656,8 +656,6 @@ async function postSocialV2TrpgSheet({
   const action = String(body?.action || 'get')
     .trim()
     .toLowerCase();
-  const userId = String(body?.userId || '').trim();
-  const name = String(body?.playerName || userId).trim();
   const announce = body?.announce === true;
   const isHidden = body?.hidden === true;
 
@@ -708,6 +706,8 @@ async function postSocialV2TrpgSheet({
       sendJson({ ok: true, initiatives: ctx.trpgStore.clearInitiative(key) });
       return true;
     }
+    const userId = String(body?.userId || '').trim();
+    const name = String(body?.playerName || userId).trim();
     const handleDeckAction = async (activeTrpgStore: NonNullable<typeof ctx.trpgStore>) => {
       if (!activeTrpgStore.decks) {
         sendJson({ ok: false, error: '海豹牌堆管理器未初始化' }, 503);

@@ -157,9 +157,10 @@ function createSentRecorder(deps: Pick<RuntimeDeps,
     const selfAfterSeq = Math.max(Number(st.lastReadSeq) || 0, Number(st.seq) || 0);
     const deliveredTexts = [];
     for (let i = 0; i < list.length; i++) {
-      const rawStr = String(list[i] ?? '').trim();
+      const raw = String(list[i] ?? '');
+      const rawStr = raw.trim();
       if (rawStr) deliveredTexts.push(rawStr);
-      const msgText = redactKnownTokensOnly(String(list[i] ?? '')).slice(0, 200);
+      const msgText = redactKnownTokensOnly(raw).slice(0, 200);
       const msgIdStr = msgIds[i] != null ? String(msgIds[i]) : null;
       st.recentMessages.push({
         ...(msgIdStr ? { messageId: msgIdStr } : {}),

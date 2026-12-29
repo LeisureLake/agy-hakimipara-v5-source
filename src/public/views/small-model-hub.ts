@@ -562,9 +562,10 @@ interface Window {
       if (toastText && typeof showConsoleToast === 'function') showConsoleToast(toastText);
       return true;
     } catch (err) {
-      if (statusMsg) statusMsg.textContent = '保存失败：' + ((err as { message?: string } | null)?.message || err);
+      const failureReason = ((err as { message?: string } | null)?.message || err);
+      if (statusMsg) statusMsg.textContent = '保存失败：' + failureReason;
       if (typeof showConsoleToast === 'function')
-        showConsoleToast('❌ 小模型配置保存失败：' + ((err as { message?: string } | null)?.message || err));
+        showConsoleToast('❌ 小模型配置保存失败：' + failureReason);
     } finally {
       if (fallbackList?.inert) {
         fallbackList.inert = false;

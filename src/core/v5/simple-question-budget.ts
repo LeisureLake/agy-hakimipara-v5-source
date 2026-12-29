@@ -152,12 +152,11 @@ export function canBudgetHistory(
     opts.wakeAt - msg.receivedAt > 15000
   )
     return false;
+  const previousSeq = msg.seq - 1;
+  if (st.lastUnreadSeq !== msg.seq || st.lastReadThroughSeq !== previousSeq || cursor.lastDeliveredSeq !== previousSeq) return false;
   const trigger = parsePlatformKey(key)?.kind === 'group' ? 'atMention' : 'private';
   return (
     (opts.wakeReason === trigger || opts.wakeReason === trigger + '@seq' + msg.seq) &&
-    st.lastUnreadSeq === msg.seq &&
-    st.lastReadThroughSeq === msg.seq - 1 &&
-    cursor.lastDeliveredSeq === msg.seq - 1 &&
     snapshot.readThroughSeq === msg.seq &&
     snapshot.messages[0]?.seq === msg.seq &&
     snapshot.messages[0]?.messageId === msg.messageId

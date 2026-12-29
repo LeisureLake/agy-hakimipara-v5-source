@@ -290,20 +290,20 @@ function updateProfile(db: Ports['db'], edit: ProfileEdit, cur: ProfileRow) {
   const nextRelSrc = resolveEditedSource(cleanRel !== null, nextRel, cur.relation, cur.relation_source);
   const nextDmNick = cleanDmNick !== null ? cleanDmNick : cur.dm_nickname || '';
   const nextDmRel = cleanDmRel !== null ? cleanDmRel : cur.dm_relation || '';
-  const baseDmRel = cleanDmRel !== null && privCur ? privCur.dm_relation : cur.dm_relation;
-  const baseDmRelSrc = cleanDmRel !== null && privCur ? privCur.dm_relation_source : cur.dm_relation_source;
-  const nextDmRelSrc = resolveEditedSource(cleanDmRel !== null, nextDmRel, baseDmRel, baseDmRelSrc);
+  const relationBase = cleanDmRel !== null && privCur ? privCur : cur;
+  const nextDmRelSrc = resolveEditedSource(
+    cleanDmRel !== null, nextDmRel, relationBase.dm_relation, relationBase.dm_relation_source,
+  );
   const nextDmSum = cleanDmSum !== null ? cleanDmSum : cur.dm_summary || '';
-  const baseDmSum = cleanDmSum !== null && privCur ? privCur.dm_summary : cur.dm_summary;
-  const baseDmSumSrc = cleanDmSum !== null && privCur ? privCur.dm_summary_source : cur.dm_summary_source;
+  const summaryBase = cleanDmSum !== null && privCur ? privCur : cur;
   const nextDmSumSrc = resolveEditedSource(
     cleanDmSum !== null,
     nextDmSum,
-    baseDmSum,
-    baseDmSumSrc,
+    summaryBase.dm_summary,
+    summaryBase.dm_summary_source,
     AUTO_RULE_SUM_RE,
   );
-  const nextAff = affinity !== undefined ? roundAffectionScore(affinity) : roundAffectionScore(cur.affinity);
+  const nextAff = roundAffectionScore(affinity !== undefined ? affinity : cur.affinity);
   const nextLock = affinityLocked !== undefined ? (affinityLocked ? 1 : 0) : Number(cur.affinity_locked || 0);
   const nextNote =
     affinityNote !== undefined

@@ -180,9 +180,11 @@ function queueTextDelta(deps: Dependencies, turn: LiveTurn) {
     emptyPromiseRetriedKeys,
   } = deps;
   const { key, cfg, api, frame, socialV2 } = turn;
-  const stepNo = Number.isFinite(Number(frame.event.data?.step)) ? Number(frame.event.data.step) : 0;
-  const deltaText = String(frame.event.data?.delta ?? '');
-  const fullText = typeof frame.event.data?.fullText === 'string' ? frame.event.data.fullText : null;
+  const data = frame.event.data;
+  const step = Number(data?.step);
+  const stepNo = Number.isFinite(step) ? step : 0;
+  const deltaText = String(data?.delta ?? '');
+  const fullText = typeof data?.fullText === 'string' ? data.fullText : null;
   let stStream = fastStreamStates.get(frame.sessionId);
   if (!stStream) {
     stStream = {

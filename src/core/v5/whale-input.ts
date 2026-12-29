@@ -42,9 +42,10 @@ export function parseIncomingMessage(services: Pick<InboundServices, 'getCfg' | 
     .trim()
     .toLowerCase();
   const isGroup = rawChatType === 'group' || /@chatroom$/i.test(rawChatId);
+  const defaultSender = (isGroup ? 'wx_member' : rawChatId);
   const rawSenderId =
-    String(body.sender_id ?? body.senderId ?? body.user_id ?? (isGroup ? 'wx_member' : rawChatId)).trim() ||
-    (isGroup ? 'wx_member' : rawChatId);
+    String(body.sender_id ?? body.senderId ?? body.user_id ?? defaultSender).trim() ||
+    defaultSender;
 
   const rawInboundSenderName = sanitizeDisplayName(String(body.senderName ?? body.nickname ?? ''), 48);
   const hasReadableInboundName = !isRawWxidLike(rawInboundSenderName, rawSenderId);

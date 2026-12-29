@@ -457,11 +457,11 @@ function createWorkspaceDrawer({
       const r = await safeApi(`/api/ops/session-workspace?key=${encodeURIComponent(key)}`);
       if (!r?.ok) return;
       if (modelSel) {
-        modelSel.replaceChildren();
+        const choices: HTMLOptionElement[] = [];
         const defOpt = document.createElement('option');
         defOpt.value = '';
         defOpt.textContent = `跟随全局默认${r.globalModel ? ` (${r.globalModel})` : ''}`;
-        modelSel.appendChild(defOpt);
+        choices.push(defOpt);
         const catalogSel = opsNode('modelSelect');
         const seen = new Set();
         if (catalogSel?.options) {
@@ -471,7 +471,7 @@ function createWorkspaceDrawer({
             const o = document.createElement('option');
             o.value = opt.value;
             o.textContent = opt.textContent || opt.value;
-            modelSel.appendChild(o);
+            choices.push(o);
           }
         }
         const curModel = r.modelOverride?.model || '';
@@ -479,8 +479,9 @@ function createWorkspaceDrawer({
           const o = document.createElement('option');
           o.value = curModel;
           o.textContent = curModel;
-          modelSel.appendChild(o);
+          choices.push(o);
         }
+        modelSel.replaceChildren(...choices);
         modelSel.value = curModel;
       }
       if (styleEl) {

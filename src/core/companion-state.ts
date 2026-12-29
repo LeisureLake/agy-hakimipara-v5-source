@@ -376,6 +376,7 @@ export function resolveCircadianPhase(
     Number.isFinite(Number(sleepWindow.sleepStartMin)) &&
     Number.isFinite(Number(sleepWindow.sleepEndMin)) &&
     Number(sleepWindow.sleepStartMin) !== Number(sleepWindow.sleepEndMin);
+  const clockSource = hasCustomWindow ? 'custom_schedule' : 'default_clock';
   const sleepStartMin = hasCustomWindow ? normDayMin(sleepWindow.sleepStartMin, 30) : 30; // 默认 00:30
   const sleepEndMin = hasCustomWindow ? normDayMin(sleepWindow.sleepEndMin, 450) : 450; // 默认 07:30
   const curMin = clock.totalMinutes;
@@ -390,7 +391,7 @@ export function resolveCircadianPhase(
       arousalOffset: -22,
       shortHint: '睡梦中被叫醒，揉眼软糯简短',
       promptHint: '处于休息熟睡时段被叫醒，迷迷糊糊揉着眼睛、语气软糯简短',
-      source: hasCustomWindow ? 'custom_schedule' : 'default_clock',
+      source: clockSource,
     };
   }
 
@@ -410,7 +411,7 @@ export function resolveCircadianPhase(
       promptHint: isEarly
         ? '刚到起床点脑子还有点懵，字句软糯慢半拍、带点赖床感'
         : '起床后正慢慢醒神，语气慵懒松弛',
-      source: hasCustomWindow ? 'custom_schedule' : 'default_clock',
+      source: clockSource,
     };
   }
 
@@ -430,7 +431,7 @@ export function resolveCircadianPhase(
       promptHint: isHeavy
         ? '临近入睡困得眼皮打架想钻被窝，打着哈欠回复短促软糯、不展开长文'
         : '夜深开始泛起困意，精力回落、说话轻软慢悠悠',
-      source: hasCustomWindow ? 'custom_schedule' : 'default_clock',
+      source: clockSource,
     };
   }
 
@@ -467,7 +468,7 @@ export function resolveCircadianPhase(
     arousalOffset: 0,
     shortHint: '',
     promptHint: '',
-    source: hasCustomWindow ? 'custom_schedule' : 'default_clock',
+    source: clockSource,
   };
 }
 

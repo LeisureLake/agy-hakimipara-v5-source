@@ -142,18 +142,19 @@ function showDouyinActionResult(action: string, label: string, res: DyActionResu
     setDouyinFeedback('ok', `${icon} ${nowTimeStr()} ${feedback}${titleSuffix}`);
     showConsoleToast(`${icon} ${toast}`);
   } else if (action === 'observe' && res.storyboardBase64) {
+    const frameCount = res.frameCount || 1;
     const sbWrap = douyinField('dyStoryboardWrap');
     const sbImg = douyinField('dyStoryboardImg');
     const sbCap = douyinField('dyStoryboardCaption');
     if (sbWrap && sbImg) {
       sbImg.src = `data:${res.mimeType || 'image/jpeg'};base64,${res.storyboardBase64}`;
       if (sbCap)
-        sbCap.textContent = `${nowTimeStr()} 抓取 ${res.frameCount || 1} 格${res.fallbackScreenshot ? '（页面截图兜底）' : '（视频故事板）'}`;
+        sbCap.textContent = `${nowTimeStr()} 抓取 ${frameCount} 格${res.fallbackScreenshot ? '（页面截图兜底）' : '（视频故事板）'}`;
       sbWrap.hidden = false;
     }
     renderDouyinPreviewFrame(res.storyboardBase64, res.mimeType);
-    setDouyinFeedback('ok', `📸 ${nowTimeStr()} 已抓取 ${res.frameCount || 1} 格故事板画面${titleSuffix}`);
-    showConsoleToast(`📸 已抓取 ${res.frameCount || 1} 格故事板`);
+    setDouyinFeedback('ok', `📸 ${nowTimeStr()} 已抓取 ${frameCount} 格故事板画面${titleSuffix}`);
+    showConsoleToast(`📸 已抓取 ${frameCount} 格故事板`);
   } else if (action === 'listen') {
     renderDouyinAudioResult(res);
     setDouyinFeedback(
@@ -222,7 +223,8 @@ function showDouyinActionResult(action: string, label: string, res: DyActionResu
     showConsoleToast(`🔎 找到 ${list.length} 条视频`);
   } else if (action === 'open_live') {
     const platText = (res.platform || res.state?.livePlatform) === 'bilibili' ? 'B站直播' : '抖音直播';
-    const roomSuffix = res.roomId || res.state?.liveRoomId ? ` #${res.roomId || res.state?.liveRoomId}` : '';
+    const roomId = res.roomId || res.state?.liveRoomId;
+    const roomSuffix = roomId ? ` #${roomId}` : '';
     setDouyinFeedback('ok', `📡 ${nowTimeStr()} 已只读进入${platText}${roomSuffix}${titleSuffix}`);
     showConsoleToast(`📡 已只读进入${platText}${roomSuffix}`);
     dyLastConnected = true;
@@ -231,15 +233,17 @@ function showDouyinActionResult(action: string, label: string, res: DyActionResu
       kickDouyinLiveSync();
     }, 80);
   } else if (action === 'poll_chat') {
+    const scanned = res.scanned || 0;
+    const handled = res.handled || 0;
     const msg =
       res.connected === false
         ? `ℹ️ ${nowTimeStr()} 专用浏览器尚未连接，跳过本次私信巡检`
-        : `🔎 ${nowTimeStr()} 巡检完成：命中 ${res.scanned || 0} 条未读，触发回复 ${res.handled || 0} 条`;
+        : `🔎 ${nowTimeStr()} 巡检完成：命中 ${scanned} 条未读，触发回复 ${handled} 条`;
     setDouyinFeedback('ok', msg);
     showConsoleToast(
       res.connected === false
         ? '专用浏览器未开启'
-        : `🔎 命中 ${res.scanned || 0} 条未读 / 回复 ${res.handled || 0} 条`,
+        : `🔎 命中 ${scanned} 条未读 / 回复 ${handled} 条`,
     );
   } else {
     setDouyinFeedback('ok', `✅ ${nowTimeStr()} 「${label}」执行成功`);

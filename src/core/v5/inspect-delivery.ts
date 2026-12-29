@@ -18,11 +18,8 @@ function validateSendTarget({ ctx, req, url, sendJson }: InspectCall, body: Body
   const isPrivate = url.pathname === '/api/send/private';
   const isReply = url.pathname === '/api/send/reply';
   const targetId = String((isPrivate ? body.userId : body.groupId) ?? '').trim();
-  const message = ctx.unquoteJsonString(String(body.message ?? '').trim());
   const replyToMessageId = body.replyToMessageId;
   const atUserId = body.atUserId ?? null;
-  const rawKey = String(body.key ?? '').trim() || (isPrivate ? `private:${targetId}` : `group:${targetId}`);
-  const key = typeof ctx.canonicalV2Key === 'function' ? ctx.canonicalV2Key(rawKey) || rawKey : rawKey;
   // 安全边界：发送工具只允许在 closed-agent（管理员私聊）或 reserved2（二代 AI 带会话令牌）下使用；
   // chat/reserved 的自动转发已覆盖正常回复，MCP 发送工具不应成为 prompt injection 的越权出口。
   if (ctx.currentMode === 'chat' || ctx.currentMode === 'reserved') {
@@ -37,6 +34,7 @@ function validateSendTarget({ ctx, req, url, sendJson }: InspectCall, body: Body
     sendJson({ ok: false, error: '二代模式已关闭，当前不允许执行发送工具' }, 403);
     return true;
   }
+  const message = ctx.unquoteJsonString(String(body.message ?? '').trim());
   if (!targetId || !message) {
     sendJson({ ok: false, error: '目标 id 和 message 不能为空' }, 400);
     return true;
@@ -53,6 +51,8 @@ function validateSendTarget({ ctx, req, url, sendJson }: InspectCall, body: Body
     sendJson({ ok: false, error: 'reserved2 模式发送必须携带 agent token' }, 403);
     return true;
   }
+  const rawKey = String(body.key ?? '').trim() || (isPrivate ? `private:${targetId}` : `group:${targetId}`);
+  const key = typeof ctx.canonicalV2Key === 'function' ? ctx.canonicalV2Key(rawKey) || rawKey : rawKey;
   if (token && !ctx.agentTokenOk(key, token)) {
     sendJson({ ok: false, error: 'agent token 无效' }, 403);
     return true;

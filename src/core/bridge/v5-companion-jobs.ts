@@ -398,7 +398,8 @@ export function createUpdateCheck(ports: Pick<Ports,
       if (!Number.isSafeInteger(ownerId) || ownerId <= 0 || !bot?.isConnected) return;
       const updCfg = normalizeUpdaterConfig(cfg.updater);
       const target = resolveUpdaterTarget(updCfg);
-      const targetRoot = fs.existsSync(getInstalledPluginDir()) ? getInstalledPluginDir() : CODE_ROOT;
+      const installedDir = getInstalledPluginDir();
+      const targetRoot = await fs.promises.access(installedDir).then(() => installedDir, () => CODE_ROOT);
       const res = await checkPluginUpdate({
         codeRoot: targetRoot,
         repo: target.repo,

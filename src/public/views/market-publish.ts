@@ -587,12 +587,13 @@ async function submitModToGithub({ allowVersionBumpPrompt = true } = {}): Promis
           ` · <button type="button" class="small primary" data-mod-pub-refresh-mkt="1" style="margin-left:6px">立即回商店查看</button>`,
       );
     } else {
+      const escapedPrNumber = esc(r.prNumber);
       const trialHint = r.prNumber
-        ? `（其他用户可在本地安装输入 <code>pr:${esc(r.prNumber)}</code> 抢先一键试装）`
+        ? `（其他用户可在本地安装输入 <code>pr:${escapedPrNumber}</code> 抢先一键试装）`
         : '';
       showModPublishResultBanner(
         `<strong>${esc(r.message || '已发起零冲突纯源码 MOD 投稿 Pull Request！')}</strong>${trialHint}<br>` +
-          `PR 地址：<a href="${esc(r.prUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:600">点击在 GitHub 查看 PR #${esc(r.prNumber)} ↗</a>`,
+          `PR 地址：<a href="${esc(r.prUrl)}" target="_blank" rel="noopener noreferrer" style="font-weight:600">点击在 GitHub 查看 PR #${escapedPrNumber} ↗</a>`,
       );
     }
     showConsoleToast(r.message || `已提交 ${finalId} 到 GitHub MOD 仓库`);

@@ -159,11 +159,7 @@ function validateMediaSource({ ctx, req, url, sendJson }: InspectCall) {
     sendJson({ ok: false, error: '当前模式不允许读取该会话' }, 403);
     return true;
   }
-  if (agentToken && !ctx.v2ToolEnabled('getImages')) {
-    sendJson({ ok: false, error: `工具未启用：${toolLabel}` }, 403);
-    return true;
-  }
-  if (!agentToken && ctx.currentMode === 'closed-agent' && !ctx.v2ToolEnabled('getImages')) {
+  if ((agentToken || ctx.currentMode === 'closed-agent') && !ctx.v2ToolEnabled('getImages')) {
     sendJson({ ok: false, error: `工具未启用：${toolLabel}` }, 403);
     return true;
   }

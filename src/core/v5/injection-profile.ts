@@ -8,6 +8,16 @@ import {
   roundDimensionScore,
 } from '../affection-system.js';
 
+function mergeProfileList(primary: string | null, secondary: string | null) {
+  const unique = new Set(safeParseJsonArray(primary, 8));
+  if (unique.size < 8) {
+    for (const item of safeParseJsonArray(secondary, 8)) {
+      unique.add(item);
+      if (unique.size === 8) break;
+    }
+  }
+  return JSON.stringify([...unique]);
+}
 export function createProfileRenderer(getAffectionConfig: Ports['getAffectionConfig']) {
   return function renderProfileHint(prof: Profile, isPrivate: boolean, uid: string) {
     const affCfg = getAffectionConfig();
@@ -112,22 +122,8 @@ function readLocalProfile(
             dm_summary: prof.dm_summary || crossProf.dm_summary || '',
             summary: prof.summary || crossProf.summary || '',
             relation: prof.relation || crossProf.relation || '',
-            tags_json: JSON.stringify(
-              [
-                ...new Set([
-                  ...safeParseJsonArray(prof.tags_json, 8),
-                  ...safeParseJsonArray(crossProf.tags_json, 8),
-                ]),
-              ].slice(0, 8),
-            ),
-            aliases_json: JSON.stringify(
-              [
-                ...new Set([
-                  ...safeParseJsonArray(prof.aliases_json, 8),
-                  ...safeParseJsonArray(crossProf.aliases_json, 8),
-                ]),
-              ].slice(0, 8),
-            ),
+            tags_json: mergeProfileList(prof.tags_json, crossProf.tags_json),
+            aliases_json: mergeProfileList(prof.aliases_json, crossProf.aliases_json),
           }
         : crossProf;
     }
@@ -174,30 +170,9 @@ function mergePeerProfile(
           intimacy: Math.max(Number(prof.intimacy) || 0, Number(peerProf.intimacy) || 0),
           affinity_locked: Boolean(prof.affinity_locked || peerProf.affinity_locked),
           streak_days: Math.max(Number(prof.streak_days) || 0, Number(peerProf.streak_days) || 0),
-          tags_json: JSON.stringify(
-            [
-              ...new Set([
-                ...safeParseJsonArray(prof.tags_json, 8),
-                ...safeParseJsonArray(peerProf.tags_json, 8),
-              ]),
-            ].slice(0, 8),
-          ),
-          aliases_json: JSON.stringify(
-            [
-              ...new Set([
-                ...safeParseJsonArray(prof.aliases_json, 8),
-                ...safeParseJsonArray(peerProf.aliases_json, 8),
-              ]),
-            ].slice(0, 8),
-          ),
-          jokes_json: JSON.stringify(
-            [
-              ...new Set([
-                ...safeParseJsonArray(prof.jokes_json, 8),
-                ...safeParseJsonArray(peerProf.jokes_json, 8),
-              ]),
-            ].slice(0, 8),
-          ),
+          tags_json: mergeProfileList(prof.tags_json, peerProf.tags_json),
+          aliases_json: mergeProfileList(prof.aliases_json, peerProf.aliases_json),
+          jokes_json: mergeProfileList(prof.jokes_json, peerProf.jokes_json),
           milestones_json:
             !prof.milestones_json || prof.milestones_json === '[]'
               ? peerProf.milestones_json || '[]'

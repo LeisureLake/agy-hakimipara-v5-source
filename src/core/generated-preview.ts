@@ -209,14 +209,14 @@ export function bindGeneratedArtifactToTask(
   const normKey = normalizeGeneratedTaskSessionKey(key);
   const cleanFile = String(file ?? '').trim();
   if (!normKey || !cleanFile) return null;
+  const list = authorizedTasks.get(normKey) || [];
+  if (list.length === 0) return null;
   let realFile = cleanFile;
   try {
     if (fs.existsSync(cleanFile)) realFile = fs.realpathSync(cleanFile);
   } catch (cause) {
     fallbackChannel.publish('generated-preview:lookup:bindGeneratedArtifactToTask.realpathSync', cause);
   }
-  const list = authorizedTasks.get(normKey) || [];
-  if (list.length === 0) return null;
   const existing = list.find((t) => t.files.has(realFile));
   if (existing) return existing;
   const activeList = list.filter((t) => now <= t.expiresAt && now + 1000 >= t.authorizedAt);
@@ -540,13 +540,8 @@ export function verifyGeneratedImageResend({
       };
     }
   }
-  const receiptBound = Boolean(
-    item &&
-    receiptStatMatches &&
-    (isOwner ||
-      ((!item.taskId || matchedTaskIds.has(item.taskId)) &&
-        (!item.requesterSet?.size || reqIds.some((uid) => item.requesterSet?.has(uid))))),
-  );
+  // Non-owner mismatches returned above.
+  const receiptBound = receiptStatMatches;
   const explicitOwners = sessionTasks.filter((t) => t.files.has(realFile));
   let taskBound = false;
   if (explicitOwners.length > 0) {

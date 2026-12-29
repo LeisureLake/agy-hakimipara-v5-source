@@ -385,11 +385,12 @@ export async function prepareNativeAudioFile({
   }
   if (!cacheDir) return { ok: false, error: '未指定受控缓存目录 cacheDir' };
 
+  const parsedStartSec = Number(startSec);
   await pruneBeforePrepare(cacheDir);
 
   const cleanStartSec =
-    Number.isFinite(Number(startSec)) && Number(startSec) > 0
-      ? Math.min(3600, Math.round(Number(startSec) * 10) / 10)
+    Number.isFinite(parsedStartSec) && parsedStartSec > 0
+      ? Math.min(3600, Math.round(parsedStartSec * 10) / 10)
       : 0;
   const parsedMaxSec = Number(maxSeconds);
   const isUnlimitedDuration = !Number.isFinite(parsedMaxSec) || parsedMaxSec <= 0;

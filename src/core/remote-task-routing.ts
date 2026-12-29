@@ -189,8 +189,9 @@ export function selectReusableCandidates(tasks:RoutingTask[] = [], {
 
   const seenConvIds = new Set();
   const out = [];
-  const ttl = Number.isFinite(Number(maxAgeMs)) && Number(maxAgeMs) > 0
-    ? Number(maxAgeMs)
+  const ageLimit = Number(maxAgeMs);
+  const ttl = Number.isFinite(ageLimit) && ageLimit > 0
+    ? ageLimit
     : DEFAULT_SESSION_REUSE_MAX_AGE_MS;
 
   for (const t of sameScope) {
@@ -346,8 +347,9 @@ export async function chooseRemoteTaskSession({
     return { action: 'new', chosen: null, reason: 'smart_routing_disabled' };
   }
 
-  const ttl = Number.isFinite(Number(maxAgeMs)) && Number(maxAgeMs) > 0
-    ? Number(maxAgeMs)
+  const ageLimit = Number(maxAgeMs);
+  const ttl = Number.isFinite(ageLimit) && ageLimit > 0
+    ? ageLimit
     : DEFAULT_SESSION_REUSE_MAX_AGE_MS;
 
   // 3. 明确续接短语（0-Token 秒判）

@@ -311,17 +311,16 @@ export function buildGlobalCommandCatalog({
 
   appendAdminCommands(modules, resolvedPlatform, { kind, isOwner, includeAllScopes });
   // 2. 扩展插件 + 宿主内置模块（复用 menu-metadata.js 单一数据源）
-  const rawCatalog =
-    typeof extensionManager?.getMenuCatalog === 'function'
-      ? extensionManager.getMenuCatalog()
-      : buildBuiltinMenuCatalogEntries(cfg);
-
-  const catalogList: Entry[] = Array.isArray(rawCatalog) ? [...rawCatalog] : [];
+  let catalogList: Entry[];
   if (typeof extensionManager?.getMenuCatalog === 'function') {
+    const rawCatalog = extensionManager.getMenuCatalog();
+    catalogList = Array.isArray(rawCatalog) ? [...rawCatalog] : [];
     const existingIds = new Set(catalogList.map((e) => e?.id).filter(Boolean));
     for (const b of buildBuiltinMenuCatalogEntries(cfg)) {
       if (!existingIds.has(b.id)) catalogList.push(b);
     }
+  } else {
+    catalogList = buildBuiltinMenuCatalogEntries(cfg);
   }
 
   for (const entry of catalogList) {

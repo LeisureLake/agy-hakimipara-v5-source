@@ -351,11 +351,13 @@ export function saveCustomIdiomDict({
 
 export function clearCustomIdiomDict(filePath = '') {
   const target = String(filePath || customDictState.filePath || '').trim();
-  if (target && fs.existsSync(target)) {
+  if (target) {
     try {
       fs.unlinkSync(target);
     } catch (cause) {
-      fallbackChannel.publish('idiom-analyzer:cleanup:clearCustomIdiomDict.unlinkSync', cause);
+      if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') {
+        fallbackChannel.publish('idiom-analyzer:cleanup:clearCustomIdiomDict.unlinkSync', cause);
+      }
     }
   }
   customDictState.entries = Object.create(null);

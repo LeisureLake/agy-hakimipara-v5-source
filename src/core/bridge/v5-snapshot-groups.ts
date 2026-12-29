@@ -228,10 +228,10 @@ function createWelcomeHandler(
       }
     }
     const key = convKey('group', String(gid), channel);
-    const selfIdNow = String(
-      event.self_id ?? (channel === 'wechat' ? wechatHealth.selfId : getSelfUserId()) ?? '',
-    );
-    if (selfIdNow && String(uid) === selfIdNow) {
+    const memberId = String(uid);
+    const selfId = event.self_id ?? (channel === 'wechat' ? wechatHealth.selfId : getSelfUserId());
+    const selfIdNow = String(selfId ?? '');
+    if (selfIdNow && memberId === selfIdNow) {
       const cKey = canonicalV2Key(key);
       groupMutedFallback.delete(key);
       if (cKey) groupMutedFallback.delete(cKey);
@@ -257,7 +257,7 @@ function createWelcomeHandler(
 
     let nickname = '';
     try {
-      nickname = (await resolveGroupMemberName(Number(gid), String(uid), channel)) || '';
+      nickname = (await resolveGroupMemberName(Number(gid), memberId, channel)) || '';
     } catch (cause) {
       fallbackChannel.publish(
         'bridge.social-v2-snapshot-and-notices:fallback:handleGroupIncreaseNotice.resolveGroupMemberName', cause,
@@ -275,7 +275,7 @@ function createWelcomeHandler(
     const res = groupWelcomeTracker.evaluate({
       groupId: gid,
       userId: uid,
-      selfId: event.self_id ?? (channel === 'wechat' ? wechatHealth.selfId : getSelfUserId()),
+      selfId,
       nickname,
       rawCfg: welcomeCfg,
     });
@@ -284,7 +284,7 @@ function createWelcomeHandler(
     if (res.mode === 'ai' && currentMode === 'reserved2' && !getSocialV2().paused) {
       const displayName = sanitizeDisplayName(nickname) || `QQ ${uid}`;
       const welcomeText = `[新人入群] ${displayName} (${uid}) 刚刚加入了群聊`;
-      appendSocialV2Message(key, '系统', welcomeText, welcomeText, false, false, null, [], String(uid), []);
+      appendSocialV2Message(key, '系统', welcomeText, welcomeText, false, false, null, [], memberId, []);
       appendActivity(`${key} 新人入群（AI 欢迎触发）：${displayName} (${uid})`);
       const st = getSocialV2State(key);
       if (!st.bootstrapSent) {
@@ -301,7 +301,7 @@ function createWelcomeHandler(
       const assertSendAllowed = captureSendGuard(key, { ai: false, explicitAllow: true });
       try {
         assertSendAllowed();
-        const segs = [{ type: 'at', data: { qq: String(uid) } }, text(' ' + res.text)];
+        const segs = [{ type: 'at', data: { qq: memberId } }, text(' ' + res.text)];
         const sent = await withTimeout(
           getBotForKey(key).sendGroupMessage(Number(gid), segs),
           SEND_TIMEOUT_MS,

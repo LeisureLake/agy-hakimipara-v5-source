@@ -418,8 +418,7 @@ export function resolveScenePrimaryMedia(item: WallpaperItem, cacheDir: string):
   }
 
   let memoKey = '';
-  if (scenePkgAbs && fs.existsSync(scenePkgAbs) && cacheDir) {
-    fs.mkdirSync(cacheDir, { recursive: true });
+  if (scenePkgAbs && cacheDir) {
     const pkgStat = sceneFileStat(scenePkgAbs);
     if (pkgStat && pkgStat.size <= 384 * 1024 * 1024) {
       const prevStat = previewAbs ? sceneFileStat(previewAbs) : null;
@@ -437,6 +436,7 @@ export function resolveScenePrimaryMedia(item: WallpaperItem, cacheDir: string):
         }
         sceneResolutionMemo.delete(memoKey);
       }
+      fs.mkdirSync(cacheDir, { recursive: true });
       for (const [ext, mime, mediaKind] of [
         ['.mp4', 'video/mp4', 'video'],
         ['.webm', 'video/webm', 'video'],

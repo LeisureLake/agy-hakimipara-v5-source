@@ -147,8 +147,9 @@ export function auditAndBuildRegistryDir(
 ) {
   const { extBaseDir, pkgBaseDir, indexPath, readmePath, prevIndex, prevById, allDirs } =
     readRegistryWorkspace(registryDir, repo, branch);
+  const selectedIds = new Set(targetIds);
   const auditTargets =
-    targetIds.length > 0 ? allDirs.filter((id) => targetIds.includes(id)) : allDirs;
+    targetIds.length > 0 ? allDirs.filter((id) => selectedIds.has(id)) : allDirs;
 
   const reports = [];
   let allOk = true;
@@ -245,7 +246,7 @@ export function auditAndBuildRegistryDir(
 
     builtModules.push({ entry, zipBuf, zipFileName });
 
-    if (!targetIds.length || targetIds.includes(extId)) {
+    if (!targetIds.length || selectedIds.has(extId)) {
       reports.push({ id: extId, entry, audit, fileCount: entries.length });
     }
   }

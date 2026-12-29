@@ -48,6 +48,7 @@ function readTarOctalOrBinarySize(block: Buffer, start: number, length: number) 
 export function extractTarEntriesSync(tarBuf: Buffer, destDir: string, stripComponents: number) {
   const rootResolved = path.resolve(destDir);
   fs.mkdirSync(rootResolved, { recursive: true });
+  let preparedDir = rootResolved;
 
   let offset = 0;
   let globalPax: Record<string, string> = {};
@@ -128,10 +129,14 @@ export function extractTarEntriesSync(tarBuf: Buffer, destDir: string, stripComp
       throw new Error(`拒绝越界解包路径: ${normalized}`);
     }
 
-    if (typeFlag === '5') {
-      fs.mkdirSync(targetPath, { recursive: true });
-    } else if (typeFlag === '0' || typeFlag === '\0' || typeFlag === '7') {
-      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    const isDirectory = typeFlag === '5';
+    if (!['0', '7', '5'].includes(typeFlag)) continue;
+    const directory = isDirectory ? targetPath : path.dirname(targetPath);
+    if (directory !== preparedDir) {
+      fs.mkdirSync(directory, { recursive: true });
+      preparedDir = directory;
+    }
+    if (!isDirectory) {
       fs.writeFileSync(targetPath, body);
       extractedFiles += 1;
     }

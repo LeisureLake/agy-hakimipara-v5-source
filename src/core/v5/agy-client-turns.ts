@@ -246,6 +246,9 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
         cancelWaitFn?.();
       },
     };
+    const recordCancelled = () => {
+      if (job.clock) this.recordPerformance?.(job.clock, 'cancelled');
+    };
     session.activeTurn = waitTurnStub;
     // A fresh LS session can already be under construction during debounce.
     // Keep its place in the session FIFO, but only compete for execution
@@ -267,7 +270,7 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
       cancelWaitFn = null;
       if (waitTurnStub.aborted) {
         waitTurnStub.finished = true;
-        if (job.clock) this.recordPerformance?.(job.clock, 'cancelled');
+        recordCancelled();
         return;
       }
     }
@@ -278,7 +281,7 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
     const cost = estimateSlotCost(session, job, isBackground);
     const trial = this.perf?.trialSessions;
     const inTrial = !trial || trial.includes(this._resolveSessionKey?.(session.sessionId) || session.sessionKey);
-    const requestedAt = Date.now();
+    const requestedAt = cost === 'unknown' ? null : Date.now();
     const granted = await this._acquireGlobalSlot(
       (cancelFn) => {
         cancelWaitFn = cancelFn;
@@ -291,17 +294,17 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
     );
     if (!granted) {
       waitTurnStub.finished = true;
-      if (job.clock) this.recordPerformance?.(job.clock, 'cancelled');
+      recordCancelled();
       return;
     }
-    if (cost !== 'unknown') loadMonitor.sample(cost + 'SlotWaitMs', Date.now() - requestedAt);
+    if (requestedAt !== null) loadMonitor.sample(cost + 'SlotWaitMs', Date.now() - requestedAt);
     const heavy = job.wakeTiming?.content === 'image';
     loadMonitor.change('slots', 1);
     if (heavy) loadMonitor.change('heavy', 1);
     try {
       if (job.clock) Object.assign(job.clock, { slotAt: Date.now(), active: this._globalRunningSlots });
       if (waitTurnStub.aborted) {
-        if (job.clock) this.recordPerformance?.(job.clock, 'cancelled');
+        recordCancelled();
         waitTurnStub.finished = true;
         return;
       }

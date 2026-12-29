@@ -37,10 +37,10 @@ function selectExternalTurn(
   let guard;
   let turnModel = boundModel;
   if (candidate !== boundModel) {
-    if (!quickGuards.has(this)) quickGuards.set(this, new Map());
-    const guards = quickGuards.get(this)!;
-    if (!guards.has(effProvider)) guards.set(effProvider, createModelFallbackGuard());
-    guard = guards.get(effProvider)!;
+    let guards = quickGuards.get(this);
+    if (!guards) quickGuards.set(this, guards = new Map());
+    guard = guards.get(effProvider);
+    if (!guard) guards.set(effProvider, guard = createModelFallbackGuard());
     turnModel = guard.pickModel(candidate, [boundModel]).model;
   }
   const requestedModel = turnModel === boundModel ? baseModel : job.quickModel;

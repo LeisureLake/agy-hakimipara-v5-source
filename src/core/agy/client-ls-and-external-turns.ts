@@ -91,7 +91,8 @@ export async function executeClientLsTurnMethod(this: TurnHost, session: AgSessi
       return;
     }
 
-    const normFinalUsage = normalizeAgyUsage(result?.usage, result?.model || turnModel);
+    const finalTurnModel = result?.model || turnModel;
+    const normFinalUsage = normalizeAgyUsage(result?.usage, finalTurnModel);
     let stepCtx = Number(result?.lastStepPromptTokens) || 0;
     if (stepCtx <= 0 && session.conversationId && !this._hasCustomSpawn) {
       stepCtx = probeTranscriptLastPromptTokens(session.conversationId, this._homeDir);
@@ -107,7 +108,7 @@ export async function executeClientLsTurnMethod(this: TurnHost, session: AgSessi
       this._emitSessionEvent(sessionId, 'assistant/message', {
         turn: turnNumber,
         step: 99,
-        model: result?.model || turnModel,
+        model: finalTurnModel,
         provider: 'antigravity',
         usage: !progress.emittedAnyUsage ? normFinalUsage : undefined,
         message: {
@@ -124,7 +125,7 @@ export async function executeClientLsTurnMethod(this: TurnHost, session: AgSessi
       type: 'turn_end',
       sessionId,
       turnId,
-      model: result?.model || turnModel,
+      model: finalTurnModel,
       effort: turnEffort,
       conversationId: session.conversationId,
       status: 'SUCCESS',
@@ -205,7 +206,8 @@ export async function executeExternalApiTurnMethod(
       return;
     }
 
-    const normFinalUsage = normalizeAgyUsage(result?.usage, result?.model || turnModel);
+    const finalTurnModel = result?.model || turnModel;
+    const normFinalUsage = normalizeAgyUsage(result?.usage, finalTurnModel);
     const stepCtx = Number(result?.lastStepPromptTokens) || 0;
     if (stepCtx > 0) session.lastPromptTokens = stepCtx;
     session.lastCacheRatio = recentCacheRatio(normFinalUsage);
@@ -219,7 +221,7 @@ export async function executeExternalApiTurnMethod(
       this._emitSessionEvent(sessionId, 'assistant/message', {
         turn: turnNumber,
         step: 99,
-        model: result?.model || turnModel,
+        model: finalTurnModel,
         provider: effProvider,
         usage: !progress.emittedAnyUsage ? normFinalUsage : undefined,
         message: {
@@ -238,7 +240,7 @@ export async function executeExternalApiTurnMethod(
       turnId,
       backend: effProvider,
       isQuotaFallback,
-      model: result?.model || turnModel,
+      model: finalTurnModel,
       effort: turnEffort,
       conversationId: session.conversationId,
       status: 'SUCCESS',

@@ -603,6 +603,7 @@ function createMemoryFormat({
     const lines = [];
     // 先沿用原来的筛选、排序和净化；仅裁掉排序靠后的非置顶历史，保留整行。
     const omit = shortHistory ? new Set<number>() : null;
+    const topicNow = Date.now();
     const topics = Array.isArray(st.activeTopics) ? st.activeTopics.filter((t) => t && t.text) : [];
     if (topics.length) {
       const pickedTopics = selectHybridMemories(topics, {
@@ -616,8 +617,9 @@ function createMemoryFormat({
       lines.push('【进行中的话题】');
       let staleCount = 0;
       for (const t of pickedTopics) {
-        const ago = t.lastMentionAt ? Math.round((Date.now() - t.lastMentionAt) / 60000) : 0;
-        const stale = t.lastMentionAt && Date.now() - Number(t.lastMentionAt) > 2 * 60 * 60 * 1000 ? '（已搁置）' : '';
+        const elapsed = t.lastMentionAt ? topicNow - Number(t.lastMentionAt) : 0;
+        const ago = Math.round(elapsed / 60000);
+        const stale = elapsed > 2 * 60 * 60 * 1000 ? '（已搁置）' : '';
         if (omit && stale && !t.pendingQuestion && !t.pinned && ++staleCount > 1) omit.add(lines.length);
         lines.push(
           `- ${sanitizeUntrustedText(t.text)}${stale}（${ago > 0 ? ago + '分钟前' : '刚刚'}）${t.pendingQuestion ? `；待追问：${sanitizeUntrustedText(t.pendingQuestion)}` : ''}`,
@@ -625,7 +627,7 @@ function createMemoryFormat({
       }
     }
     const thoughts = Array.isArray(st.pendingThoughts)
-      ? st.pendingThoughts.filter((t) => t && t.text && (!t.expiresAt || Date.now() < t.expiresAt))
+      ? st.pendingThoughts.filter((t) => t && t.text && (!t.expiresAt || topicNow < t.expiresAt))
       : [];
     if (thoughts.length) {
       const pickedThoughts = selectHybridMemories(thoughts, {

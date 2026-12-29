@@ -285,16 +285,18 @@ function createDispatcher(
       );
     if (contentType.includes('text/html') || response.redirected) throw invalid();
     const trajectory = method === service + 'GetCascadeTrajectory';
-    const bytes = trajectory ? Buffer.byteLength(text) : 0;
+    let parseStart = 0;
+    let bytes = 0;
     if (trajectory) {
+      bytes = Buffer.byteLength(text);
       loadMonitor.sample('trajectoryBytes', bytes);
       const hit = cache?.lookup(text);
       if (hit) {
         loadMonitor.trajectory(true);
         return hit;
       }
+      parseStart = performance.now();
     }
-    const parseStart = performance.now();
     let parsed: unknown;
     try {
       parsed = text.trim() ? JSON.parse(text) : {};

@@ -442,10 +442,10 @@ export async function postStickersUpdate({
     }
     const cur = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
     let idx = cur.findIndex((e) => e && e.id === id);
+    let scanned: ReturnType<NonNullable<typeof scanLocalStickerEntries>> | undefined;
     if (idx < 0 && typeof scanLocalStickerEntries === 'function') {
-      const fallbackBuiltin = (scanLocalStickerEntries({ forceIncludeBuiltin: true }) || []).find(
-        (e) => e && e.id === id,
-      );
+      scanned = scanLocalStickerEntries({ forceIncludeBuiltin: true });
+      const fallbackBuiltin = scanned?.find((e) => e && e.id === id);
       if (fallbackBuiltin) {
         cur.push(requireSticker(fallbackBuiltin));
         idx = cur.length - 1;
@@ -458,10 +458,7 @@ export async function postStickersUpdate({
     const prev = cur[idx]!;
     let next;
     if (body?.resetBuiltin === true && isBuiltinStickerEntry(prev)) {
-      const freshList =
-        typeof scanLocalStickerEntries === 'function'
-          ? scanLocalStickerEntries({ forceIncludeBuiltin: true })
-          : [];
+      const freshList = scanned ?? scanLocalStickerEntries?.({ forceIncludeBuiltin: true }) ?? [];
       const fresh = freshList.find((x) => x.id === id);
       next = normalizeStickerEntry({
         ...(fresh || prev),

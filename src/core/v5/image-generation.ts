@@ -162,7 +162,7 @@ async function runImageRequest(request: ImageRequest) {
       }
       if (refBuffers.length >= 3) break;
     }
-    const { studioCfg, appliedRefImages } = matchStudioReferences(request, refBuffers);
+    const { studioCfg, appliedRefImages } = await matchStudioReferences(request, refBuffers);
     const useComfyUiStudio = studioCfg?.provider === 'comfyui' && Boolean(studioCfg.comfyuiBaseUrl);
     const useOpenAiStudio = studioCfg?.provider === 'openai-compat' && Boolean(studioCfg.apiKey);
     const genRes = useComfyUiStudio
@@ -256,7 +256,7 @@ async function runImageRequest(request: ImageRequest) {
   }
   return true;
 }
-function matchStudioReferences(
+async function matchStudioReferences(
   { ctx, body, canonicalKey, promptText }: ImageRequest,
   refBuffers: StudioReference[],
 ) {
@@ -303,7 +303,7 @@ function matchStudioReferences(
         typeof ctx.refImageStore.getSelfEntry === 'function' ? ctx.refImageStore.getSelfEntry() : null;
       if (selfEntry?.id) {
         try {
-          const selfData = ctx.refImageStore.readFileBuffer(selfEntry.id);
+          const selfData = await ctx.refImageStore.readFileBuffer(selfEntry.id, { async: true });
           refBuffers.push({
             buffer: selfData.buffer,
             mimeType: selfData.mimeType || 'image/png',
@@ -323,9 +323,9 @@ function matchStudioReferences(
         }
       } else if (typeof ctx.resolveSelfAvatarPath === 'function') {
         const fallbackAvatar = String(ctx.resolveSelfAvatarPath() || '').trim();
-        if (fallbackAvatar && fs.existsSync(fallbackAvatar)) {
+        if (fallbackAvatar) {
           try {
-            const avatarBuf = fs.readFileSync(fallbackAvatar);
+            const avatarBuf = await fs.promises.readFile(fallbackAvatar);
             if (avatarBuf.length > 0 && avatarBuf.length <= 8 * 1024 * 1024) {
               refBuffers.push({
                 buffer: avatarBuf,
@@ -341,7 +341,9 @@ function matchStudioReferences(
               });
             }
           } catch (cause) {
-            fallbackChannel.publish('routes.social-v2-media:lookup:handleSocialV2MediaRoutes.readFileSync', cause);
+            if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') {
+              fallbackChannel.publish('routes.social-v2-media:lookup:handleSocialV2MediaRoutes.readFileSync', cause);
+            }
           }
         }
       }
@@ -354,7 +356,7 @@ function matchStudioReferences(
       if (refBuffers.length >= 3) break;
       if (pinnedSelfId && m.id === pinnedSelfId) continue;
       try {
-        const fileData = ctx.refImageStore.readFileBuffer(m.id);
+        const fileData = await ctx.refImageStore.readFileBuffer(m.id, { async: true });
         refBuffers.push({
           buffer: fileData.buffer,
           mimeType: fileData.mimeType || 'image/png',

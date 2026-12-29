@@ -814,8 +814,10 @@ async function fetchMedia(
   maxSec: number,
   cacheDir: string,
 ) {
+  const requestOptions = { ...opts, maxBytes, timeoutMs: 60_000 };
+  const pageHref = url.href;
   const download = async (target: string) => {
-    const reply = await ssrfSafeRequest(target, { ...opts, maxBytes, timeoutMs: 60_000 });
+    const reply = await ssrfSafeRequest(target, requestOptions);
     if (reply.statusCode < 200 || reply.statusCode >= 300)
       throw new MediaHttpError(reply.statusCode);
     return reply;
@@ -830,20 +832,20 @@ async function fetchMedia(
   const seen = new Set<string>();
   let publicPage: { html: string; page: string } | undefined;
   if (!descriptor) {
-    const first = await download(url.href);
+    const first = await download(pageHref);
     if (sniffVideoContainer(first.buffer)) {
       return {
         buffer: first.buffer,
         metadata: { platform: 'direct', title: '', author: '', durationSec: 0 },
       };
     }
-    seen.add(url.href);
+    seen.add(pageHref);
     seen.add(first.finalUrl);
     const html = first.buffer.toString('utf8', 0, Math.min(12 * 1024 * 1024, first.buffer.length));
     descriptor = parsePublicMediaHtml(html, first.finalUrl);
     if (first.statusCode === 200 && !opts.resolver) publicPage = { html, page: first.finalUrl };
     if (!descriptor && publicPage) {
-      const fallback = await publicVideoFallback(html, url.href, first.finalUrl, cacheDir, opts, maxBytes, maxSec);
+      const fallback = await publicVideoFallback(html, pageHref, first.finalUrl, cacheDir, opts, maxBytes, maxSec);
       if (fallback) return fallback;
     }
   }
@@ -857,7 +859,7 @@ async function fetchMedia(
   checkDuration(metadata, maxSec);
   let lastError: unknown;
   for (const candidate of descriptor.urls) {
-    const target = absolute(candidate, url.href);
+    const target = absolute(candidate, pageHref);
     if (!target || seen.has(target)) continue;
     seen.add(target);
     try {
@@ -874,7 +876,7 @@ async function fetchMedia(
   }
   // A public HTML page may still be current while all linked media have expired.
   if (publicPage && lastError) {
-    const fallback = await publicVideoFallback(publicPage.html, url.href, publicPage.page, cacheDir, opts, maxBytes, maxSec);
+    const fallback = await publicVideoFallback(publicPage.html, pageHref, publicPage.page, cacheDir, opts, maxBytes, maxSec);
     if (fallback) return { buffer: fallback.buffer, metadata };
   }
   throw lastError ?? new Error('未能从该链接提取到有效视频流');

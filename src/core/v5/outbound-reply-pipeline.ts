@@ -186,7 +186,7 @@ export function prepareOutboundV2Messages({
 
   let kaomojiApplied = '';
   let kaomojiSkippedByProbability = false;
-  const hasMsgKaomojiPlaceholder = messages.some((m) => /\{\{\s*k\s*[:：]/i.test(m));
+  const hasMsgKaomojiPlaceholder = kaomojiCfg.enabled && messages.some((m) => /\{\{\s*k\s*[:：]/i.test(m));
   if (!kaomojiCfg.enabled) {
     messages = messages
       .map((m) => {
@@ -225,8 +225,7 @@ export function prepareOutboundV2Messages({
     } else {
       if (hasMsgKaomojiPlaceholder) {
         messages = messages.map((m) => replaceKaomojiPlaceholders(m));
-      }
-      if (optKaomoji && messages.length > 0 && !hasMsgKaomojiPlaceholder) {
+      } else {
         const picked = pickKaomojiSample(optKaomoji);
         if (picked) {
           const lastIdx = messages.length - 1;

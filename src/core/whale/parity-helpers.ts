@@ -545,13 +545,14 @@ export function syncWhaleContactsBatch({
   const account = String(body?.account || runtimeState.account || '')
     .trim()
     .slice(0, 80);
-  const items = Array.isArray(body?.items) ? body.items.slice(0, 5000) : [];
+  const items = Array.isArray(body?.items) ? body.items : [];
   let syncedGroups = 0;
   let syncedFriends = 0;
   let syncedGroupMembers = 0;
   let anyDirty = false;
 
-  for (const item of items) {
+  for (let i = 0, count = Math.min(items.length, 5000); i < count; i++) {
+    const item = items[i];
     if (!item || typeof item !== 'object') continue;
     const wxid = String(item.wxid ?? item.username ?? item.id ?? '').trim();
     if (!wxid || wxid === 'filehelper' || wxid.startsWith('gh_')) continue;
@@ -575,7 +576,8 @@ export function syncWhaleContactsBatch({
     if (isGroup) {
       syncedGroups += 1;
       if (Array.isArray(item.members) && typeof noteObservedGroupMember === 'function') {
-        for (const mem of item.members.slice(0, 500)) {
+        for (let j = 0, size = Math.min(item.members.length, 500); j < size; j++) {
+          const mem = item.members[j];
           if (!mem || typeof mem !== 'object') continue;
           const mWxid = String(mem.wxid ?? mem.username ?? mem.id ?? '').trim();
           if (!mWxid) continue;

@@ -89,9 +89,10 @@ function persistSummary(
     const diaryDate = getAffectionBeijingDate(maxEventTs || nowMs);
     const diaryKey = `diary:${sc}:${diaryDate}`;
     const prevDiary = getWikiPage(diaryKey);
+    const diaryTitle = `${diaryDate} · ${isPriv ? '私聊日记' : '群聊纪要'} (${sc})`;
     const sectionLines = [
       `<!-- llm-diary -->`,
-      `# ${diaryDate} · ${isPriv ? '私聊日记' : '群聊纪要'} (${sc})`,
+      `# ${diaryTitle}`,
       '',
       out?.summary ? `## 阶段对话纪要\n${String(out.summary).trim()}\n` : '',
       batchFacts.length
@@ -110,7 +111,7 @@ function persistSummary(
         wikiKey: diaryKey,
         kind: 'diary',
         scope: sc,
-        title: `${diaryDate} · ${isPriv ? '私聊日记' : '群聊纪要'} (${sc})`,
+        title: diaryTitle,
         markdown: mergedMd,
         factCount: (prevDiary?.factCount || 0) + batchFacts.length,
         nowMs,

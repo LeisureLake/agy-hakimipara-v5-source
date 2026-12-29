@@ -76,7 +76,7 @@ function authorizeWechatFile(ctx: FileContext, req: Request, body: Body, sendJso
   }
   return { key, canonicalKey, rawFilePath, caption, id, kind, platform };
 }
-function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: string, sendJson: Send) {
+async function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: string, sendJson: Send): Promise<true | { baseName: string; realPath: string }> {
   if (rawFilePath.includes('\0')) {
     sendJson({ ok: false, error: '非法文件路径' }, 400);
     return true;
@@ -95,29 +95,19 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
   const candidateHomes = [os.homedir()];
   const activeBotHome = String(ctx.cfg?.agy?.botAgyHome || process.env.BOT_AGY_HOME || '').trim();
   if (activeBotHome) candidateHomes.push(path.resolve(ctx.ROOT, activeBotHome));
-  const toRealRoot = (p: string) => {
-    const abs = path.resolve(p);
-    try {
-      return fs.existsSync(abs) ? fs.realpathSync(abs) : abs;
-    } catch {
-      return abs;
-    }
+  const expandRoot = async (raw: string) => {
+    const real = await fs.promises.realpath(raw).catch(() => raw);
+    return real === raw ? [raw] : [raw, real];
   };
-  const brainRoots = [...new Set(candidateHomes)].flatMap((hDir) =>
-    ['antigravity', 'antigravity-cli', 'antigravity-ide'].flatMap((d) => {
-      const raw = path.resolve(hDir, '.gemini', d, 'brain');
-      return [...new Set([raw, toRealRoot(raw)])];
-    }),
+  const brainDirs = [...new Set(candidateHomes)].flatMap((home) =>
+    ['antigravity', 'antigravity-cli', 'antigravity-ide'].map((dir) => path.resolve(home, '.gemini', dir, 'brain')),
   );
-  const catWsRoots = [
-    ...new Set([path.resolve(ctx.ROOT, 'cat-workspace'), toRealRoot(path.join(ctx.ROOT, 'cat-workspace'))]),
-  ];
-  const mediaCacheRoots = [
-    ...new Set([
-      path.resolve(ctx.STATE_DIR, 'media-cache'),
-      toRealRoot(path.join(ctx.STATE_DIR, 'media-cache')),
-    ]),
-  ];
+  const [brain, catWsRoots, mediaCacheRoots] = await Promise.all([
+    Promise.all(brainDirs.map(expandRoot)),
+    expandRoot(path.resolve(ctx.ROOT, 'cat-workspace')),
+    expandRoot(path.resolve(ctx.STATE_DIR, 'media-cache')),
+  ]);
+  const brainRoots = brain.flat();
   const isInside = (base: string, tgt: string) => {
     const rel = path.relative(base, tgt);
     return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
@@ -130,7 +120,8 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
   const resolvedPath = path.isAbsolute(rawFilePath)
     ? path.resolve(rawFilePath)
     : path.resolve(catWsRoots[0]!, cleanedRelPath);
-  if (!isAllowedFile(resolvedPath) || !fs.existsSync(resolvedPath)) {
+  const realPath = isAllowedFile(resolvedPath) ? await fs.promises.realpath(resolvedPath).catch(() => '') : '';
+  if (!realPath) {
     sendJson(
       {
         ok: false,
@@ -140,7 +131,6 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
     );
     return true;
   }
-  const realPath = fs.realpathSync(resolvedPath);
   if (!isAllowedFile(realPath)) {
     sendJson({ ok: false, error: '拒绝发送：文件真实路径超出受控安全目录' }, 403);
     return true;
@@ -155,7 +145,7 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
     sendJson({ ok: false, error: '安全护栏拦截：禁止发送疑似包含凭据、配置或状态数据库的文件' }, 403);
     return true;
   }
-  const stFile = fs.statSync(realPath);
+  const stFile = await fs.promises.stat(realPath);
   if (!stFile.isFile() || stFile.size <= 0) {
     sendJson({ ok: false, error: '目标不是有效的非空文件' }, 400);
     return true;
@@ -168,7 +158,7 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
     /\.(?:txt|md|json|ya?ml|csv|log|js|mjs|cjs|ts|py|html?|xml|ini|toml|sh|bat|ps1)$/i.test(baseName) &&
     stFile.size <= 512 * 1024
   ) {
-    const txtSample = fs.readFileSync(realPath, 'utf8');
+    const txtSample = await fs.promises.readFile(realPath, 'utf8');
     const fileGuard = evaluateReplyGuard(txtSample, {
       shouldAudit: ctx.shouldAuditKey ? ctx.shouldAuditKey(canonicalKey) : true,
       hasKnownTokenFragment: ctx.hasKnownTokenFragment,
@@ -197,20 +187,31 @@ export async function handleWechatSendFileRoute(
   const session = authorizeWechatFile(ctx, req, body, sendJson);
   if (session === true) return true;
   const { key, canonicalKey, rawFilePath, caption, id, kind, platform } = session;
-  if (!ctx.whaleWechatAdapter?.isTransportReady?.()) {
-    sendJson({ ok: false, error: '微信 4.x 外部桥当前未在线，无法投递本地文件' }, 503);
-    return true;
-  }
-  if (!ctx.modeAllowed(canonicalKey, kind, id, ctx.cfg, ctx.currentMode, platform)) {
-    sendJson({ ok: false, error: '目标不在当前模式允许范围内' }, 403);
-    return true;
-  }
-  if (ctx.shouldBlockSilentReply(canonicalKey)) {
-    sendJson({ ok: false, error: '静默模式已开启，当前不允许发送文件' }, 403);
-    return true;
-  }
-  const file = resolveWechatFile(ctx, canonicalKey, rawFilePath, sendJson);
+  const canDeliver = (targetKey: string) => {
+    if (targetKey !== canonicalKey) {
+      sendJson({ ok: false, error: '读取文件期间目标会话已变化，请重试' }, 403);
+      return false;
+    }
+    if (!ctx.whaleWechatAdapter?.isTransportReady?.()) {
+      sendJson({ ok: false, error: '微信 4.x 外部桥当前未在线，无法投递本地文件' }, 503);
+      return false;
+    }
+    if (!ctx.modeAllowed(canonicalKey, kind, id, ctx.cfg, ctx.currentMode, platform)) {
+      sendJson({ ok: false, error: '目标不在当前模式允许范围内' }, 403);
+      return false;
+    }
+    if (ctx.shouldBlockSilentReply(canonicalKey)) {
+      sendJson({ ok: false, error: '静默模式已开启，当前不允许发送文件' }, 403);
+      return false;
+    }
+    return ctx.whaleWechatAdapter;
+  };
+  if (!canDeliver(canonicalKey)) return true;
+  const file = await resolveWechatFile(ctx, canonicalKey, rawFilePath, sendJson);
   if (file === true) return true;
+  const refreshed = authorizeWechatFile(ctx, req, body, sendJson);
+  const adapter = refreshed !== true && canDeliver(refreshed.canonicalKey);
+  if (!adapter) return true;
   const { baseName, realPath } = file;
   if (caption) {
     const capGuard = evaluateReplyGuard(caption, {
@@ -239,11 +240,11 @@ export async function handleWechatSendFileRoute(
         .replace(/[\\/:*?"<>|\r\n]+/g, '_')
         .trim()
         .slice(0, 96) || baseName;
-    const queuedFile = await ctx.whaleWechatAdapter.enqueueFileSend(canonicalKey, realPath, {
+    const queuedFile = await adapter.enqueueFileSend(canonicalKey, realPath, {
       fileName: displayFileName,
     });
     if (caption) {
-      ctx.whaleWechatAdapter.enqueueAsyncTextMessage(canonicalKey, caption);
+      adapter.enqueueAsyncTextMessage(canonicalKey, caption);
     }
     const st = ctx.getSocialV2State(canonicalKey);
     const now = Date.now();

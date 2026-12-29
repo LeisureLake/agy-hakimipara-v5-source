@@ -379,6 +379,11 @@ export function parseQzoneFriendFeedsPayload(rawOrParsed: unknown, selfUin = '')
   const out: Feed[] = [];
   const seen = new Set<string>();
 
+  const validQzoneKeyUrl = (value: unknown) => {
+    const url = String(value || '').trim();
+    return /^https?:\/\/user\.qzone\.qq\.com\//i.test(url) ? url : '';
+  };
+
   const pushItem = (raw: RawFeed) => {
     if (!raw || typeof raw !== 'object') return;
     const htmlChunk = typeof raw.html === 'string' ? raw.html : '';
@@ -434,8 +439,6 @@ export function parseQzoneFriendFeedsPayload(rawOrParsed: unknown, selfUin = '')
       const likeTag = /<a\b[^>]*class=["'][^"']*\bqz_like_btn_v3\b[^"']*["'][^>]*>/i.exec(htmlChunk)?.[0] || '';
       const isLikeAttr = /\bdata-islike=["']?([01])\b/i.exec(likeTag)?.[1] ?? '';
       const alreadyLiked = raw.alreadyLiked === true || Number(raw.isliked) === 1 || isLikeAttr === '1';
-      const validQzoneKeyUrl = (u: unknown) =>
-        /^https?:\/\/user\.qzone\.qq\.com\//i.test(String(u || '').trim()) ? String(u).trim() : '';
       const unikey = validQzoneKeyUrl(
         raw.unikey || (/\bdata-unikey=["']([^"']+)["']/i.exec(likeTag)?.[1] ?? ''),
       );
@@ -541,8 +544,9 @@ export function isAllowedQzoneImagePath(rawPath: unknown, { rootDir = '', codeRo
     const abs = path.resolve(p);
     allowedRoots.push(abs);
     try {
-      if (fs.existsSync(abs)) allowedRoots.push(fs.realpathSync(abs));
+      allowedRoots.push(fs.realpathSync(abs));
     } catch (cause) {
+      if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return;
       fallbackChannel.publish('qzone-client:lookup:pushRoot.realpathSync', cause);
     }
   };

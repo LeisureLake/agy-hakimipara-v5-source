@@ -186,6 +186,15 @@ function resolveSearchModuleLabel(modId: unknown) {
   return fromLogic || EXT_SEARCH_MODULE_LABELS[clean] || '管理与运维';
 }
 
+function extensionCommandLabels(commands: SearchExtension['commands']) {
+  const labels: string[] = [];
+  if (!Array.isArray(commands)) return labels;
+  for (const item of commands) {
+    const label = String(typeof item === 'string' ? item : item?.command || item?.name || '').trim();
+    if (label) labels.push(label);
+  }
+  return labels;
+}
 function collectDynamicExtensionSearchMatches(query: string) {
   const primaryEntries: SearchEntry[] = [];
   const settingEntries: SearchEntry[] = [];
@@ -199,12 +208,7 @@ function collectDynamicExtensionSearchMatches(query: string) {
     const extId = String(ext.id).trim();
     const titleLabel = String(ext.capsuleLabel || ext.name || extId).trim();
     const modLabel = resolveSearchModuleLabel(ext.module);
-    const cmds = Array.isArray(ext.commands)
-      ? ext.commands
-          .map((c) => (typeof c === 'string' ? c : c?.command || c?.name || ''))
-          .map((s) => String(s || '').trim())
-          .filter(Boolean)
-      : [];
+    const cmds = extensionCommandLabels(ext.commands);
     const tags = Array.isArray(ext.tags) ? ext.tags.map((t) => String(t || '').trim()).filter(Boolean) : [];
     const hay = [
       '已装插件',
@@ -273,12 +277,7 @@ function collectDynamicExtensionSearchMatches(query: string) {
       const itemId = String(item.id).trim();
       if (!itemId || installedMap.has(itemId)) continue;
       const modLabel = resolveSearchModuleLabel(item.module);
-      const cmds = Array.isArray(item.commands)
-        ? item.commands
-            .map((c) => (typeof c === 'string' ? c : c?.command || c?.name || ''))
-            .map((s) => String(s || '').trim())
-            .filter(Boolean)
-        : [];
+      const cmds = extensionCommandLabels(item.commands);
       const tags = Array.isArray(item.tags) ? item.tags.map((t) => String(t || '').trim()).filter(Boolean) : [];
       const mktHay = [
         '插件商店',

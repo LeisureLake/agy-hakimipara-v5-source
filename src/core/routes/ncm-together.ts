@@ -335,8 +335,9 @@ async function handleNcmAgent(input: RouteInput) {
     sendJson({ ok: false, error: '桌面调用不得使用非主人会话 key' }, 403);
     return true;
   }
-  const ident = hasToken && hasResolver ? ctx.resolveAgentTokenIdentity(hdrTok) : null;
-  if (hasToken && hasResolver && !ident?.valid) {
+  const checkIdentity = hasToken && hasResolver;
+  const ident = checkIdentity ? ctx.resolveAgentTokenIdentity(hdrTok) : null;
+  if (checkIdentity && !ident?.valid) {
     sendJson({ ok: false, error: '会话令牌无效或已过期' }, 403);
     return true;
   }

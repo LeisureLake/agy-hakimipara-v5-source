@@ -273,7 +273,7 @@ async function prepareOutfitRequest({ req, refImageStore, ROOT, readJsonBodyWith
   let sourceEntry = null;
   const sourceRefId = sanitizeRefText(body?.sourceRefId, 64);
   if (sourceRefId) {
-    const loaded = refImageStore.readFileBuffer(sourceRefId);
+    const loaded = await refImageStore.readFileBuffer(sourceRefId, { async: true });
     sourceBuf = loaded.buffer;
     sourceEntry = loaded.entry;
   } else {
@@ -401,10 +401,11 @@ async function extractOutfit(request: RouteRequest) {
     const { body, sourceEntry, promptUsed } = input;
     const { genRes, engineLabel } = await generateOutfit(input, extractImageImpl);
     tempOutFile = String(genRes?.outputPath || '').trim();
-    if (!tempOutFile || !fs.existsSync(tempOutFile)) {
-      throw new Error('服饰提取未返回有效图片文件');
-    }
-    const outBuf = await fs.promises.readFile(tempOutFile);
+    const outBuf = tempOutFile ? await fs.promises.readFile(tempOutFile).catch((cause: NodeJS.ErrnoException) => {
+      if (cause.code === 'ENOENT') return null;
+      throw cause;
+    }) : null;
+    if (!outBuf) throw new Error('服饰提取未返回有效图片文件');
     const outMime = detectRefImageMime(outBuf) || 'image/png';
     const previewDataUrl = `data:${outMime};base64,${outBuf.toString('base64')}`;
 

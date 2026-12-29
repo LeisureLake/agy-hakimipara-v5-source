@@ -298,13 +298,10 @@ export function matchRecoveredGroupHistory({
     if (itemFp.isEmpty) continue;
     if (targetFp.replyId && itemFp.replyId && targetFp.replyId !== itemFp.replyId) continue;
 
-    if (targetFp.hasText) {
-      if (itemFp.text === targetFp.text) {
-        candidates.push({ message_id: item.message_id, mid });
-      }
-    } else if (targetFp.isMediaOnly && itemFp.isMediaOnly && itemFp.mediaKey === targetFp.mediaKey) {
-      candidates.push({ message_id: item.message_id, mid });
-    }
+    const matches = targetFp.hasText
+      ? itemFp.text === targetFp.text
+      : targetFp.isMediaOnly && itemFp.isMediaOnly && itemFp.mediaKey === targetFp.mediaKey;
+    if (matches) candidates.push({ message_id: item.message_id, mid });
   }
 
   if (candidates.length === 0) return null;

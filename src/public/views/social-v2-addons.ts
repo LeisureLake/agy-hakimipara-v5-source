@@ -383,6 +383,10 @@ async function loadQzoneStatus({ fillForm = false, verify = false } = {}) {
 }
 
 let __qzAutoSaveTimer: number | null = null;
+function qzoneNumber(id: string, fallback: number) {
+  const field = document.getElementById(id) as HTMLInputElement | null;
+  return Number(field?.value ?? fallback);
+}
 async function saveQzoneConfigFromUi({ silentToast = false } = {}) {
   if (silentToast && (!__qzFormHydrated || document.getElementById('section-v2-qzone')?.hidden)) {
     return;
@@ -419,32 +423,20 @@ async function saveQzoneConfigFromUi({ silentToast = false } = {}) {
         (document.getElementById('qzReplyToCommentsEnabled') as HTMLInputElement | null)?.checked,
       ),
       cookieMode: (document.getElementById('qzCookieMode') as HTMLInputElement | null)?.value || 'onebot',
-      dailyPostLimit: Number((document.getElementById('qzDailyPostLimit') as HTMLInputElement | null)?.value ?? 3),
-      minPostIntervalMin: Number(
-        (document.getElementById('qzMinPostIntervalMin') as HTMLInputElement | null)?.value ?? 30,
-      ),
-      dailyInteractLimit: Number(
-        (document.getElementById('qzDailyInteractLimit') as HTMLInputElement | null)?.value ?? 20,
-      ),
-      autoPostHour: Number((document.getElementById('qzAutoPostHour') as HTMLInputElement | null)?.value ?? 20),
+      dailyPostLimit: qzoneNumber('qzDailyPostLimit', 3),
+      minPostIntervalMin: qzoneNumber('qzMinPostIntervalMin', 30),
+      dailyInteractLimit: qzoneNumber('qzDailyInteractLimit', 20),
+      autoPostHour: qzoneNumber('qzAutoPostHour', 20),
       friendFilterMode: (document.getElementById('qzFriendFilterMode') as HTMLInputElement | null)?.value || 'all',
       interactStrategy:
         (document.getElementById('qzInteractStrategy') as HTMLInputElement | null)?.value || 'like_and_comment',
-      commentProbability: Number(
-        (document.getElementById('qzCommentProbability') as HTMLInputElement | null)?.value ?? 0.35,
-      ),
+      commentProbability: qzoneNumber('qzCommentProbability', 0.35),
       browseActiveHours:
         (document.getElementById('qzBrowseActiveHours') as HTMLInputElement | null)?.value?.trim() ||
         '09:00-23:00',
-      browseMinIntervalMin: Number(
-        (document.getElementById('qzBrowseMinIntervalMin') as HTMLInputElement | null)?.value ?? 30,
-      ),
-      browseMaxIntervalMin: Number(
-        (document.getElementById('qzBrowseMaxIntervalMin') as HTMLInputElement | null)?.value ?? 90,
-      ),
-      browseBatchSize: Number(
-        (document.getElementById('qzBrowseBatchSize') as HTMLInputElement | null)?.value ?? 5,
-      ),
+      browseMinIntervalMin: qzoneNumber('qzBrowseMinIntervalMin', 30),
+      browseMaxIntervalMin: qzoneNumber('qzBrowseMaxIntervalMin', 90),
+      browseBatchSize: qzoneNumber('qzBrowseBatchSize', 5),
       maxRepliesPerFeed: maxRepliesRaw === '' || maxRepliesRaw === undefined ? 2 : Number(maxRepliesRaw),
       friendWhitelist:
         (document.getElementById('qzFriendWhitelist') as HTMLInputElement | null)?.value?.trim() || '',

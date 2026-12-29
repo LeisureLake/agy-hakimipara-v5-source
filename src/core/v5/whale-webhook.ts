@@ -34,6 +34,9 @@ function createHttpHandler(services: Pick<InboundServices,
   const handleVisionRequest = (body: Body, { isLoopback = false } = {}) =>
     handleWhaleVisionDescribeRequest(body, { isLoopback, visionRateTimestamps, describeImageFn });
 
+  function heartbeatText(value: unknown, limit: number) {
+    return String(value ?? '').trim().slice(0, limit);
+  }
   async function handleHttpRequest(
     req: Req,
     res: Res,
@@ -90,16 +93,10 @@ function createHttpHandler(services: Pick<InboundServices,
       const now = Date.now();
       runtimeState.lastHeartbeatAt = now;
       runtimeState.wechatPid = Number(body?.wechat_pid ?? body?.wechatPid) || 0;
-      runtimeState.windowMode = String(body?.window ?? body?.windowMode ?? '')
-        .trim()
-        .slice(0, 64);
-      runtimeState.account = String(body?.account ?? '')
-        .trim()
-        .slice(0, 80);
+      runtimeState.windowMode = heartbeatText(body?.window ?? body?.windowMode, 64);
+      runtimeState.account = heartbeatText(body?.account, 80);
       runtimeState.accountOk = body?.account_ok !== undefined ? Boolean(body.account_ok) : true;
-      runtimeState.accountWhy = String(body?.account_why ?? '')
-        .trim()
-        .slice(0, 120);
+      runtimeState.accountWhy = heartbeatText(body?.account_why, 120);
       runtimeState.local = body?.local !== undefined ? Boolean(body.local) : null;
       runtimeState.bridgeKind =
         runtimeState.windowMode.includes('atspi') ||

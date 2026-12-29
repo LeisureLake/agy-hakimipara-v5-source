@@ -221,7 +221,7 @@ async function downloadSourceToStaging({
     }
     // Windows 下被杀死的 git 进程可能短暂持有目录句柄，忽略清理异常并改用全新独立目录 staging-tarball，根除 EPERM！
     try {
-      fs.rmSync(gitStagingDir, { recursive: true, force: true });
+      await fs.promises.rm(gitStagingDir, { recursive: true, force: true });
     } catch (cause) {
       fallbackChannel.publish('self-updater:cleanup:downloadSourceToStaging.rmSync', cause);
     }
@@ -249,7 +249,7 @@ async function downloadTarball({
 }: Download) {
   // 方式 B：在全新的独立目录 staging-tarball 流式下载 GitHub 官方 tar.gz（基于数据活动的空闲超时看门狗，慢速不误杀、断流不挂死）
   const tarStagingDir = path.join(tmpBase, 'staging-tarball');
-  fs.mkdirSync(tarStagingDir, { recursive: true });
+  await fs.promises.mkdir(tarStagingDir, { recursive: true });
   const tarUrl = `https://codeload.github.com/${slug}/tar.gz/refs/heads/${encodeURIComponent(branch)}`;
   const tarAc = new AbortController();
   const headerTimeoutMs = Math.max(500, Math.min(30_000, Number(tarballIdleTimeoutMs) || 30_000));
@@ -773,12 +773,10 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
         rollbackDir,
         _rollbackInjectTestHook,
       );
-      if (backup.moved && fs.existsSync(backupMods)) {
+      if (backup.moved && await updatePathExists(backupMods)) {
         try {
-          if (fs.existsSync(dstMods)) {
-            fs.rmSync(dstMods, { recursive: true, force: true, maxRetries: 2, retryDelay: 30 });
-          }
-          fs.renameSync(backupMods, dstMods);
+          await fs.promises.rm(dstMods, { recursive: true, force: true, maxRetries: 2, retryDelay: 30 });
+          await fs.promises.rename(backupMods, dstMods);
         } catch (modsRbErrValue) {
           const modsRbErr = modsRbErrValue as UpdateError;
           rollbackErrors.push(`node_modules: ${modsRbErr?.message ?? modsRbErr}`);

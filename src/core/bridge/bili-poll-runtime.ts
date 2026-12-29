@@ -109,8 +109,9 @@ function createBiliTargets({
     const merged = mergeLocalStickersIntoLibrary(baseEntries);
     const found = findSticker(getVisibleStickerEntries(merged, ''), id);
     if (!found) return '';
-    if (found.filePath && fs.existsSync(found.filePath)) {
-      return found.filePath;
+    const directPath = found.filePath;
+    if (directPath && await fs.promises.access(directPath).then(() => true, () => false)) {
+      return directPath;
     }
     const url = String(found.url || '').trim();
     if (url.startsWith('local://')) {
@@ -123,11 +124,10 @@ function createBiliTargets({
         const cand = path.resolve(rootDir, rel);
         if (!cand.startsWith(rootDir + path.sep)) return '';
         try {
-          if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
-            return cand;
-          }
+          if ((await fs.promises.stat(cand)).isFile()) return cand;
         } catch (cause) {
-          fallbackChannel.publish('bridge.bili-poll-runtime:lookup:resolveBiliStickerFilePath.statSync', cause);
+          if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') continue;
+          fallbackChannel.publish('bridge.bili-poll-runtime:lookup:resolveBiliStickerFilePath.stat', cause);
         }
       }
     } else if (url) {

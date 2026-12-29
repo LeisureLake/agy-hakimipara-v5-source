@@ -436,7 +436,7 @@ class WeChatOneBotBridge {
     const roots: string[] = [];
     for (const c of [...new Set(candidates)]) {
       try {
-        if (fs.existsSync(c) && fs.statSync(c).isDirectory()) roots.push(c);
+        if (fs.statSync(c, { throwIfNoEntry: false })?.isDirectory()) roots.push(c);
       } catch {
         traceFallback('sidecars.wechat-bridge.bridge:lookup:_getWeChatFilesRoots.statSync');
       }

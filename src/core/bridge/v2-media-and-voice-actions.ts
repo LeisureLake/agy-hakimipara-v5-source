@@ -324,6 +324,9 @@ function createSpeechSender(ports: SpeechServices, { rememberSelfSentMessageId }
     };
 
     const avGuard = autoVoiceGuard || signal?._autoVoiceGuard || null;
+    const checkCancelled = () => {
+      if (signal?.aborted || avGuard?.cancelled || avGuard?.textFallbackCommitted) throw createAutoVoiceAbortError(signal);
+    };
     if (!allowRepeatText) {
       const stForEcho = getSocialV2State(key);
       if (hasRecentCrossChannelEcho(stForEcho?.recentMessages, safeText, { targetChannel: 'voice', nowMs })) {
@@ -332,7 +335,7 @@ function createSpeechSender(ports: SpeechServices, { rememberSelfSentMessageId }
     }
 
     try {
-      if (signal?.aborted || avGuard?.cancelled || avGuard?.textFallbackCommitted) throw createAutoVoiceAbortError(signal);
+      checkCancelled();
       try {
         voiceBudgetCheck(key, vc);
       } catch (vLimitErr) {
@@ -341,18 +344,17 @@ function createSpeechSender(ports: SpeechServices, { rememberSelfSentMessageId }
       }
       if (typeof onBeforeSend === 'function') {
         await onBeforeSend();
+        checkCancelled();
       }
       const cacheDir = path.join(STATE_DIR, 'voice-cache');
-
       const speech = { text: safeText, config: ttsCfg, roleName: activeRoleName, instructions: safeInst };
       const synth = await synthesizeSpeech({ ...speech, cacheDir, ...(typeof fetchImpl === 'function' ? { fetchImpl } : {}), signal, log });
-      if (signal?.aborted || avGuard?.cancelled || avGuard?.textFallbackCommitted) throw createAutoVoiceAbortError(signal);
+      checkCancelled();
       const sent = await sendVoiceV2(key, synth.filePath, { guard: true, audit: false, signal, autoVoiceGuard: avGuard });
       voiceBudgetCommit(key);
       rememberSelfSentMessageId(key, sent.messageId);
-      if (liveState.sessions?.[key]) {
-        sendToolSucceededSessions.add(liveState.sessions[key]);
-      }
+      const currentSession = liveState.sessions?.[key];
+      if (currentSession) sendToolSucceededSessions.add(currentSession);
       const spokenLabel = synth.displayText || cleanTextForTtsFallback(synth.cleanText) || synth.cleanText;
       recordVoiceSentV2(key, sent, `[语音] ${spokenLabel}`);
       const readRes = advanceSeqIfNeeded();

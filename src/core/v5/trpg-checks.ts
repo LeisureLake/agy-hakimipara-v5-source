@@ -316,16 +316,17 @@ export function handleDnd5eSkillCheck({
 
   let sheetBonus = 0;
   let bonusNote = '';
-  if (attrs[normSkill] !== undefined) {
-    const rawVal = Number(attrs[normSkill]);
+  const value = attrs[normSkill];
+  const abKey = DND_SKILL_TO_ABILITY[normSkill];
+  if (value !== undefined) {
+    const rawVal = Number(value);
     if (DND_ABILITY_KEYS.has(normSkill) && rawVal >= 1 && rawVal <= 30) {
       sheetBonus = Math.floor((rawVal - 10) / 2);
       bonusNote = `(属性${rawVal}调整${sheetBonus >= 0 ? `+${sheetBonus}` : sheetBonus})`;
     } else {
       sheetBonus = rawVal;
     }
-  } else if (DND_SKILL_TO_ABILITY[normSkill] && attrs[DND_SKILL_TO_ABILITY[normSkill]] !== undefined) {
-    const abKey = DND_SKILL_TO_ABILITY[normSkill];
+  } else if (abKey && attrs[abKey] !== undefined) {
     const abVal = Number(attrs[abKey]);
     sheetBonus = Math.floor((abVal - 10) / 2);
     bonusNote = `(${abKey.toUpperCase()}${abVal}调整)`;

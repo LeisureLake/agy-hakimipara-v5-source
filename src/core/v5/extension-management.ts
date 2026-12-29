@@ -537,23 +537,22 @@ function createConfigUpdater(runtime: ExtensionServices) {
     if (!isPlainObject(patch)) return { ok: false, status: 400, error: 'config 必须是 JSON 对象' };
 
     const prevFull = getConfig(clean, { maskSecrets: false });
-    const clearSet = new Set(
-      Array.isArray(clearSecrets) ? clearSecrets.map((x) => String(x || '').trim()) : [],
-    );
     let nextFull: Data;
 
     if (Array.isArray(rec.settings) && rec.settings.length > 0) {
+      const clearSet = new Set(
+        Array.isArray(clearSecrets) ? clearSecrets.map((x) => String(x || '').trim()) : [],
+      );
       nextFull = replaceAll ? {} : { ...prevFull };
       for (const s of rec.settings) {
         const hasVal = Object.hasOwn(patch, s.key);
         if (s.secret) {
           if (clearSet.has(s.key)) {
             nextFull[s.key] = '';
-          } else if (hasVal && String(patch[s.key] ?? '').trim() !== '') {
-            nextFull[s.key] = String(patch[s.key]).trim().slice(0, 4000);
-          } else {
-            nextFull[s.key] = prevFull[s.key] ?? '';
+            continue;
           }
+          const value = hasVal ? String(patch[s.key] ?? '').trim() : '';
+          nextFull[s.key] = value ? value.slice(0, 4000) : prevFull[s.key] ?? '';
         } else {
           nextFull[s.key] = coerceSettingValue(s, hasVal ? patch[s.key] : undefined, prevFull[s.key]);
         }

@@ -293,16 +293,12 @@ export async function handleWhaleSendPermissionHttp({
     allowSend = true;
     reason = 'bypass_whitelist';
     scope = 'all';
-  } else if (rec) {
-    allowSend = isCandidateAllowedByWhitelist(
-      effectiveIsGroup ? 'group' : 'private',
-      [rec.id != null ? String(rec.id) : '', rec.wxid, rec.key, rec.wechatId, rawId],
-      cfg,
-    );
-    reason = allowSend ? 'whitelisted' : 'not_in_whitelist';
   } else {
-    allowSend = isCandidateAllowedByWhitelist(effectiveIsGroup ? 'group' : 'private', [rawId, rawName], cfg);
-    reason = allowSend ? 'allow_all_when_empty' : 'not_in_whitelist';
+    const candidates = rec
+      ? [rec.id != null ? String(rec.id) : '', rec.wxid, rec.key, rec.wechatId, rawId]
+      : [rawId, rawName];
+    allowSend = isCandidateAllowedByWhitelist(effectiveIsGroup ? 'group' : 'private', candidates, cfg);
+    reason = !allowSend ? 'not_in_whitelist' : rec ? 'whitelisted' : 'allow_all_when_empty';
   }
 
   sendJson(

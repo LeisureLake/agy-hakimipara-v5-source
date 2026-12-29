@@ -330,11 +330,10 @@ export function resolvePinnedAgyBinary(dataDir = '') {
   if (!dir) return '';
   const manifestPath = path.join(path.resolve(dir), 'state', 'pinned-agy.json');
   try {
-    if (!fs.existsSync(manifestPath)) return '';
     const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
     const binPath = String(raw?.binaryPath || '').trim();
     const expectedSha = String(raw?.sha256 || '').trim().toLowerCase();
-    if (!binPath || !fs.existsSync(binPath) || !fs.statSync(binPath).isFile()) return '';
+    if (!binPath || !fs.statSync(binPath, { throwIfNoEntry: false })?.isFile()) return '';
     if (expectedSha) {
       const actualSha = createHash('sha256').update(fs.readFileSync(binPath)).digest('hex').toLowerCase();
       if (actualSha !== expectedSha) return '';
@@ -372,7 +371,7 @@ export function validateSafeAgyBinaryPath(rawPath:unknown, { checkExists = false
   }
   if (checkExists && /[\\/]/.test(trimmed)) {
     try {
-      if (!fs.existsSync(trimmed) || !fs.statSync(trimmed).isFile()) {
+      if (!fs.statSync(trimmed, { throwIfNoEntry: false })?.isFile()) {
         return { ok: false, error: '指定的 agy 可执行文件不存在或不是普通文件' };
       }
     } catch {
@@ -415,7 +414,7 @@ export function resolveAgyBinary(configuredPath = '', { dataDir = '' } = {}) {
 
   for (const candidate of candidates) {
     try {
-      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      if (fs.statSync(candidate, { throwIfNoEntry: false })?.isFile()) {
         return candidate;
       }
     } catch (cause) {

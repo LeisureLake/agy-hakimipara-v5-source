@@ -250,14 +250,14 @@ export function normalizeExternalApiConfig(raw: unknown = {}, prev: unknown = {}
   const prevGeminiUrl = sanitizeExternalUrlBase(base.geminiBaseUrl, DEFAULT_EXTERNAL_API_CONFIG.geminiBaseUrl);
 
   const rawOpenaiUrl =
-    src.openaiBaseUrl !== undefined ? src.openaiBaseUrl : !flatTargetsGemini && src.baseUrl !== undefined ? src.baseUrl : undefined;
-  const rawGeminiUrl = src.geminiBaseUrl !== undefined ? src.geminiBaseUrl : flatTargetsGemini && src.baseUrl !== undefined ? src.baseUrl : undefined;
+    src.openaiBaseUrl !== undefined ? src.openaiBaseUrl : flatTargetsGemini ? undefined : src.baseUrl;
+  const rawGeminiUrl = src.geminiBaseUrl !== undefined ? src.geminiBaseUrl : flatTargetsGemini ? src.baseUrl : undefined;
 
   const openaiBaseUrl = rawOpenaiUrl !== undefined ? sanitizeExternalUrlBase(rawOpenaiUrl, prevOpenaiUrl) : prevOpenaiUrl;
   const geminiBaseUrl = rawGeminiUrl !== undefined ? sanitizeExternalUrlBase(rawGeminiUrl, prevGeminiUrl) : prevGeminiUrl;
 
   // Preserve OpenAI credentials only within the same service origin.
-  const sameOrigin = new URL(openaiBaseUrl).origin === new URL(prevOpenaiUrl).origin;
+  const sameOrigin = openaiBaseUrl === prevOpenaiUrl || new URL(openaiBaseUrl).origin === new URL(prevOpenaiUrl).origin;
   const openaiApiKey = mergeApiKey(src, 'openai', !flatTargetsGemini, sameOrigin ? sanitizeSecretKey(base.openaiApiKey) : '');
   const geminiApiKey = mergeApiKey(src, 'gemini', flatTargetsGemini, sanitizeSecretKey(base.geminiApiKey));
 

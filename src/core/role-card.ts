@@ -821,11 +821,7 @@ export function saveRoleSnapshot(
   };
   fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(record, null, 2), 'utf8');
 
-  const allAfter = fs
-    .readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()
-    .reverse();
+  const allAfter = Array.from(new Set([...existingFiles, `${id}.json`])).sort().reverse();
   for (let i = cap; i < allAfter.length; i += 1) {
     try {
       fs.rmSync(path.join(dir, allAfter[i]!), { force: true });

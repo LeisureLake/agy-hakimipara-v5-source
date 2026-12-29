@@ -59,17 +59,11 @@ function revealConsoleSections(page: string, prevPage: string, target: string, i
     ) {
       if (typeof setV2AddonTab === 'function') setV2AddonTab(target, { animate: false });
       setV2MainTab('addons', { animate: false });
-    } else if (target === 'v2OwnerProactivePage') {
+    } else if (['v2OwnerProactivePage', 'v2FriendProactivePage', 'v2GroupProactivePage', 'v2FeatureHub'].includes(target)) {
       setV2MainTab('features', { animate: false });
-      if (typeof openOwnerProactivePage === 'function') void openOwnerProactivePage();
-    } else if (target === 'v2FriendProactivePage') {
-      setV2MainTab('features', { animate: false });
-      if (typeof openFriendProactivePage === 'function') void openFriendProactivePage();
-    } else if (target === 'v2GroupProactivePage') {
-      setV2MainTab('features', { animate: false });
-      if (typeof openProactiveGroups === 'function') void openProactiveGroups();
-    } else if (target === 'v2FeatureHub') {
-      setV2MainTab('features', { animate: false });
+      if (target === 'v2OwnerProactivePage' && typeof openOwnerProactivePage === 'function') void openOwnerProactivePage();
+      if (target === 'v2FriendProactivePage' && typeof openFriendProactivePage === 'function') void openFriendProactivePage();
+      if (target === 'v2GroupProactivePage' && typeof openProactiveGroups === 'function') void openProactiveGroups();
     } else {
       setV2MainTab(typeof currentV2MainTab === 'string' ? currentV2MainTab : 'wake', { animate: false });
     }

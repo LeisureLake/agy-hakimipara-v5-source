@@ -220,9 +220,9 @@ function evaluatePrivateBiliDouyinHookAccess(bareTool: string, ctx: SessionConte
   const dmMatch = /^bili-dm:(\d{1,20})$/.exec(sk);
   if (dmMatch) {
     const friendMid = dmMatch[1];
+    const hasTok = Boolean(args?.token && String(args.token).trim());
     if (bareTool === 'bili_get_dm_messages') {
       const reqMid = args?.mid != null ? String(args.mid).trim() : '';
-      const hasTok = Boolean(args?.token && String(args.token).trim());
       if (reqMid && reqMid !== friendMid) {
         return `安全边界：B站好友私信会话 (UID:${friendMid}) 仅可读取当前好友私信，禁止访问其他 UID。`;
       }
@@ -233,7 +233,6 @@ function evaluatePrivateBiliDouyinHookAccess(bareTool: string, ctx: SessionConte
     }
     if (bareTool === 'bili_send_dm') {
       const toMid = args?.toMid != null ? String(args.toMid).trim() : '';
-      const hasTok = Boolean(args?.token && String(args.token).trim());
       if (toMid && toMid !== friendMid) {
         return `安全边界：B站好友私信会话 (UID:${friendMid}) 仅可回复当前好友，禁止向其他 UID 发私信。`;
       }

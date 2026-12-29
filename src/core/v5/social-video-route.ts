@@ -348,15 +348,11 @@ async function sendExtractedVideo(input: ExtractedVideo, wechatVideoPath: string
       if (caption) ctx.whaleWechatAdapter.enqueueAsyncTextMessage(canonicalKey, caption);
     } else {
       let actualReplyId = body?.replyToMessageId;
-      if (
-        actualReplyId !== undefined &&
-        actualReplyId !== null &&
-        String(actualReplyId).trim() !== '' &&
-        typeof ctx.resolveReplyTargetV2 === 'function'
-      ) {
+      const replyId = String(actualReplyId ?? '').trim();
+      if (replyId && typeof ctx.resolveReplyTargetV2 === 'function') {
         const stForReply = ctx.getSocialV2State?.(canonicalKey);
         const resolved = await ctx
-          .resolveReplyTargetV2(stForReply, kind, id, String(actualReplyId).trim())
+          .resolveReplyTargetV2(stForReply, kind, id, replyId)
           .catch(() => null);
         if (resolved?.messageId != null) actualReplyId = resolved.messageId;
       }

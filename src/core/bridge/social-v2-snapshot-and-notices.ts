@@ -494,6 +494,7 @@ function createSelfIdentity(deps: Pick<RuntimeDeps,
         : '';
     if (!name && !id && !groupCard) return '';
     const idText = id ? `（QQ ${id}）` : '';
+    const mentionTarget = id ? ` ${id} ` : '你的 QQ 号';
     const hasDistinctCard = Boolean(groupCard && (!name || groupCard.toLowerCase() !== name.toLowerCase()));
     const groupPrefix = groupName ? `当前群「${groupName}」中，` : '';
     if (hasDistinctCard) {
@@ -501,7 +502,7 @@ function createSelfIdentity(deps: Pick<RuntimeDeps,
       const callNames = name
         ? `「@${groupCard}」「@${name}」、有人叫「${groupCard}」或「${name}」`
         : `「@${groupCard}」或有人叫「${groupCard}」`;
-      return `【你的身份】${groupPrefix}你的群名片是「${groupCard}」${nickPart}${idText}。消息里出现${callNames}、或引用你的消息，指的都是你 —— 不要当成别人；at/引用段里带${id ? ` ${id} ` : '你的 QQ 号'}就是在叫你。\n\n`;
+      return `【你的身份】${groupPrefix}你的群名片是「${groupCard}」${nickPart}${idText}。消息里出现${callNames}、或引用你的消息，指的都是你 —— 不要当成别人；at/引用段里带${mentionTarget}就是在叫你。\n\n`;
     }
     const displayName = groupCard || name;
     const label = displayName ? `「${displayName}」` : '（昵称未取到）';
@@ -509,7 +510,7 @@ function createSelfIdentity(deps: Pick<RuntimeDeps,
       ? `消息里出现「@${displayName}」、有人叫「${displayName}」、或引用你的消息，指的都是你 —— 不要当成别人`
       : '被 @、被叫到你的昵称、或引用你的消息，指的都是你 —— 不要当成别人';
     const whereText = groupName ? `你在当前群「${groupName}」的群名片/昵称是` : '你在 QQ 上的昵称是';
-    return `【你的身份】${whereText}${label}${idText}。${callBits}；at/引用段里带${id ? ` ${id} ` : '你的 QQ 号'}就是在叫你。\n\n`;
+    return `【你的身份】${whereText}${label}${idText}。${callBits}；at/引用段里带${mentionTarget}就是在叫你。\n\n`;
   }
 
   return { replyTimingV2, selfIdentityTextV2 };

@@ -232,7 +232,8 @@ export async function postSocialV2WakeConfig({
   // 沉睡前强制观察窗口：除非对方明确结束、或已经安静/等待足够时间，否则不允许 AI 聊两句就设置潜水。
   if (ctx.isSleepingConfigV2(next) && ctx.preSleepWaitBlockedV2(st, key)) {
     const preSleepMs = Math.max(0, Number(ctx.cfg.socialV2?.wake?.preSleepWaitMs) || 300000);
-    const remaining = Math.max(0, preSleepMs - (st.lastIncomingAt || 0 ? Date.now() - st.lastIncomingAt : 0));
+    const lastIncoming = st.lastIncomingAt;
+    const remaining = Math.max(0, preSleepMs - (lastIncoming ? Date.now() - lastIncoming : 0));
     const remainMin = Math.ceil(remaining / 60000);
     sendJson(
       {

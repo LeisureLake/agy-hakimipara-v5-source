@@ -651,8 +651,9 @@ async function requestOnce(url:URL, addresses:string[], limit:number, binary = f
   if (reqOpts?.signal?.aborted) throw new Error('请求已取消');
   const list = (Array.isArray(addresses) ? addresses : [addresses]).filter(Boolean);
   if (!list.length) throw new Error(`没有可用地址：${url.hostname}`);
-  const effectiveTimeoutMs = Number.isFinite(Number(reqOpts?.timeoutMs)) && Number(reqOpts.timeoutMs) > 0
-    ? Math.min(120_000, Math.max(500, Math.round(Number(reqOpts.timeoutMs))))
+  const requestedTimeout = Number(reqOpts?.timeoutMs);
+  const effectiveTimeoutMs = Number.isFinite(requestedTimeout) && requestedTimeout > 0
+    ? Math.min(120_000, Math.max(500, Math.round(requestedTimeout)))
     : REQUEST_TIMEOUT_MS;
   const deadline = Date.now() + effectiveTimeoutMs;
   let lastError = null;

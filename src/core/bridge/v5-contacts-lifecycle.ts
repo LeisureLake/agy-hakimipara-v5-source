@@ -83,11 +83,11 @@ function createChatModelResolver({
         ]
       : [{ effort: '', label: '不带 reasoningEffort' }];
     modelPlans: for (const plan of attemptPlans) {
+      const payload: Model & { sessionId: string } = { sessionId, provider, model };
+      if (plan.effort) payload.reasoningEffort = plan.effort;
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
-          const payload: Model & { sessionId: string } = { sessionId, provider, model };
-          if (plan.effort) payload.reasoningEffort = plan.effort;
-          const result = unwrap(await api.sessions.selectModel(payload), 'session.selectModel');
+          const result = unwrap(await api.sessions.selectModel({ ...payload }), 'session.selectModel');
           modelAppliedSessions.set(sessionId, selectionEpoch);
           log(`已设置会话模型 ${sessionId} -> ${result.selected.provider}/${result.selected.model} (${result.selected.reasoningEffort ?? '默认'})`);
           return 'applied';

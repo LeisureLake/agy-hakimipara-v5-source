@@ -314,15 +314,15 @@ function buildWakeText(
   dietMeta.guidedWake = guidedWake;
   const activeBackendMode = String(cfg.agy?.backendMode || '').toLowerCase();
   const quick = activeBackendMode === 'gemini-api' ? fast?.geminiQuickModel : fast?.openaiQuickModel;
+  const quickModel = typeof quick === 'string' ? quick.trim() : '';
   if (
     guidedWithoutExplicitRecall &&
-    typeof quick === 'string' &&
-    quick.trim() &&
+    quickModel &&
     !opts.silent &&
     !preCachedImages.length &&
     ['simple_question', 'greeting'].includes(privateBudget?.tier ?? '')
   ) {
-    dietMeta.quickModel = quick.trim();
+    dietMeta.quickModel = quickModel;
     dietMeta.quickProvider = activeBackendMode === 'gemini-api' ? 'gemini-api' : 'openai-compat';
   }
   promptText += snapBlock;

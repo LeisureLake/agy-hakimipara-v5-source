@@ -500,19 +500,21 @@ async function checkEngine({
 }: Inspection) {
   // 5. Antigravity 客户端版本兼容性与多推理引擎（含 OpenAI 兼容 / Google Gemini API）
   let discoveredLsEndpoint = null;
+  // Snapshot the configured backend before starting probes.
   const configuredBackendMode = String(
     agyLiveStatus?.backendMode || effectiveCfg?.agy?.backendMode || 'auto',
   ).trim();
   const extInfo = agyLiveStatus?.externalApi || maskExternalApiConfig(effectiveCfg?.agy?.externalApi);
+  const usesExternalChat = isExternalChatBackendMode(configuredBackendMode);
   {
-    if (!skipNetworkProbes && !isExternalChatBackendMode(configuredBackendMode)) {
+    if (!skipNetworkProbes && !usesExternalChat) {
       try {
         discoveredLsEndpoint = await discoverClientLanguageServer({ force: false, fetchImpl, homeDir });
       } catch (cause) {
         fallbackChannel.publish('doctor:fallback:runSystemDoctor.discoverClientLanguageServer', cause);
       }
     }
-    if (isExternalChatBackendMode(configuredBackendMode)) {
+    if (usesExternalChat) {
       const isGem = configuredBackendMode === 'gemini-api';
       const extReady = isGem ? Boolean(extInfo?.geminiReady) : Boolean(extInfo?.openaiReady);
       const engineReady =

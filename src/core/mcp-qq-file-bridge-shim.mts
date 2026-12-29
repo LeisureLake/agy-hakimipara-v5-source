@@ -316,13 +316,13 @@ export async function handleShimToolCall(name: string, rawArgs: Fields = {}, opt
       );
       const homeDir = options.homeDir || os.homedir();
       const outboxDir = path.join(homeDir, '.gemini', 'qq-file-bridge', 'outbox');
-      fs.mkdirSync(outboxDir, { recursive: true, mode: 0o700 });
+      await fs.promises.mkdir(outboxDir, { recursive: true, mode: 0o700 });
       const tempFile = path.join(
         outboxDir,
         `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${displayName}`,
       );
-      fs.writeFileSync(tempFile, buf, { mode: 0o600 });
       try {
+        await fs.promises.writeFile(tempFile, buf, { mode: 0o600 });
         const forwardArgs = {
           file_path: tempFile,
           file_name: displayName,
@@ -334,9 +334,9 @@ export async function handleShimToolCall(name: string, rawArgs: Fields = {}, opt
         return await serverMod.handleToolCall('qq_send_file', forwardArgs, options.client);
       } finally {
         try {
-          if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+          await fs.promises.rm(tempFile, { force: true });
         } catch {
-          fallbackChannel.publish('mcp-qq-file-bridge-shim:cleanup:handleShimToolCall.unlinkSync');
+          fallbackChannel.publish('mcp-qq-file-bridge-shim:cleanup:handleShimToolCall.rm');
         }
       }
     }

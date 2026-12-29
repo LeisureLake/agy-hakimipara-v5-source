@@ -550,9 +550,13 @@ async function renderFull({ videoBuf, targetMaxBytes, signal }: LocalJob, plan: 
         durationSec,
         error: '客户端连接已断开，已中止视频压制',
       };
-    if (res.status === 0 && await fs.promises.access(outPath).then(() => true, () => false)) {
-      const cmpBuf = await fs.promises.readFile(outPath);
-      if (detectVideoFormat(cmpBuf) === '.mp4' && cmpBuf.length > 0 && cmpBuf.length <= targetMaxBytes) {
+    if (res.status === 0) {
+      const cmpBuf = await fs.promises.readFile(outPath).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error;
+        return null;
+      });
+      if (!cmpBuf || !cmpBuf.length || cmpBuf.length > targetMaxBytes) continue;
+      if (detectVideoFormat(cmpBuf) === '.mp4') {
         return { output: { finalBuf: cmpBuf, finalExt: '.mp4', finalMime: 'video/mp4', transcoded: true } };
       }
     }

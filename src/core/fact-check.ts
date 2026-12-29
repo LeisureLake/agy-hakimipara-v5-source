@@ -419,13 +419,13 @@ export function createFactCheckStore(stateDir: string) {
   let data: { records: FactRecord[] } = { records: [] };
 
   const load = () => {
-    if (!fs.existsSync(file)) return;
     try {
       const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (parsed && Array.isArray(parsed.records)) {
         data = { records: parsed.records.slice(-100) };
       }
     } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return;
       fallbackChannel.publish('fact-check:lookup:load.parse', cause);
     }
   };

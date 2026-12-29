@@ -163,6 +163,7 @@ export function routeTabletopCommand(services: Pick<InboundServices,
   } = turn;
   let tabletopAiDirective = '';
   if (trpgStore?.tabletop) {
+    const senderId = String(senderNumId);
     const ttRes: ReturnType<typeof trpgStore.tabletop.handleIncomingMessage> & {
       targetSessionKey?: string;
       aiHostDirective?: string;
@@ -170,7 +171,7 @@ export function routeTabletopCommand(services: Pick<InboundServices,
       text: effectiveBuiltinText,
       sessionKey,
       kind: isGroup ? 'group' : 'private',
-      userId: String(senderNumId),
+      userId: senderId,
       senderName,
       isOwner: isOwnerSpeaker,
       ...(cfg.socialV2?.tabletop ? { config: cfg.socialV2.tabletop } : {}),
@@ -182,7 +183,7 @@ export function routeTabletopCommand(services: Pick<InboundServices,
           if (!pr?.userId || !pr?.text) continue;
           if (
             !isGroup &&
-            String(pr.userId) === String(senderNumId) &&
+            String(pr.userId) === senderId &&
             ttRes.targetSessionKey &&
             ttRes.targetSessionKey !== sessionKey
           ) {
@@ -208,7 +209,7 @@ export function routeTabletopCommand(services: Pick<InboundServices,
           recordOperationFailure('whale', 'sendTabletopPublic', error);
         }
         const dmAck = Array.isArray(ttRes.privateReplies)
-          ? ttRes.privateReplies.find((p) => String(p?.userId) === String(senderNumId))?.text || ''
+          ? ttRes.privateReplies.find((p) => String(p?.userId) === senderId)?.text || ''
           : '';
         if (msgId) rememberMsgId(msgId);
         if (dmAck) runtimeState.totalReplied += 1;

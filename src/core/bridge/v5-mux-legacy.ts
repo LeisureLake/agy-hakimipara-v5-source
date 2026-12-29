@@ -411,7 +411,8 @@ export async function handleLegacyOrFallbackTurnEnd(services: LegacyHandlers, ev
   };
 
   const context = { cfg, socialV2, resetExitingFarewell };
-  if (ended.reason.kind === 'completed' && ended.text.trim()) {
+  const replyText = ended.text.trim();
+  if (ended.reason.kind === 'completed' && replyText) {
     const plain = mdToPlain(ended.text);
     if (!plain.trim()) {
       log(`agent 回复为空（仅格式/空白）(${key})`);
@@ -440,15 +441,16 @@ export async function handleLegacyOrFallbackTurnEnd(services: LegacyHandlers, ev
     return deliverLegacyReply(services.reply, event, plain, context);
   } else if (ended.reason.kind === 'error') {
     clearPendingRoamCover(key);
+    const errorMessage = String(ended.reason?.message || ended.reason?.error?.message || '');
     const isThinkingGuard =
       Boolean(ended.reason?.thinkingGuardTripped || ended.reason?.error?.thinkingGuardTripped) ||
-      /单步思考超过防卡死上限/.test(String(ended.reason?.message || ended.reason?.error?.message || ''));
+      /单步思考超过防卡死上限/.test(errorMessage);
     const isToolStall = Boolean(ended.reason?.toolStallTripped || ended.reason?.error?.toolStallTripped);
     if (isToolStall) {
       const detail = ended.reason?.error || { message: ended.reason?.message || '客户端工具调用超时' };
       await reportTurnFailure(key, 'error', detail, !sendToolSucceeded);
     } else if (isThinkingGuard) {
-      log(`🛡️ 触发防长思考熔断 (${key})：${ended.reason?.message || ended.reason?.error?.message || ''}`);
+      log(`🛡️ 触发防长思考熔断 (${key})：${errorMessage}`);
       if (currentMode === 'reserved2') {
         if (await recoverThinkingGuard(services.recovery, event, context)) return;
       } else if (!sendToolSucceeded && !shouldBlockSilentReply(key)) {
@@ -462,7 +464,7 @@ export async function handleLegacyOrFallbackTurnEnd(services: LegacyHandlers, ev
   } else if (ended.reason.kind === 'aborted') {
     await reportTurnFailure(key, 'aborted');
     resetExitingFarewell(`社交模式：${key} 退场发言中止，回到观望`);
-  } else if (!ended.text.trim()) {
+  } else if (!replyText) {
     log(`回合完成但无文本 (${key})`);
     resetExitingFarewell(`社交模式：${key} 退场回合无文本，回到观望`);
   }

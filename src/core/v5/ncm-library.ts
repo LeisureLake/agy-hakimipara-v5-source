@@ -69,7 +69,10 @@ export function isNeteaseDecoySongList(rawSongs: Candidate[] = [], query = '') {
  * 计算候选歌曲与搜歌关键词的相关性得分；完全无关（0 词元且 0 双字重合）严格返回 0。
  */
 export function scoreMusicCandidateRelevance(candidate: Candidate = {}, query = '') {
-  const { normFull, compactFull, tokens } = normalizeMusicQueryTokens(query);
+  return scoreCandidate(candidate, normalizeMusicQueryTokens(query));
+}
+
+function scoreCandidate(candidate: Candidate, { normFull, compactFull, tokens }: ReturnType<typeof normalizeMusicQueryTokens>) {
   if (!compactFull || tokens.length === 0) return 0;
 
   const rawTitle = String(candidate?.title ?? candidate?.name ?? '');
@@ -164,9 +167,10 @@ export function filterAndRankMusicCandidates<T extends Candidate>(
 ): T[] {
   if (!Array.isArray(candidates) || candidates.length === 0) return [];
   if (isNeteaseDecoySongList(candidates, query)) return [];
+  const normalized = normalizeMusicQueryTokens(query);
   const scored: { item: T; rel: number }[] = [];
   for (const item of candidates) {
-    const rel = scoreMusicCandidateRelevance(item, query);
+    const rel = scoreCandidate(item, normalized);
     if (rel > 0) scored.push({ item, rel });
   }
   scored.sort((a, b) => {

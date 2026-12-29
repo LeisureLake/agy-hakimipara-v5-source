@@ -303,17 +303,18 @@ function createVisualBuilder(
             '5',
             outJpg,
           ]);
-          if (await fs.promises.access(outJpg).then(() => true, () => false)) {
-            const jpgBuf = await fs.promises.readFile(outJpg);
-            if (jpgBuf.length > 0 && jpgBuf.length <= 2 * 1024 * 1024) {
-              return {
-                mode: 'grid-3x3',
-                mimeType: 'image/jpeg',
-                bytes: jpgBuf.length,
-                base64: jpgBuf.toString('base64'),
-                note: `FFmpeg 3×3 九宫格画面抽帧（步长约 ${stepSec}s）`,
-              };
-            }
+          const jpgBuf = await fs.promises.readFile(outJpg).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT') throw error;
+            return null;
+          });
+          if (jpgBuf && jpgBuf.length > 0 && jpgBuf.length <= 2 * 1024 * 1024) {
+            return {
+              mode: 'grid-3x3',
+              mimeType: 'image/jpeg',
+              bytes: jpgBuf.length,
+              base64: jpgBuf.toString('base64'),
+              note: `FFmpeg 3×3 九宫格画面抽帧（步长约 ${stepSec}s）`,
+            };
           }
         }
       } catch (cause) {
@@ -548,6 +549,7 @@ function createWatchNoteWriter(
     };
     cacheObj.entries[cacheKey] = nextEntry;
     saveVideoCache(cacheObj);
+    const fileExpiry = Number(nextEntry.fileExpiresAt);
     return {
       ok: true,
       key: cacheKey,
@@ -560,10 +562,10 @@ function createWatchNoteWriter(
       noteUpdatedAt: new Date(curNow).toISOString(),
       noteExpiresAt: new Date(noteExpiresAt).toISOString(),
       fileCached: Boolean(
-        nextEntry.filePath && Number(nextEntry.fileExpiresAt) > curNow && fs.existsSync(nextEntry.filePath),
+        nextEntry.filePath && fileExpiry > curNow && await fs.promises.access(nextEntry.filePath).then(() => true, () => false),
       ),
-      ...(Number(nextEntry.fileExpiresAt) > curNow
-        ? { fileExpiresAt: new Date(Number(nextEntry.fileExpiresAt)).toISOString() }
+      ...(fileExpiry > curNow
+        ? { fileExpiresAt: new Date(fileExpiry).toISOString() }
         : {}),
     };
   }

@@ -151,11 +151,7 @@ export function aggregateDiscussionReactions(discussion: Discussion = {}) {
         likes += c;
       }
     }
-    if (likes === 0 && Number(discussion.reactions.totalCount) > 0) {
-      likes = Math.max(0, Number(discussion.reactions.totalCount) || 0);
-    }
-  } else if (Number(discussion?.upvoteCount) > 0) {
-    likes = Math.max(0, Number(discussion.upvoteCount) || 0);
+    if (likes === 0) likes = Math.max(0, Number(discussion.reactions.totalCount) || 0);
   }
 
   const upvoteCount = Math.max(0, Number(discussion?.upvoteCount) || 0);

@@ -367,6 +367,7 @@ export async function synthesizeSpeech({
 }: RenderOptions = {}) {
   if (signal?.aborted) throw createTtsAbortError(signal);
   const resolvedRole = resolveRoleTtsConfig(config, roleName);
+  const activeRoleName = resolvedRole.roleName || '';
   if (resolvedRole.blockedByStrictRole) {
     throw new Error(resolvedRole.strictBlockReason);
   }
@@ -380,7 +381,7 @@ export async function synthesizeSpeech({
   }
   const displayText = preserveMarkup ? stripTtsPerformanceMarkup(cleanText) || cleanText : cleanText;
 
-  const synthDedupKey = speechCacheKey(cfg, cleanText, resolvedRole.roleName || '', cleanInst, edgeProvider);
+  const synthDedupKey = speechCacheKey(cfg, cleanText, activeRoleName, cleanInst, edgeProvider);
   const shortCacheEnabled =
     (!isRecord(config) || config.shortPhraseCache !== false) && isEligibleShortPhraseForTtsCache(cleanText);
   const shortCacheKey = shortCacheEnabled ? synthDedupKey : '';
@@ -394,7 +395,7 @@ export async function synthesizeSpeech({
         mimeType: cachedHit.mimeType,
         bytes: cachedHit.bytes,
         engineUsed: cachedHit.engineUsed || cfg.engine,
-        roleName: resolvedRole.roleName || '',
+        roleName: activeRoleName,
         hasRoleBinding: Boolean(resolvedRole.hasRoleBinding),
         strictRoleVoice: Boolean(resolvedRole.strictRoleVoice),
         cleanText,
@@ -463,7 +464,7 @@ export async function synthesizeSpeech({
     mimeType: result.mimeType,
     bytes: result.buffer.length,
     engineUsed,
-    roleName: resolvedRole.roleName || '',
+    roleName: activeRoleName,
     hasRoleBinding: Boolean(resolvedRole.hasRoleBinding),
     strictRoleVoice: Boolean(resolvedRole.strictRoleVoice),
     cleanText,

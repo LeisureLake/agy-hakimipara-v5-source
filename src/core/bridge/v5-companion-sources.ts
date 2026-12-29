@@ -153,8 +153,8 @@ function createIncomingChat(ports: Pick<Ports,
         wv && (wv.title || wv.author)
           ? `对方刚分享了抖音视频卡片（你已先点开看完）：标题=${wv.title || '未知'}；作者=${wv.author || '未知'}；弹幕=${(wv.danmaku || []).slice(0, 5).join(' / ') || '无'}`
           : '';
-      const sceneLabel =
-        item.convType === 'group'
+      const inGroup = item.convType === 'group';
+      const sceneLabel = inGroup
           ? `抖音群聊「${item.recipientName}」（群友「${speakerLabel}」@ 了你）`
           : `抖音私信「${item.recipientName}」`;
       const sys = [
@@ -184,7 +184,7 @@ function createIncomingChat(ports: Pick<Ports,
         return;
       }
       const groupAutoMentions =
-        item.convType === 'group' && item.senderName
+        inGroup && item.senderName
           ? [{ name: item.senderName, secUid: item.senderSecUid || '' }]
           : [];
       const sent = await getWatch().replyDirectMessage({

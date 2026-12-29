@@ -28,7 +28,22 @@ interface StreamOptions {
 
 export const MCP_CHUNK_RAW_BYTES = 512 * 1024;
 
-function streamFileWithRange(
+export async function readWallpaperChunk(file: string, offset: number, length: number) {
+  const handle = await fs.promises.open(file, 'r');
+  try {
+    const buffer = Buffer.allocUnsafe(length);
+    let filled = 0;
+    while (filled < length) {
+      const { bytesRead } = await handle.read(buffer, filled, length - filled, offset + filled);
+      if (bytesRead === 0) throw new Error('壁纸文件已截短，请重试');
+      filled += bytesRead;
+    }
+    return buffer;
+  } finally {
+    await handle.close();
+  }
+}
+async function streamFileWithRange(
   req: Request,
   res: Response,
   filePath: string,
@@ -38,10 +53,11 @@ function streamFileWithRange(
     etagPrefix = 'wp',
     extraHeaders = null,
   }: StreamOptions = {},
+  metadata?: fs.Stats,
 ) {
   let st;
   try {
-    st = fs.statSync(filePath);
+    st = metadata ?? await fs.promises.stat(filePath);
   } catch {
     st = null;
   }
@@ -95,18 +111,7 @@ function streamFileWithRange(
       return true;
     }
     if (typeof res.on !== 'function') {
-      const buf = Buffer.allocUnsafe(chunkLen);
-      const fd = fs.openSync(filePath, 'r');
-      try {
-        fs.readSync(fd, buf, 0, chunkLen, start);
-      } finally {
-        try {
-          fs.closeSync(fd);
-        } catch (cause) {
-          fallbackChannel.publish('routes.wallpaper-routes:cleanup:streamFileWithRange.closeSync', cause);
-        }
-      }
-      res.end(buf);
+      res.end(await readWallpaperChunk(filePath, start, chunkLen));
       return true;
     }
     const stream = fs.createReadStream(filePath, { start, end });
@@ -137,7 +142,7 @@ function streamFileWithRange(
     return true;
   }
   if (typeof res.on !== 'function') {
-    res.end(fs.readFileSync(filePath));
+    res.end(await fs.promises.readFile(filePath));
     return true;
   }
   const stream = fs.createReadStream(filePath);
@@ -178,7 +183,6 @@ export function createWallpaperStore(ctx: Context) {
     ...(homeDir ? { homeDir } : {}),
   });
   function readPersistedRoot(): Fields {
-    if (!fs.existsSync(uiPrefsPath)) return {};
     const raw = readJsonSafe(uiPrefsPath, null);
     return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Fields) : {};
   }

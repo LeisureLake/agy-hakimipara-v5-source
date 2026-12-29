@@ -336,12 +336,12 @@ function selectForwardPage({ imageIndex, sliceIndex, imageOffset, videoOffset, i
         : []
       : images.slice(startOffset, startOffset + PAGE_SIZE);
   const pickedVideos = isFollowUpImagePage && !hasExplicitVideoOffset ? [] : videos.slice(videoStartOffset, videoStartOffset + MAX_VIDEOS);
-  const pageStartNo = effectiveZoomIdx !== null ? effectiveZoomIdx : pickedImages.length ? pickedImages[0]!._displayIndex : 0;
-  const pageEndNo = effectiveZoomIdx !== null ? effectiveZoomIdx : pickedImages.length ? pickedImages[pickedImages.length - 1]!._displayIndex : 0;
+  const pageStartNo = effectiveZoomIdx ?? pickedImages[0]?._displayIndex ?? 0;
+  const pageEndNo = effectiveZoomIdx ?? pickedImages.at(-1)?._displayIndex ?? 0;
   const hasMoreImages = effectiveZoomIdx === null && pageEndNo > 0 && pageEndNo < images.length;
   const nextImageOffset = hasMoreImages ? pageEndNo : null;
-  const videoStartNo = pickedVideos.length ? pickedVideos[0]!._displayIndex : 0;
-  const videoEndNo = pickedVideos.length ? pickedVideos[pickedVideos.length - 1]!._displayIndex : 0;
+  const videoStartNo = pickedVideos[0]?._displayIndex ?? 0;
+  const videoEndNo = pickedVideos.at(-1)?._displayIndex ?? 0;
   const hasMoreVideos = videoEndNo > 0 && videoEndNo < videos.length;
   const nextVideoOffset = hasMoreVideos ? videoEndNo : null;
   const videoMetaFields =

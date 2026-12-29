@@ -109,9 +109,18 @@ function createPromptBuilder(ports: Pick<Ports,
       typeof isOwnerPrivateSessionKey === 'function' ? Boolean(isOwnerPrivateSessionKey(key)) : Boolean(isOwnerQqSessionKey(key));
     const rawOwnerInterop = isOwnerMemorySession && typeof getOwnerInteropContext === 'function' ? getOwnerInteropContext() : null;
     const activeOwnerInterop = rawOwnerInterop && rawOwnerInterop.syncEnabled !== false ? rawOwnerInterop : null;
-    const humanMessages = (Array.isArray(st.recentMessages) ? st.recentMessages : []).filter((m) => m && !m.isSelf);
-    const lastIncomingMsg = humanMessages.at(-1);
-    const recentHumanLines = humanMessages.slice(-4).map((m) => String(m.plain || m.text || ''));
+    const recentHumanMessages = () => {
+      const recent = Array.isArray(st.recentMessages) ? st.recentMessages : [];
+      const result = [];
+      for (let i = recent.length - 1; i >= 0 && result.length < 4; i--) {
+        const message = recent[i];
+        if (message && !message.isSelf) result.push(message);
+      }
+      return result;
+    };
+    const humanMessages = recentHumanMessages();
+    const lastIncomingMsg = humanMessages[0];
+    const recentHumanLines = humanMessages.reverse().map((m) => String(m.plain || m.text || ''));
     const useDietGuess = Boolean(
       cfg.socialV2?.fastPath?.promptDiet !== false &&
       st._promptDietCursor?.convId &&

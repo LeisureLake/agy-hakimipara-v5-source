@@ -231,6 +231,13 @@ function buildDashscopeInput(cfg: Partial<Config>, text: string, voice: string) 
   }
   return { format, input };
 }
+async function cancelDashscopeResponse(res: Awaited<ReturnType<Fetcher>>) {
+  try {
+    await res?.body?.cancel?.();
+  } catch (cause) {
+    fallbackChannel.publish('tts-engine:cleanup:synthesizeDashscopeTts.cancel', cause);
+  }
+}
 export async function synthesizeDashscopeTts(
   text: string,
   cfg: Partial<Config>,
@@ -269,11 +276,7 @@ export async function synthesizeDashscopeTts(
     signal: composeTtsSignal(signal, 45_000),
   });
   if (res?.status >= 300 && res?.status < 400) {
-    try {
-      await res?.body?.cancel?.();
-    } catch (cause) {
-      fallbackChannel.publish('tts-engine:cleanup:synthesizeDashscopeTts.cancel', cause);
-    }
+    await cancelDashscopeResponse(res);
     throw new Error(`阿里云百炼 TTS 拒绝重定向响应 (${res.status})，防止 API Key 随跨源跳转泄露`);
   }
   if (!res?.ok) {
@@ -340,11 +343,7 @@ export async function synthesizeDashscopeTts(
     signal: composeTtsSignal(signal, 45_000),
   });
   if (dlRes?.status >= 300 && dlRes?.status < 400) {
-    try {
-      await dlRes?.body?.cancel?.();
-    } catch (cause) {
-      fallbackChannel.publish('tts-engine:cleanup:synthesizeDashscopeTts.cancel', cause);
-    }
+    await cancelDashscopeResponse(dlRes);
     throw new Error(`阿里云百炼 TTS 音频下载拒绝重定向响应 (${dlRes.status})`);
   }
   if (!dlRes?.ok) {

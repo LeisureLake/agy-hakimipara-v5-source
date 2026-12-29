@@ -363,10 +363,12 @@ function updateOverview(status: RouteBridgeStatus, _modeLabel: string) {
   }
   if (typeof evaluateObQuotaRisk === 'function') evaluateObQuotaRisk();
   const applyOverviewStatus = () => {
+    const groupCount = status.allowGroups?.length ?? 0;
+    const privateCount = status.allowPrivate?.length ?? 0;
     const banner = document.getElementById('onboardingQuickBanner') as RouteControl;
     if (banner) {
       const hasAllow =
-        (status.allowGroups || []).length > 0 || (status.allowPrivate || []).length > 0 || Boolean(status.ownerQQ);
+        groupCount > 0 || privateCount > 0 || Boolean(status.ownerQQ);
       const obConn = Boolean(obStatus && obStatus.connected);
       const needGuide = !(obConn && hasAllow);
       if (banner.dataset) banner.dataset.shouldShow = needGuide ? '1' : '0';
@@ -411,9 +413,9 @@ function updateOverview(status: RouteBridgeStatus, _modeLabel: string) {
       '管理员 ' +
       (status.ownerQQ || '未设置') +
       ' · ' +
-      (status.allowGroups || []).length +
+      groupCount +
       ' 个白名单群 · ' +
-      (status.allowPrivate || []).length +
+      privateCount +
       ' 位白名单好友';
     (document.getElementById('lastUpdated') as RouteControl).textContent =
       '状态同步于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });

@@ -608,17 +608,17 @@ async function acknowledgeAction(state: Pick<Routes,
       }
       act.waiters?.forEach((w) => w({ ok, error: errStr, ...(sentMsgId ? { sentMsgId } : {}) }));
       act.waiters = [];
+      bridgeActionQueue.delete(id);
       if (act.cleanupOnFinish) {
         unlinkQuietly(act.stagedFilePath);
         if (act.stagedSubDir) {
           try {
-            fs.rmdirSync(act.stagedSubDir);
+            await fs.promises.rmdir(act.stagedSubDir);
           } catch (cause) {
             fallbackChannel.publish('whale.outbox-and-transport:fallback:handleOutboxHttpRoutes.rmdirSync', cause);
           }
         }
       }
-      bridgeActionQueue.delete(id);
     }
     sendJson({ ok: true, accepted: true, ...(sentMsgId ? { sentMsgId } : {}) }, 200);
     return true;

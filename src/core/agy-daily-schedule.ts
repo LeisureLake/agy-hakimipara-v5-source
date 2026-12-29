@@ -197,15 +197,14 @@ function createDayStore(
   }
 
   function listRecentDays(limit = 7) {
-    if (!fs.existsSync(daysDir)) return [];
     const maxN = Math.min(30, Math.max(1, Number(limit) || 7));
     try {
       return fs
         .readdirSync(daysDir)
         .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
         .sort()
+        .slice(-maxN)
         .reverse()
-        .slice(0, maxN)
         .map((f) => getDay(f.replace(/\.json$/, '')))
         .filter((day) => day !== null);
     } catch {

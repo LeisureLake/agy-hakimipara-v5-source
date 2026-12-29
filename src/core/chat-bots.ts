@@ -811,8 +811,8 @@ async function processReply(
   )
     return;
   const chars = Array.from(result.replyText);
-  const canSpeak = () => config.speak && !signal.aborted;
-  if (voice && canSpeak() && chars.length <= 300) {
+  const canSpeak = () => voice && config.speak && !signal.aborted;
+  if (chars.length <= 300 && canSpeak()) {
     let media;
     try {
       media = await synthesize(result.replyText, signal);
@@ -831,7 +831,7 @@ async function processReply(
       const hour = new Date().getHours();
       if (active.get(sessionKey) !== id || hour < 9 || hour >= 22) return;
     }
-    const part = chars.slice(i, i + 1000).join('');
+    const part = chars.length <= 1000 ? result.replyText : chars.slice(i, i + 1000).join('');
     if (part.trim()) {
       await send(part, config.quote && m.group && !proactive && !row.answer);
       row.answer += part;

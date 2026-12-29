@@ -252,8 +252,9 @@ function createTurnCompletion({
     }
     const turnStart = v2TurnStartAt.get(frame.sessionId) ?? 0;
     const sendToolHit = sendToolSucceededSessions.has(frame.sessionId);
-    if (turnStart > 0 || sendToolHit || fastSilentPreBlocked) {
-      const actionTaken = sendToolHit || fastSilentPreBlocked || Boolean(activeRoamTurn) || (turnStart > 0 && st.lastActionAt >= turnStart);
+    const acted = sendToolHit || fastSilentPreBlocked;
+    if (turnStart > 0 || acted) {
+      const actionTaken = acted || Boolean(activeRoamTurn) || st.lastActionAt >= turnStart;
       if (actionTaken) {
         st.wakeConfig.noActionCount = 0;
       } else {
@@ -261,7 +262,8 @@ function createTurnCompletion({
         const limit = Number(cfg.socialV2?.wake?.noActionLimit) || 3;
         if (st.wakeConfig.noActionCount >= limit) {
           log(`[reserved2] ${key} 连续 ${st.wakeConfig.noActionCount} 次唤醒无行动，重置唤醒配置`);
-          const prevMaxWakePerHour = Number(st.wakeConfig?.maxWakePerHour) > 0 ? Math.min(200, Math.round(Number(st.wakeConfig.maxWakePerHour))) : 0;
+          const previousLimit = Number(st.wakeConfig?.maxWakePerHour);
+          const prevMaxWakePerHour = previousLimit > 0 ? Math.min(200, Math.round(previousLimit)) : 0;
           st.wakeConfig = defaultWakeConfigV2(key);
           if (!st.wakeConfig.maxWakePerHour && prevMaxWakePerHour > 0) st.wakeConfig.maxWakePerHour = prevMaxWakePerHour;
           st.bootstrapSent = true;

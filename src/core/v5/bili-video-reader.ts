@@ -400,13 +400,12 @@ function readCache(services: ReaderServices, details: Details) {
     Number(existing.noteExpiresAt || existing.expiresAt) > curNow &&
     Number(existing.watchCount || 0) >= 1,
   );
-  const cacheSatisfiesClip = Boolean(
-    isFreshWatched &&
-    existing &&
-    clipModeRank(existing.clipMode || 'full') >= clipModeRank(requestedClipMode),
+  const clipCompatible = Boolean(
+    existing && clipModeRank(existing.clipMode || 'full') >= clipModeRank(requestedClipMode),
   );
+  const cacheSatisfiesClip = isFreshWatched && clipCompatible;
   let existingFileSize = 0;
-  if (existing?.filePath && Number(existing.fileExpiresAt) > curNow && fs.existsSync(existing.filePath)) {
+  if (existing?.filePath && Number(existing.fileExpiresAt) > curNow) {
     try {
       existingFileSize = fs.statSync(existing.filePath).size;
     } catch {
@@ -414,10 +413,7 @@ function readCache(services: ReaderServices, details: Details) {
     }
   }
   const hasFreshFile = Boolean(
-    existing &&
-    existingFileSize > 0 &&
-    existingFileSize <= BILI_NATIVE_TARGET_MAX_BYTES &&
-    clipModeRank(existing.clipMode || 'full') >= clipModeRank(requestedClipMode),
+    clipCompatible && existingFileSize > 0 && existingFileSize <= BILI_NATIVE_TARGET_MAX_BYTES,
   );
   if (isFreshWatched && existing?.watchNote) {
     summary.watchNote = String(existing.watchNote);
@@ -427,6 +423,7 @@ function readCache(services: ReaderServices, details: Details) {
     existing,
     cacheSatisfiesClip,
     hasFreshFile,
+    existingFileSize,
     curNow,
     noteTtl,
     cacheObj,
@@ -466,7 +463,6 @@ function useCachedVideo(services: ReaderServices, details: Details, cache: Cache
     };
     summary.visual = null;
   } else if (existing?.filePath && cacheSatisfiesClip && forceRewatch && hasFreshFile) {
-    const st = fs.statSync(existing.filePath);
     const nextNoteExp = curNow + noteTtl;
     existing.watchCount = (Number(existing.watchCount) || 1) + 1;
     existing.lastWatchedAt = curNow;
@@ -485,7 +481,7 @@ function useCachedVideo(services: ReaderServices, details: Details, cache: Cache
       clipMode: existing.clipMode || 'full',
       filePath: existing.filePath,
       mimeType: 'video/mp4',
-      bytes: st.size,
+      bytes: cache.existingFileSize,
       cached: true,
       fileCached: true,
       alreadyWatched: true,

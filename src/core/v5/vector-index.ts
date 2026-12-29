@@ -166,16 +166,13 @@ export function createVectorSync<Entry extends { id: string }>(
       if (toEmbed.length === 0) {
         return { processed: 0, embedded: 0, skipped, failed: 0 };
       }
+      const perVectorTimeout = Math.max(200, Math.min(8000, Number(timeoutMs) || 2000));
       let embedded = 0;
       let failed = 0;
       for (const [i, item] of toEmbed.entries()) {
         if (yieldEvery && i > 0 && i % yieldEvery === 0) await new Promise((r) => setImmediate(r));
         try {
-          const vec = await requestVector(
-            semanticAux,
-            item.text,
-            Math.max(200, Math.min(8000, Number(timeoutMs) || 2000)),
-          );
+          const vec = await requestVector(semanticAux, item.text, perVectorTimeout);
           if (Array.isArray(vec) && vec.length > 0) {
             existingItems[item.id] = vec.map((n) => Number(Number(n).toFixed(6)) || 0);
             existingHashes[item.id] = item.hash;

@@ -69,7 +69,6 @@ function atomicWriteJson(filePath: string, obj: unknown) {
 
 function readJsonSafe(filePath: string, fallback: unknown) {
   try {
-    if (!fs.existsSync(filePath)) return fallback;
     return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
   } catch {
     return fallback;

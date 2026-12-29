@@ -47,7 +47,8 @@ function tryClipAudioWithFfmpeg(
       });
       proc.on('exit', (code) => {
         clearTimeout(timer);
-        resolve(code === 0 && fs.existsSync(outputPath) && fs.statSync(outputPath).size > 2048);
+        if (code !== 0) return resolve(false);
+        void fs.promises.stat(outputPath).then((stat) => resolve(stat.size > 2048), () => resolve(false));
       });
     } catch {
       resolve(false);
@@ -77,13 +78,13 @@ async function prepareAudio(
     const audioUrl = String(item?.url || '').trim();
     const isTrial = Boolean(item?.freeTrialInfo);
     if (audioUrl && cacheDir) {
-      if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true });
+      await fs.promises.mkdir(cacheDir, { recursive: true });
       const rawHex = createHash('sha256').update(`ncm-raw:${id}`).digest('hex').slice(0, 16);
       const targetTag = isUnlimited ? 'full' : `clip${effectiveClipSec}s`;
       const clipHex = createHash('sha256').update(`ncm-${targetTag}:${id}`).digest('hex').slice(0, 16);
       const rawPath = path.join(cacheDir, `aud_${rawHex}.mp3`);
       const clipPath = path.join(cacheDir, `aud_${clipHex}.mp3`);
-      if (fs.existsSync(clipPath) && fs.statSync(clipPath).size > 2048) {
+      if (await fs.promises.stat(clipPath).then((stat) => stat.size > 2048, () => false)) {
         return {
           audioFilePath: clipPath,
           audioMode: isUnlimited ? 'audio_full' : `audio_clip_${effectiveClipSec}s`,
@@ -94,7 +95,7 @@ async function prepareAudio(
       if (res.ok) {
         const buf = Buffer.from(await res.arrayBuffer());
         if (buf.length > 4096) {
-          fs.writeFileSync(rawPath, buf);
+          await fs.promises.writeFile(rawPath, buf);
           const ff = resolveFfmpeg({ ffmpegPath });
           if (isTrial) {
             audioFilePath = rawPath;
@@ -107,9 +108,9 @@ async function prepareAudio(
               audioMode = 'audio_full';
               audioNote = '已准备整首完整音频';
               try {
-                fs.unlinkSync(rawPath);
+                await fs.promises.unlink(rawPath);
               } catch (cause) {
-                fallbackChannel.publish('ncm-together:cleanup:prepareTrackForListening.unlinkSync', cause);
+                fallbackChannel.publish('ncm-together:cleanup:prepareTrackForListening.unlink', cause);
               }
             } else if (buf.length <= 16 * 1024 * 1024) {
               audioFilePath = rawPath;
@@ -130,9 +131,9 @@ async function prepareAudio(
               audioMode = `audio_clip_${effectiveClipSec}s`;
               audioNote = `已截取 ${effectiveClipSec} 秒音轨（${startSec}s–${startSec + effectiveClipSec}s）`;
               try {
-                fs.unlinkSync(rawPath);
+                await fs.promises.unlink(rawPath);
               } catch (cause) {
-                fallbackChannel.publish('ncm-together:cleanup:prepareTrackForListening.unlinkSync', cause);
+                fallbackChannel.publish('ncm-together:cleanup:prepareTrackForListening.unlink', cause);
               }
             } else if (buf.length <= 16 * 1024 * 1024) {
               audioFilePath = rawPath;

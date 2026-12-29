@@ -84,6 +84,17 @@ export async function postSocialV2FeedbackClear({ ctx, req, sendJson }: InspectC
   return true;
 }
 
+function feedbackRateExceeded(times: number[], now: number) {
+  let minute = 0;
+  let hour = 0;
+  for (const time of times) {
+    const age = now - time;
+    if (age < 60_000 && ++minute >= 5) return true;
+    if (age < 3_600_000 && ++hour >= 20) return true;
+  }
+  return false;
+}
+
 export async function postSocialV2Feedback({ ctx, req, readBody, sendJson }: InspectCall) {
   const body = await readBody();
   const rawKey = String(body.key ?? '').trim();
@@ -109,9 +120,7 @@ export async function postSocialV2Feedback({ ctx, req, readBody, sendJson }: Ins
   // 反馈限频：防止持有会话 token 的调用方刷磁盘/日志。
   const fNow = Date.now();
   const fTimes = ctx.feedbackTimes.get(key) || [];
-  const fRecentMinute = fTimes.filter((t) => fNow - t < 60000).length;
-  const fRecentHour = fTimes.filter((t) => fNow - t < 3600000).length;
-  if (fRecentMinute >= 5 || fRecentHour >= 20) {
+  if (feedbackRateExceeded(fTimes, fNow)) {
     sendJson({ ok: false, error: '反馈过于频繁，请稍后再试' }, 429);
     return true;
   }

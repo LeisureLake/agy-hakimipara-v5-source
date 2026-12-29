@@ -164,12 +164,12 @@ function createChannelHandler(ports: ChannelServices, getCompanion: () => Compan
     waitLearnerTurn,
   } = ports;
   async function handleGenericChannelMessage(payload: Input, gCfg: InputOptions) {
-    const cfg = getCfg();
-    const api = getApi();
-    const isAgyBackend = getIsAgyBackend();
     if (!getDshReady()) {
       return { ok: false, status: 503, error: 'AI 推理引擎尚未就绪，请先确认 Antigravity 客户端已打开' };
     }
+    const cfg = getCfg();
+    const api = getApi();
+    const isAgyBackend = getIsAgyBackend();
     const sessionId = payload.sessionKey;
     const prevChain = genericChannelLocks.get(sessionId) || Promise.resolve();
     const { resolve: releaseLock, promise: nextChain } = Promise.withResolvers<void>();

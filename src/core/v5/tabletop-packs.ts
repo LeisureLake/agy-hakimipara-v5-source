@@ -18,6 +18,15 @@ export function sanitizePackFileName(rawName = '') {
   return `${stem}${ext}`;
 }
 
+function collectSoupHints(rawHints: unknown[]) {
+  const hints: string[] = [];
+  for (const raw of rawHints) {
+    const hint = String(raw || '').trim().slice(0, 200);
+    if (hint) hints.push(hint);
+    if (hints.length === 5) break;
+  }
+  return hints;
+}
 function normalizeCustomSoupItem(item: Row, fallbackPrefix = 'custom_soup', idx = 0) {
   if (!item || typeof item !== 'object') return null;
   const title = String(item.title || item.name || item.标题 || '')
@@ -40,14 +49,7 @@ function normalizeCustomSoupItem(item: Row, fallbackPrefix = 'custom_soup', idx 
       .slice(0, 12) || '进阶';
   const hintsInput = item.hints || item.线索 || item.提示;
   const rawHints: unknown[] = Array.isArray(hintsInput) ? hintsInput : [];
-  const hints = rawHints
-    .map((h) =>
-      String(h || '')
-        .trim()
-        .slice(0, 200),
-    )
-    .filter(Boolean)
-    .slice(0, 5);
+  const hints = collectSoupHints(rawHints);
   const toStrArr = (v: unknown) =>
     Array.isArray(v) ? v.map((x) => String(x || '').trim()).filter(Boolean) : [];
   const rawAns = item.answerKeywords || item.keyGroups || item.破案关键词 || [];

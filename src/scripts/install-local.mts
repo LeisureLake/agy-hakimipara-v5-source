@@ -69,11 +69,13 @@ export function installLocalPlugin({ destRoot = '' } = {}) {
   // 2) 避免客户端提前拉起 MCP 服务（报 ERR_MODULE_NOT_FOUND）及 sidecar（并发触发第二次 npm install 写坏 node_modules）。
   const itemsToCopy = PRE_MANIFEST_SYNC_ITEMS;
 
+  const sourcePackage = path.join(repoRoot, 'package.json');
+  const targetPackage = path.join(dstDir, 'package.json');
   const hasValidDeps = (dir: string) =>
     REQUIRED_DEP_FILES.every((segs) => fs.existsSync(path.join(dir, ...segs)));
   const depsReusable =
     hasValidDeps(dstDir) &&
-    sameDependencies(path.join(dstDir, 'package.json'), path.join(repoRoot, 'package.json'));
+    sameDependencies(targetPackage, sourcePackage);
 
   for (const rel of itemsToCopy) {
     const src = path.join(repoRoot, rel);
@@ -83,8 +85,8 @@ export function installLocalPlugin({ destRoot = '' } = {}) {
       skipExisting: rel === 'roles',
     });
   }
-  if (fs.existsSync(path.join(repoRoot, 'package.json'))) {
-    copyTreeSafeSync(path.join(repoRoot, 'package.json'), path.join(dstDir, 'package.json'));
+  if (fs.existsSync(sourcePackage)) {
+    copyTreeSafeSync(sourcePackage, targetPackage);
   }
   // 清理历史版本遗留的废弃微信桥脚本与已迁移为按需下载的旧版内置表情包目录（仅清理插件代码目录，绝不触碰独立数据目录）
   for (const oldWxFile of [

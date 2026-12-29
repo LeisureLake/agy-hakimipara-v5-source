@@ -190,9 +190,11 @@ function addMembers(
   const tagToMembers = new Map<string, { nid: string; rawTag: unknown }[]>();
   const linkedNodeIdsByCluster = new Map<string, string[]>();
 
+  const memberLimit = Math.floor(maxTotalNodes * 0.55);
   for (const p of groupProfList) {
-    if (nodes.length >= Math.floor(maxTotalNodes * 0.55)) break;
-    if (groupIdsInView.length > 0 && !nodeMap.has(`group:${p.groupId}`)) continue;
+    if (nodes.length >= memberLimit) break;
+    const hasGroup = nodeMap.has(`group:${p.groupId}`);
+    if (groupIdsInView.length > 0 && !hasGroup) continue;
     const nid = `member:${p.groupId}:${p.userId}`;
     const pIsWc = isWechatGroupId(p.groupId);
     const ageHours = p.lastSeenAt > 0 ? Math.max(0, (nowMs - Number(p.lastSeenAt)) / 3_600_000) : 720;
@@ -251,7 +253,7 @@ function addMembers(
         linkedNodeIdsByCluster.get(ck)!.push(nid);
       }
       if (p.nickname) memberByName.set(`${p.groupId}:${p.nickname}`, nid);
-      if (nodeMap.has(`group:${p.groupId}`)) {
+      if (hasGroup) {
         addEdge(`group:${p.groupId}`, nid, 'hub', '', 0.4);
       }
       for (const rawTag of Array.isArray(p.tags) ? p.tags : []) {

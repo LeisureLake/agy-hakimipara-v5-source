@@ -435,7 +435,7 @@ async function renderFallback(
       };
     }
   }
-  if (!opts.ffmpegPath && process.platform === 'darwin' && fs.existsSync('/usr/bin/sips')) {
+  if (!opts.ffmpegPath && process.platform === 'darwin' && await fs.promises.access('/usr/bin/sips').then(() => true, () => false)) {
     let sipsEdge = Math.min(maxLongEdge, isTightMultiBudget ? 560 : 800);
     for (let sAttempt = 0; sAttempt < 4; sAttempt += 1) {
       const sipsOut = path.join(dir, `sips-${sAttempt}.jpg`);

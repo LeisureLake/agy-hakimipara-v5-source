@@ -121,15 +121,16 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
       );
       const lines = [],
         selfToneSamples = [];
+      const ownerTag = (typeof cfg !== 'undefined' ? String(cfg?.ownerTitle || '').trim() : '') || '管理员';
       for (const m of slice) {
         const rawBody = String(m.plain || m.text || '');
         if (m.isSelf && typeof detectModelRefusalOutput === 'function' && detectModelRefusalOutput(rawBody))
           continue;
-        const ownerTag = (typeof cfg !== 'undefined' ? String(cfg?.ownerTitle || '').trim() : '') || '管理员';
+        const cleanBody = sanitizeUntrustedText(rawBody);
         const who = m.isSelf
           ? '【你】'
           : `${m.isOwner ? `[${ownerTag}]` : ''}${sanitizeUntrustedText(m.sender || '群友')}`;
-        const body = truncateText(sanitizeUntrustedText(rawBody), 140);
+        const body = truncateText(cleanBody, 140);
         if (m.isSelf && body) selfToneSamples.push(truncateText(body, 90));
         const shown = included.get(m.seq);
         if (
@@ -138,7 +139,7 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
           Boolean(shown.isSelf) === Boolean(m.isSelf) &&
           Boolean(shown.isOwner) === Boolean(m.isOwner) &&
           shown.sender === sanitizeUntrustedText(m.sender || '群友') &&
-          (shown.plain || shown.text || '') === sanitizeUntrustedText(String(m.plain || m.text || ''))
+          (shown.plain || shown.text || '') === cleanBody
         )
           continue;
         if (body) lines.push(`- ${who}：${body}`);

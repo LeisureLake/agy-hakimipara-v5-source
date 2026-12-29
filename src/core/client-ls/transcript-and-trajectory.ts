@@ -88,14 +88,14 @@ export function resolveGeminiRootDirs(homeDir = os.homedir(), opts: { includeEnv
 
     const usersDir = path.join(primary, 'users');
     try {
-      if (fs.existsSync(usersDir)) {
-        for (const ent of fs.readdirSync(usersDir, { withFileTypes: true })) {
-          if (!ent.isDirectory() || ent.name.startsWith('.')) continue;
-          pushRoot(path.join(usersDir, ent.name, dotGemini));
-        }
+      for (const ent of fs.readdirSync(usersDir, { withFileTypes: true })) {
+        if (!ent.isDirectory() || ent.name.startsWith('.')) continue;
+        pushRoot(path.join(usersDir, ent.name, dotGemini));
       }
     } catch (cause) {
-      fallbackChannel.publish('client-ls.transcript-and-trajectory:lookup:resolveGeminiRootDirs.readdirSync', cause);
+      if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        fallbackChannel.publish('client-ls.transcript-and-trajectory:lookup:resolveGeminiRootDirs.readdirSync', cause);
+      }
     }
   }
   return roots;

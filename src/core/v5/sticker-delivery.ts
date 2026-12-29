@@ -174,24 +174,20 @@ export async function postSocialV2SendSticker({
     sendJson({ ok: false, error: '静默模式已开启，当前不允许发送' }, 403);
     return true;
   }
-  if (
-    replyToMessageId !== undefined &&
-    replyToMessageId !== null &&
-    String(replyToMessageId).trim() !== '' &&
-    !/^-?[1-9]\d*$/.test(String(replyToMessageId).trim())
-  ) {
+  const replyId = String(replyToMessageId ?? '').trim();
+  if (replyId && !/^-?[1-9]\d*$/.test(replyId)) {
     sendJson({ ok: false, error: 'replyToMessageId 必须是非零整数（消息 id 可能为负数）' }, 400);
     return true;
   }
   let quotedInfo = null;
   let actualReplyToMessageId = replyToMessageId;
-  if (replyToMessageId !== undefined && replyToMessageId !== null && String(replyToMessageId).trim() !== '') {
+  if (replyId) {
     const stForReply = ctx.getSocialV2State(key);
     const resolved = await ctx.resolveReplyTargetV2(
       stForReply,
       kind,
       id,
-      String(replyToMessageId).trim(),
+      replyId,
       platform,
     );
     if (!resolved) {

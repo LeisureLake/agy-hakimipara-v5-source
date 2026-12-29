@@ -10,6 +10,7 @@ import {
   injectWebWallpaperShimIntoHtml,
   resolveFencedPath,
 } from '../wallpaper-engine.js';
+import { readWallpaperChunk } from './routes-wallpaper-routes-services.js';
 import type { WallpaperRequest, WallpaperStore } from './routes-wallpaper-routes-services.js';
 interface Session {
   token: string;
@@ -32,6 +33,17 @@ const WEB_SITE_PATH_RE = /^\/api\/ui-prefs\/wallpaper\/web-site\/([0-9a-f]{48})(
 const WEB_SITE_HTML_CSP =
   "default-src 'self' data: blob: https: http:; script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https: http:; style-src 'self' 'unsafe-inline' data: blob: https: http:; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data: blob: https: http:; connect-src 'self' data: blob: https: http:; worker-src 'self' blob:; frame-ancestors 'self' plugin: vscode-webview: file: http://127.0.0.1:* http://localhost:*;";
 
+async function canonicalWallpaperPath(file?: string | null) {
+  if (!file) return '';
+  try {
+    return await fs.promises.realpath(file);
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      fallbackChannel.publish('wallpaper-web:lookup:realpath', cause);
+    }
+    return '';
+  }
+}
 function createWebState(store: WallpaperStore) {
   const webBundleCache = new Map<string, { at: number; html: string; buf: Buffer }>();
   const webSiteSessions = new Map<string, Session>(); // capToken -> { token, itemId, projectDir, entryRelPath, entryAbs, wireProps, title, expiresAt }
@@ -47,11 +59,11 @@ function createWebState(store: WallpaperStore) {
     }
   }
 
-  function mintWebSiteSession(item: WallpaperItem) {
-    const projectDir =
-      item?._fs?.projectDir && fs.existsSync(item._fs.projectDir) ? fs.realpathSync(item._fs.projectDir) : '';
-    const entryAbs =
-      item?._fs?.primaryAbs && fs.existsSync(item._fs.primaryAbs) ? fs.realpathSync(item._fs.primaryAbs) : '';
+  async function mintWebSiteSession(item: WallpaperItem) {
+    const [projectDir, entryAbs] = await Promise.all([
+      canonicalWallpaperPath(item?._fs?.projectDir),
+      canonicalWallpaperPath(item?._fs?.primaryAbs),
+    ]);
     if (!projectDir || !entryAbs) return null;
     const entryRelPath = path.relative(projectDir, entryAbs).replace(/\\/g, '/');
     if (!entryRelPath || entryRelPath.startsWith('..') || path.isAbsolute(entryRelPath)) return null;
@@ -89,10 +101,10 @@ function createWebState(store: WallpaperStore) {
     return sess;
   }
 
-  function getCachedWebBundleBuffer(item: WallpaperItem) {
+  async function getCachedWebBundleBuffer(item: WallpaperItem) {
     let sig = String(item.id || '');
     try {
-      const st = fs.statSync(item._fs?.primaryAbs || '');
+      const st = await fs.promises.stat(item._fs?.primaryAbs || '');
       sig += `:${st.mtimeMs}:${st.size}`;
     } catch (cause) {
       fallbackChannel.publish('routes.wallpaper-routes:lookup:getCachedWebBundleBuffer.statSync', cause);
@@ -151,7 +163,7 @@ function decodeUrlRelPath(rawRel: unknown) {
   return decoded.join('/');
 }
 
-function serveWebSite(state: WebState, { req, res, url, sendJson }: WallpaperRequest) {
+async function serveWebSite(state: WebState, { req, res, url, sendJson }: WallpaperRequest) {
   const { pruneExpiredWebSiteSessions, webSiteSessions, streamFileWithRange } = state;
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
@@ -184,7 +196,7 @@ function serveWebSite(state: WebState, { req, res, url, sendJson }: WallpaperReq
   let targetAbs = resolveFencedPath(sess.projectDir, wantRel);
   if (targetAbs) {
     try {
-      if (fs.statSync(targetAbs).isDirectory()) {
+      if ((await fs.promises.stat(targetAbs)).isDirectory()) {
         targetAbs = resolveFencedPath(sess.projectDir, `${wantRel.replace(/\/+$/, '')}/index.html`);
       }
     } catch {
@@ -200,7 +212,7 @@ function serveWebSite(state: WebState, { req, res, url, sendJson }: WallpaperReq
   const isEntryHtml = targetAbs === sess.entryAbs;
   if (isEntryHtml) {
     try {
-      const rawHtml = fs.readFileSync(targetAbs, 'utf8');
+      const rawHtml = await fs.promises.readFile(targetAbs, 'utf8');
       const patched = injectWebWallpaperShimIntoHtml(
         rawHtml,
         { wireProps: sess.wireProps },
@@ -231,7 +243,7 @@ function serveWebSite(state: WebState, { req, res, url, sendJson }: WallpaperReq
   }
 
   const mime = WEB_ASSET_MIMES[ext] || 'application/octet-stream';
-  const served = streamFileWithRange(req, res, targetAbs, {
+  const served = await streamFileWithRange(req, res, targetAbs, {
     mime,
     cacheControl: 'private, max-age=300',
     etagPrefix: 'wpweb',
@@ -245,7 +257,7 @@ function serveWebSite(state: WebState, { req, res, url, sendJson }: WallpaperReq
   }
   return true;
 }
-function openWebEntry(state: WebState, { url, sendJson }: WallpaperRequest) {
+async function openWebEntry(state: WebState, { url, sendJson }: WallpaperRequest) {
   const { readWallpaperState, catalog, resolveEffectiveActiveItem, mintWebSiteSession } = state;
   const wp = readWallpaperState();
   const { prism } = catalog.scan({ customFolders: wp.customFolders });
@@ -261,7 +273,7 @@ function openWebEntry(state: WebState, { url, sendJson }: WallpaperRequest) {
     sendJson({ ok: false, error: '所选壁纸不是 Web 网页类型' }, 400);
     return true;
   }
-  const sess = mintWebSiteSession(item);
+  const sess = await mintWebSiteSession(item);
   if (!sess) {
     sendJson({ ok: false, error: 'Web 壁纸工程入口文件不可用' }, 404);
     return true;
@@ -275,7 +287,7 @@ function openWebEntry(state: WebState, { url, sendJson }: WallpaperRequest) {
   });
   return true;
 }
-function serveWebAsset(state: WebState, { url, sendJson, req, res }: WallpaperRequest) {
+async function serveWebAsset(state: WebState, { url, sendJson, req, res }: WallpaperRequest) {
   const {
     readWallpaperState,
     catalog,
@@ -298,12 +310,12 @@ function serveWebAsset(state: WebState, { url, sendJson, req, res }: WallpaperRe
     sendJson({ ok: false, error: '未找到对应的 Web 壁纸' }, 404);
     return true;
   }
-  const projectDir = fs.existsSync(item._fs.projectDir)
-    ? fs.realpathSync(item._fs.projectDir)
-    : item._fs.projectDir;
-  const entryDir = path.dirname(
-    fs.existsSync(item._fs.primaryAbs) ? fs.realpathSync(item._fs.primaryAbs) : item._fs.primaryAbs,
-  );
+  const [project, entry] = await Promise.all([
+    canonicalWallpaperPath(item._fs.projectDir),
+    canonicalWallpaperPath(item._fs.primaryAbs),
+  ]);
+  const projectDir = project || item._fs.projectDir;
+  const entryDir = path.dirname(entry || item._fs.primaryAbs);
   const cleanRel = rawPath.split('#')[0]!.split('?')[0]!.replace(/\\/g, '/').trim();
   const candidates = [cleanRel];
   try {
@@ -328,7 +340,7 @@ function serveWebAsset(state: WebState, { url, sendJson, req, res }: WallpaperRe
   }
   let st;
   try {
-    st = fs.statSync(targetAbs);
+    st = await fs.promises.stat(targetAbs);
   } catch {
     st = null;
   }
@@ -359,17 +371,7 @@ function serveWebAsset(state: WebState, { url, sendJson, req, res }: WallpaperRe
       }
       const offset = idx * MCP_CHUNK_RAW_BYTES;
       const len = Math.min(MCP_CHUNK_RAW_BYTES, st.size - offset);
-      const sliceBuf = Buffer.allocUnsafe(len);
-      const fd = fs.openSync(targetAbs, 'r');
-      try {
-        fs.readSync(fd, sliceBuf, 0, len, offset);
-      } finally {
-        try {
-          fs.closeSync(fd);
-        } catch (cause) {
-          fallbackChannel.publish('routes.wallpaper-routes:cleanup:handleWallpaperRoutes.closeSync', cause);
-        }
-      }
+      const sliceBuf = await readWallpaperChunk(targetAbs, offset, len);
       sendJson({
         ok: true,
         chunk: idx,
@@ -385,18 +387,18 @@ function serveWebAsset(state: WebState, { url, sendJson, req, res }: WallpaperRe
       totalChunks,
       bytes: st.size,
       mimeType: mime,
-      ...(totalChunks === 1 ? { inlineData: fs.readFileSync(targetAbs).toString('base64') } : {}),
+      ...(totalChunks === 1 ? { inlineData: (await fs.promises.readFile(targetAbs)).toString('base64') } : {}),
     });
     return true;
   }
-  streamFileWithRange(req, res, targetAbs, {
+  await streamFileWithRange(req, res, targetAbs, {
     mime,
     cacheControl: 'private, max-age=300',
     etagPrefix: 'wpasset',
-  });
+  }, st);
   return true;
 }
-function sendWebBundle(state: WebState, { url, sendJson }: WallpaperRequest) {
+async function sendWebBundle(state: WebState, { url, sendJson }: WallpaperRequest) {
   const { readWallpaperState, catalog, resolveEffectiveActiveItem, getCachedWebBundleBuffer } = state;
   const wp = readWallpaperState();
   const { prism } = catalog.scan({ customFolders: wp.customFolders });
@@ -415,7 +417,7 @@ function sendWebBundle(state: WebState, { url, sendJson }: WallpaperRequest) {
   try {
     const wantChunked = url.searchParams.get('chunked') === '1';
     const chunkParam = url.searchParams.get('chunk');
-    const bundled = getCachedWebBundleBuffer(item);
+    const bundled = await getCachedWebBundleBuffer(item);
     if (wantChunked || chunkParam !== null) {
       const totalBytes = bundled.buf.length;
       if (totalBytes > MAX_MCP_WEB_BUNDLE_BYTES) {

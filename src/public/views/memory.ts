@@ -230,15 +230,16 @@ function buildMemberView(p: ProfileView, preserveDrafts: boolean) {
           lastSeenAt: Math.max(Number(p.lastSeenAt) || 0, Number(det.profile.lastSeenAt) || 0),
         }
       : p;
-  const affectionLogs = det && detMatches && Array.isArray(det.affectionLogs) ? det.affectionLogs : [];
-  const publicFacts = det && detMatches && Array.isArray(det.publicFacts) ? det.publicFacts : [];
+  const matchedDetail = detMatches ? det : null;
+  const affectionLogs = Array.isArray(matchedDetail?.affectionLogs) ? matchedDetail.affectionLogs : [];
+  const publicFacts = Array.isArray(matchedDetail?.publicFacts) ? matchedDetail.publicFacts : [];
   const renderMemberDetails = () => {
-    const dmFacts = det && detMatches && Array.isArray(det.dmFacts) ? det.dmFacts : [];
-    const archivedFacts = det && detMatches && Array.isArray(det.archivedFacts) ? det.archivedFacts : [];
-    const relations = det && detMatches && Array.isArray(det.relations) ? det.relations : [];
-    const recalls = det && detMatches && Array.isArray(det.recalls) ? det.recalls : [];
-    const audits = det && detMatches && Array.isArray(det.audits) ? det.audits : [];
-    const events = det && detMatches && Array.isArray(det.events) ? det.events : [];
+    const dmFacts = Array.isArray(matchedDetail?.dmFacts) ? matchedDetail.dmFacts : [];
+    const archivedFacts = Array.isArray(matchedDetail?.archivedFacts) ? matchedDetail.archivedFacts : [];
+    const relations = Array.isArray(matchedDetail?.relations) ? matchedDetail.relations : [];
+    const recalls = Array.isArray(matchedDetail?.recalls) ? matchedDetail.recalls : [];
+    const audits = Array.isArray(matchedDetail?.audits) ? matchedDetail.audits : [];
+    const events = Array.isArray(matchedDetail?.events) ? matchedDetail.events : [];
     if (!preserveDrafts) {
       memUiState.draftTags = Array.isArray(prof.tags) ? [...prof.tags] : [];
       memUiState.draftAliases = Array.isArray(prof.aliases) ? [...prof.aliases] : [];
@@ -255,9 +256,8 @@ function buildMemberView(p: ProfileView, preserveDrafts: boolean) {
     const dmGroupId = String(prof.groupId || '').toLowerCase().startsWith('wechat:') ? 'wechat:private' : 'private';
     const titleName = memDisplayTitle(prof);
     const origNick = cleanDisplayName(prof.qqNickname) || cleanDisplayName(prof.nickname);
-    const showOrigNick = Boolean(
-      cleanDisplayName(prof.remark) && origNick && cleanDisplayName(prof.remark) !== origNick,
-    );
+    const remark = cleanDisplayName(prof.remark);
+    const showOrigNick = Boolean(remark && origNick && remark !== origNick);
 
     return {
       prof,

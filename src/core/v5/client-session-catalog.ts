@@ -177,7 +177,7 @@ export function createSessionCatalog({
     if (!preferDefault && models.length > 0) {
       chosen = models.find((m) => m.id.toLowerCase() === req || slugifyModelLabel(m.name) === req) || null;
 
-      if (!chosen && (req === 'flash' || req.includes('flash'))) {
+      if (!chosen && req.includes('flash')) {
         chosen =
           models.find((m) => /flash/i.test(m.id) && !/lite/i.test(m.id) && m.modelOrAlias) ||
           models.find((m) => /flash/i.test(m.id) && m.modelOrAlias) ||
@@ -191,9 +191,9 @@ export function createSessionCatalog({
       }
       if (!chosen && /(?:pro|neon|carbon|hydrogen|orchestrator)/i.test(req)) {
         const effMatch = req.match(/-(low|medium|high|xhigh|max)$/);
-        const wantEff = effMatch ? effMatch[1] : 'medium';
+        const suffix = '-' + (effMatch?.[1] ?? 'medium');
         chosen =
-          models.find((m) => m.id.toLowerCase().endsWith(`-${wantEff}`) && /gemini/i.test(m.id) && m.modelOrAlias) ||
+          models.find((m) => m.id.toLowerCase().endsWith(suffix) && /gemini/i.test(m.id) && m.modelOrAlias) ||
           models.find((m) => /(?:pro|neon|carbon|hydrogen)/i.test(m.id) && m.modelOrAlias) ||
           null;
       }

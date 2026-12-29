@@ -83,9 +83,10 @@ export const reasoningPolicy = (() => {
     return [...(reasoning.mandatory === true ? [] : ['off']), ...(allowed.length ? allowed : ['on'])];
   }
 
+  const deepSeekLevelModels = new Set(['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp', 'deepseek-v4-pro']);
   function auto(name: string, id: string, reported?: unknown): [string, string[]] {
     if (name === 'DeepSeek') {
-      if (['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp', 'deepseek-v4-pro'].includes(id))
+      if (deepSeekLevelModels.has(id))
         return ['deepseek', dsLevels];
     } else if (name === 'OpenAI') {
       const model = id.replace(/-\d{4}-\d\d-\d\d$/, '');

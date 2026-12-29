@@ -331,11 +331,10 @@ class OpsMarketDetails {
     if (!pluginId || typeof marketState === 'undefined' || !marketState) return null;
     const allItems = Array.isArray(marketState.list) ? marketState.list : [];
     const localExts = Array.isArray(marketState.localExtensions) ? marketState.localExtensions : [];
-    const item = isLocal
-      ? localExts.find((x) => x.id === pluginId) || allItems.find((x) => x.id === pluginId)
-      : allItems.find((x) => x.id === pluginId) || localExts.find((x) => x.id === pluginId);
+    const listed = allItems.find((x) => x.id === pluginId);
+    const item = !isLocal && listed ? listed : localExts.find((x) => x.id === pluginId) || listed;
     if (!item) return null;
-    const isLocalOnly = Boolean(isLocal && !allItems.some((x) => x.id === pluginId));
+    const isLocalOnly = isLocal && !listed;
     const id = escHtml(item.id);
     const icon =
       typeof resolveMarketPluginVisualIcon === 'function'

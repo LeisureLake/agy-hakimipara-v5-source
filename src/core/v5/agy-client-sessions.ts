@@ -435,13 +435,14 @@ export function willRotateOnNextTurn(this: AgyClientHost, sessionId: string, now
     };
   }
   // Recent cache hit ratio is a hint only. Never postpone a hard token cap or an idle reset.
+  const isGroupSession = /^(?:qq:)?group:\d+$/.test(sessionKey);
   const warmGroup =
     cg.warmGroupGrace &&
     idleMin >= 0 &&
     idleMin < 10 &&
     s.lastCacheRatio! >= 0.75 &&
     turns < cg.maxTurnsPerConv + 10 &&
-    /^(?:qq:)?group:\d+$/.test(sessionKey);
+    isGroupSession;
   if (!warmGroup && cg.maxTurnsPerConv > 0 && turns >= cg.maxTurnsPerConv) {
     return {
       willRotate: true,
@@ -457,7 +458,7 @@ export function willRotateOnNextTurn(this: AgyClientHost, sessionId: string, now
     s.coldInputStreak! >= 2 &&
     s.coldConversation === s.conversationId &&
     promptTokens >= Math.max(50000, cg.idleMinTokens) &&
-    /^(?:qq:)?group:\d+$/.test(sessionKey)
+    isGroupSession
   ) {
     return { willRotate: true, reason: '群聊连续两轮大上下文零命中，空闲后换新' };
   }

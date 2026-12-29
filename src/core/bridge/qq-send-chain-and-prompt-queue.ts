@@ -588,7 +588,6 @@ export function createPromptQueue(base: Pick<DeliveryServices,
       let sessionId: string;
       try {
         sessionId = await ensureSession(key);
-        opts.queueSignal?.throwIfAborted();
       } catch (error) {
         opts.queueSignal?.throwIfAborted();
         if (!String(error instanceof Error ? error.message : error).includes('会话创建期间已重置')) throw error;
@@ -596,6 +595,7 @@ export function createPromptQueue(base: Pick<DeliveryServices,
         base.enqueueForRetry(key, promptText, opts);
         return { ok: true, retried: true };
       }
+      opts.queueSignal?.throwIfAborted();
       if (pendingCarryoverReasons.get(key)) pendingCarryoverReasons.delete(key);
       const preview =
         (typeof opts.promptPreview === 'string' ? opts.promptPreview.trim() : '') ||

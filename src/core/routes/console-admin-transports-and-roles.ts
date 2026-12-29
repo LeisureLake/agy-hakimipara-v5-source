@@ -354,20 +354,19 @@ async function postOnebotConfig({
 >) {
   const body = await readBody();
   const prev = normalizeOneBotConfig(cfg.onebot);
-  const hasExplicitAccessToken = typeof body.accessToken === 'string' && body.accessToken.trim() !== '';
-  const hasExplicitHttpToken = typeof body.httpAccessToken === 'string' && body.httpAccessToken.trim() !== '';
+  const accessToken = typeof body.accessToken === 'string' ? body.accessToken.trim() : '';
+  const httpToken = typeof body.httpAccessToken === 'string' ? body.httpAccessToken.trim() : '';
+  const hasExplicitAccessToken = accessToken !== '';
   let nextToken = prev.accessToken;
   let nextHttpTok = prev.httpAccessToken;
   if (body.clearToken === true) {
     nextToken = '';
     nextHttpTok = '';
-  } else {
-    if (hasExplicitAccessToken) {
-      nextToken = body.accessToken.trim();
-      nextHttpTok = hasExplicitHttpToken ? body.httpAccessToken.trim() : '';
-    } else if (hasExplicitHttpToken) {
-      nextHttpTok = body.httpAccessToken.trim();
-    }
+  } else if (hasExplicitAccessToken) {
+    nextToken = accessToken;
+    nextHttpTok = httpToken;
+  } else if (httpToken) {
+    nextHttpTok = httpToken;
   }
   let nextOb = normalizeOneBotConfig({
     preset: body.preset ?? prev.preset,

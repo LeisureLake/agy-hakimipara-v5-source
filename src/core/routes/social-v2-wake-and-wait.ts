@@ -198,6 +198,7 @@ async function buildFriendProactivePayload(ctx: WakeContext, { refreshContacts =
   const friendsList = Array.isArray(contacts?.friends) ? contacts.friends : [];
   const nameByKey = new Map<string, string>();
   const availableMap = new Map<string, Fields>();
+  const alreadyListed = (key: string) => Object.hasOwn(rawMap, key) || availableMap.has(key);
   for (const f of friendsList) {
     const uid = String(f?.user_id ?? f?.id ?? '').trim();
     const plat =
@@ -211,7 +212,7 @@ async function buildFriendProactivePayload(ctx: WakeContext, { refreshContacts =
     if (!fk || isOwnerKey(fk)) continue;
     const displayName = String(f?.remark || f?.nickname || f?.name || '').trim();
     if (displayName) nameByKey.set(fk, displayName);
-    if (!Object.prototype.hasOwnProperty.call(rawMap, fk) && !availableMap.has(fk)) {
+    if (!alreadyListed(fk)) {
       availableMap.set(fk, {
         key: fk,
         id: uid,
@@ -223,8 +224,7 @@ async function buildFriendProactivePayload(ctx: WakeContext, { refreshContacts =
   const allowPrivs = Array.isArray(ctx.cfg.allow?.private) ? ctx.cfg.allow.private : [];
   for (const rawEntry of allowPrivs) {
     const fk = normalizeFriendProactiveKey(rawEntry);
-    if (!fk || isOwnerKey(fk) || Object.prototype.hasOwnProperty.call(rawMap, fk) || availableMap.has(fk))
-      continue;
+    if (!fk || isOwnerKey(fk) || alreadyListed(fk)) continue;
     const parsed = parsePlatformKey(fk);
     if (!parsed) continue;
     if (parsed.platform === 'qq' && selfId && parsed.id === selfId) continue;

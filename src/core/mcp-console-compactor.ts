@@ -146,12 +146,12 @@ function compactMultiQuasiHtmlSegment(raw: string, tplState: TemplateState) {
         i += 1;
         continue;
       }
-      if ((ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') && !hasOddBackslashesBefore(raw, i)) {
+      if (/[ \t\r\n]/.test(ch) && !hasOddBackslashesBefore(raw, i)) {
         let j = i + 1;
         let hasNl = ch === '\r' || ch === '\n';
         while (
           j < raw.length &&
-          (raw[j] === ' ' || raw[j] === '\t' || raw[j] === '\r' || raw[j] === '\n')
+          /[ \t\r\n]/.test(raw[j]!)
         ) {
           if (raw[j] === '\r' || raw[j] === '\n') hasNl = true;
           j += 1;
@@ -175,11 +175,11 @@ function compactMultiQuasiHtmlSegment(raw: string, tplState: TemplateState) {
       out += ch;
       i += 1;
     } else if (
-      (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') &&
+      /[ \t\r\n]/.test(ch) &&
       !hasOddBackslashesBefore(raw, i)
     ) {
       let j = i + 1;
-      while (j < raw.length && (raw[j] === ' ' || raw[j] === '\t' || raw[j] === '\r' || raw[j] === '\n'))
+      while (j < raw.length && /[ \t\r\n]/.test(raw[j]!))
         j += 1;
       out += ' ';
       i = j;

@@ -283,7 +283,8 @@ abstract class PrismGallery {
 
     if (modalMuteChk) modalMuteChk.checked = wp.muted !== false;
     if (volumeRange) {
-      var pct = Math.round((Number.isFinite(Number(wp.volume)) ? Number(wp.volume) : 0.4) * 100);
+      const volume = Number(wp.volume);
+      var pct = Math.round((Number.isFinite(volume) ? volume : 0.4) * 100);
       volumeRange.value = String(pct);
       if (typeof setLgSliderPct === 'function') setLgSliderPct(volumeRange);
       if (volumeVal) volumeVal.textContent = pct + '%';

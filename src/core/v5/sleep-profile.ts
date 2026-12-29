@@ -302,10 +302,11 @@ function inferProfile(context: ReturnType<typeof groundFacts>) {
       ruleSummaryNeedsRefresh;
     let inferredSummary = canOverwriteSummary ? llmSummaryText : '';
     let nextSummarySource = existingSummarySource;
+    const storedMessageCount = Number(cur.msg_count);
     if (inferredSummary) {
       nextSummarySource = 'llm';
-    } else if (canOverwriteSummary && (msgs.length > 0 || mergedTags.length > 0 || Number(cur.msg_count) > 0)) {
-      const msgCnt = Math.max(Number(cur.msg_count) || 0, msgs.length);
+    } else if (canOverwriteSummary && (msgs.length > 0 || mergedTags.length > 0 || storedMessageCount > 0)) {
+      const msgCnt = Math.max(storedMessageCount || 0, msgs.length);
       const slot = summarizeActiveTimeSlot(timestamps);
       const slotPart = slot ? `，多在${slot}活跃` : '';
       const aliasPart = mergedAliases.length ? `（群内常称「${mergedAliases.slice(0, 2).join(' / ')}」）` : '';

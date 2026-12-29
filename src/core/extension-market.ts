@@ -486,7 +486,7 @@ function createRemoval(
         return { ok: false, status: 404, error: `未找到待卸载的扩展「${id}」` };
       }
       const trashRoot = path.join(extDir(), '.trash');
-      fs.mkdirSync(trashRoot, { recursive: true });
+      await fs.promises.mkdir(trashRoot, { recursive: true });
 
       if (fs.lstatSync(trashRoot).isSymbolicLink()) {
         throw new Error('回收站目录异常（含符号链接），已拒绝卸载');

@@ -47,11 +47,8 @@ function renderWhaleWechatPanel(whale: WhalePanel | null, { fillForm = false } =
       const kind = whale.bridgeKind === 'linux-docker' ? 'Docker 桥在线' : 'Windows 4.x 桥在线';
       badgeEl.textContent = whale.account ? `${kind} (${whale.account})` : kind;
       badgeEl.className = 'pill g';
-    } else if (lSt.running) {
-      badgeEl.textContent = '托管桥运行中 · 等待心跳';
-      badgeEl.className = 'pill y';
-    } else if (wCfg.enabled) {
-      badgeEl.textContent = '已启用 · 等待桥心跳';
+    } else if (lSt.running || wCfg.enabled) {
+      badgeEl.textContent = lSt.running ? '托管桥运行中 · 等待心跳' : '已启用 · 等待桥心跳';
       badgeEl.className = 'pill y';
     } else {
       badgeEl.textContent = '未启用';
@@ -78,12 +75,7 @@ function renderWhaleWechatPanel(whale: WhalePanel | null, { fillForm = false } =
   if (detectedInfoEl) {
     const det = whale.detected || lSt.detected || null;
     if (lSt.running) {
-      const flv =
-        lSt.activeFlavor === 'webrige'
-          ? 'Webrige'
-          : lSt.activeFlavor === 'whale_girl'
-            ? 'whale_girl'
-            : lSt.activeFlavor || '外部桥';
+      const flv = lSt.activeFlavor === 'webrige' ? 'Webrige' : lSt.activeFlavor || '外部桥';
       const drv = lSt.activeDriverVersion ? ` (wechatauto ${lSt.activeDriverVersion})` : '';
       const rootTxt = lSt.activeInstallRoot ? ` · 目录: ${lSt.activeInstallRoot}` : '';
       detectedInfoEl.textContent = `当前托管: ${flv}${drv}${rootTxt}`;

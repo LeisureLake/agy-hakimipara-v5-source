@@ -649,7 +649,8 @@ function renderSessionRow(x: ReturnType<typeof buildUnifiedTargetRows>[number], 
   const mainTitle = x.displayName
     ? `<strong>${esc(x.displayName)}</strong>${countNote}${nickNote} ${typeTag}${ownerTag}${roleTag}${wakeOvTag}`
     : `<strong>${esc(x.rawId)}</strong>${countNote} ${typeTag}${ownerTag}${roleTag}${wakeOvTag}`;
-  const subParts = [esc(x.key)];
+  const escapedKey = esc(x.key);
+  const subParts = [escapedKey];
   if (s?.sessionId) subParts.push(`<code>${esc(s.sessionId)}</code>`);
   const subHtml = subParts.join(' · ');
   const compactLabel = x.displayName ? `${x.displayName} (${x.key})` : x.key;
@@ -664,7 +665,7 @@ function renderSessionRow(x: ReturnType<typeof buildUnifiedTargetRows>[number], 
       : '未加入白名单（点击开启）';
   const wlCell = x.isBili
     ? '<span class="pill b" title="B 站通道独立管理">B站</span>'
-    : `<label class="v2-switch" title="${wlTitle}"><input type="checkbox" role="switch" aria-checked="${x.whitelisted ? 'true' : 'false'}" data-wl-toggle-key="${esc(x.key)}"${x.whitelisted ? ' checked' : ''} aria-label="切换 ${esc(compactLabel)} 准入"><span></span></label>`;
+    : `<label class="v2-switch" title="${wlTitle}"><input type="checkbox" role="switch" aria-checked="${x.whitelisted ? 'true' : 'false'}" data-wl-toggle-key="${escapedKey}"${x.whitelisted ? ' checked' : ''} aria-label="切换 ${esc(compactLabel)} 准入"><span></span></label>`;
 
   let ctxCell = '';
   if (s) {
@@ -708,11 +709,11 @@ function renderSessionRow(x: ReturnType<typeof buildUnifiedTargetRows>[number], 
   }
   if (s) {
     actionBtns.push(
-      `<button type="button" class="small" data-compact-key="${esc(x.key)}" data-compact-label="${esc(compactLabel)}" title="归档旧长上下文，保留猫猫记忆、角色卡与近期前情">瘦身</button>`,
+      `<button type="button" class="small" data-compact-key="${escapedKey}" data-compact-label="${esc(compactLabel)}" title="归档旧长上下文，保留猫猫记忆、角色卡与近期前情">瘦身</button>`,
     );
   }
   actionBtns.push(
-    `<button type="button" class="small sess-detail-chevron" data-detail-key="${esc(x.key)}" aria-label="打开会话详情" title="查看并配置此会话详情"><span aria-hidden="true">›</span></button>`,
+    `<button type="button" class="small sess-detail-chevron" data-detail-key="${escapedKey}" aria-label="打开会话详情" title="查看并配置此会话详情"><span aria-hidden="true">›</span></button>`,
   );
 
   const rowCls = [

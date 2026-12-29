@@ -593,10 +593,9 @@ async function refreshRoles({ force = false } = {}) {
       if (input && document.activeElement !== input) input.value = String(roleInjectMax);
     }
     const names = Array.isArray(r.roles) ? r.roles : [];
-    if (r.overrides && typeof r.overrides === 'object' && typeof sessionRoleOverridesCache !== 'undefined') {
-      sessionRoleOverridesCache = r.overrides;
-    }
-    const activeOverrides = r.overrides && typeof r.overrides === 'object' ? r.overrides : {};
+    const overrides = r.overrides && typeof r.overrides === 'object' ? r.overrides : null;
+    if (overrides && typeof sessionRoleOverridesCache !== 'undefined') sessionRoleOverridesCache = overrides;
+    const activeOverrides = overrides ?? {};
     roleCache =
       Array.isArray(r.summaries) && r.summaries.length === names.length
         ? r.summaries

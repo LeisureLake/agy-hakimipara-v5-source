@@ -164,7 +164,7 @@ function createPoller(
             playing = String(cmd.playStatus || '').toUpperCase() === 'PLAY';
             const baseMs = Number(cmd.progress) || 0;
             const seqTs = Number(cmd.serverSeq) || 0;
-            const elapsedMs = playing && seqTs > 0 && Date.now() > seqTs ? Date.now() - seqTs : 0;
+            const elapsedMs = playing && seqTs > 0 ? Math.max(0, Date.now() - seqTs) : 0;
             posSec = Math.max(0, (baseMs + elapsedMs) / 1000);
           }
 

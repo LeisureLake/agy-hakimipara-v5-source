@@ -461,10 +461,11 @@ function createDetailFactAction(
       return;
     }
 
-    if (info.action === 'restore' || info.action === 'delete' || info.action === 'undo-supersede') {
-      const hit = archArr.find((x) => Number(x.id) === fid);
+    const restoring = info.action === 'restore' || info.action === 'undo-supersede';
+    if (restoring || info.action === 'delete') {
       detCur.archivedFacts = archArr.filter((x) => Number(x.id) !== fid);
-      if (info.action === 'restore' || info.action === 'undo-supersede') {
+      if (restoring) {
+        const hit = archArr.find((x) => Number(x.id) === fid);
         if (hit) {
           const restored = { ...hit, archived: 0, superseded_by: 0, updated_at: Date.now() };
           if (restored.visibility === 'dm') {

@@ -135,7 +135,7 @@ function createWriter({ stateFilePath, recentTaskIds, tasksById, multiturnSessio
   return { schedulePersist, flushState };
 }
 function restoreRegistry({ stateFilePath, tasksById, recentTaskIds, multiturnSessions, counter }: Registry, getCfg: Options['getCfg']) {
-  if (!stateFilePath || !fs.existsSync(stateFilePath)) return;
+  if (!stateFilePath) return;
   try {
     const raw = JSON.parse(fs.readFileSync(stateFilePath, 'utf8'));
     if (!raw || typeof raw !== 'object') return;
@@ -229,6 +229,7 @@ function restoreRegistry({ stateFilePath, tasksById, recentTaskIds, multiturnSes
       }
     }
   } catch (cause) {
+    if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return;
     fallbackChannel.publish('remote-task-runner:lookup:loadPersistedState.parse', cause);
   }
 }

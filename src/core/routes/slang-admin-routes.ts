@@ -104,13 +104,15 @@ export function createSlangAdminRoutes(ctx: Context) {
     if (req.method === 'POST' && url.pathname === '/api/slang/config') return postSlangConfig(input);
 
     const slangMatch = url.pathname.match(/^\/api\/slang\/([^/]+)(?:\/(confirm|reject))?$/);
-    if (req.method === 'PATCH' && slangMatch && !slangMatch[2]) return patchSlangEntry(input, slangMatch);
-    if (req.method === 'POST' && slangMatch && slangMatch[2] === 'confirm')
-      return postSlangConfirm(input, slangMatch);
-    if (req.method === 'POST' && slangMatch && slangMatch[2] === 'reject')
-      return postSlangReject(input, slangMatch);
-    if (req.method === 'DELETE' && slangMatch && !slangMatch[2]) return deleteSlangEntry(input, slangMatch);
-
+    if (!slangMatch) return false;
+    const action = slangMatch[2];
+    if (req.method === 'POST') {
+      if (action === 'confirm') return postSlangConfirm(input, slangMatch);
+      if (action === 'reject') return postSlangReject(input, slangMatch);
+    }
+    if (action) return false;
+    if (req.method === 'PATCH') return patchSlangEntry(input, slangMatch);
+    if (req.method === 'DELETE') return deleteSlangEntry(input, slangMatch);
     return false;
   };
 }

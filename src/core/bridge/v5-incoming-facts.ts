@@ -75,7 +75,7 @@ async function collectEvidence(runtime: CollectEvidencePorts, input: TurnState) 
   }
 
   // 先探测是否命中求真；若用户引用了更早历史消息且 280ms 入站预算内超时未取到引用详情，在主动求真分支放宽至 1800ms 二次补取
-  let fcTrigger = detectFactCheckTrigger({
+  const detect = () => detectFactCheckTrigger({
     plainContent: effectiveBuiltinText,
     textContent: effFcTextContent,
     hasForward: effFcForwardIds.length > 0,
@@ -88,6 +88,7 @@ async function collectEvidence(runtime: CollectEvidencePorts, input: TurnState) 
     now: Date.now(),
     lastAutoAt: factCheckAutoCooldown.get(key) || 0,
   });
+  let fcTrigger = detect();
 
   if (
     fcTrigger.triggered &&
@@ -119,19 +120,7 @@ async function collectEvidence(runtime: CollectEvidencePorts, input: TurnState) 
           const qParts = [resolvedQuoteMeta.sender, resolvedQuoteMeta.text].filter(Boolean);
           effFcTextContent = effFcTextContent.replace('[引用消息]', `[引用 ${qParts.join('：')}]`);
         }
-        fcTrigger = detectFactCheckTrigger({
-          plainContent: effectiveBuiltinText,
-          textContent: effFcTextContent,
-          hasForward: effFcForwardIds.length > 0,
-          hasMedia: effFcMediaList.length > 0,
-          mediaKeys: extractStableMediaKeys(effFcMediaList),
-          sessionKey: key,
-          config: isAtOnlyForFc ? { ...fcCfg, autoSniff: false } : fcCfg,
-          atOnly: isAtOnlyForFc,
-          explicitAtBot: explicitAtSelfForRepeat,
-          now: Date.now(),
-          lastAutoAt: factCheckAutoCooldown.get(key) || 0,
-        });
+        fcTrigger = detect();
       }
     } catch (cause) {
       fallbackChannel.publish('bridge.incoming-command-and-chat-handler:fallback:dispatchIncoming.withTimeout', cause);

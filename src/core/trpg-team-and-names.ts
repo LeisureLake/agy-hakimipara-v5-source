@@ -599,9 +599,9 @@ export function handleTeamCommand({
   }
 
   if (['rm', 'del', 'remove', 'leave'].includes(sub)) {
-    const toRm = targets.length > 0 ? targets.map((t) => t.userId) : [String(userId || '').trim()];
+    const toRm = targets.length > 0 ? targets : [{ userId: String(userId || '').trim() }];
     const removed = [];
-    for (const uid of toRm) {
+    for (const { userId: uid } of toRm) {
       const hit = store?.removeTeamMember?.(sessionKey, uid);
       if (hit) removed.push(hit.name || uid);
     }

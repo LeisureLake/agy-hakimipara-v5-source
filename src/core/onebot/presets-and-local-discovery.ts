@@ -523,12 +523,12 @@ function collectCandidateConfigFiles(customPath = '') {
     .trim()
     .replace(/^["']|["']$/g, '');
 
-  const pushIfFile = (p: string) => {
+  const pushIfFile = (p: string, known?: fs.Stats) => {
     try {
       const abs = path.resolve(p);
       const key = process.platform === 'win32' ? abs.toLowerCase() : abs;
       if (seen.has(key)) return;
-      if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+      if ((known ?? fs.statSync(abs, { throwIfNoEntry: false }))?.isFile()) {
         seen.add(key);
         candidates.push(abs);
       }
@@ -539,13 +539,17 @@ function collectCandidateConfigFiles(customPath = '') {
 
   const scanJsonPattern = (dir: string, re: RegExp) => {
     try {
-      if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return;
+      if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
       const files = fs
         .readdirSync(dir)
         .filter((f) => re.test(f))
-        .map((f) => path.join(dir, f))
-        .sort((a, b) => (fs.statSync(b).mtimeMs || 0) - (fs.statSync(a).mtimeMs || 0));
-      for (const f of files) pushIfFile(f);
+        .flatMap((name) => {
+          const file = path.join(dir, name);
+          const stat = fs.statSync(file, { throwIfNoEntry: false });
+          return stat?.isFile() ? [{ file, stat }] : [];
+        })
+        .sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
+      for (const { file, stat } of files) pushIfFile(file, stat);
     } catch (cause) {
       fallbackChannel.publish('onebot.presets-and-local-discovery:lookup:scanJsonPattern.statSync', cause);
     }
@@ -554,7 +558,7 @@ function collectCandidateConfigFiles(customPath = '') {
   const scanDirForConfigs = (dir: string) => {
     try {
       const abs = path.resolve(dir);
-      if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) return;
+      if (!fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory()) return;
       scanJsonPattern(path.join(abs, 'config'), /^(?:onebot|config_).*\.json$/i);
       scanJsonPattern(path.join(abs, 'napcat', 'config'), /^onebot.*\.json$/i);
       scanJsonPattern(path.join(abs, 'data'), /^config_.*\.json$/i);

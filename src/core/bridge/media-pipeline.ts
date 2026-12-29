@@ -237,12 +237,13 @@ function createImageFetch(
             failures.push(`get_image url: ${error instanceof Error ? error.message : error}`);
           }
         }
-        if (typeof obj.file === 'string' && !obj.file.startsWith('base64://') && fs.existsSync(obj.file) && isSafeLocalMediaPath(obj.file)) {
-          const stat = fs.statSync(obj.file);
+        if (typeof obj.file === 'string' && !obj.file.startsWith('base64://') && isSafeLocalMediaPath(obj.file)) {
+          const localPath = obj.file;
+          const stat = await fs.promises.stat(localPath);
           if (stat.size > limitBytes) {
             log(`本地图片文件超限，已跳过（${Math.round(stat.size / 1024)}KB）`);
           } else {
-            const accepted = acceptImageBuffer(fs.readFileSync(obj.file), '本地图片');
+            const accepted = acceptImageBuffer(await fs.promises.readFile(localPath), '本地图片');
             if (accepted) return accepted;
           }
         }
@@ -295,13 +296,17 @@ function createAvSources({
     };
     pushUrl(media?.url);
 
-    const tryReadLocal = (rawPath: unknown) => {
+    const tryReadLocal = async (rawPath: unknown) => {
       const p = String(rawPath ?? '').trim();
-      if (!p || p.startsWith('base64://') || /^https?:\/\//i.test(p)) return null;
-      if (fs.existsSync(p) && isSafeLocalMediaPath(p)) {
-        const st = fs.statSync(p);
+      if (signal?.aborted || !p || p.startsWith('base64://') || /^https?:\/\//i.test(p) || !isSafeLocalMediaPath(p)) return null;
+      try {
+        const st = await fs.promises.stat(p);
         if (st.isFile() && st.size > 0 && st.size <= rawCap) {
-          return { buffer: fs.readFileSync(p) };
+          return { buffer: await fs.promises.readFile(p, signal ? { signal } : {}) };
+        }
+      } catch (cause) {
+        if (!signal?.aborted && (cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+          fallbackChannel.publish('bridge.media-pipeline:lookup:tryReadLocal', cause);
         }
       }
       return null;
@@ -325,7 +330,7 @@ function createAvSources({
       if (b64 && (b64.length * 3) / 4 <= rawCap) {
         return { buffer: Buffer.from(b64, 'base64') };
       }
-      const localDirect = tryReadLocal(obj.file) || tryReadLocal(obj.path);
+      const localDirect = await tryReadLocal(obj.file) || await tryReadLocal(obj.path);
       if (localDirect) return localDirect;
       const objUrl = String(obj.url ?? '').trim();
       if (/^https?:\/\//i.test(objUrl) && !signal?.aborted) {
@@ -372,7 +377,8 @@ function createAvFetch(
       if (acceptedInline) return acceptedInline;
     }
 
-    const directLocal = tryReadLocal(media?.resolvedFile) || tryReadLocal(media?.file) || tryReadLocal(media?.url);
+    const directLocal = await tryReadLocal(media?.resolvedFile) || await tryReadLocal(media?.file) || await tryReadLocal(media?.url);
+    if (signal?.aborted) return { error: '请求已取消', aborted: true };
     const acceptedLocal = acceptAvCandidate(directLocal);
     if (acceptedLocal) return acceptedLocal;
 
@@ -448,7 +454,7 @@ function createAvFetch(
           const extracted = extractMediaFromSegments(rawMsg?.message ?? []).filter((m) => m.kind === media?.kind);
           for (const item of extracted) {
             if (signal?.aborted) return { error: '请求已取消', aborted: true };
-            const loc = acceptAvCandidate(tryReadLocal(item.file) || tryReadLocal(item.url));
+            const loc = acceptAvCandidate(await tryReadLocal(item.file) || await tryReadLocal(item.url));
             if (loc) return loc;
             if (isAudio) {
               for (const itemRef of toSafeRpcRefs(item.file, item.fileId)) {

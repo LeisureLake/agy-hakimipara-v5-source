@@ -277,7 +277,8 @@ class UpdateDialog {
   const rem = r.remote || {};
   const remDisp = this.renderRemoteVersion(rem);
   if (r.hasUpdate) {
-    this.currentRemoteUpdateKey = `${isBetaChan ? 'beta' : 'stable'}:${remDisp ? `v${remDisp}` : 'commit'}@${rem.shortSha || ''}`;
+    const shortSha = rem.shortSha || '';
+    this.currentRemoteUpdateKey = `${isBetaChan ? 'beta' : 'stable'}:${remDisp ? `v${remDisp}` : 'commit'}@${shortSha}`;
     this.openBtn.classList.add('has-update');
     this.badgeDot.hidden = false;
     this.btnLabel.textContent = remDisp
@@ -328,13 +329,14 @@ class UpdateDialog {
     };
     if (this.bannerEl) { notifyAvailableUpdate(this.bannerEl); }
     if (!silent) {
+      const summary = rem.commitMessage || '点击下方按钮即可一键无损升级';
       this.statusMsgEl.textContent = isBetaChan
-        ? `🧪 发现 Beta 尝鲜更新 ${remDisp ? `v${remDisp} ` : ''}(${rem.shortSha || ''})：${rem.commitMessage || '点击下方按钮即可一键升级尝鲜'}`
+        ? `🧪 发现 Beta 尝鲜更新 ${remDisp ? `v${remDisp} ` : ''}(${shortSha})：${rem.commitMessage || '点击下方按钮即可一键升级尝鲜'}`
         : remDisp
           ? r.versionBump
-            ? `🔔 发现新版本 v${remDisp}：${rem.commitMessage || '点击下方按钮即可一键无损升级'}`
-            : `🔔 发现 v${remDisp} 新补丁 (${rem.shortSha || ''})：${rem.commitMessage || '点击下方按钮即可一键无损升级'}`
-          : `🔔 发现新提交 (${rem.shortSha || ''})：${rem.commitMessage || '点击下方按钮即可一键无损升级'}`;
+            ? `🔔 发现新版本 v${remDisp}：${summary}`
+            : `🔔 发现 v${remDisp} 新补丁 (${shortSha})：${summary}`
+          : `🔔 发现新提交 (${rem.shortSha || ''})：${summary}`;
       this.statusMsgEl.className = 'meta ok';
     }
   } else {

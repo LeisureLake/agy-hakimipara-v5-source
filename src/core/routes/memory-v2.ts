@@ -287,6 +287,7 @@ async function handleFlush({
       const key = profileKeyOf(p);
       if (isNoEventsCached(p, scanNow)) continue;
       probes += 1;
+      const lastSeenAt = Number(p.lastSeenAt) || 0;
       try {
         const cr = await sqliteMemory.consolidateMemberAsync({
           groupId: p.groupId,
@@ -306,7 +307,7 @@ async function handleFlush({
         if (cr?.insufficientEvents) {
           putBoundedMap(flushNoEventsState, key, {
             attemptedAt: Date.now(),
-            lastSeenAt: Number(p.lastSeenAt) || 0,
+            lastSeenAt,
           });
           continue;
         }
@@ -321,14 +322,14 @@ async function handleFlush({
         } else {
           putBoundedMap(flushErrorBackoff, key, {
             attemptedAt: Date.now(),
-            lastSeenAt: Number(p.lastSeenAt) || 0,
+            lastSeenAt,
           });
         }
       } catch {
         llmAttempts += 1;
         putBoundedMap(flushErrorBackoff, key, {
           attemptedAt: Date.now(),
-          lastSeenAt: Number(p.lastSeenAt) || 0,
+          lastSeenAt,
         });
       }
     }

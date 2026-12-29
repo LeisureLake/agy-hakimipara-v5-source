@@ -570,33 +570,24 @@ export function createLorebookManager({ stateDir = '', defaultSticky = 2, scanDe
       .map((x) => x.entry)
       .sort((a, b) => a.order - b.order || a.id - b.id);
 
-    const renderList = (items: LoreEntry[]) => {
-      if (!items.length) return '';
-      const lines = items.map(
-        (x) =>
-          `- ${replaceCardMacros(x.content, charName || roleName || '我', userLabel)
-            .replace(/\s+/g, ' ')
-            .trim()}`,
-      );
-      return `【角色世界书设定（按话题自动唤起）】\n${lines.join('\n')}`;
-    };
-
-    const pool = ordered.slice();
-    let out = renderList(pool);
-    while (pool.length > 0 && maxChars > 0 && out.length > maxChars) {
-      let worstIdx = 0;
-      for (let i = 1; i < pool.length; i += 1) {
-        if (
-          pool[i]!.priority < pool[worstIdx]!.priority ||
-          (pool[i]!.priority === pool[worstIdx]!.priority && i > worstIdx)
-        ) {
-          worstIdx = i;
-        }
+    const heading = '【角色世界书设定（按话题自动唤起）】';
+    const lines = ordered.map(({ content }) =>
+      `- ${replaceCardMacros(content, charName || roleName || '我', userLabel)
+        .replace(/\s+/g, ' ')
+        .trim()}`,
+    );
+    let length = lines.reduce((total, line) => total + line.length + 1, heading.length);
+    if (maxChars > 0 && length > maxChars) {
+      const victims = ordered.map(({ priority }, index) => ({ priority, index }))
+        .sort((a, b) => a.priority - b.priority || b.index - a.index);
+      for (const { index } of victims) {
+        if (length <= maxChars) break;
+        length -= lines[index]!.length + 1;
+        lines[index] = '';
       }
-      pool.splice(worstIdx, 1);
-      out = renderList(pool);
     }
-    return out;
+    const body = lines.filter(Boolean).join('\n');
+    return body ? `${heading}\n${body}` : '';
   }
 
   return {

@@ -131,10 +131,8 @@ async function getMusicAgentListen({ loopbackOk, sendJson, ctx, req, url, musicC
   const startSec = rawStart !== null && rawStart !== '' ? Number(rawStart) : undefined;
   const musicCfg = normalizeMusicConfig(ctx.cfg.socialV2?.music ?? DEFAULT_MUSIC_CONFIG);
   const rawClip = url.searchParams.get('clipSec');
-  const clipSec =
-    rawClip !== null && rawClip !== '' && Number.isFinite(Number(rawClip))
-      ? Number(rawClip)
-      : musicCfg.defaultClipSec;
+  const requestedClip = rawClip ? Number(rawClip) : NaN;
+  const clipSec = Number.isFinite(requestedClip) ? requestedClip : musicCfg.defaultClipSec;
   const includeCover = url.searchParams.get('cover') !== '0' && musicCfg.includeCover;
   const includeComments = url.searchParams.get('comments') !== '0' && musicCfg.includeComments;
   const maxLyricLines = Math.min(600, Math.max(20, Number(url.searchParams.get('maxLyricLines')) || 300));

@@ -164,8 +164,8 @@ export function createQzoneRoutes(ctx: Context) {
           const runId = url.searchParams.get('runId');
           const run = runId && history.detail(runId);
           if (run) {
-            for (const item of run.items) item.imageIds = item.imageUrls.map(photoId);
-            sendJson({ ok: true, run });
+            const items = run.items.map((item) => ({ ...item, imageIds: item.imageUrls.map(photoId) }));
+            sendJson({ ok: true, run: { ...run, items } });
           } else
             sendJson({ ok: false, error: runId ? '记录已清空或过期' : '缺少轮次 ID' }, runId ? 404 : 400, {
               safeError: true,

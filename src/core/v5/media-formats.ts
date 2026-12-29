@@ -116,6 +116,11 @@ import { createHash } from 'node:crypto';
  */
 export const DEFAULT_INLINE_MCP_TOTAL_BYTES = 120 * 1024;
 
+function hasGifHeader(buf: Buffer) {
+  const signature = buf.toString('ascii', 0, 6);
+  return signature === 'GIF87a' || signature === 'GIF89a';
+}
+
 export function computeAdaptiveInlineMediaLimits({ visualCount = 1, remainingCount = 1, remainingTotalBytes = 0, baseLimits = {} }: Adaptive = {}) {
   const count = Math.max(1, Math.round(Number(visualCount) || 1));
   const remCnt = Math.max(1, Math.round(Number(remainingCount) || 1));
@@ -142,7 +147,7 @@ export function mimeFromBuffer(buf: Buffer) {
   if (!buf || buf.length < 12) return 'image/jpeg';
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
-  if (buf.toString('ascii', 0, 6) === 'GIF87a' || buf.toString('ascii', 0, 6) === 'GIF89a') return 'image/gif';
+  if (hasGifHeader(buf)) return 'image/gif';
   if (
     buf[0] === 0x52 &&
     buf[1] === 0x49 &&
@@ -176,7 +181,7 @@ export function getImageDimensions(buf: Buffer) {
     if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
       return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
     }
-    if (buf.toString('ascii', 0, 6) === 'GIF87a' || buf.toString('ascii', 0, 6) === 'GIF89a') {
+    if (hasGifHeader(buf)) {
       return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) };
     }
     if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {

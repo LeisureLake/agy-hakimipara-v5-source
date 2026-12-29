@@ -369,7 +369,8 @@ function createReplies(
     if (cleanMentions.length) extraOpts.mentions = cleanMentions;
     if (resolved.secUid) extraOpts.targetSecUid = resolved.secUid;
     if (resolved.conversationId) extraOpts.conversationId = resolved.conversationId;
-    if (convType || resolved.convType) extraOpts.convType = convType || resolved.convType;
+    const targetConvType = convType || resolved.convType;
+    if (targetConvType) extraOpts.convType = targetConvType;
     const res = Object.keys(extraOpts).length
       ? await cdp!.sendDirectMessage(target, cleanText, extraOpts)
       : await cdp!.sendDirectMessage(target, cleanText);

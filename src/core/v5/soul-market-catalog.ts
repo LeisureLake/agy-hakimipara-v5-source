@@ -138,7 +138,7 @@ function createCatalogReader({ cacheDir, fetchBoundedBytes, atomicWriteJson }: C
         if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.cards)) {
           throw new Error('集市 index.json 格式无效（缺少 cards 数组）');
         }
-        fs.mkdirSync(cacheDir, { recursive: true });
+        await fs.promises.mkdir(cacheDir, { recursive: true });
         atomicWriteJson(indexCacheFile, parsed);
         atomicWriteJson(indexMetaFile, {
           channelId: ch.id,
@@ -401,7 +401,8 @@ function createCatalogPreview(
       preferredBaseUrl: loaded.baseUrl,
     });
     const rawMarkdown = mdBuf.toString('utf8').replace(/^\uFEFF/, '');
-    const parsedMeta = extractRoleMetadata(rawMarkdown, variant.name || card.id);
+    const fallbackName = variant.name || card.id;
+    const parsedMeta = extractRoleMetadata(rawMarkdown, fallbackName);
     const authorName =
       typeof card.author === 'object'
         ? String(card.author?.name || card.author?.github || '')
@@ -437,8 +438,8 @@ function createCatalogPreview(
       version: String(card.version || '1.0.0'),
       languages: availLangs,
       lang: chosenLang,
-      name: parsedMeta.name || String(variant.name || card.id),
-      suggestedRoleName: sanitizeSuggestedRoleName(parsedMeta.name || variant.name || card.id),
+      name: parsedMeta.name || String(fallbackName),
+      suggestedRoleName: sanitizeSuggestedRoleName(parsedMeta.name || fallbackName),
       tagline: parsedMeta.tagline || String(variant.tagline || ''),
       summary: String(variant.summary || parsedMeta.tagline || ''),
       anchor: parsedMeta.anchor || '',

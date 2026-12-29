@@ -98,7 +98,8 @@ function queryOneBot(state: Pick<Outbox,
     };
   }
   if (cleanAct === 'get_status') {
-    return { online: isOnline(), good: isOnline() };
+    const online = isOnline();
+    return { online, good: online };
   }
   if (cleanAct === 'get_version_info') {
     return { app_name: 'hakimi-whale-4x-gateway', app_version: '2.0.0', protocol_version: 'v11' };

@@ -543,6 +543,11 @@ async function runLiveInjection(request: SessionRequest) {
     sendJson({ ok: false, error: '指令过长（上限 4000 字）' }, 400);
     return true;
   }
+  const logCommand = (session: string) => {
+    const preview = textInput.slice(0, 80);
+    log(`控制台实时围观插话 (${session}): ${preview}`);
+    appendActivity(`${session} 管理员控制台指令：${preview}`);
+  };
   const biliKeyMatch = /^(bili-dm|bili-inbox):(\d{1,20})$/.exec(key);
   if (biliKeyMatch) {
     if (!ctx.dshReady) {
@@ -555,8 +560,7 @@ async function runLiveInjection(request: SessionRequest) {
       fromAdmin: true,
       promptPreview: `[管理员插话] ${textInput}`,
     });
-    log(`控制台实时围观插话 (${key}): ${textInput.slice(0, 80)}`);
-    appendActivity(`${key} 管理员控制台指令：${textInput.slice(0, 80)}`);
+    logCommand(key);
     sendJson({ ok: true, key });
     return true;
   }
@@ -621,8 +625,7 @@ async function runLiveInjection(request: SessionRequest) {
       promptPreview: `[管理员插话] ${textInput}`,
     });
     if (result?.ok) {
-      log(`控制台实时围观插话 (${targetKey}): ${textInput.slice(0, 80)}`);
-      appendActivity(`${targetKey} 管理员控制台指令：${textInput.slice(0, 80)}`);
+      logCommand(targetKey);
       sendJson({ ok: true, key: targetKey, ...(result.queued ? { queued: true } : {}) });
     } else {
       sendJson({ ok: false, error: result?.error || '投递失败' }, 500);

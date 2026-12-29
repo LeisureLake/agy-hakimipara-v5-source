@@ -424,11 +424,10 @@ function updateDailyAffection(
       nextStreak = prevDate === yesterdayDate ? nextStreak + 1 : 1;
     }
     const isLockedNow = Boolean(curRow ? curRow.affinity_locked : updatedCur.affinity_locked);
-    const streakBonus =
-      getAffCfg().enabled && !isLockedNow ? computeStreakBonus({ streakDays: nextStreak, isNewDay }) : 0;
-    const meaningfulMsg = !TRIVIAL_NOISE_RE.test(cleanText) && cleanText.length >= 6;
     let nextIntimacy = roundDimensionScore(curRow?.intimacy ?? updatedCur.intimacy ?? 0);
+    const meaningfulMsg = cleanText.length >= 6 && !TRIVIAL_NOISE_RE.test(cleanText);
     if (getAffCfg().enabled && !isLockedNow) {
+      const streakBonus = computeStreakBonus({ streakDays: nextStreak, isNewDay });
       const intGain = streakBonus + (meaningfulMsg && nextIntimacy < warmCap ? (isDirectToBot ? 0.5 : 0.2) : 0);
       if (intGain > 0) {
         const intCap = Math.max(nextIntimacy, warmCap + (streakBonus > 0 ? 15 : 0));
@@ -436,22 +435,15 @@ function updateDailyAffection(
       }
     }
     const curAffBase = curRow ? roundAffectionScore(curRow.affinity) : 0;
-    const finalAff =
-      mergedUser && curRow && !isLockedNow
-        ? curAffBase < 0
-          ? curAffBase
-          : roundAffectionScore(
-              Math.min(Math.max(curAffBase, warmCap), curAffBase + (curAffBase < warmCap ? affDelta : 0)),
-            )
-        : roundAffectionScore(updatedCur.affinity);
-    const effectiveAff =
-      mergedUser && curRow
-        ? isLockedNow
-          ? curAffBase
-          : curAffBase < 0
-            ? curAffBase
-            : Math.max(roundAffectionScore(updatedCur.affinity), finalAff)
-        : roundAffectionScore(updatedCur.affinity);
+    let effectiveAff = roundAffectionScore(updatedCur.affinity);
+    if (mergedUser && curRow) {
+      if (isLockedNow || curAffBase < 0) {
+        effectiveAff = curAffBase;
+      } else {
+        const adjusted = curAffBase < warmCap ? Math.min(warmCap, curAffBase + affDelta) : curAffBase;
+        effectiveAff = Math.max(effectiveAff, roundAffectionScore(adjusted));
+      }
+    }
     const commitAffectionUpdate = () => {
       let nextTrust = roundDimensionScore(curRow ? curRow.trust : updatedCur.trust);
       if (getAffCfg().enabled && !isLockedNow && curAffBase >= 0 && warmCap > 0) {

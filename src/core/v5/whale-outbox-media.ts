@@ -497,11 +497,9 @@ function createFileQueue(state: Pick<QueueContext,
   async function enqueueFileSend(arg1: SendArg, arg2?: string, arg3: SendOpts = {}) {
     const isPositional =
       typeof arg1 === 'string' || typeof arg1 === 'number' || Boolean(arg1?.wxid && arg2 !== undefined);
-    const target = isPositional ? arg1 : requestOptions(arg1).target;
-    const sourceFilePath = isPositional
-      ? arg2
-      : (requestOptions(arg1).sourceFilePath ?? requestOptions(arg1).filePath);
     const opts = isPositional ? arg3 || {} : requestOptions(arg1);
+    const target = isPositional ? arg1 : opts.target;
+    const sourceFilePath = isPositional ? arg2 : (opts.sourceFilePath ?? opts.filePath);
     const sendAsFile = Boolean(opts.sendAsFile);
     const waitMs = Number(opts.waitMs) || 0;
     const customFileName = String(opts.fileName || '').trim();
@@ -564,7 +562,7 @@ function createFileQueue(state: Pick<QueueContext,
     const subDir = path.join(outDir, `${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`);
     await fs.promises.mkdir(subDir, { recursive: true, mode: 0o700 });
     const stagedPath = path.join(subDir, safeName);
-    fs.copyFileSync(resolvedSrc, stagedPath);
+    await fs.promises.copyFile(resolvedSrc, stagedPath);
 
     const id = `wxact_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
     const item: Action = {

@@ -158,6 +158,16 @@ type BurstDelivery = Pick<SendRequest, 'ctx' | 'sendJson'> & {
   nowB: number;
   prepBurst: ReturnType<typeof prepareOutboundV2Messages>;
 };
+function recentSendCounts(times: readonly number[], now: number) {
+  let recMinB = 0;
+  let recHrB = 0;
+  for (const time of times) {
+    const age = now - time;
+    if (age < 60_000) recMinB++;
+    if (age < 3_600_000) recHrB++;
+  }
+  return { recMinB, recHrB };
+}
 async function deliverBurst({
   ctx,
   key,
@@ -171,8 +181,7 @@ async function deliverBurst({
   try {
     const maxPerMinB = Number(sendCfgB.maxSendPerMinute) || 0;
     const maxPerHrB = Number(sendCfgB.maxSendPerHour) || 0;
-    const recMinB = (stBurst.sendTimes || []).filter((t) => nowB - t < 60000).length;
-    const recHrB = (stBurst.sendTimes || []).filter((t) => nowB - t < 3600000).length;
+    const { recMinB, recHrB } = recentSendCounts(stBurst.sendTimes || [], nowB);
     if (
       (maxPerMinB > 0 && recMinB + messages.length > maxPerMinB) ||
       (maxPerHrB > 0 && recHrB + messages.length > maxPerHrB)

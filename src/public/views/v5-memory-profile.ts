@@ -411,8 +411,8 @@ function drawStarNodes({ ctx, isDark, nowMs }: StarCanvas, nodeDrawList: StarDra
     const baseColor = starmapNodeColor(nd, isDark);
     const fullAlpha = Math.min(1, Math.max(0.48, Number(nd.brightness) || 0.88));
     const alpha = fullAlpha - (fullAlpha - 0.18) * (dimWeight || 0);
-    const restMult = isSelected ? 1.26 : isHovered ? 1.16 : 1;
-    const springMult = Number.isFinite(nd._renderScale) ? nd._renderScale! : restMult;
+    const focused = isSelected || isHovered;
+    const springMult = Number.isFinite(nd._renderScale) ? nd._renderScale! : isSelected ? 1.26 : isHovered ? 1.16 : 1;
     const r = Math.max(2.5, (Number(nd.radius) || 6) * springMult);
 
     ctx.save();
@@ -425,7 +425,7 @@ function drawStarNodes({ ctx, isDark, nowMs }: StarCanvas, nodeDrawList: StarDra
       grad.addColorStop(0, baseColor);
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.save();
-      ctx.globalAlpha = alpha * (isSelected || isHovered ? 0.62 : 0.46);
+      ctx.globalAlpha = alpha * (focused ? 0.62 : 0.46);
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(nd.x, nd.y, glowR, 0, Math.PI * 2);
@@ -517,7 +517,7 @@ function drawStarNodes({ ctx, isDark, nowMs }: StarCanvas, nodeDrawList: StarDra
       }
     }
 
-    if (isSelected || isHovered || isSearchHit) {
+    if (focused || isSearchHit) {
       const selR = r + (nd.isOwner ? 6.2 : 3.8);
       ctx.lineWidth = isSelected ? 2.2 : 1.6;
       ctx.strokeStyle = isSearchHit ? '#f59e0b' : isDark ? '#ffffff' : '#2563eb';

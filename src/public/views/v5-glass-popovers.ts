@@ -361,21 +361,14 @@ function createPopoverCloser(context: GlassPopoverContext, clearPopoverWaapi: (p
     var onClosed = typeof options.onClosed === 'function' ? options.onClosed : null;
     var immediate = Boolean(options.immediate) || isSimpleOrReducedMode(false);
 
-    if (immediate) {
+    if (immediate || (popEl.hidden && !removeOnFinish)) {
       clearPopoverWaapi(popEl);
       cancelPopoverClose(popEl);
       if (removeOnFinish) {
         if (popEl.parentNode) popEl.parentNode.removeChild(popEl);
-      } else {
+      } else if (immediate) {
         popEl.hidden = true;
       }
-      if (onClosed) onClosed();
-      return;
-    }
-
-    if (popEl.hidden && !removeOnFinish) {
-      clearPopoverWaapi(popEl);
-      cancelPopoverClose(popEl);
       if (onClosed) onClosed();
       return;
     }

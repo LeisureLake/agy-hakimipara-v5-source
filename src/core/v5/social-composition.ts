@@ -132,9 +132,12 @@ async function prepareComposition(
     sendJson({ ok: false, code: 'wrong_mode', error: '该接口仅 reserved2 模式可用' }, 403);
     return null;
   }
-  if (!ctx.v2SessionAllowed(key)) {
+  const denySession = () => {
     sendJson({ ok: false, code: 'session_not_allowed', error: '目标不在当前模式允许范围内' }, 403);
     return null;
+  };
+  if (!ctx.v2SessionAllowed(key)) {
+    return denySession();
   }
   if (!ctx.v2ToolEnabled('composeMusic')) {
     sendJson({ ok: false, code: 'tool_disabled', error: '工具未启用：qq_compose_music' }, 403);
@@ -148,8 +151,7 @@ async function prepareComposition(
   const { kind, id, platform } = target;
   const canonicalKey = target.key || key;
   if (!ctx.modeAllowed(canonicalKey, kind, id, ctx.cfg, ctx.currentMode, platform)) {
-    sendJson({ ok: false, code: 'session_not_allowed', error: '目标不在当前模式允许范围内' }, 403);
-    return null;
+    return denySession();
   }
   if (!ctx.extensionManager || typeof ctx.extensionManager.runAction !== 'function') {
     sendJson(

@@ -298,12 +298,12 @@ function locateInstalledExtensionOnDisk(manager: InspectionPorts['manager'], id:
   }
   const extRoot = manager().extensionsDir;
   const dirPath = path.join(extRoot, cleanId);
-  if (fs.existsSync(dirPath) && fs.lstatSync(dirPath).isDirectory()) {
+  if (fs.lstatSync(dirPath, { throwIfNoEntry: false })?.isDirectory()) {
     return { kind: 'directory', dirPath, singleFilePath: '' };
   }
   for (const ext of ['.mjs', '.js']) {
     const fp = path.join(extRoot, `${cleanId}${ext}`);
-    if (fs.existsSync(fp) && fs.lstatSync(fp).isFile()) {
+    if (fs.lstatSync(fp, { throwIfNoEntry: false })?.isFile()) {
       return { kind: 'file', dirPath: '', singleFilePath: fp };
     }
   }
@@ -314,10 +314,10 @@ function locateInstalledExtensionOnDisk(manager: InspectionPorts['manager'], id:
     const candidate = path.join(extRoot, rec.fileName);
     if (rec.isDirectory) {
       const subDir = path.dirname(candidate);
-      if (fs.existsSync(subDir) && fs.lstatSync(subDir).isDirectory()) {
+      if (fs.lstatSync(subDir, { throwIfNoEntry: false })?.isDirectory()) {
         return { kind: 'directory', dirPath: subDir, singleFilePath: '' };
       }
-    } else if (fs.existsSync(candidate) && fs.lstatSync(candidate).isFile()) {
+    } else if (fs.lstatSync(candidate, { throwIfNoEntry: false })?.isFile()) {
       return { kind: 'file', dirPath: '', singleFilePath: candidate };
     }
   }
@@ -534,9 +534,14 @@ async function inspectPackage(ports: InspectionPorts, id: string, options: Inspe
       manager().pauseWatch?.(cleanId);
       try {
         fs.mkdirSync(targetDir, { recursive: true });
+        const created = new Set([targetDir]);
         for (const [rel, buf] of fileMap.entries()) {
           const dst = path.join(targetDir, ...rel.split('/'));
-          fs.mkdirSync(path.dirname(dst), { recursive: true });
+          const parent = path.dirname(dst);
+          if (!created.has(parent)) {
+            fs.mkdirSync(parent, { recursive: true });
+            created.add(parent);
+          }
           fs.writeFileSync(dst, buf);
         }
         if (located.kind === 'file' && located.singleFilePath && fs.existsSync(located.singleFilePath)) {

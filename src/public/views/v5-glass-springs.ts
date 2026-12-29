@@ -707,10 +707,7 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
           }
 
           if (env.reducedMotion || isGlassScrolling()) return;
-          var curMetric =
-            ptrTarget && ptrTarget.closest
-              ? ptrTarget.closest<HTMLElement>('.overview-summary .metric')
-              : null;
+          const curMetric = ptrTarget?.closest?.<HTMLElement>('.overview-summary .metric') ?? null;
           if (lastLitMetric && lastLitMetric !== curMetric && lastLitMetric !== pressedCardGlowEl) {
             lastLitMetric.__lgLastLitO = '0';
             lastLitMetric.style.setProperty('--lit-o', '0');
@@ -727,13 +724,9 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
           } else {
             lastLitMetric = null;
           }
-          var inStarmapStage = Boolean(
-            ptrTarget && ptrTarget.closest && ptrTarget.closest<HTMLElement>('.mem-starmap-canvas-wrap'),
-          );
-          var curCard =
-            !curMetric && !inStarmapStage && ptrTarget && ptrTarget.closest
-              ? ptrTarget.closest<HTMLElement>('.card')
-              : null;
+          const curCard = !curMetric && !ptrTarget?.closest?.('.mem-starmap-canvas-wrap')
+            ? ptrTarget?.closest?.<HTMLElement>('.card') ?? null
+            : null;
           if (lastLitCard && lastLitCard !== curCard && lastLitCard !== pressedCardGlowEl) {
             lastLitCard.__lgLastLitO = '0';
             lastLitCard.style.setProperty('--lit-o', '0');

@@ -523,15 +523,15 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
     const raw = String(text ?? '').trim();
     if (!raw.startsWith('/')) return { handled: false };
     const cleanTargetId = String(targetExtensionId || '').trim();
-    const [cmdToken = '', ...restParts] = raw.split(/\s+/);
-    const hasActiveCandidate = () =>
-      [...registry.values()].some(
-        (rec) =>
-          !rec.loadFailed &&
-          !disabledIds.has(rec.id) &&
-          (!cleanTargetId || rec.id === cleanTargetId) &&
-          Boolean(rec.commands?.[cmdToken]),
-      );
+    const cmdToken = raw.split(/\s+/, 1)[0]!;
+    const hasActiveCandidate = () => {
+      for (const rec of registry.values()) {
+        if (rec.loadFailed || disabledIds.has(rec.id)) continue;
+        if (cleanTargetId && rec.id !== cleanTargetId) continue;
+        if (rec.commands?.[cmdToken]) return true;
+      }
+      return false;
+    };
     if (!hasActiveCandidate()) {
       if (!pendingReloads.size) return { handled: false };
       await lifecycle.reloadChain;
@@ -578,7 +578,7 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
       return { handled: false };
     }
 
-    const argsText = restParts.join(' ');
+    const argsText = raw.slice(cmdToken.length).trim().replace(/\s+/g, ' ');
     for (const rec of registry.values()) {
       if (rec.loadFailed || disabledIds.has(rec.id) || (cleanTargetId && rec.id !== cleanTargetId)) continue;
       const handler = rec.commands?.[cmdToken];

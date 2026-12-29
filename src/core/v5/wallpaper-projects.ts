@@ -151,8 +151,7 @@ export function inspectWeProjectDir(
     if (!primaryAbs) return null;
     kind = 'video';
   } else if (rawType === 'web' || fileExt === '.html' || fileExt === '.htm') {
-    const entryRel = rawFile || 'index.html';
-    const entryAbs = resolveFencedPath(projectDir, entryRel);
+    const entryAbs = rawFile ? primaryAbs : resolveFencedPath(projectDir, 'index.html');
     if (!entryAbs) return null;
     kind = 'web';
     primaryAbs = entryAbs;

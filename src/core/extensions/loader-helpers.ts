@@ -97,6 +97,47 @@ export function snapshotExtensionDirEntries(extDir: string) {
   return snap;
 }
 
+// Keep the baseline synchronous for watcher setup. Polls run off the event loop,
+// using the same max-mtime/count signature and never following directory links.
+async function pollDirectoryStamp(root: string, stopped: () => boolean) {
+  const pending = [root];
+  let latest = 0;
+  let count = 0;
+  while (pending.length && !stopped()) {
+    const dir = pending.pop()!;
+    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (stopped()) return '';
+      if (SKIP_DIR_NAMES.has(entry.name)) continue;
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) pending.push(file);
+      else if (entry.isFile()) {
+        const stat = await fs.promises.stat(file);
+        latest = Math.max(latest, stat.mtimeMs);
+        count++;
+      }
+    }
+  }
+  return `${Math.round(latest)}_${count}`;
+}
+
+async function pollExtensionEntries(dir: string, stopped: () => boolean) {
+  const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+  const result = new Map<string, string>();
+  for (const entry of entries) {
+    if (stopped()) break;
+    const name = entry.name;
+    if (!name || name.startsWith('_') || name.startsWith('.') || /\.example\./i.test(name)) continue;
+    const file = path.join(dir, name);
+    if (entry.isDirectory() && !SKIP_DIR_NAMES.has(name)) {
+      result.set(name, `d:${await pollDirectoryStamp(file, stopped)}`);
+    } else if (entry.isFile()) {
+      const st = await fs.promises.stat(file);
+      result.set(name, `f:${Math.round(st.mtimeMs)}_${st.size}`);
+    }
+  }
+  return result;
+}
 export function createDirPollFallbackWatcher(
   extDir: string,
   baselineSnapshot: Map<string, string> | null,
@@ -105,19 +146,33 @@ export function createDirPollFallbackWatcher(
 ) {
   let prev = baselineSnapshot instanceof Map ? baselineSnapshot : snapshotExtensionDirEntries(extDir);
   let closed = false;
-  const pollOnce = () => {
-    if (closed) return;
-    const next = snapshotExtensionDirEntries(extDir);
-    for (const [fn, stamp] of next.entries()) {
-      if (!prev.has(fn)) onEvent('rename', fn);
-      else if (prev.get(fn) !== stamp) onEvent('change', fn);
+  let busy = false;
+  const stopped = () => closed;
+  const pollOnce = async () => {
+    if (closed || busy) return;
+    busy = true;
+    try {
+      const next = await pollExtensionEntries(extDir, stopped);
+      if (closed) return;
+      for (const [fn, stamp] of next) {
+        if (closed) return;
+        const before = prev.get(fn);
+        if (before === undefined) onEvent('rename', fn);
+        else if (before !== stamp) onEvent('change', fn);
+      }
+      for (const fn of prev.keys()) {
+        if (closed) return;
+        if (!next.has(fn)) onEvent('rename', fn);
+      }
+      prev = next;
+    } catch (cause) {
+      // A partial scan must not be interpreted as removal of every extension.
+      if (!closed) fallbackChannel.publish('extensions.loader-helpers:lookup:pollOnce', cause);
+    } finally {
+      busy = false;
     }
-    for (const fn of prev.keys()) {
-      if (!next.has(fn)) onEvent('rename', fn);
-    }
-    prev = next;
   };
-  pollOnce();
+  void pollOnce();
   const timer = setInterval(pollOnce, Math.max(20, Number(intervalMs) || 35));
   timer.unref?.();
   return {
@@ -505,10 +560,11 @@ function recordSandboxHookResult(
   }
   // A host failure is not evidence against every plugin in the batch.
   if (ticking) {
+    const successful = new Set(res?.hits);
     const failed = new Set((res?.errors || []).map((e) => e.pluginId));
     for (const [id, rec] of dispatched) {
       if (failed.has(id)) recordTick(rec, false);
-      else if (res?.hits?.includes(id)) recordTick(rec, true);
+      else if (successful.has(id)) recordTick(rec, true);
     }
   }
   for (const pid of res?.hits || []) {

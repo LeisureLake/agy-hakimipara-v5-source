@@ -69,7 +69,7 @@ export async function postSocialV2MemoryUpdate({ ctx, req, readBody, sendJson }:
       if (cleanNewExtra.pendingQuestion !== undefined)
         st.activeTopics[idx]!.pendingQuestion = String(cleanNewExtra.pendingQuestion).slice(0, 200);
       if (Array.isArray(cleanNewExtra.participants))
-        st.activeTopics[idx]!.participants = cleanNewExtra.participants.map(String).slice(0, 10);
+        st.activeTopics[idx]!.participants = cleanNewExtra.participants.slice(0, 10).map(String);
     } else if (category === 'pendingThought' && Array.isArray(st.pendingThoughts)) {
       const idx = st.pendingThoughts.findIndex((t) => String(t?.text ?? '') === oldContent);
       if (idx < 0) {

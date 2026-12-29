@@ -254,18 +254,19 @@ export async function handleSemanticAux({
         : '';
     return lbl && lbl !== 'none' ? lbl : '';
   };
+  const embeddingStats = (model: string) => sqliteMemory?.getEmbeddingStats?.(model) || {
+    totalFacts: 0,
+    embeddedFacts: 0,
+    missingFacts: 0,
+    mismatchedFacts: 0,
+    models: [],
+  };
   if (req.method === 'GET' && url.pathname === '/api/semantic-aux') {
     const activeModel = resolveActiveEmbedModel();
     sendJson({
       ok: true,
       config: maskedConfig(cfg.semanticAux),
-      embeddingStats: sqliteMemory?.getEmbeddingStats?.(activeModel) || {
-        totalFacts: 0,
-        embeddedFacts: 0,
-        missingFacts: 0,
-        mismatchedFacts: 0,
-        models: [],
-      },
+      embeddingStats: embeddingStats(activeModel),
       silenceStats: silenceJudge?.getStats?.() || {},
     });
     return true;
@@ -308,13 +309,7 @@ export async function handleSemanticAux({
       ok: true,
       config: maskedConfig(next),
       autoSynced,
-      embeddingStats: sqliteMemory?.getEmbeddingStats?.(activeModel) || {
-        totalFacts: 0,
-        embeddedFacts: 0,
-        missingFacts: 0,
-        mismatchedFacts: 0,
-        models: [],
-      },
+      embeddingStats: embeddingStats(activeModel),
     });
     return true;
   }

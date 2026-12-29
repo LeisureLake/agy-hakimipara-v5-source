@@ -1,4 +1,7 @@
 import type { AgentRequest, RouteFailure } from './routes-bilibili-services.js';
+const ownerKinds = new Set(['console', 'desktop-owner', 'qq-owner', 'bili-owner-dm']);
+const ownerOrRoamKinds = new Set([...ownerKinds, 'bili-roam']);
+const commentAllowedKinds = new Set([...ownerOrRoamKinds, 'bili-inbox']);
 export function dispatchBiliAgent(input: AgentRequest) {
   const { req, url, sendJson } = input;
   if (req.method === 'GET' && url.pathname === '/api/bili/agent/status') return getBiliAgentStatus(input);
@@ -194,7 +197,6 @@ async function getBiliAgentSearch({
 
 async function getBiliAgentInbox({ resolveBiliCaller, sendJson, url, biliClient }: AgentRequest) {
   const caller = resolveBiliCaller();
-  const ownerKinds = new Set(['console', 'desktop-owner', 'qq-owner', 'bili-owner-dm']);
   if (!caller?.valid || !ownerKinds.has(caller.kind)) {
     sendJson({ ok: false, error: '该账号级收件箱接口仅主人会话可用，白名单好友及公开群禁止访问' }, 403);
     return true;
@@ -220,7 +222,6 @@ async function getBiliAgentDmHistory({
   biliClient,
 }: AgentRequest) {
   const caller = resolveBiliCaller();
-  const ownerKinds = new Set(['console', 'desktop-owner', 'qq-owner', 'bili-owner-dm']);
   const isOwnerCaller = caller?.valid && ownerKinds.has(caller.kind);
   const isFriendDmCaller = caller?.valid && caller.kind === 'bili-friend-dm' && Boolean(caller.mid);
   if (!isOwnerCaller && !isFriendDmCaller) {
@@ -296,7 +297,6 @@ async function postBiliAgentSendDm({
     sendJson({ ok: false, error: '备用模型只可回复已授权的当前 B 站私信' }, 403);
     return true;
   }
-  const ownerOrRoamKinds = new Set(['console', 'desktop-owner', 'qq-owner', 'bili-owner-dm', 'bili-roam']);
   const isOwnerOrRoam = caller?.valid && ownerOrRoamKinds.has(caller.kind);
   const isFriendDmCaller = caller?.valid && caller.kind === 'bili-friend-dm' && Boolean(caller.mid);
   const isOwnerInboxCaller =
@@ -395,14 +395,6 @@ async function postBiliAgentSendComment({
   appendActivity,
 }: AgentRequest) {
   const caller = resolveBiliCaller();
-  const commentAllowedKinds = new Set([
-    'console',
-    'desktop-owner',
-    'qq-owner',
-    'bili-owner-dm',
-    'bili-inbox',
-    'bili-roam',
-  ]);
   if (!caller?.valid || !commentAllowedKinds.has(caller.kind)) {
     sendJson(
       {

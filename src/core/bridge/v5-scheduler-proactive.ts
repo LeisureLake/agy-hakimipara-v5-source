@@ -152,17 +152,18 @@ export function createProactiveTimer(ports: Pick<Ports,
       ensureWakeableV2(st, { key });
       const activeCfg = isPrivKey ? (typeof lookupFriendProactiveConfig === 'function' ? lookupFriendProactiveConfig(cfg, key) : null) || p : p;
       const idleThreshold = Number(activeCfg.idleThresholdMs) || 15 * 60 * 1000;
-      const idle = Date.now() - (st.lastIncomingAt || 0);
+      const sampleTime = Date.now();
+      const idle = sampleTime - (st.lastIncomingAt || 0);
       const probBase = Number(activeCfg.probability);
       let prob = Math.min(1, Math.max(0, Number.isFinite(probBase) ? probBase : 0.4));
       const pendingThoughts = Array.isArray(st.pendingThoughts)
-        ? st.pendingThoughts.filter((t) => t && (!t.expiresAt || Date.now() < Number(t.expiresAt))).length
+        ? st.pendingThoughts.filter((t) => t && (!t.expiresAt || sampleTime < Number(t.expiresAt))).length
         : 0;
       if (pendingThoughts > 0) prob = Math.min(1, prob * 1.4);
-      if (st.lastAiReplyAt && Date.now() - Number(st.lastAiReplyAt) < 30 * 60 * 1000) prob *= 0.5;
+      if (st.lastAiReplyAt && sampleTime - Number(st.lastAiReplyAt) < 30 * 60 * 1000) prob *= 0.5;
       if (!isPrivKey && (hour >= 23 || hour < 8)) prob *= 0.3;
       const recent = Array.isArray(st.recentMessages) ? st.recentMessages : [];
-      const aiCount = recent.filter((m) => m && m.isSelf && Date.now() - Number(m.time || 0) < 60 * 60 * 1000).length;
+      const aiCount = recent.filter((m) => m && m.isSelf && sampleTime - Number(m.time || 0) < 60 * 60 * 1000).length;
       if (aiCount >= 5) prob *= 0.3;
       if (idle >= idleThreshold && Math.random() < prob && !isConversationBusyV2(key, st)) {
         if (isPrivKey) {

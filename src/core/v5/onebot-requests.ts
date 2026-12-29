@@ -85,10 +85,7 @@ export function getActivePeerIdentity(this: ClientPort) {
  */
 export function isEventPeerMatched(this: ClientPort, sourcePeer: Peer | null, event: Fields | null = null) {
   if (!this.isConnected || this._closedByUser) return false;
-  const evSelf =
-    event?.self_id !== undefined && event?.self_id !== null && String(event.self_id).trim() !== ''
-      ? String(event.self_id).trim()
-      : '';
+  const evSelf = String(event?.self_id ?? '').trim();
 
   if (this.mode !== 'ws-reverse' && this._forwardConn?.readyState === 1) {
     if (sourcePeer?.peerId && this._forwardPeer?.peerId && sourcePeer.peerId !== this._forwardPeer.peerId) {

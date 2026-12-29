@@ -252,12 +252,14 @@ function prepareSavingsEstimate({
     : safeCfg.socialV2?.silenceJudge?.mode || 'shadow';
   const silenceSkipRatio = estimateSkipRatio(silenceStats);
 
+  const overrideTokens = Number(ov.maxContextTokens);
+  const overrideInterval = Number(ov.injectEveryNWakes);
   const cgCfg = safeCfg.agy?.contextGuard || {};
   const cgEnabled =
     ov.contextGuardEnabled !== undefined ? Boolean(ov.contextGuardEnabled) : cgCfg.enabled !== false;
   const cgMaxTokens =
-    Number.isFinite(Number(ov.maxContextTokens)) && Number(ov.maxContextTokens) > 0
-      ? Number(ov.maxContextTokens)
+    Number.isFinite(overrideTokens) && overrideTokens > 0
+      ? overrideTokens
       : Number(cgCfg.maxContextTokens) || 80000;
   const cgTargetMaxTokens = 65000;
   const cgMaxRatio = 0.38;
@@ -270,8 +272,8 @@ function prepareSavingsEstimate({
   const slangAutoExtract =
     ov.slangAutoExtract !== undefined ? Boolean(ov.slangAutoExtract) : safeCfg.slang?.autoExtract === true;
   const injectEveryNWakes =
-    Number.isFinite(Number(ov.injectEveryNWakes)) && Number(ov.injectEveryNWakes) >= 1
-      ? Math.round(Number(ov.injectEveryNWakes))
+    Number.isFinite(overrideInterval) && overrideInterval >= 1
+      ? Math.round(overrideInterval)
       : Math.max(1, Number(safeCfg.role?.injectEveryNWakes) || 12);
   const repeatChainEnabled =
     ov.repeatChainEnabled !== undefined

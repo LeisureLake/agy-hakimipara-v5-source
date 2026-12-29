@@ -138,13 +138,14 @@ export function collectWakeHistory(services: Pick<WakeServices,
     key,
   } = turn;
 
+  const onlyRelevant = onDemandActive && reason !== 'bootstrap';
+  const direct = Number(directSeq) > 0;
   // 只为可省略的旧条目准备短版，原文仍用于既有指纹去重，完整快照不参与此预算。
   const shortHistory: { text?: string } | null =
-    compactHistory && useDiet && Number(directSeq) > 0 ? {} : null;
+    compactHistory && useDiet && direct ? {} : null;
   const rawMemoryText = providerActive ? '' : formatMemoryV2(st, contextQuery, shortHistory);
   const memoryText =
-    onDemandActive &&
-    reason !== 'bootstrap' &&
+    onlyRelevant &&
     rawMemoryText &&
     !hasQueryRelevanceOverlap(rawMemoryText, contextQuery)
       ? ''
@@ -161,7 +162,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
   const legacySkipped = Boolean(
     useDiet &&
     Number.isSafeInteger(directSeq) &&
-    Number(directSeq) > 0 &&
+    direct &&
     legacySig &&
     (legacySig === dietCursor?.lastLegacySig || shownSig === dietCursor?.lastLegacySig) &&
     (dietCursor?.legacySkips || 0) < 3,
@@ -202,8 +203,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
     isOwnerMemorySession &&
     /^(?:proactiveCheck|ownerMorningAlarm|ownerEventAlarm|ownerStartupCheck)/i.test(String(reason || ''));
   const crossGroupLine =
-    onDemandActive &&
-    reason !== 'bootstrap' &&
+    onlyRelevant &&
     !isProactiveOwnerWake &&
     rawCrossGroupLine &&
     !hasQueryRelevanceOverlap(rawCrossGroupLine, contextQuery)
@@ -215,7 +215,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
         isOwnerSession: isOwnerMemorySession,
         isGroupSession: isGroupSessionKey(key),
         contextQuery,
-        onlyRelevant: onDemandActive && reason !== 'bootstrap',
+        onlyRelevant,
       });
   return Object.assign(turn, { activeOwnerInterop, sharedMemLine, crossGroupLine, memoryLine });
 }

@@ -24,7 +24,10 @@ export async function extractVideoFromSocialUrl(
     !opts.resolver &&
     URL.canParse(candidate) &&
     PLATFORM_HOST.test(new URL(candidate).hostname) &&
-    fs.statSync(new URL('../social-video-extractor.js', import.meta.url), { throwIfNoEntry: false })?.isFile()
+    (await fs.promises.stat(new URL('../social-video-extractor.js', import.meta.url)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }))?.isFile()
   ) {
     const legacy = await import('../social-video-extractor.js');
     if (legacy.extractVideoFromSocialUrl !== extractPublicVideo)

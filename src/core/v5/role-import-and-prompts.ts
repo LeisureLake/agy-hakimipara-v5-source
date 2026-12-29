@@ -30,7 +30,8 @@ export async function postRolesImportCard({
     return true;
   }
   const body = await readBody({ maxBytes: 14_000_000 });
-  const parsed = readSillyTavernCard(body?.data ?? body?.card ?? body);
+  const rawInput = body?.data ?? body?.card;
+  const parsed = readSillyTavernCard(rawInput ?? body);
   if (!parsed || (!parsed.card && (!Array.isArray(parsed.loreEntries) || !parsed.loreEntries.length))) {
     sendJson({ ok: false, error: '无法解析为有效的 SillyTavern 角色卡 (PNG/JSON) 或世界书' }, 400);
     return true;
@@ -72,7 +73,6 @@ export async function postRolesImportCard({
     // 若导入源为 SillyTavern PNG 图片角色卡，自动提取 PNG 原图存入角色头像库，并支持一键同步至 ⭐本人参考图
     let importedAvatarFile = '';
     let selfRefSynced = null;
-    const rawInput = body?.data ?? body?.card;
     if (typeof rawInput === 'string') {
       const b64Match = /^data:image\/(?:png|webp|jpeg);base64,([A-Za-z0-9+/=\s]+)$/i.exec(rawInput.trim());
       if (b64Match) {

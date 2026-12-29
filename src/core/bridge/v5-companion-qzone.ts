@@ -86,13 +86,17 @@ type ImagePorts = {
   log: Ports['log'];
 };
 
+async function imageExists(file: string) {
+  return fs.promises.access(file).then(() => true, () => false);
+}
+
 function createGalleryPicker({
   refImageStore,
   STATE_DIR,
   recentQzoneImageIds,
   resolveSelfAvatarPath,
 }: ImagePorts) {
-  function pickGalleryQzoneImage({ content = '', slot = {}, roleName = '' }: ImageOptions = {}) {
+  async function pickGalleryQzoneImage({ content = '', slot = {}, roleName = '' }: ImageOptions = {}) {
     const queryText =
       `${content} ${slot.activity || ''} ${slot.scene || ''} ${slot.mood || ''} ${roleName}`.toLowerCase();
     const candidates = [];
@@ -105,7 +109,7 @@ function createGalleryPicker({
           typeof refImageStore.resolveFilePath === 'function'
             ? refImageStore.resolveFilePath(item.id)
             : item.filePath || (item.fileName ? path.join(STATE_DIR, 'ref-images', item.fileName) : '');
-        if (!fp || !fs.existsSync(fp)) continue;
+        if (!fp || !await imageExists(fp)) continue;
         const tokens = [item.name, item.note, ...(Array.isArray(item.tags) ? item.tags : [])]
           .map((s) =>
             String(s || '')
@@ -135,7 +139,7 @@ function createGalleryPicker({
     if (typeof resolveSelfAvatarPath === 'function') {
       try {
         const selfie = resolveSelfAvatarPath();
-        if (selfie && fs.existsSync(selfie)) return selfie;
+        if (selfie && await imageExists(selfie)) return selfie;
       } catch (cause) {
         fallbackChannel.publish(
           'bridge.companion-and-slow-runtime:fallback:pickGalleryQzoneImage.resolveSelfAvatarPath', cause,
@@ -150,11 +154,11 @@ function createGalleryPicker({
 function createQzoneImages(ports: ImagePorts) {
   const { resolveSelfAvatarPath, refImageStore, getCfg, ROOT, log } = ports;
   const pickGalleryQzoneImage = createGalleryPicker(ports);
-  function selfieImages() {
+  async function selfieImages() {
     if (typeof resolveSelfAvatarPath === 'function') {
       try {
         const selfie = resolveSelfAvatarPath();
-        if (selfie && fs.existsSync(selfie)) return [selfie];
+        if (selfie && await imageExists(selfie)) return [selfie];
       } catch (cause) {
         fallbackChannel.publish(
           'bridge.companion-and-slow-runtime:fallback:resolveDynamicQzoneImages.resolveSelfAvatarPath', cause,
@@ -205,7 +209,7 @@ function createQzoneImages(ports: ImagePorts) {
             (r) => r?.isSelf || /本人|自设|头像/.test(`${r?.name || ''} ${(r?.tags || []).join(' ')}`),
           );
           if (selfRef?.id && typeof refImageStore.readFileBuffer === 'function') {
-            const fd = refImageStore.readFileBuffer(selfRef.id);
+            const fd = await refImageStore.readFileBuffer(selfRef.id, { async: true });
             if (fd?.buffer)
               refBuffers.push({
                 buffer: fd.buffer,
@@ -255,16 +259,17 @@ function createQzoneImages(ports: ImagePorts) {
                   outputDir: outDir,
                   timeoutMs: 120_000,
                 });
-          if (genRes?.outputPath && fs.existsSync(genRes.outputPath)) {
-            log(`[qzone] 已按说说文案动态生成配图 (${path.basename(genRes.outputPath)})`);
-            return [genRes.outputPath];
+          const outputPath = genRes?.outputPath;
+          if (outputPath && await imageExists(outputPath)) {
+            log(`[qzone] 已按说说文案动态生成配图 (${path.basename(outputPath)})`);
+            return [outputPath];
           }
         } catch (err) {
           log(`[qzone] 动态配图生图失败，降级图库选图: ${messageOf(err)}`);
         }
       }
     }
-    const fallbackImg = pickGalleryQzoneImage({ content, slot, roleName });
+    const fallbackImg = await pickGalleryQzoneImage({ content, slot, roleName });
     return fallbackImg ? [fallbackImg] : [];
   }
   return { resolveDynamicQzoneImages };

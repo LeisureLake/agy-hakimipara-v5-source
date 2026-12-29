@@ -319,6 +319,12 @@ function createPublicDirectory(
   { pruneGroupMemberNameCache }: Pick<ReturnType<typeof createMemberIndex>, 'pruneGroupMemberNameCache'>,
   { resolveGroupMemberName }: ReturnType<typeof createNameResolver>,
 ) {
+  function copyPublicMembers(members: Item[], limit: number) {
+    const result: Item[] = [];
+    const count = Math.min(members.length, Math.trunc(limit));
+    for (let i = 0; i < count; i++) result.push({ ...members[i]! });
+    return result;
+  }
   async function listGroupMembersPublic(sessionKey: string, { timeoutMs = 1500, maxMembers = 2000 } = {}) {
     const parsedG = parsePlatformKey(String(sessionKey || '').trim());
     if (!parsedG || parsedG.kind !== 'group') return [];
@@ -327,7 +333,7 @@ function createPublicDirectory(
     const cap = Math.max(1, Math.min(5000, Number(maxMembers) || 2000));
     const hit = groupMembersPublicCache.get(sKey);
     if (hit && Date.now() - hit.ts < GROUP_MEMBERS_PUBLIC_TTL_MS) {
-      return hit.members.slice(0, cap).map((m) => ({ ...m }));
+      return copyPublicMembers(hit.members, cap);
     }
     let timer: NodeJS.Timeout | null = null;
     try {
@@ -372,7 +378,7 @@ function createPublicDirectory(
           }
         }
       }
-      return members.slice(0, cap).map((m) => ({ ...m }));
+      return copyPublicMembers(members, cap);
     } catch {
       return [];
     } finally {

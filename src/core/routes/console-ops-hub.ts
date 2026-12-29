@@ -131,8 +131,9 @@ function collectActiveTurns(ctx: Context) {
 
   if (ctx?.v2TurnStartAt instanceof Map && ctx.v2TurnStartAt.size > 0) {
     const sessMap = ctx?.state?.sessions || {};
+    const keysBySession = new Map(Object.entries(sessMap).reverse().map(([key, sid]) => [sid, key]));
     for (const [sid, startedAt] of ctx.v2TurnStartAt.entries()) {
-      const matchedKey = Object.keys(sessMap).find((k) => sessMap[k] === sid) || '';
+      const matchedKey = keysBySession.get(sid);
       if (!matchedKey || byKey.has(matchedKey)) continue;
       const elapsedSec = Math.max(0, Math.round((now - (Number(startedAt) || now)) / 1000));
       byKey.set(matchedKey, {

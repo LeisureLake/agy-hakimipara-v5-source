@@ -83,7 +83,8 @@ export async function postSocialV2SendPoke({
     });
     if (!resolved.userId && isWhaleWechat4x) {
       const cleanWxTarget = rawTargetInput.replace(/^@+/, '').trim();
-      const lastPeer = [...(st.unread || []), ...(st.recentMessages || [])].findLast((m) => m && !m.isSelf);
+      const isPeer = (m: (typeof st.recentMessages)[number]) => m && !m.isSelf;
+      const lastPeer = st.recentMessages?.findLast(isPeer) || st.unread?.findLast(isPeer);
       resolvedTargetUid = String(lastPeer?.userId || id);
       resolvedDisplayName =
         (!/^(?:auto|back|回拍|拍回去)$/i.test(cleanWxTarget) && cleanWxTarget) ||
@@ -100,7 +101,7 @@ export async function postSocialV2SendPoke({
     if (cleanPrivTarget && !/^[1-9]\d*$/.test(cleanPrivTarget) && !isWhaleWechat4x) {
       const peerMatched =
         /^(?:你|对方|auto|back|回拍|拍回去|主人|老大|管理员)$/i.test(cleanPrivTarget) ||
-        [...(st.recentMessages || [])].some(
+        (st.recentMessages || []).some(
           (m) => m && !m.isSelf && String(m.sender || '').trim() === cleanPrivTarget,
         );
       if (!peerMatched) {

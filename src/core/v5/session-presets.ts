@@ -89,23 +89,23 @@ function approxEq(a: unknown, b: unknown, eps = 0.0015) {
 export function matchesBuiltinPreset(v2Cfg: Social, sig: Signature, { slang }: PresetOptions = {}) {
   if (!v2Cfg || typeof v2Cfg !== 'object' || !sig) return false;
   const w = v2Cfg.wake || {};
-  const pa = v2Cfg.proactive || {};
-  const stk = v2Cfg.sticker || {};
-  const sc = v2Cfg.smartChime || {};
   if (!approxEq(w.recommendedProbability ?? 0.05, sig.recommendedProbability)) return false;
   if (Number(w.maxWakePerHour ?? 12) !== sig.maxWakePerHour) return false;
   if ((w.preSleepWaitEnabled === true) !== sig.preSleepWaitEnabled) return false;
   if (w.recommendedQuestion !== undefined && (w.recommendedQuestion === true) !== sig.recommendedQuestion)
     return false;
+  const pa = v2Cfg.proactive || {};
   if ((pa.enabled === true) !== sig.proactiveEnabled) return false;
   if ((pa.ownerPrivateEnabled === true) !== sig.ownerPrivateEnabled) return false;
   if (sig.proactiveEnabled && sig.proactiveProbability !== undefined && pa.probability !== undefined) {
     if (!approxEq(pa.probability, sig.proactiveProbability)) return false;
   }
+  const stk = v2Cfg.sticker || {};
   if (stk.enabled === false) return false;
   if (stk.includeInPrompt !== undefined && (stk.includeInPrompt !== false) !== sig.stickerIncludeInPrompt)
     return false;
   if (!approxEq(stk.sendProbability ?? 1, sig.stickerSendProbability)) return false;
+  const sc = v2Cfg.smartChime || {};
   if (sc.chimeProbability !== undefined && !approxEq(sc.chimeProbability, sig.smartChimeProbability))
     return false;
   if (slang && typeof slang === 'object') {

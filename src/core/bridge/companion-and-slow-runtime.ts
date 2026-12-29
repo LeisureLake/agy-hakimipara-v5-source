@@ -595,6 +595,8 @@ async function browseReplies(round: BrowseRound) {
       .getTrackedFeeds(nowMs)
       .filter((item) => (Number(item.replyCount) || 0) < qCfg.maxRepliesPerFeed)
       .slice(-5);
+    const skipAuthor = (cid: string, uin: string) => !cid || !uin || uin === selfUinStr;
+    const targetsSelf = (selfFeed: unknown, uin: unknown) => selfFeed || selfUinStr && String(uin || '').replace(/\D/g, '') === selfUinStr;
     for (const item of tracked) {
       if (paused()) return summary(true);
       if (!livePolicy()?.replyToCommentsEnabled) break;
@@ -608,16 +610,13 @@ async function browseReplies(round: BrowseRound) {
         if (qzoneClient.getLedgerSummary(nowMs).interactions >= qCfg.dailyInteractLimit) break;
         const cid = String(cmt?.commentId || '').trim();
         const cUin = String(cmt?.uin || '').replace(/\D/g, '');
-        const shouldSkipComment = () => (!cid || !cUin || (selfUinStr && cUin === selfUinStr));
-        if (shouldSkipComment()) continue;
+        if (skipAuthor(cid, cUin)) continue;
         if (
           qzoneClient.hasRepliedComment?.(cid, nowMs) ||
           qzoneClient.hasBrowseReply?.(item.tid, item.hostUin, cid, browseAs, nowMs)
         )
           continue;
-        const targetsSelf = () =>
-          item.isSelfFeed || (selfUinStr && String(cmt.replyToUin || '').replace(/\D/g, '') === selfUinStr);
-        if (!targetsSelf()) continue;
+        if (!targetsSelf(item.isSelfFeed, cmt.replyToUin)) continue;
         if (
           !isQzoneFriendAllowed(cUin, qCfg, selfUinStr) ||
           !livePolicy(cUin, selfUinStr)?.replyToCommentsEnabled

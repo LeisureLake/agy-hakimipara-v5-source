@@ -165,10 +165,10 @@ function prepareFact(
     .trim()
     .slice(0, 120);
   const confEval = classifyMemoryConfidence(clean, cleanQuote);
-  const cleanValence =
-    valence !== undefined && Number.isFinite(Number(valence))
-      ? Math.max(-1, Math.min(1, Number(valence)))
-      : inferFactValence(clean);
+  const numericValence = Number(valence);
+  const cleanValence = Number.isFinite(numericValence)
+    ? Math.max(-1, Math.min(1, numericValence))
+    : inferFactValence(clean);
   const compatScopes = expandQqCompatibleScopes(sc);
   const existingRows =
     compatScopes.length === 1

@@ -115,18 +115,14 @@ async function handleReminderMutation(
     }
     const resTrig = await ctx.triggerReminderNow(hit, { manual: true });
     if (!resTrig?.ok) {
-      const msg =
-        resTrig?.error ||
-        (resTrig?.reason === 'not_allowed'
-          ? '目标会话不在当前运行模式白名单内'
-          : resTrig?.reason === 'paused'
-            ? 'AI 已暂停'
-            : '触发闹钟失败');
-      const sc = resTrig?.reason === 'paused' || resTrig?.reason === 'not_allowed' ? 409 : 503;
+      const denied = resTrig?.reason === 'not_allowed';
+      const paused = resTrig?.reason === 'paused';
+      const msg = resTrig?.error || (denied ? '目标会话不在当前运行模式白名单内' : paused ? 'AI 已暂停' : '触发闹钟失败');
+      const sc = paused || denied ? 409 : 503;
       sendJson({ ok: false, error: msg, ...(resTrig || {}) }, sc);
       return true;
     }
-    sendJson({ ok: true, ...(resTrig || {}) });
+    sendJson({ ok: true, ...resTrig });
     return true;
   }
 

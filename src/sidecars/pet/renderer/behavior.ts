@@ -635,7 +635,6 @@ function createAnimationUpdate(controls: ReturnType<typeof createAnimationContro
       });
 
       const rate = 1 - Math.exp(-dt * (activeName === 'dragged' ? 16 : 6));
-      for (const key of Object.keys(P) as (keyof PetPose)[]) P[key] = lerp(P[key], target[key], rate);
 
       // Follow-through: hair and tail trail the body, the ahoge rings.
       const vx = clamp(motion.vx, -2600, 2600),
@@ -647,7 +646,10 @@ function createAnimationUpdate(controls: ReturnType<typeof createAnimationContro
       const skirt = stepSpring(springs.skirt, -vx * 0.006, 80, 7, dt);
 
       const output = {} as PetPose & { tailPhase: number };
-      for (const key of Object.keys(P) as (keyof PetPose)[]) output[key] = P[key] + add[key];
+      for (const key of Object.keys(P) as (keyof PetPose)[]) {
+        P[key] = lerp(P[key], target[key], rate);
+        output[key] = P[key] + add[key];
+      }
       output.hairSwayL = hairL;
       output.hairSwayR = hairR;
       output.ahoge += ahoge + Math.sin(t * 2.3) * 0.016;

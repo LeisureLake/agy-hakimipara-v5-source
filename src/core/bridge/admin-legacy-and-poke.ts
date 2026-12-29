@@ -643,13 +643,15 @@ function createLegacyHandler(input: Pick<Services,
       senderDisplay,
       promptText,
     } = previewLegacyMessage(input, args);
-    if (kind === 'group' && isGroupMutedNow(key)) {
-      log(`[mute-guard] ${key} 处于禁言退避期，跳过非二代模式投递`);
-      return;
-    }
-    if (kind === 'group' && hasAtAllWithoutExplicitSelf(event?.message, event?.self_id ?? getSelfUserId())) {
-      log(`[guard] ${key} 忽略 @全体成员 群公告`);
-      return;
+    if (kind === 'group') {
+      if (isGroupMutedNow(key)) {
+        log(`[mute-guard] ${key} 处于禁言退避期，跳过非二代模式投递`);
+        return;
+      }
+      if (hasAtAllWithoutExplicitSelf(event?.message, event?.self_id ?? getSelfUserId())) {
+        log(`[guard] ${key} 忽略 @全体成员 群公告`);
+        return;
+      }
     }
 
     if (isSocialEnabled()) {
@@ -657,15 +659,11 @@ function createLegacyHandler(input: Pick<Services,
       appendRecentMessage(key, sender, textContent, plainContent, quoteTargetIsSelf, isOwner, mediaList, messageRef);
       const st = socialState(key);
 
-      if (st.phase === 'exiting') {
+      const exitReason = st.phase === 'exiting' ? '退场中'
+        : st.phase === 'active' && triggerActiveDurationExit(key, st, Date.now()) ? '活跃超时退场中' : '';
+      if (exitReason) {
         appendSummary(key, sender, textContent, plainContent, isOwner, mediaList, messageRef);
-        log(`社交模式：${key} 退场中，新消息转入摘要`);
-        return;
-      }
-
-      if (st.phase === 'active' && triggerActiveDurationExit(key, st, Date.now())) {
-        appendSummary(key, sender, textContent, plainContent, isOwner, mediaList, messageRef);
-        log(`社交模式：${key} 活跃超时退场中，新消息转入摘要`);
+        log(`社交模式：${key} ${exitReason}，新消息转入摘要`);
         return;
       }
 

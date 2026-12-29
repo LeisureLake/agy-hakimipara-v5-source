@@ -420,10 +420,8 @@ async function renderV2WakeMonitor({ useCache = false } = {}) {
       .trim()
       .toLowerCase();
     const convs = allConvs.filter((c) => {
-      const isGrp = isGroupWakeKey(c.key);
-      const permitted = c.isAllowed !== false;
-      if (scopeVal === 'allowed_groups' && (!isGrp || !permitted)) return false;
-      if (scopeVal === 'allowed_all' && !permitted) return false;
+      if (scopeVal === 'allowed_groups' && (c.isAllowed === false || !isGroupWakeKey(c.key))) return false;
+      if (scopeVal === 'allowed_all' && c.isAllowed === false) return false;
       return !searchQ || `${getName(c.key, c)} ${c.rawId || ''} ${c.key}`.toLowerCase().includes(searchQ);
     });
     if (sumEl) {

@@ -81,7 +81,8 @@ export function executeHostLookup({
     .trim()
     .slice(0, 80);
   const isPriv = isPrivateSessionKey(cleanKey) || cleanKey === 'desktop:pet';
-  const effectiveNowMs = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const clock = Number(nowMs);
+  const effectiveNowMs = Number.isFinite(clock) ? clock : Date.now();
   const lines: string[] = [];
 
   if (lType === 'history') {

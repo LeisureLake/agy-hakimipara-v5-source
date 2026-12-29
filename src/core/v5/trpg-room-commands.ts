@@ -392,11 +392,12 @@ export function handleRoomChecks({
   }
 
   if (cmd === 'nn') {
-    if (!rawRest || rawRest.toLowerCase() === 'show') {
+    const nameCommand = rawRest.toLowerCase();
+    if (!rawRest || nameCommand === 'show') {
       const curName = sheetForSender?.customName || who;
       return { handled: true, publicReply: `🎭 当前调查员名称为：${curName}`, critEvent: null };
     }
-    if (rawRest.toLowerCase() === 'clr' || rawRest.toLowerCase() === 'clear') {
+    if (nameCommand === 'clr' || nameCommand === 'clear') {
       store?.setSheetName?.(sessionKey, uid, '');
       const fallback = String(senderName || userId || '调查员').trim();
       const groupCardUpdate = store?.buildGroupCardUpdate?.(sessionKey, uid, fallback);

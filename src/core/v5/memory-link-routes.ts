@@ -93,7 +93,7 @@ export async function handleMemoryLinks(input: RouteRequest) {
         .map((s) => cleanQqAccountRef(s))
         .filter(Boolean),
     );
-    const ownerQQ = [...ownerQqSet][0] || '';
+    const ownerQQ = ownerQqSet.values().next().value || '';
     const rawOwnerWechat = String(cfg.wechat?.ownerWechatId || '').trim();
     const resolveOwnerUid = () =>
       typeof ctx.resolveOwnerWechatUid === 'function' ? String(ctx.resolveOwnerWechatUid() || '').trim() : '';

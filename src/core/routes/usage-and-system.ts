@@ -112,6 +112,10 @@ export function createUsageAndSystemRoutes(ctx: Context) {
     }
   };
 }
+function pathExists(file: string) {
+  return fs.promises.access(file).then(() => true, () => false);
+}
+
 async function handleVersion({
   req,
   url,
@@ -189,7 +193,8 @@ async function handleVersion({
         sendJson({ ok: false, error: `非法的分支名称：${qBranch}` }, 400, { safeError: true });
         return true;
       }
-      const targetRoot = fs.existsSync(getInstalledPluginDir()) ? getInstalledPluginDir() : CODE_ROOT;
+      const installedDir = getInstalledPluginDir();
+      const targetRoot = await pathExists(installedDir) ? installedDir : CODE_ROOT;
       const rawUpd = cfg?.updater && typeof cfg.updater === 'object' ? (cfg.updater as Fields) : {};
       const hasExplicitCfgChannel =
         typeof rawUpd.betaEnabled === 'boolean' || Boolean(rawUpd.channel) || Boolean(rawUpd.branch);
@@ -363,7 +368,7 @@ async function prepareUpdate(
     typeof rawUpd.betaEnabled === 'boolean' || Boolean(rawUpd.channel) || Boolean(rawUpd.branch);
   let effReqCh = reqCh;
   if (!effReqCh && !reqBr && !hasExplicitCfgChannel) {
-    const localInfo = ctx.getLocalVersionInfo?.(fs.existsSync(targetPluginDir) ? targetPluginDir : CODE_ROOT);
+    const localInfo = ctx.getLocalVersionInfo?.(await pathExists(targetPluginDir) ? targetPluginDir : CODE_ROOT);
     if (/^5\.\d+\.\d+-(?:beta|alpha|rc)(?:$|[.-])/i.test(String(localInfo?.version || ''))) {
       effReqCh = 'beta';
     }
@@ -447,7 +452,7 @@ function createPostApply(
   const schedulePostApply = () => {
     const postApplyTimer = setTimeout(() => {
       void (async () => {
-        if (fs.existsSync(ROOT)) {
+        if (await pathExists(ROOT)) {
           try {
             ensureRuntimeInitialized(ROOT);
           } catch (cause) {
@@ -525,7 +530,7 @@ function createPostApply(
           ) {
             try {
               const nextBridge = path.join(
-                fs.existsSync(targetPluginDir) ? targetPluginDir : CODE_ROOT,
+                await pathExists(targetPluginDir) ? targetPluginDir : CODE_ROOT,
                 'src',
                 'bridge.js',
               );

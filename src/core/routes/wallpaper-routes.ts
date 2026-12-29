@@ -1,6 +1,7 @@
 import {
   fallbackChannel,
   MCP_CHUNK_RAW_BYTES,
+  readWallpaperChunk,
   createWallpaperStore,
 } from '../v5/routes-wallpaper-routes-services.js';
 import type { Context, WallpaperStore, WallpaperRequest } from '../v5/routes-wallpaper-routes-services.js';
@@ -187,7 +188,7 @@ async function editWallpaperFolders(state: WallpaperStore, { readBody, sendJson 
   sendJson({ ok: false, error: `未知的目录操作: ${action}` }, 400);
   return true;
 }
-function serveWallpaperMedia(state: WallpaperStore, { url, sendJson, req, res }: WallpaperRequest) {
+async function serveWallpaperMedia(state: WallpaperStore, { url, sendJson, req, res }: WallpaperRequest) {
   const { readWallpaperState, catalog, resolveEffectiveActiveItem, streamFileWithRange } = state;
   const wp = readWallpaperState();
   const { prism } = catalog.scan({ customFolders: wp.customFolders });
@@ -204,17 +205,12 @@ function serveWallpaperMedia(state: WallpaperStore, { url, sendJson, req, res }:
     return true;
   }
   const target = catalog.resolveMediaTarget(item, { slot, slideIndex });
-  if (!target || !target.filePath || !fs.existsSync(target.filePath)) {
+  const st = target?.filePath ? await fs.promises.stat(target.filePath).catch(() => null) : null;
+  if (!target || !st) {
     sendJson({ ok: false, error: '该壁纸没有可用的媒体文件或预览图' }, 404);
     return true;
   }
-  let st;
-  try {
-    st = fs.statSync(target.filePath);
-  } catch {
-    st = null;
-  }
-  if (!st || !st.isFile() || st.size <= 0) {
+  if (!st.isFile() || st.size <= 0) {
     sendJson({ ok: false, error: '壁纸媒体文件不可读' }, 404);
     return true;
   }
@@ -245,17 +241,7 @@ function serveWallpaperMedia(state: WallpaperStore, { url, sendJson, req, res }:
       }
       const offset = idx * MCP_CHUNK_RAW_BYTES;
       const len = Math.min(MCP_CHUNK_RAW_BYTES, st.size - offset);
-      const sliceBuf = Buffer.allocUnsafe(len);
-      const fd = fs.openSync(target.filePath, 'r');
-      try {
-        fs.readSync(fd, sliceBuf, 0, len, offset);
-      } finally {
-        try {
-          fs.closeSync(fd);
-        } catch (cause) {
-          fallbackChannel.publish('routes.wallpaper-routes:cleanup:handleWallpaperRoutes.closeSync', cause);
-        }
-      }
+      const sliceBuf = await readWallpaperChunk(target.filePath, offset, len);
       sendJson({
         ok: true,
         chunk: idx,
@@ -275,18 +261,18 @@ function serveWallpaperMedia(state: WallpaperStore, { url, sendJson, req, res }:
       mediaKind: target.mediaKind,
       title: item.title,
       ...(totalChunks === 1 && target.mediaKind === 'image'
-        ? { inlineData: fs.readFileSync(target.filePath).toString('base64') }
+        ? { inlineData: (await fs.promises.readFile(target.filePath)).toString('base64') }
         : {}),
     });
     return true;
   }
 
   // 2. 标准 HTTP / Sidecar 二进制流式传输（支持 HTTP 206 Partial Content 视频拖动与循环）
-  streamFileWithRange(req, res, target.filePath, {
+  await streamFileWithRange(req, res, target.filePath, {
     mime: target.mime,
     cacheControl: slot === 'preview' ? 'private, max-age=300' : 'private, no-cache',
     etagPrefix: 'wp',
-  });
+  }, st);
   return true;
 }
 
@@ -317,7 +303,7 @@ export function createWallpaperRoutes(ctx: Context) {
       return editWallpaperFolders(state, request);
     if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/api/ui-prefs/wallpaper/media')
       return serveWallpaperMedia(state, request);
-    if (serveWebWallpaper(request)) return true;
+    if (await serveWebWallpaper(request)) return true;
     sendJson({ ok: false, error: '未知的动态壁纸接口' }, 404);
     return true;
   };

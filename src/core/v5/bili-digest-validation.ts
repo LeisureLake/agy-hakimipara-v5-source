@@ -210,17 +210,17 @@ export function checkDigestIntent(input: Options) {
       }
     } else {
       const isExternalTurn = String(req.headers?.['x-hakimi-external-turn'] || '') === '1';
-      const hasTurnMessages = Boolean(
-        (stPre?.unread?.length || 0) + (stPre?.recentMessages?.length || 0) > 0,
-      );
+      const unreadMessages = stPre?.unread;
+      const recentMessages = stPre?.recentMessages;
+      const hasTurnMessages = (unreadMessages?.length || 0) + (recentMessages?.length || 0) > 0;
       if (isExternalTurn || ctx.enforceDigestTurnIntent === true || (leaseMap && hasTurnMessages)) {
         const selfNames = [
           typeof ctx.getSelfDisplayName === 'function' ? ctx.getSelfDisplayName() : '',
           ctx.cfg?.workspaceTitle || '',
         ].filter(Boolean);
         const hasDigestIntent = hasExplicitBiliDigestIntent({
-          unreadMessages: stPre?.unread || [],
-          recentMessages: stPre?.recentMessages || [],
+          unreadMessages: unreadMessages || [],
+          recentMessages: recentMessages || [],
           isPrivate: kind === 'private',
           isOwner: false,
           directedWake: true,

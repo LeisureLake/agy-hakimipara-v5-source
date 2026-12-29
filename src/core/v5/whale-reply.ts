@@ -533,10 +533,6 @@ export async function deliverModelReply(
     );
     if (joined && (SENSITIVE_RE.test(joined) || hasKnownTokenFragment(joined) || tokPrefixLeak)) {
       log(`[whale-wechat] 拦截疑似含敏感信息的出站回复 (${sessionKey})`);
-      if (stagedStickerJob?.cleanupOnFinish) {
-        unlinkQuietly(stagedStickerJob.stagedFilePath);
-        stickerJobs.delete(stagedStickerJob.id);
-      }
       return {
         status: 200,
         payload: {

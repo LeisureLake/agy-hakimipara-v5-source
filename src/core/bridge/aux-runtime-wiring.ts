@@ -272,7 +272,7 @@ export function createSemanticAndRolloverRuntime(ports: Services) {
   };
 }
 // 探测与实际启动使用同一个路径。裸命令查 PATH，相对路径以子进程的工作目录为准。
-function availableCliPath(bin: string, SEMANTIC_AUX_WS_DIR: string) {
+async function availableCliPath(bin: string, SEMANTIC_AUX_WS_DIR: string) {
   const check = validateSafeAgyBinaryPath(bin);
   if (!check.ok || !check.value) return '';
   const command = check.value;
@@ -287,12 +287,12 @@ function availableCliPath(bin: string, SEMANTIC_AUX_WS_DIR: string) {
     const file = path.resolve(SEMANTIC_AUX_WS_DIR, dir.replace(/^"(.*)"$/, '$1'), name);
     if (!validateSafeAgyBinaryPath(file).ok) continue;
     try {
-      fs.accessSync(file, fs.constants.X_OK);
-      if (fs.statSync(file).isFile()) return file;
+      await fs.promises.access(file, fs.constants.X_OK);
+      if ((await fs.promises.stat(file)).isFile()) return file;
     } catch (cause) {
       /* 继续查找 PATH 中的下一项 */
 
-      fallbackChannel.publish('bridge.aux-runtime-wiring:lookup:availableCliPath.accessSync', cause);
+      fallbackChannel.publish('bridge.aux-runtime-wiring:lookup:availableCliPath.access', cause);
     }
   }
   return '';
@@ -316,7 +316,7 @@ function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
       }
       if (
         mode !== 'client-ls' &&
-        availableCliPath(resolveAgyBinary(cfg.agy?.binaryPath || '', { dataDir: ROOT }), SEMANTIC_AUX_WS_DIR)
+        await availableCliPath(resolveAgyBinary(cfg.agy?.binaryPath || '', { dataDir: ROOT }), SEMANTIC_AUX_WS_DIR)
       )
         return true;
       if (mode === 'agy-cli') return false;
@@ -361,11 +361,6 @@ function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
             ? rawPrompt
             : `<!-- qq-cat-sandbox -->\n${rawPrompt}`;
           try {
-            try {
-              fs.mkdirSync(SEMANTIC_AUX_WS_DIR, { recursive: true });
-            } catch (cause) {
-              fallbackChannel.publish('bridge.aux-runtime-wiring:write:runClientLs.mkdirSync', cause);
-            }
             const res = await executeClientLsTurn({
               workspaceDir: SEMANTIC_AUX_WS_DIR,
               stateDir: STATE_DIR,
@@ -406,18 +401,18 @@ function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
             fetchImpl: proxyAwareFetch,
           });
         try {
-          fs.mkdirSync(SEMANTIC_AUX_WS_DIR, { recursive: true });
+          await fs.promises.mkdir(SEMANTIC_AUX_WS_DIR, { recursive: true });
         } catch (cause) {
-          fallbackChannel.publish('bridge.aux-runtime-wiring:write:antigravityChatFn.mkdirSync', cause);
+          fallbackChannel.publish('bridge.aux-runtime-wiring:write:antigravityChatFn.mkdir', cause);
         }
         if (isExternalChatBackendMode(backendMode)) return await runExt(backendMode, false);
         if (backendMode === 'agy-cli')
-          return await runCliFallback(availableCliPath(cliBin, SEMANTIC_AUX_WS_DIR) || cliBin);
+          return await runCliFallback(await availableCliPath(cliBin, SEMANTIC_AUX_WS_DIR) || cliBin);
         if (backendMode === 'client-ls') return await runClientLs();
         try {
           return await runClientLs();
         } catch (lsErr) {
-          const available = availableCliPath(cliBin, SEMANTIC_AUX_WS_DIR);
+          const available = await availableCliPath(cliBin, SEMANTIC_AUX_WS_DIR);
           if (available) {
             log(
               `[semantic-aux] 客户端 LS 不可用 (${(lsErr as { message?: unknown } | null)?.message ?? lsErr})，自动回退 agy --print 单轮执行`,

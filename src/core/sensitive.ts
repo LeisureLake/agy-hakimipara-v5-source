@@ -513,21 +513,18 @@ export function evaluateRegistration(
   const forceGroupProfile = normProfile === 'group_scoped' || normProfile === 'group_readonly';
 
   let effectiveProfile = 'full';
-  if (normProfile === 'full') {
-    effectiveProfile = 'full';
-  } else if (normProfile === 'client_ls_slim') {
-    effectiveProfile = 'client_ls_slim';
-  } else if (normProfile === 'group_readonly') {
-    effectiveProfile = 'group_readonly';
-  } else if (normProfile === 'group_scoped') {
-    effectiveProfile = 'group_scoped';
+  if (forceGroupProfile || normProfile === 'full' || normProfile === 'client_ls_slim') {
+    effectiveProfile = normProfile;
   } else if (isGroupSelf) {
     effectiveProfile = scopedReadOnlyMcp === true ? 'group_readonly' : 'group_scoped';
   } else if (!normSelf && clientLsSlimMcp !== false && normHost === 'client-ls') {
     effectiveProfile = 'client_ls_slim';
   }
 
-  if (String(name || '').startsWith('ncm_') && !ncmEnabled) {
+  const toolName = String(name || '');
+  const isWechat = normSelf.startsWith('wechat:');
+  const isNcm = toolName.startsWith('ncm_');
+  if (isNcm && !ncmEnabled) {
     return { allowed: false, reason: 'ncmPhysicalOff', profile: effectiveProfile };
   }
   if (name === 'qq_remote_task' && !remoteTaskActive) {
@@ -546,15 +543,15 @@ export function evaluateRegistration(
     if (qqFaceEnabled !== true || allowNativeFace === false) {
       return { allowed: false, reason: 'qqFaceOff', profile: effectiveProfile };
     }
-    if (normSelf && normSelf.startsWith('wechat:')) {
+    if (isWechat) {
       return { allowed: false, reason: 'qqOnlySession', profile: effectiveProfile };
     }
     if (effectiveProfile === 'client_ls_slim' && qqFaceExposeInClientLs !== true) {
       return { allowed: false, reason: 'clientLsSlimFaceHinted', profile: effectiveProfile };
     }
   }
-  if (String(name || '').startsWith('wechat_')) {
-    if (normSelf && !normSelf.startsWith('wechat:')) {
+  if (toolName.startsWith('wechat_')) {
+    if (normSelf && !isWechat) {
       return { allowed: false, reason: 'wechatOnlySession', profile: effectiveProfile };
     }
     if (effectiveProfile === 'client_ls_slim' && !normSelf && !whaleWechatActive) {
@@ -579,7 +576,7 @@ export function evaluateRegistration(
       if ((name === 'qq_roll_dice' || name === 'qq_trpg_sheet') && !trpgEnabled) {
         return { allowed: false, reason: 'clientLsSlimTrpgOff', profile: effectiveProfile };
       }
-      if (String(name || '').startsWith('douyin_') && !douyinActive) {
+      if (toolName.startsWith('douyin_') && !douyinActive) {
         return { allowed: false, reason: 'clientLsSlimDouyinIdle', profile: effectiveProfile };
       }
       if (CLIENT_LS_SLIM_BILI_AUTH_TOOLS.has(name) && !biliEnabled) {
@@ -588,7 +585,7 @@ export function evaluateRegistration(
       if (CLIENT_LS_SLIM_BILI_AUTH_TOOLS.has(name) && !biliAuthActive) {
         return { allowed: false, reason: 'clientLsSlimBiliUnauthed', profile: effectiveProfile };
       }
-      if (String(name || '').startsWith('ncm_') && !ncmActive) {
+      if (isNcm && !ncmActive) {
         return { allowed: false, reason: 'clientLsSlimNcmIdle', profile: effectiveProfile };
       }
     }

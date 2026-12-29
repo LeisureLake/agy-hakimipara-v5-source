@@ -160,12 +160,10 @@ export async function executeClientLsTurn(options: ClientTurnOptions = {}): Retu
         firstOutputRetryCount += 1;
         const stallSec = Math.max(1, Math.round((Number(err.elapsedMs) || 0) / 1000));
         const logFn = typeof options.log === 'function' ? options.log : () => {};
-        const retryDelayMs =
-          options.firstOutputRetryDelayMs !== undefined &&
-          Number.isFinite(Number(options.firstOutputRetryDelayMs)) &&
-          Number(options.firstOutputRetryDelayMs) >= 0
-            ? Number(options.firstOutputRetryDelayMs)
-            : DEFAULT_FIRST_OUTPUT_RETRY_DELAY_MS;
+        const configuredDelay = Number(options.firstOutputRetryDelayMs);
+        const retryDelayMs = Number.isFinite(configuredDelay) && configuredDelay >= 0
+          ? configuredDelay
+          : DEFAULT_FIRST_OUTPUT_RETRY_DELAY_MS;
         if (retryDelayMs > 0) {
           await waitAbortableRetryDelay(retryDelayMs, options.turnState);
         }

@@ -179,7 +179,8 @@ export function createCliStream(this: CliHost, ctx: CliTurn) {
     if (msg.event === 'step_update' && msg.step_update && typeof msg.step_update === 'object') {
       const su = msg.step_update;
       maybeUpdateConversationId(su.conversation_id || msg.conversation_id);
-      const stepIndex = Number.isFinite(Number(su.step_index)) ? Number(su.step_index) : 0;
+      const index = Number(su.step_index);
+      const stepIndex = Number.isFinite(index) ? index : 0;
       const stepType = String(su.step_type || '');
       const state = String(su.state || '').toUpperCase();
 

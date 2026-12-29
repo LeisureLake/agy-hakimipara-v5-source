@@ -61,9 +61,8 @@ export function extractRepeatablePayload(
   rawSegments: Segment[] | null = null,
   maxChars: number = DEFAULT_REPEAT_CHAIN_CONFIG.maxChars,
 ) {
-  const limit = Number.isFinite(Number(maxChars))
-    ? Math.max(2, Math.round(Number(maxChars)))
-    : DEFAULT_REPEAT_CHAIN_CONFIG.maxChars;
+  const requested = Number(maxChars);
+  const limit = Number.isFinite(requested) ? Math.max(2, Math.round(requested)) : DEFAULT_REPEAT_CHAIN_CONFIG.maxChars;
   if (Array.isArray(rawSegments)) {
     if (rawSegments.length === 0) return null;
     const items: RepeatItem[] = [];

@@ -227,9 +227,9 @@ async function getSocialV2HistoryContext({
         const after = parseSnapshotContextCount(rawAfter);
         // QQ messageId 与 SQLite eventId 独立。只返回授权快照里的文本窗口，
         // 不猜数据库 id，也不返回媒体路径等运行时字段。
-        const items = visible
-          .slice(Math.max(0, anchor - before), anchor + after + 1)
-          .map(formatSnapshotHistoryItem);
+        const start = Math.max(0, anchor - before);
+        const end = Math.min(visible.length, anchor + after + 1);
+        const items = Array.from({ length: end - start }, (_, i) => formatSnapshotHistoryItem(visible[start + i]!));
         sendJson({
           ok: true,
           scope: key,

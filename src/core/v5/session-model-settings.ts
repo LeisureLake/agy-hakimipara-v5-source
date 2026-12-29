@@ -292,13 +292,18 @@ export async function saveSessionModel(request: SessionRequest) {
     cfg.agy.sessionModelOverrides = {};
   }
 
-  if (inherit) {
-    delete file.agy.sessionModelOverrides[canonicalKey];
-    delete cfg.agy.sessionModelOverrides[canonicalKey];
+  const persisted = file.agy.sessionModelOverrides;
+  const active = cfg.agy.sessionModelOverrides;
+  const removeLegacyOverride = () => {
     if (bareKey && bareKey !== canonicalKey) {
-      delete file.agy.sessionModelOverrides[bareKey];
-      delete cfg.agy.sessionModelOverrides[bareKey];
+      delete persisted[bareKey];
+      delete active[bareKey];
     }
+  };
+  if (inherit) {
+    delete persisted[canonicalKey];
+    delete active[canonicalKey];
+    removeLegacyOverride();
     atomicWriteJson(configFile, file);
 
     const sessionId = findLiveSessionIdForKey(canonicalKey);
@@ -359,12 +364,9 @@ export async function saveSessionModel(request: SessionRequest) {
   }
 
   const nextEntry = { model: nextModel, effort: nextEffort };
-  if (bareKey && bareKey !== canonicalKey) {
-    delete file.agy.sessionModelOverrides[bareKey];
-    delete cfg.agy.sessionModelOverrides[bareKey];
-  }
-  file.agy.sessionModelOverrides[canonicalKey] = nextEntry;
-  cfg.agy.sessionModelOverrides[canonicalKey] = { ...nextEntry };
+  removeLegacyOverride();
+  persisted[canonicalKey] = nextEntry;
+  active[canonicalKey] = { ...nextEntry };
   atomicWriteJson(configFile, file);
 
   const sessionId = findLiveSessionIdForKey(canonicalKey);

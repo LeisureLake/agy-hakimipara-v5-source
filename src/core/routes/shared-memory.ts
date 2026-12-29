@@ -110,6 +110,11 @@ type SharedRequest = SharedPorts & {
   memoryPath: string;
   qzoneOnly: boolean;
 } & Pick<Tools, 'readBody' | 'sendJson'>;
+function sendMemoryError(sendJson: SharedRequest['sendJson'], err: unknown) {
+  const error = (err as Error | null)?.message ?? String(err);
+  sendJson({ ok: false, error }, 400, { safeError: true });
+}
+
 async function handleSharedAdmin({
   req,
   sendJson,
@@ -171,14 +176,7 @@ async function handleSharedAdmin({
       log(`控制台：写入跨端共享记忆 [${r.entry.visibility}] ${r.entry.content.slice(0, 50)}`);
       sendJson(r);
     } catch (err) {
-      sendJson(
-        {
-          ok: false,
-          error: (err as Error & { statusCode?: number; code?: string })?.message ?? String(err),
-        },
-        400,
-        { safeError: true },
-      );
+      sendMemoryError(sendJson, err);
     }
     return true;
   }
@@ -188,14 +186,7 @@ async function handleSharedAdmin({
       const r = sharedMemory.updateById(body?.id, body || {}, { canWriteOwner: true });
       sendJson(r);
     } catch (err) {
-      sendJson(
-        {
-          ok: false,
-          error: (err as Error & { statusCode?: number; code?: string })?.message ?? String(err),
-        },
-        400,
-        { safeError: true },
-      );
+      sendMemoryError(sendJson, err);
     }
     return true;
   }
@@ -280,14 +271,7 @@ async function handleSharedDesktop({
       appendActivity(`共享记忆 [桌面写入·${r.entry.visibility}]：${r.entry.content.slice(0, 50)}`);
       sendJson(r);
     } catch (err) {
-      sendJson(
-        {
-          ok: false,
-          error: (err as Error & { statusCode?: number; code?: string })?.message ?? String(err),
-        },
-        400,
-        { safeError: true },
-      );
+      sendMemoryError(sendJson, err);
     }
     return true;
   }
@@ -424,14 +408,7 @@ async function handleSessionMemory(input: SharedRequest) {
       appendActivity(`共享记忆 [${auth.cKey}·${r.entry.visibility}]：${r.entry.content.slice(0, 50)}`);
       sendJson(r);
     } catch (err) {
-      sendJson(
-        {
-          ok: false,
-          error: (err as Error & { statusCode?: number; code?: string })?.message ?? String(err),
-        },
-        400,
-        { safeError: true },
-      );
+      sendMemoryError(sendJson, err);
     }
     return true;
   }

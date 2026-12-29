@@ -252,6 +252,9 @@ export async function postSocialV2Reset({
   return true;
 }
 
+function affectionLabel(value: unknown, limit: number) {
+  return String(value || '').trim().slice(0, limit);
+}
 export async function postSocialV2AffectionAdjust({
   readBody,
   ctx,
@@ -313,15 +316,9 @@ export async function postSocialV2AffectionAdjust({
     delta: rawDelta,
     trustDelta: parseOptionalFiniteNumber(body?.trustDelta),
     intimacyDelta: parseOptionalFiniteNumber(body?.intimacyDelta),
-    emotionTag: String(body?.emotionTag || '')
-      .trim()
-      .slice(0, 32),
-    emotionLabel: String(body?.emotionLabel || '')
-      .trim()
-      .slice(0, 40),
-    milestone: String(body?.milestone || '')
-      .trim()
-      .slice(0, 60),
+    emotionTag: affectionLabel(body?.emotionTag, 32),
+    emotionLabel: affectionLabel(body?.emotionLabel, 40),
+    milestone: affectionLabel(body?.milestone, 60),
     reason: String(body?.reason || '对话互动好感调整').slice(0, 100),
     isFriendlyBanter: Boolean(body?.isFriendlyBanter),
     source: 'llm_tool',
@@ -333,20 +330,15 @@ export async function postSocialV2AffectionAdjust({
   st.lastAffectionEvalAt = Date.now();
   try {
     const ad = Number(resAff.appliedDelta) || 0;
-    if (ad > 0)
+    const rising = ad > 0;
+    if (rising || (ad < 0 && !body?.isFriendlyBanter)) {
       ctx.companionState?.nudgeMood?.({
-        dValence: Math.min(10, ad * 2),
-        dArousal: 2,
-        reason: `${resAff.nickname || '群友'}互动升温`,
+        dValence: rising ? Math.min(10, ad * 2) : Math.max(-14, ad * 2.5),
+        dArousal: rising ? 2 : 4,
+        reason: `${resAff.nickname || '群友'}${rising ? '互动升温' : '互动降好感'}`,
         source: 'qq_tool',
       });
-    else if (ad < 0 && !body?.isFriendlyBanter)
-      ctx.companionState?.nudgeMood?.({
-        dValence: Math.max(-14, ad * 2.5),
-        dArousal: 4,
-        reason: `${resAff.nickname || '群友'}互动降好感`,
-        source: 'qq_tool',
-      });
+    }
   } catch (cause) {
     fallbackChannel.publish('routes.social-v2-wake-and-wait:fallback:handleSocialV2WakeAndWaitRoutes.nudgeMood', cause);
   }

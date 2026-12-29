@@ -374,7 +374,7 @@ export class AgyApiClient implements AgyClientHost {
   _binaryExists() {
     if (!this.binaryPath) return false;
     try {
-      return fs.existsSync(this.binaryPath) && fs.statSync(this.binaryPath).isFile();
+      return fs.statSync(this.binaryPath, { throwIfNoEntry: false })?.isFile() === true;
     } catch {
       return false;
     }

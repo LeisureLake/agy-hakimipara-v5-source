@@ -382,16 +382,14 @@ export function extractSafeSentencePrefix(
     else if (ch === '”') curlyQuoteDepth = Math.max(0, curlyQuoteDepth - 1);
     else if (ch === '"') straightQuoteOpen = !straightQuoteOpen;
 
-    const isNumericTildeRange =
-      (ch === '~' || ch === '～') && i > 0 && /\d/.test(decoded[i - 1]!) && /\d/.test(decoded[i + 1] || '');
     if (
-      isStrongEndPunct(ch) &&
-      !isNumericTildeRange &&
       parenDepth === 0 &&
       bracketDepth === 0 &&
       braceDepth === 0 &&
       curlyQuoteDepth === 0 &&
-      !straightQuoteOpen
+      !straightQuoteOpen &&
+      isStrongEndPunct(ch) &&
+      !((ch === '~' || ch === '～') && i > 0 && /\d/.test(decoded[i - 1]!) && /\d/.test(decoded[i + 1] || ''))
     ) {
       let runEnd = i + 1;
       let cnPeriodCount = ch === '。' ? 1 : 0;

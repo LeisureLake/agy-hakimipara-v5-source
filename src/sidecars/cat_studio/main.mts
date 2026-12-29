@@ -176,7 +176,7 @@ type SidecarRoute = {
   trustedCorsHeaders: Record<string, string>;
   isWallpaperWebSiteReq: boolean;
 };
-function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }: SidecarRoute) {
+async function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }: SidecarRoute) {
   if (req.method === 'GET' && pathname === '/preload.js') {
     res.writeHead(200, {
       'content-type': 'application/javascript; charset=utf-8',
@@ -213,7 +213,7 @@ function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }:
       return true;
     }
     try {
-      const buf = fs.readFileSync(hitPath);
+      const buf = await fs.promises.readFile(hitPath);
       res.writeHead(200, {
         'content-type': 'image/jpeg',
         'cache-control': 'public, max-age=86400',
@@ -235,7 +235,7 @@ function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }:
       return true;
     }
     try {
-      const cssBuf = fs.readFileSync(path.join(codeRoot, 'public', 'styles', fileName));
+      const cssBuf = await fs.promises.readFile(path.join(codeRoot, 'public', 'styles', fileName));
       res.writeHead(200, {
         'content-type': 'text/css; charset=utf-8',
         ...BASE_SECURITY_HEADERS,
@@ -257,7 +257,7 @@ function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }:
       return true;
     }
     try {
-      const jsBuf = fs.readFileSync(path.join(codeRoot, 'public', 'views', fileName));
+      const jsBuf = await fs.promises.readFile(path.join(codeRoot, 'public', 'views', fileName));
       res.writeHead(200, {
         'content-type': 'application/javascript; charset=utf-8',
         ...BASE_SECURITY_HEADERS,
@@ -448,7 +448,7 @@ export function createSidecarRequestHandler({
     }
 
     const route = { req, res, urlObj, pathname, codeRoot, trustedCorsHeaders, isWallpaperWebSiteReq };
-    if (serveSidecarAsset(route)) return;
+    if (await serveSidecarAsset(route)) return;
     const bridgePort = Number(await ensureBackendAliveFn()) || 3120;
     const consoleToken = String(readConsoleTokenFn() || '').trim();
     const providedSidecarTok = String(

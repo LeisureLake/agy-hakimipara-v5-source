@@ -254,11 +254,11 @@ export class WordGraph {
     { edgeMinCo = EDGE_MIN_CO, maxEdges = 600 } = {},
   ) {
     const list = Array.isArray(messages) ? messages : [];
-    const effectiveVocab =
-      vocab instanceof Map || vocab instanceof Set
+    const effectiveVocab = list.length < edgeMinCo ? null
+      : vocab instanceof Map || vocab instanceof Set
         ? vocab
         : discoverVocab(list.map((m) => m?.text || ''));
-    if (!effectiveVocab.size || list.length < edgeMinCo) {
+    if (!effectiveVocab?.size) {
       this.edges.clear();
       this.adj.clear();
       this.builtAt = Date.now();

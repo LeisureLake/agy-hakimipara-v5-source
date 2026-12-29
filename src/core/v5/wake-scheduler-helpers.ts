@@ -484,7 +484,8 @@ export function buildWakeCrossSessionMemoryBlock({
       : null;
   const currentPersonaSig = resolveChannelPersona ? resolveChannelPersona(key) : '';
   let crossGroupLine = '';
-  if ((isPrivateSessionKey(key) || key === 'desktop:pet') && ctxCfg.privateReadGroupMemory !== false) {
+  const isPrivate = isPrivateSessionKey(key);
+  if ((isPrivate || key === 'desktop:pet') && ctxCfg.privateReadGroupMemory !== false) {
     const groupEntries = [];
     const privateEntries = [];
     const sharesOwnerMemory = (candidate: string) => {
@@ -535,7 +536,7 @@ export function buildWakeCrossSessionMemoryBlock({
       crossGroupLine += `${ownerRecent.block}\n\n`;
     }
   }
-  if (!isOwnerMemorySession && isPrivateSessionKey(key) && typeof resolveLinkedPeer === 'function') {
+  if (!isOwnerMemorySession && isPrivate && typeof resolveLinkedPeer === 'function') {
     const parsedPriv = parsePlatformKey(key);
     const linked = parsedPriv ? resolveLinkedPeer(parsedPriv.id, parsedPriv.platform) : null;
     if (linked && !linked.isOwner && linked.peerUid) {

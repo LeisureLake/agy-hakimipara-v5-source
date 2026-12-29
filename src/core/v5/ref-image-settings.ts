@@ -233,8 +233,9 @@ export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT
   const comfyuiCfg = Number.isFinite(cfgRaw)
     ? Math.round(Math.min(20, Math.max(1, cfgRaw)) * 10) / 10
     : DEFAULT_STUDIO_CONFIG.comfyuiCfg;
+  const defaultWorkflow = String(base.comfyuiWorkflowJson || '');
   let comfyuiWorkflowJson = String(
-    src.comfyuiWorkflowJson !== undefined ? src.comfyuiWorkflowJson : base.comfyuiWorkflowJson || '',
+    src.comfyuiWorkflowJson !== undefined ? src.comfyuiWorkflowJson : defaultWorkflow,
   )
     .replace(/\0/g, '')
     .trim()
@@ -243,10 +244,10 @@ export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT
     try {
       const parsedWf = JSON.parse(comfyuiWorkflowJson);
       if (!parsedWf || typeof parsedWf !== 'object' || Array.isArray(parsedWf)) {
-        comfyuiWorkflowJson = String(base.comfyuiWorkflowJson || '');
+        comfyuiWorkflowJson = defaultWorkflow;
       }
     } catch {
-      comfyuiWorkflowJson = String(base.comfyuiWorkflowJson || '');
+      comfyuiWorkflowJson = defaultWorkflow;
     }
   }
   const strategyRaw = String(

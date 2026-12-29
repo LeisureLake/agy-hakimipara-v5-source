@@ -39,7 +39,7 @@ function renderOverviewPresetDetails(
   if (toolsEl) {
     const vals = cfg.tools && typeof cfg.tools === 'object' ? Object.values(cfg.tools) : [];
     const total = vals.length;
-    const onCount = vals.filter((v) => v === true).length;
+    const onCount = vals.reduce<number>((count, enabled) => count + Number(enabled === true), 0);
     toolsEl.textContent = total > 0 ? `工具 ${onCount}/${total}` : '工具 —';
     toolsEl.title = total > 0 ? `已开启 ${onCount} / ${total} 个工具` : '';
   }

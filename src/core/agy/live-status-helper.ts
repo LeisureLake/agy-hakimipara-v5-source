@@ -62,12 +62,13 @@ export function buildAgyLiveStatusSnapshot(client: LiveClient) {
   const cbStatus = client.getCircuitStatus();
   const extMasked = maskExternalApiConfig(client.externalApi);
   const configuredFallback = client.getFallbackExternalBackend();
+  const externalMode = isExternalChatBackendMode(client.backendMode);
   const defaultQuotaSnap = client._getQuotaSnapshotForModel(client.defaultModel);
   const quotaThresholdTriggered =
-    !isExternalChatBackendMode(client.backendMode) &&
+    !externalMode &&
     client._isQuotaThresholdTriggered(defaultQuotaSnap, client.defaultModel);
   const quotaRateLimitTriggered =
-    !isExternalChatBackendMode(client.backendMode) &&
+    !externalMode &&
     cbStatus.open &&
     cbStatus.kind === 'rate_limit' &&
     Boolean(configuredFallback);
@@ -79,7 +80,7 @@ export function buildAgyLiveStatusSnapshot(client: LiveClient) {
       ? 'threshold'
       : '';
   let resolvedBackend;
-  if (isExternalChatBackendMode(client.backendMode)) {
+  if (externalMode) {
     resolvedBackend = client.backendMode;
   } else if (quotaFallbackBackend) {
     resolvedBackend = quotaFallbackBackend;

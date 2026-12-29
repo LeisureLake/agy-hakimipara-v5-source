@@ -761,6 +761,7 @@ async function postDouyinAgentSocial({
     }
     let res: DyReply;
     if (action === 'status') {
+      const snapshot = douyinWatch.getWatchSnapshot();
       res = {
         ok: true,
         ...(!isWatchOnlyCaller ? { allowedFriends: dCfg.allowedFriends, ownerSecUid: dCfg.ownerSecUid } : {}),
@@ -779,8 +780,8 @@ async function postDouyinAgentSocial({
           replyPollIntervalSec: dCfg.replyPollIntervalSec,
           dailyCommentLimit: dCfg.dailyCommentLimit,
         },
-        chatPoller: douyinWatch.getWatchSnapshot().chatPoller,
-        ledger: douyinWatch.getWatchSnapshot().ledger,
+        chatPoller: snapshot.chatPoller,
+        ledger: snapshot.ledger,
       };
     } else if (action === 'contacts') {
       res = await douyinCdp.listChatContacts();

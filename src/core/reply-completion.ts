@@ -109,6 +109,7 @@ export function finishReplyTurn({
     runtimeMetrics.recordPerformance?.(clock, status);
   }
   const rawLsTimings = frame.event?.data?.timings || null;
+  const retryWaitMs = wakeTiming?.retryWaitMs || 0;
   runtimeMetrics.recordTurnOutcome({
     replied: turnReplied,
     latencyMs: turnLatencyMs,
@@ -116,8 +117,8 @@ export function finishReplyTurn({
       wakeTiming && firstBubbleMs
         ? {
             intakeMs: wakeTiming.scheduledAt - wakeTiming.receivedAt,
-            debounceMs: wakeTiming.wakeAt - wakeTiming.scheduledAt - (wakeTiming.retryWaitMs || 0),
-            retryWaitMs: wakeTiming.retryWaitMs || 0,
+            debounceMs: wakeTiming.wakeAt - wakeTiming.scheduledAt - retryWaitMs,
+            retryWaitMs,
             retryCount: wakeTiming.retryCount || 0,
             chat: wakeTiming.chat,
             content: wakeTiming.content,

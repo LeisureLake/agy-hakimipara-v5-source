@@ -100,14 +100,15 @@ export function runStartupRecoveryAudit({
       if (!task || typeof task !== 'object') continue;
       const st = String(task.status || '').toLowerCase();
       if (st === 'running' || st === 'queued' || st === 'in_progress') {
+        const taskId = task.id || task.taskId;
         interruptedTasks.push({
-          id: String(task.id || task.taskId || ''),
+          id: String(taskId || ''),
           originKey: String(task.originKey || ''),
           prevStatus: st,
         });
         if (typeof remoteTaskRunner.markInterrupted === 'function') {
           try {
-            remoteTaskRunner.markInterrupted(task.id || task.taskId, 'interrupted_on_restart');
+            remoteTaskRunner.markInterrupted(taskId, 'interrupted_on_restart');
           } catch (cause) {
             fallbackChannel.publish('startup-recovery:fallback:runStartupRecoveryAudit.markInterrupted', cause);
           }

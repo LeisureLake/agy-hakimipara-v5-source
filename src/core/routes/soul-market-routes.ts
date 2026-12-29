@@ -510,17 +510,14 @@ async function coCreateCard(input: MarketRequest) {
       const targetExists = fs.existsSync(ctx.roleFilePath(finalRoleName));
       if (targetExists) {
         const curText = ctx.readRoleContent(finalRoleName);
-        if (
-          expectedSha256 &&
-          computeRoleContentSha256(curText) !== expectedSha256 &&
-          body?.forceOverwrite !== true
-        ) {
+        const currentSha256 = expectedSha256 && computeRoleContentSha256(curText);
+        if (currentSha256 !== expectedSha256 && body?.forceOverwrite !== true) {
           sendJson(
             {
               ok: false,
               conflict: true,
               code: 'ERR_ROLE_SHA256_MISMATCH',
-              currentSha256: computeRoleContentSha256(curText),
+              currentSha256,
               error: '该角色卡已在外部被修改，请先刷新或选择备份并强制覆盖',
             },
             409,

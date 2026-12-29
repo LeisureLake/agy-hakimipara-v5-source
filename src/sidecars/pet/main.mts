@@ -813,12 +813,14 @@ let greeted = false;
 function onPetMessage(message: PetMessage, from: Target) {
   switch (message.type) {
     case 'ready':
-      if ('host' in from && from.transport === panel && from.host === 'desktop') {
-        desktop.connected = true;
-        placeHer();
-      } else if ('host' in from && from.transport === panel && floatingWhere()) {
-        sendAway(from);
-        break;
+      if ('host' in from && from.transport === panel) {
+        if (from.host === 'desktop') {
+          desktop.connected = true;
+          placeHer();
+        } else if (floatingWhere()) {
+          sendAway(from);
+          break;
+        }
       }
       pets.post(from, { t: 'hello', settings: settings.value, ui: ui() });
       pets.post(from, { t: 'update', update: updater.state });

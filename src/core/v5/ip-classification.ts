@@ -87,7 +87,7 @@ export function isPrivateIp(ip: string): boolean {
   if (!family || h.includes('%')) return true;
   if (family === 6) h = new URL(`http://[${h}]/`).hostname.slice(1, -1);
 
-  if (net.isIP(h) === 4) {
+  if (family === 4) {
     const parts = h.split('.').map(Number);
     // Azure WireServer 看起来是公网 IPv4，但在 Azure VM 内指向平台服务。
     // IPv4-mapped / NAT64 / 6to4 同样会递归到这里，不能只在 URL 字面量处拦截。
@@ -103,7 +103,7 @@ export function isPrivateIp(ip: string): boolean {
     return false;
   }
 
-  if (net.isIP(h) === 6) {
+  if (family === 6) {
     if (h === '::' || h === '::1') return true;
     if (/^(?:f[cd]|fe[89a-f])/.test(h)) return true;
     // 本地 NAT64 前缀的 IPv4 位布局不等同 /96；整个本地前缀均不可供公网抓取。

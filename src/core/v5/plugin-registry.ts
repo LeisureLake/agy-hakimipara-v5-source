@@ -23,10 +23,9 @@ interface Command {
   isArrayStyle: boolean;
 }
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
-function readJsonFileSafe(filePath: string) {
+async function readJsonFileSafe(filePath: string) {
   try {
-    if (!fs.existsSync(filePath)) return null;
-    const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+    const raw = (await fs.promises.readFile(filePath, 'utf8')).replace(/^\uFEFF/, '');
     const parsed: unknown = JSON.parse(raw);
     return isPlainObject(parsed) ? parsed : null;
   } catch {
@@ -34,6 +33,15 @@ function readJsonFileSafe(filePath: string) {
   }
 }
 
+function normalizeLoadedTags(rawTags: readonly unknown[]) {
+  const uniqueTags = new Set<string>();
+  for (const rawTag of rawTags) {
+    const tag = String(rawTag || '').trim().slice(0, 24);
+    if (tag) uniqueTags.add(tag);
+    if (uniqueTags.size === 10) break;
+  }
+  return [...uniqueTags];
+}
 function normalizeLoadedModule(rawMod: unknown, fileName: string, manifest: Data | null = null) {
   const def = isPlainObject(rawMod) && typeof rawMod.default === 'object' ? rawMod.default : rawMod;
   if (!isPlainObject(def)) return null;
@@ -105,17 +113,7 @@ function normalizeLoadedModule(rawMod: unknown, fileName: string, manifest: Data
       .slice(0, 40);
     const capabilities = Array.isArray(manifest?.capabilities) ? manifest.capabilities : Array.isArray(def.capabilities) ? def.capabilities : [];
     const rawTags = Array.isArray(manifest?.tags) ? manifest.tags : Array.isArray(def.tags) ? def.tags : [];
-    const tags = [
-      ...new Set(
-        rawTags
-          .map((t) =>
-            String(t || '')
-              .trim()
-              .slice(0, 24),
-          )
-          .filter(Boolean),
-      ),
-    ].slice(0, 10);
+    const tags = normalizeLoadedTags(rawTags);
     const menuGroup = normalizeMenuGroup(def.menuGroup ?? manifest?.menuGroup);
     const menuAliases = normalizeMenuAliases(Array.isArray(def.menuAliases) ? def.menuAliases : manifest?.menuAliases);
     const menuCommands = normalizeMenuCommands(Array.isArray(def.menuCommands) ? def.menuCommands : manifest?.menuCommands);
@@ -269,8 +267,10 @@ type Registry = ReturnType<typeof createPluginRegistry>;
 async function loadDirectory(plugins: Registry, loaded: PluginManifest[], disabledSet: Set<string>, dirPath: string, fn: string) {
   if (SKIP_DIR_NAMES.has(fn)) return;
   const dirFull = path.join(dirPath, fn);
-  const manifest = readJsonFileSafe(path.join(dirFull, 'extension.json'));
-  const marketSource = readJsonFileSafe(path.join(dirFull, MARKET_SOURCE_FILE));
+  const [manifest, marketSource] = await Promise.all([
+    readJsonFileSafe(path.join(dirFull, 'extension.json')),
+    readJsonFileSafe(path.join(dirFull, MARKET_SOURCE_FILE)),
+  ]);
   const extId = String(manifest?.id || fn)
     .trim()
     .replace(/[^\w.-]/g, '_');
@@ -282,11 +282,17 @@ async function loadDirectory(plugins: Registry, loaded: PluginManifest[], disabl
     return Boolean(rel && !rel.startsWith('..') && !path.isAbsolute(rel));
   };
   let entryFile = String(manifest?.entry || 'index.mjs').trim();
-  if (!isSafeRel(entryFile) || !fs.existsSync(path.resolve(dirFull, entryFile))) {
-    if (fs.existsSync(path.join(dirFull, 'index.mjs'))) entryFile = 'index.mjs';
-    else if (fs.existsSync(path.join(dirFull, 'index.js'))) entryFile = 'index.js';
-    else return;
+  const candidates = new Set([entryFile, 'index.mjs', 'index.js']);
+  entryFile = '';
+  for (const candidate of candidates) {
+    if (!isSafeRel(candidate)) continue;
+    const exists = await fs.promises.access(path.resolve(dirFull, candidate)).then(() => true, () => false);
+    if (exists) {
+      entryFile = candidate;
+      break;
+    }
   }
+  if (!entryFile) return;
 
   if (disabledSet.has(extId) || disabledSet.has(fn)) {
     loaded.push(unavailableDirectory(extId, manifest, marketSource, dirFull, fn, entryFile));

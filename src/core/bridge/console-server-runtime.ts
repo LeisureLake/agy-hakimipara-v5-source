@@ -466,7 +466,7 @@ function createConsoleHttpServer(
 ): http.Server {
   const server: http.Server = http.createServer(async (req, res) => {
     const input = beginRequest(req, res, server);
-    if (!input || serveStatic(input)) return;
+    if (!input || await serveStatic(input)) return;
     const {
       isWallpaperWebSiteReq,
       sendJson,
@@ -500,10 +500,11 @@ function createConsoleHttpServer(
     }
 
     const consoleToken = getConsoleToken();
+    const queryToken = url.searchParams.get('token');
     const suppliedSidecarToken = String(
       req.headers['x-sidecar-token'] ??
         url.searchParams.get('sidecarToken') ??
-        (isSidecarReq ? url.searchParams.get('token') : '') ??
+        (isSidecarReq ? queryToken : '') ??
         readBridgeCookie(req, '__cat_sidecar_tok') ??
         '',
     ).trim();
@@ -513,7 +514,7 @@ function createConsoleHttpServer(
       (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/preload.js');
     const sidecarAuthOk =
       isSidecarReq && (sidecarShellGet || tokenEq(suppliedSidecarToken, runtimeSidecarToken));
-    const suppliedToken = String(url.searchParams.get('token') ?? req.headers['x-console-token'] ?? '');
+    const suppliedToken = String(queryToken ?? req.headers['x-console-token'] ?? '');
     const tokenMatches =
       sidecarAuthOk ||
       (() => {

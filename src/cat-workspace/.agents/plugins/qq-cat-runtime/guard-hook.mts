@@ -649,14 +649,14 @@ function validateSubagentSendMessage(args: Record<string, unknown>, currentConvI
 
   for (const key of FORBIDDEN_SEND_MESSAGE_KEYS) {
     const val = args[key];
-    if (val === undefined || val === null) continue;
+    if (val == null) continue;
     if (typeof val === 'string' && val.trim() === '') continue;
     if (Array.isArray(val) && val.length === 0) continue;
     return invalidMessage(`QQ 聊天安全边界：send_message 禁止携带越权或外部通道参数 "${key}"。`);
   }
 
   const rawType = args.type ?? args.Type;
-  if (rawType !== undefined && rawType !== null) {
+  if (rawType != null) {
     if (typeof rawType !== 'string') {
       return invalidMessage('QQ 聊天安全边界：send_message type 参数类型无效。');
     }
@@ -670,7 +670,7 @@ function validateSubagentSendMessage(args: Record<string, unknown>, currentConvI
   const boundSelfKey = canonicalizeCatSessionKey(process.env.QQ_BRIDGE_SELF_KEY || '');
   for (const key of SEND_MESSAGE_TARGET_KEYS) {
     const val = args[key];
-    if (val === undefined || val === null) continue;
+    if (val == null) continue;
     if (typeof val !== 'string') {
       return invalidMessage(`QQ 聊天安全边界：send_message 目标参数 "${key}" 类型无效。`);
     }
@@ -732,7 +732,7 @@ function validateSubagentSendMessage(args: Record<string, unknown>, currentConvI
     let hasBody = false;
     for (const key of SEND_MESSAGE_BODY_KEYS) {
       const val = args[key];
-      if (val === undefined || val === null) continue;
+      if (val == null) continue;
       if (typeof val !== 'string' || val.length > 32768) {
         return invalidMessage(`QQ 聊天安全边界：send_message "${key}" 内容格式或长度无效。`);
       }
@@ -851,7 +851,7 @@ function decideRead(args: Record<string, unknown>, currentConvId: string) {
   const rawCandidates = [];
   for (const k of pathFieldKeys) {
     const val = args[k];
-    if (val === undefined || val === null) continue;
+    if (val == null) continue;
     if (typeof val !== 'string') {
       return deny('QQ 聊天安全边界：文件路径参数类型无效。');
     }

@@ -576,10 +576,11 @@ export function decodeTexBuffer(texBuf: Buffer): Texture {
     throw new Error(`Invalid mip dimensions ${mipW}x${mipH}`);
   }
 
+  const pixelCount = mipW * mipH;
   let rgba;
   if (format === 0) {
-    if (payload.length < mipW * mipH * 4) throw new Error('Short RGBA8888 payload');
-    rgba = payload.subarray(0, mipW * mipH * 4);
+    if (payload.length < pixelCount * 4) throw new Error('Short RGBA8888 payload');
+    rgba = payload.subarray(0, pixelCount * 4);
   } else if (format === 7) {
     rgba = decodeDxt1(payload, mipW, mipH);
   } else if (format === 6) {
@@ -587,9 +588,9 @@ export function decodeTexBuffer(texBuf: Buffer): Texture {
   } else if (format === 4) {
     rgba = decodeDxt5(payload, mipW, mipH);
   } else if (format === 8) {
-    if (payload.length < mipW * mipH * 2) throw new Error('Short RG88 payload');
-    rgba = Buffer.allocUnsafe(mipW * mipH * 4);
-    for (let i = 0, p = 0; i < mipW * mipH; i += 1, p += 2) {
+    if (payload.length < pixelCount * 2) throw new Error('Short RG88 payload');
+    rgba = Buffer.allocUnsafe(pixelCount * 4);
+    for (let i = 0, p = 0; i < pixelCount; i += 1, p += 2) {
       const luma = payload[p]!;
       const alpha = payload[p + 1]!;
       const o = i * 4;
@@ -599,9 +600,9 @@ export function decodeTexBuffer(texBuf: Buffer): Texture {
       rgba[o + 3] = alpha;
     }
   } else if (format === 9) {
-    if (payload.length < mipW * mipH) throw new Error('Short R8 payload');
-    rgba = Buffer.allocUnsafe(mipW * mipH * 4);
-    for (let i = 0; i < mipW * mipH; i += 1) {
+    if (payload.length < pixelCount) throw new Error('Short R8 payload');
+    rgba = Buffer.allocUnsafe(pixelCount * 4);
+    for (let i = 0; i < pixelCount; i += 1) {
       const luma = payload[i]!;
       const o = i * 4;
       rgba[o] = luma;

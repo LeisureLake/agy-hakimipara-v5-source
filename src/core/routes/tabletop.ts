@@ -120,42 +120,35 @@ export function createTabletopRoutes(ctx: Context) {
       return true;
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/tabletop/packs/upload') {
+    if (req.method === 'POST' && (url.pathname === '/api/tabletop/packs/upload' || url.pathname === '/api/tabletop/packs/delete')) {
       if (!requireAdmin(req, sendJson)) return true;
       if (!ctx.trpgStore?.tabletop) {
         sendJson({ ok: false, error: '桌游题库管理器尚未初始化' }, 503);
         return true;
       }
       const body = await readBody();
-      const fileName = String(body?.fileName || '').trim();
-      const content = body?.content;
-      if (!fileName || content === undefined || content === null || content === '') {
-        sendJson(
-          { ok: false, error: '请提供题包文件名 fileName（.json / .yaml / .yml）与题包内容 content' },
-          400,
-        );
+      if (url.pathname === '/api/tabletop/packs/upload') {
+        const fileName = String(body?.fileName || '').trim();
+        const content = body?.content;
+        if (!fileName || content === undefined || content === null || content === '') {
+          sendJson(
+            { ok: false, error: '请提供题包文件名 fileName（.json / .yaml / .yml）与题包内容 content' },
+            400,
+          );
+          return true;
+        }
+        try {
+          const pack = ctx.trpgStore.tabletop.savePackFile({ fileName, content });
+          const snap = ctx.trpgStore.tabletop.getStatusSnapshot();
+          ctx.log?.(
+            `控制台：已导入桌游题包 ${pack.fileName} (海龟汤=${pack.soupCount}, 谁是卧底=${pack.pairCount})`,
+          );
+          sendJson({ ok: true, pack, ...snap });
+        } catch (err) {
+          sendJson({ ok: false, error: err instanceof Error ? err.message : String(err) }, 400);
+        }
         return true;
       }
-      try {
-        const pack = ctx.trpgStore.tabletop.savePackFile({ fileName, content });
-        const snap = ctx.trpgStore.tabletop.getStatusSnapshot();
-        ctx.log?.(
-          `控制台：已导入桌游题包 ${pack.fileName} (海龟汤=${pack.soupCount}, 谁是卧底=${pack.pairCount})`,
-        );
-        sendJson({ ok: true, pack, ...snap });
-      } catch (err) {
-        sendJson({ ok: false, error: err instanceof Error ? err.message : String(err) }, 400);
-      }
-      return true;
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/tabletop/packs/delete') {
-      if (!requireAdmin(req, sendJson)) return true;
-      if (!ctx.trpgStore?.tabletop) {
-        sendJson({ ok: false, error: '桌游题库管理器尚未初始化' }, 503);
-        return true;
-      }
-      const body = await readBody();
       const id = String(body?.id || body?.fileName || '').trim();
       if (!id) {
         sendJson({ ok: false, error: '请指定要删除的题包 id' }, 400);

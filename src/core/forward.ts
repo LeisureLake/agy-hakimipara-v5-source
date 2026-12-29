@@ -40,7 +40,7 @@ export function forwardIdFromData(data?: Fields) {
 
 export function extractForwardIds(segments: unknown) {
   if (!Array.isArray(segments)) return [];
-  const out: string[] = [];
+  const out = new Set<string>();
   for (const seg of segments) {
     if (!seg || typeof seg !== 'object') continue;
     let id = '';
@@ -53,9 +53,9 @@ export function extractForwardIds(segments: unknown) {
       const parsed = parseQqXmlCard(seg.data);
       if (parsed.isMultiMsg && parsed.forwardId) id = sanitizeForwardId(parsed.forwardId);
     }
-    if (id && !out.includes(id)) out.push(id);
+    if (id) out.add(id);
   }
-  return out;
+  return [...out];
 }
 
 function segmentText(seg: Segment | string) {

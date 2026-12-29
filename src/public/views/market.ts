@@ -697,8 +697,9 @@ window.renderExtensionCapsulePage = function renderExtensionCapsulePage(extId, {
 
   const guideState = ext.hasSetupGuide ? extGuideCache.get(ext.id) : null;
   const renderCapsuleDetails = () => {
-    const guideHtml = ext.hasSetupGuide
-      ? `<div data-ext-guide-slot="${id}">${renderSetupGuideHtml(ext, guideState || { loading: ext.enabled && !ext.loadFailed })}</div>`
+    const showGuide = ext.hasSetupGuide && ext.enabled && !ext.loadFailed;
+    const guideHtml = showGuide
+      ? `<div data-ext-guide-slot="${id}">${renderSetupGuideHtml(ext, guideState || { loading: true })}</div>`
       : '';
 
     const bodyControls = ext.loadFailed
@@ -749,12 +750,10 @@ window.renderExtensionCapsulePage = function renderExtensionCapsulePage(extId, {
         if (ext.hasSetupGuide) await fetchExtensionSetupGuide(ext.id, { force: true });
       },
     });
-    const guideSlot = pageEl.querySelector(`[data-ext-guide-slot="${cssAttrEsc(ext.id)}"]`);
-    if (guideSlot) {
-      bindSetupGuideEvents(guideSlot);
-    }
-    if (ext.hasSetupGuide && ext.enabled && !ext.loadFailed && (forceGuide || !guideState)) {
-      void fetchExtensionSetupGuide(ext.id, { force: forceGuide });
+    if (showGuide) {
+      const guideSlot = pageEl.querySelector(`[data-ext-guide-slot="${cssAttrEsc(ext.id)}"]`);
+      if (guideSlot) bindSetupGuideEvents(guideSlot);
+      if (forceGuide || !guideState) void fetchExtensionSetupGuide(ext.id, { force: forceGuide });
     }
     if (hasOnTick && !ext.loadFailed)
       loadExtSched(() => {

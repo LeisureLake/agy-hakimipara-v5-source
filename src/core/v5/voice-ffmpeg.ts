@@ -180,7 +180,7 @@ function findWindowsBinary(homeDir: string, env: NodeJS.ProcessEnv, includeDrive
 
   for (const item of directWinBins) {
     try {
-      if (fs.statSync(item.p).isFile()) return { path: item.p, via: item.via };
+      if (fs.statSync(item.p, { throwIfNoEntry: false })?.isFile()) return { path: item.p, via: item.via };
     } catch (cause) {
       fallbackChannel.publish('voice-core:lookup:discoverLocalFfmpegBinary.statSync', cause);
     }
@@ -195,14 +195,14 @@ function findWindowsBinary(homeDir: string, env: NodeJS.ProcessEnv, includeDrive
           const pkgDir = path.join(wingetPkgs, pkgName);
           const directBin = path.join(pkgDir, 'bin', 'ffmpeg.exe');
           try {
-            if (fs.statSync(directBin).isFile()) return { path: directBin, via: 'winget' };
+            if (fs.statSync(directBin, { throwIfNoEntry: false })?.isFile()) return { path: directBin, via: 'winget' };
           } catch (cause) {
             fallbackChannel.publish('voice-core:lookup:discoverLocalFfmpegBinary.statSync', cause);
           }
           for (const sub of fs.readdirSync(pkgDir)) {
             const nestedBin = path.join(pkgDir, sub, 'bin', 'ffmpeg.exe');
             try {
-              if (fs.statSync(nestedBin).isFile()) return { path: nestedBin, via: 'winget' };
+              if (fs.statSync(nestedBin, { throwIfNoEntry: false })?.isFile()) return { path: nestedBin, via: 'winget' };
             } catch (cause) {
               fallbackChannel.publish('voice-core:lookup:discoverLocalFfmpegBinary.statSync', cause);
             }

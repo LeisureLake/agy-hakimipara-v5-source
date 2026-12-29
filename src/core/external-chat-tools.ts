@@ -169,15 +169,15 @@ function resolveLocalBridgeBaseUrl({ bridgeControlUrl = '', workspaceDir = '', s
     stateDir ? path.join(path.resolve(stateDir, '..'), 'config.json') : '',
     workspaceDir ? path.join(workspaceDir, 'config.json') : '',
   ].filter(Boolean);
-  for (const cfgPath of candidateConfigs) {
+  for (const cfgPath of new Set(candidateConfigs)) {
     try {
-      if (!fs.existsSync(cfgPath)) continue;
       const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, ''));
       const port = Number(cfg?.consolePort);
       if (Number.isInteger(port) && port > 0) {
         return ['http:', '//127.0.0.1:', String(port)].join('');
       }
     } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') continue;
       fallbackChannel.publish('external-chat-tools:lookup:resolveLocalBridgeBaseUrl.parse', cause);
     }
   }

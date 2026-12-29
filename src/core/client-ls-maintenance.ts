@@ -289,7 +289,6 @@ function collectIdsFromJsonValue(val:unknown, outSet:Set<string>, depth = 0) {
 
 function removeIdFromRegistryFile(regFile:string, targetId:string) {
   try {
-    if (!fs.existsSync(regFile)) return false;
     const parsed = JSON.parse(fs.readFileSync(regFile, 'utf8'));
     if (!Array.isArray(parsed?.conversationIds) || !parsed.conversationIds.includes(targetId)) return false;
     const nextIds = parsed.conversationIds.filter((id:unknown) => id !== targetId);
@@ -337,15 +336,15 @@ export async function cleanupArchivedCatConversations({
   if (!stateDir) return { ...summary, ok: false, error: 'stateDir 未配置' };
   const absStateDir = path.resolve(String(stateDir));
   const regFile = path.join(absStateDir, 'client-ls-registry.json');
-  if (!fs.existsSync(regFile)) return summary;
 
   let candidateIds:string[] = [];
   try {
-    const reg = JSON.parse(fs.readFileSync(regFile, 'utf8'));
+    const reg = JSON.parse(await fs.promises.readFile(regFile, 'utf8'));
     if (Array.isArray(reg?.conversationIds)) {
       candidateIds = [...new Set<string>(reg.conversationIds.map((x:unknown) => String(x || '').trim()).filter(Boolean))];
     }
-  } catch {
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return summary;
     return { ...summary, ok: false, error: '读取 client-ls-registry.json 失败' };
   }
   if (candidateIds.length === 0) return summary;
@@ -355,12 +354,13 @@ export async function cleanupArchivedCatConversations({
   );
   const sessionsFile = path.join(absStateDir, 'agy-sessions.json');
   try {
-    if (fs.existsSync(sessionsFile)) {
-      const sessData = JSON.parse(fs.readFileSync(sessionsFile, 'utf8'));
-      collectIdsFromJsonValue(sessData, protectedIds);
-    }
+    const sessData = JSON.parse(await fs.promises.readFile(sessionsFile, 'utf8'));
+    collectIdsFromJsonValue(sessData, protectedIds);
   } catch (cause) {
-    fallbackChannel.publish('client-ls-maintenance:lookup:cleanupArchivedCatConversations.parse', cause);
+    if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      fallbackChannel.publish('client-ls-maintenance:lookup:cleanupArchivedCatConversations.parse', cause);
+      return { ...summary, ok: false, error: '读取 agy-sessions.json 失败' };
+    }
   }
 
   if (typeof callClientLsRpc !== 'function') {

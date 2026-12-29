@@ -351,7 +351,7 @@ function createLearner(
       return restoredId;
     }
     const dir = path.join(STATE_DIR, 'slang-agent');
-    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.mkdir(dir, { recursive: true });
     const wsValue = unwrap(await api.workspace.create({ path: dir }), 'slang workspace.create');
     const workspaceTitle = cfg.slang?.workspaceTitle || 'QQ 黑话学习';
     if (wsValue.created && workspaceTitle) {
@@ -368,7 +368,7 @@ function createLearner(
     learnerSessions.add(createdId);
     api.events.follow(createdId);
     await ensureChatModel(createdId);
-    fs.mkdirSync(STATE_DIR, { recursive: true });
+    await fs.promises.mkdir(STATE_DIR, { recursive: true });
     atomicWriteJson(SLANG_SESSION_FILE, { sessionId: createdId, preset, scope: learnerScope });
     log(`黑话学习会话已创建：${createdId}`);
     return createdId;
@@ -482,13 +482,14 @@ function createExtraction(
       }
       const thresholds = Array.isArray(cfg.slang?.inferenceThresholds) ? cfg.slang.inferenceThresholds.map(Number).filter(Boolean) : [2, 4, 8];
       const minThreshold = cfg.slang?.autoConfirm === true ? 1 : thresholds.length ? Math.min(...thresholds) : 2;
-      const { added, updated, researchable } = applySlangExtractionBatch(getSlangEntries(), items, messages, scope);
+      const entries = getSlangEntries();
+      const { added, updated, researchable } = applySlangExtractionBatch(entries, items, messages, scope);
       const researchCandidates = researchable.filter(
         (entry) => !String(entry.meaning || '').trim() && entry.count >= minThreshold && entry.count > entry.lastInferenceCount,
       );
       const queuedIds = new Set(researchCandidates.map((e) => e.id || e.content));
       const reinferCandidates = [];
-      for (const entry of getSlangEntries() || []) {
+      for (const entry of entries || []) {
         if (!entry || !slangScopeVisible(entry.scope, scope)) continue;
         const k = entry.id || entry.content;
         if (queuedIds.has(k)) continue;

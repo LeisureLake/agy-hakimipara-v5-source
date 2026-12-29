@@ -133,7 +133,7 @@ function atomicWriteJsonFile(targetPath: string, data: HeartStore) {
 }
 
 function readJsonObjSafe(filePath: string) {
-  if (!filePath || !fs.existsSync(filePath)) return null;
+  if (!filePath) return null;
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     return isRecord(parsed) ? parsed : null;

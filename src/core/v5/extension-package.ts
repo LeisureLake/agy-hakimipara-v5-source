@@ -244,26 +244,27 @@ function collectLocalDiskFiles(targetPath: string) {
     .replace(/^~(?=$|[\\/])/, os.homedir());
   if (!expanded) throw new Error('本地路径不能为空');
   const resolved = path.resolve(expanded);
-  if (!fs.existsSync(resolved)) {
-    throw new Error(`找不到本地路径：${resolved}`);
-  }
-  const st = fs.lstatSync(resolved);
+  const st = fs.lstatSync(resolved, { throwIfNoEntry: false });
+  if (!st) throw new Error(`找不到本地路径：${resolved}`);
   if (st.isSymbolicLink()) {
     throw new Error('安全限制：不允许直接导入符号链接路径');
   }
   if (st.isFile()) {
     const ext = path.extname(resolved).toLowerCase();
+    const isZip = ext === '.zip';
+    if (!isZip && ext !== '.mjs' && ext !== '.js') {
+      throw new Error('仅支持导入 .zip 插件包、.mjs/.js 单文件脚本或包含插件源码的文件夹');
+    }
+    const limit = isZip ? MAX_LOCAL_ZIP_BYTES : MAX_LOCAL_UNPACKED_BYTES;
+    const checkSize = (bytes: number) => {
+      if (bytes > limit) throw new Error(isZip ? '本地 ZIP 安装包体积超过 20MB 上限' : '脚本文件体积超过上限');
+    };
+    checkSize(st.size);
     const buf = fs.readFileSync(resolved);
-    if (ext === '.zip') {
-      if (buf.length > MAX_LOCAL_ZIP_BYTES) throw new Error('本地 ZIP 安装包体积超过 20MB 上限');
-      return { rawZipBuf: buf, stemHint: path.basename(resolved, ext) };
-    }
-    if (ext === '.mjs' || ext === '.js') {
-      if (buf.length > MAX_LOCAL_UNPACKED_BYTES) throw new Error('脚本文件体积超过上限');
-      const map = new Map([[path.basename(resolved), buf]]);
-      return { rawFiles: map, stemHint: path.basename(resolved, ext) };
-    }
-    throw new Error('仅支持导入 .zip 插件包、.mjs/.js 单文件脚本或包含插件源码的文件夹');
+    checkSize(buf.length);
+    const stemHint = path.basename(resolved, ext);
+    if (isZip) return { rawZipBuf: buf, stemHint };
+    return { rawFiles: new Map([[path.basename(resolved), buf]]), stemHint };
   }
   if (!st.isDirectory()) {
     throw new Error('不支持的本地文件系统对象');

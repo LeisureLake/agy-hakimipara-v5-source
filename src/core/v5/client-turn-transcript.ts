@@ -189,14 +189,10 @@ export function createThinking(input: ReturnType<typeof createOutput>) {
           thinkingStartByStep.set(idx, Date.now());
         }
         const prev = streamedThinkingByStep.get(idx) || '';
-        if (!prev) {
-          if (liveThinking.trim()) {
-            noteFirstDelta();
-            streamedThinkingByStep.set(idx, liveThinking);
-            onThinking?.(liveThinking, idx);
-            output.sawRunningOrNewStep = true;
-          }
-        } else if (liveThinking.length > prev.length && liveThinking.startsWith(prev)) {
+        const extendsPrevious = prev
+          ? liveThinking.length > prev.length && liveThinking.startsWith(prev)
+          : Boolean(liveThinking.trim());
+        if (extendsPrevious) {
           noteFirstDelta();
           const delta = liveThinking.slice(prev.length);
           streamedThinkingByStep.set(idx, liveThinking);

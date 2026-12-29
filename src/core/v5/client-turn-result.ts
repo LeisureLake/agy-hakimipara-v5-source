@@ -71,13 +71,14 @@ export async function finalizeTurn(input: ActiveTurn) {
   if (!turnState?.aborted && output.sawPlannerSuccess) timeline.completedAt = Date.now();
 
   const incompleteAsError = Boolean(turnState?.aborted || (!output.sawPlannerSuccess && output.lastSystemError));
+  let toolOutput: string | undefined;
   while (input.lifecycle.current() && pendingToolBatch.length > 0) {
     const item = pendingToolBatch.shift()!;
     onToolResult?.(
       item.syntheticStep,
       item.rawName,
       {
-        output: incompleteAsError ? JSON.stringify({ ok: false, error: output.lastSystemError || 'turn aborted' }) : '{"ok":true}',
+        output: toolOutput ??= incompleteAsError ? JSON.stringify({ ok: false, error: output.lastSystemError || 'turn aborted' }) : '{"ok":true}',
       },
       incompleteAsError,
     );

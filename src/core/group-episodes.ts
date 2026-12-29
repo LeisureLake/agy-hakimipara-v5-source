@@ -322,10 +322,6 @@ function createEpisodeRecall(
             ? evidence(scope, ep)
             : samples;
         const items = source.filter((x) => x.at >= from && x.at < cutoff && (explicit || weight(x) >= 0));
-        if (!ep.note && explicit && wantMe && speaker && !items.some((r) => !r.self && r.uid === speaker))
-          continue;
-        if (!ep.note && explicit && wantSelf && !wantMe && !items.some((r) => r.self)) continue;
-        if (!items.length) continue;
         const candidates =
           ep.note || !explicit
             ? items
@@ -334,6 +330,7 @@ function createEpisodeRecall(
               : wantSelf && !wantMe
                 ? items.filter((r) => r.self)
                 : items;
+        if (!candidates.length) continue;
         const ranked = candidates
           .map((r) => ({ r, score: score(r) }))
           .sort((a, b) => b.score - a.score || weight(b.r) - weight(a.r) || b.r.id - a.r.id);

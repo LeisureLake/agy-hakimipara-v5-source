@@ -120,11 +120,10 @@ async function connectLiveStream() {
         if (dataLines.length) dispatchLiveSseFrame(eventName, dataLines.join('\n'));
       }
     }
-    if (liveStreamAbort === controller && liveStreamStarted) scheduleLiveReconnect();
-  } catch (error) {
+  } catch {
     if (controller.signal.aborted) return;
-    if (liveStreamAbort === controller && liveStreamStarted) scheduleLiveReconnect();
   }
+  if (liveStreamAbort === controller && liveStreamStarted) scheduleLiveReconnect();
 }
 
 function ensureLiveStream() {

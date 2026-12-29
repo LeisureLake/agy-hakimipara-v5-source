@@ -61,25 +61,22 @@ export async function checkExtensionPackageDir(extDir: string) {
   const errors = [];
   const warnings: string[] = [];
 
+  const manifestPath = path.join(extDir, 'extension.json');
+  const hasManifest = fs.existsSync(manifestPath);
   for (const reqFile of ['extension.json', 'README.md', 'LICENSE']) {
-    if (!fs.existsSync(path.join(extDir, reqFile))) {
+    if (!(reqFile === 'extension.json' ? hasManifest : fs.existsSync(path.join(extDir, reqFile)))) {
       errors.push(`缺少必填文件：${reqFile}`);
     }
   }
-  const entryName = fs.existsSync(path.join(extDir, 'index.mjs'))
-    ? 'index.mjs'
-    : fs.existsSync(path.join(extDir, 'index.js'))
-      ? 'index.js'
-      : '';
+  const entryName = ['index.mjs', 'index.js'].find((name) => fs.existsSync(path.join(extDir, name))) || '';
   if (!entryName) {
     errors.push('缺少入口文件：index.mjs 或 index.js');
   }
 
   let manifest = null;
-  const manifestPath = path.join(extDir, 'extension.json');
-  if (fs.existsSync(manifestPath)) {
+  if (hasManifest) {
     try {
-      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
+      manifest = JSON.parse((await fs.promises.readFile(manifestPath, 'utf8')).replace(/^\uFEFF/, ''));
     } catch (err) {
       errors.push(`extension.json 解析失败：${err instanceof Error ? err.message : String(err)}`);
     }
@@ -141,7 +138,7 @@ export async function checkExtensionPackageDir(extDir: string) {
   const declaredSet = new Set(declaredCaps);
   for (const file of codeFiles) {
     const rel = path.relative(extDir, file).replace(/\\/g, '/');
-    const source = fs.readFileSync(file, 'utf8');
+    const source = await fs.promises.readFile(file, 'utf8');
     const nonEmptyLines = source.split(/\r?\n/).filter((l) => l.trim().length > 0);
     const maxLine = nonEmptyLines.reduce((m, l) => Math.max(m, l.length), 0);
     const avgLine = nonEmptyLines.length ? source.length / nonEmptyLines.length : 0;

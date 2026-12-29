@@ -71,23 +71,6 @@ function resolvePrompt(
     : ctx.currentMode === 'reserved2'
       ? ctx.currentRoleHintV2(key)
       : ctx.currentRoleHint(key);
-  const effectiveMemory = providerActive
-    ? providerCtx
-      ? buildProviderMemoryBlock(providerCtx)
-      : ''
-    : ctx.formatMemoryV2(st);
-  const scopedStForPart =
-    providerActive && providerCtx
-      ? {
-          ...st,
-          recentMessages: ctx.ownerContext.filterMessagesForScope(
-            key,
-            st.recentMessages,
-            providerCtx.scopeId,
-          ),
-        }
-      : st;
-  const effectiveParticipation = ctx.formatParticipationV2(scopedStForPart, key);
   const selfInfo = {
     nickname: ctx.selfDisplayName || null,
     userId: ctx.selfUserId || null,
@@ -107,6 +90,23 @@ function resolvePrompt(
     });
     return null;
   }
+  const effectiveMemory = providerActive
+    ? providerCtx
+      ? buildProviderMemoryBlock(providerCtx)
+      : ''
+    : ctx.formatMemoryV2(st);
+  const scopedStForPart =
+    providerActive && providerCtx
+      ? {
+          ...st,
+          recentMessages: ctx.ownerContext.filterMessagesForScope(
+            key,
+            st.recentMessages,
+            providerCtx.scopeId,
+          ),
+        }
+      : st;
+  const effectiveParticipation = ctx.formatParticipationV2(scopedStForPart, key);
   if (section === 'memory') {
     sendJson({
       ok: true,

@@ -283,7 +283,7 @@ function createBiliDispatch(
         ...(isAgyBackend && !fromAdmin && incomingDmMid && sessionId === `bili-dm:${incomingDmMid}` ? { incomingBiliDmMid: incomingDmMid } : {}),
         ...(biliPreview ? { promptPreview: biliPreview } : {}),
       });
-      if (qRes?.result && qRes.result.ok === false) {
+      if (qRes?.result?.ok === false) {
         releaseActiveBiliTurn();
       }
     } catch (err) {

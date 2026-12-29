@@ -175,6 +175,7 @@ export function createMergePreparation(
   function canShortenDirectAtV2(key: string, st: Conversation, direct: Direct) {
     if (!usesDirectAtDefaults() || Number(st.wakeConfig?.directBatchWindowMs ?? 500) !== 500) return false;
     const { msg, text } = direct;
+    const checkedAt = Date.now();
     if (
       !/^(?:qq|wechat):group:\d+$/.test(key) ||
       !msg ||
@@ -190,7 +191,7 @@ export function createMergePreparation(
       st.unread[0] !== msg ||
       st.recentMessages?.at(-1) !== msg ||
       st.lastUnreadSeq !== msg.seq ||
-      !(msg.receivedAt && Number(msg.receivedAt) > 0 && msg.receivedAt <= Date.now()) ||
+      !(msg.receivedAt && Number(msg.receivedAt) > 0 && msg.receivedAt <= checkedAt) ||
       text.length > 120 ||
       /[\r\n@]|^[/.。]/u.test(text) ||
       !hasTerminalSentencePunctuation(text) ||
@@ -206,7 +207,7 @@ export function createMergePreparation(
       getCurrentMode() === 'reserved2' &&
       !isConversationBusyV2(key, st, true) &&
       !isGroupMutedNow(key) &&
-      !wakeRateLimitV2(key, 'atMention', st, Date.now()).waitMs
+      !wakeRateLimitV2(key, 'atMention', st, checkedAt).waitMs
     );
   }
 

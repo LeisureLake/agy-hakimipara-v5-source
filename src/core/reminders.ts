@@ -223,10 +223,6 @@ function createReminderStorage({
     loaded = true;
     if (!filePath) return;
     try {
-      if (!fs.existsSync(filePath)) {
-        items = [];
-        return;
-      }
       const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
       if (!raw.trim()) {
         items = [];
@@ -240,8 +236,9 @@ function createReminderStorage({
           : [];
       items = list.map(sanitizeReminderItem).filter((item) => item !== null);
     } catch (err) {
-      writable = false;
       items = [];
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+      writable = false;
       log(
         `⚠️ 定时提醒文件读取失败（已降级为只读不覆盖）：${err instanceof Error ? err.message : String(err)}`,
       );

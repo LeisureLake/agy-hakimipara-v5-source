@@ -212,7 +212,6 @@ export function parseLenientJson<T = Data>(rawText: unknown): T | null {
 
 export function readJsonFileLenient<T = Data>(filePath: string): T | null {
   try {
-    if (!fs.existsSync(filePath)) return null;
     const st = fs.statSync(filePath);
     if (!st.isFile() || st.size > 8 * 1024 * 1024) return null;
     return parseLenientJson<T>(fs.readFileSync(filePath, 'utf8'));
@@ -233,7 +232,6 @@ export function resolveFencedPath(baseDir: string, relPath: unknown) {
     const candidate = path.resolve(baseReal, ...parts);
     const relCheck = path.relative(baseReal, candidate);
     if (!relCheck || relCheck.startsWith('..') || path.isAbsolute(relCheck)) return null;
-    if (!fs.existsSync(candidate)) return null;
     const targetReal = fs.realpathSync(candidate);
     const realRel = path.relative(baseReal, targetReal);
     if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) return null;

@@ -454,6 +454,9 @@ function resolveStarFocus(nowMs: number) {
 }
 
 type StarFocus = ReturnType<typeof resolveStarFocus>;
+function starEdgeAlpha(searchDim: boolean, focusDimFactor: number, normalA: number, dimA: number) {
+  return searchDim ? dimA : normalA - (normalA - dimA) * focusDimFactor;
+}
 function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
   const map = memStarmapState;
   const { liveFocusId, focusId, qLow, matchedIds, focusMix, pulseOrigin, pulseProgress } = focus;
@@ -471,8 +474,6 @@ function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
     const isSoftFocusEdge = Boolean(focusId && (e.source === focusId || e.target === focusId));
     const searchDim = Boolean(qLow && (!matchedIds.has(s.id) || !matchedIds.has(t.id)));
     const focusDimFactor = !isSoftFocusEdge && focusId ? focusMix : 0;
-    const lerpAlpha = (normalA: number, dimA: number) =>
-      searchDim ? dimA : normalA - (normalA - dimA) * focusDimFactor;
 
     ctx.save();
     let pulseRgb: string;
@@ -483,7 +484,7 @@ function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
         ? isDark
           ? 'rgba(216, 180, 254, 0.96)'
           : 'rgba(124, 58, 237, 0.90)'
-        : `rgba(${isDark ? '167, 139, 250' : '124, 58, 237'}, ${lerpAlpha(sharedAlpha, 0.08).toFixed(3)})`;
+        : `rgba(${isDark ? '167, 139, 250' : '124, 58, 237'}, ${starEdgeAlpha(searchDim, focusDimFactor, sharedAlpha, 0.08).toFixed(3)})`;
       ctx.lineWidth = isFocusEdge ? 1.95 : 1.05;
     } else if (e.kind === 'relation') {
       pulseRgb = isDark ? '244, 114, 182' : '219, 39, 119';
@@ -491,18 +492,18 @@ function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
         ? isDark
           ? 'rgba(249, 168, 212, 0.98)'
           : 'rgba(219, 39, 119, 0.92)'
-        : `rgba(${pulseRgb}, ${lerpAlpha(relationAlpha, 0.1).toFixed(3)})`;
+        : `rgba(${pulseRgb}, ${starEdgeAlpha(searchDim, focusDimFactor, relationAlpha, 0.1).toFixed(3)})`;
       ctx.lineWidth = isFocusEdge ? 2.3 : 1.45;
     } else if (e.kind === 'diary') {
       pulseRgb = isDark ? '232, 121, 249' : '192, 38, 211';
       ctx.setLineDash([2, 3]);
-      ctx.strokeStyle = `rgba(${pulseRgb}, ${(isFocusEdge ? 0.86 : lerpAlpha(0.32, 0.07)).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${pulseRgb}, ${(isFocusEdge ? 0.86 : starEdgeAlpha(searchDim, focusDimFactor, 0.32, 0.07)).toFixed(3)})`;
       ctx.lineWidth = 1.05;
     } else {
       pulseRgb = isDark ? '56, 189, 248' : '37, 99, 235';
       ctx.strokeStyle = isFocusEdge
         ? focusColor
-        : `rgba(${isDark ? '148, 163, 184' : '100, 116, 139'}, ${lerpAlpha(0.25, 0.06).toFixed(3)})`;
+        : `rgba(${isDark ? '148, 163, 184' : '100, 116, 139'}, ${starEdgeAlpha(searchDim, focusDimFactor, 0.25, 0.06).toFixed(3)})`;
       ctx.lineWidth = isFocusEdge ? 1.55 : 0.9;
     }
     const isDimmed = searchDim || focusDimFactor > 0.5;

@@ -200,24 +200,23 @@ export function decodePngToRgba(buf: unknown) {
           out[d + 2] = curRow[s + 4]!;
           out[d + 3] = curRow[s + 6]!;
         } else if (colorType === 2) {
-          const r16 = (curRow[s]! << 8) | curRow[s + 1]!;
-          const g16 = (curRow[s + 2]! << 8) | curRow[s + 3]!;
-          const b16 = (curRow[s + 4]! << 8) | curRow[s + 5]!;
           out[d] = curRow[s]!;
           out[d + 1] = curRow[s + 2]!;
           out[d + 2] = curRow[s + 4]!;
-          out[d + 3] = trnsRgb && r16 === trnsRgb[0] && g16 === trnsRgb[1] && b16 === trnsRgb[2] ? 0 : 255;
+          out[d + 3] = trnsRgb &&
+            ((curRow[s]! << 8) | curRow[s + 1]!) === trnsRgb[0] &&
+            ((curRow[s + 2]! << 8) | curRow[s + 3]!) === trnsRgb[1] &&
+            ((curRow[s + 4]! << 8) | curRow[s + 5]!) === trnsRgb[2] ? 0 : 255;
         } else if (colorType === 4) {
           out[d] = curRow[s]!;
           out[d + 1] = curRow[s]!;
           out[d + 2] = curRow[s]!;
           out[d + 3] = curRow[s + 2]!;
         } else {
-          const g16 = (curRow[s]! << 8) | curRow[s + 1]!;
           out[d] = curRow[s]!;
           out[d + 1] = curRow[s]!;
           out[d + 2] = curRow[s]!;
-          out[d + 3] = trnsGray >= 0 && g16 === trnsGray ? 0 : 255;
+          out[d + 3] = trnsGray >= 0 && ((curRow[s]! << 8) | curRow[s + 1]!) === trnsGray ? 0 : 255;
         }
       }
     }

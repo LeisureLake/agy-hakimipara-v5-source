@@ -298,18 +298,18 @@ function resolveImageDelivery(
   }
   if (isDeliveryOnly) {
     const ownerQq = String(ctx.cfg?.ownerQQ ?? ctx.cfg?.ownerQq ?? ctx.cfg?.socialV2?.ownerQQ ?? '').trim();
-    const adminQqs = [
+    const adminQqs = new Set([
       ...(Array.isArray(ctx.cfg?.adminQQs) ? ctx.cfg.adminQQs : []),
       ...(Array.isArray(ctx.cfg?.socialV2?.adminQQs) ? ctx.cfg.socialV2.adminQQs : []),
     ]
       .map((x) => String(x).trim())
-      .filter(Boolean);
+      .filter(Boolean));
     const isOwnerCaller = Boolean(
       (typeof ctx.isOwnerSession === 'function' && ctx.isOwnerSession(canonicalKey)) ||
       requesterUserIds.some(
         (uid) =>
           (ownerQq && uid === ownerQq) ||
-          adminQqs.includes(uid) ||
+          adminQqs.has(uid) ||
           (typeof ctx.isOwnerUser === 'function' && ctx.isOwnerUser(uid, platform)),
       ),
     );

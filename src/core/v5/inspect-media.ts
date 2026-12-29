@@ -122,7 +122,7 @@ export async function getImagesMessage(call: InspectCall) {
       text: String(m?.text || m?.plain || '').slice(0, 120),
       time: m?.time || 0,
     }));
-    const lastSeq = Number(v2State.unread[v2State.unread.length - 1]?.seq || v2State.lastUnreadSeq || 0);
+    const lastSeq = Number(latestUnread.at(-1)?.seq || v2State.lastUnreadSeq || 0);
     unreadSummary = {
       unreadCount: v2State.unread.length,
       readThroughSeq: lastSeq,
@@ -136,7 +136,7 @@ export async function getImagesMessage(call: InspectCall) {
       totalImages: 0,
       media: [],
       images: [],
-      ...(unreadSummary || {}),
+      ...unreadSummary,
       note: '该消息没有可读取的图片/表情元数据',
     });
     return true;
@@ -209,7 +209,7 @@ export async function getImagesMessage(call: InspectCall) {
       media: mediaClean,
       images,
       ...(selfReferenceImage ? { selfReferenceImage } : {}),
-      ...(unreadSummary || {}),
+      ...unreadSummary,
     });
   } catch (errorValue) {
     const error = errorValue as RouteError;

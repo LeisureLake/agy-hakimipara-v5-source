@@ -619,7 +619,8 @@ function readJpegSegments(buf: Buffer) {
   let pos = 2;
   try {
     while (pos + 1 < buf.length) {
-      while (pos < buf.length && buf[pos]! !== 0xff) pos += 1;
+      pos = buf.indexOf(0xff, pos);
+      if (pos < 0) break;
       while (pos < buf.length && buf[pos]! === 0xff) pos += 1;
       if (pos >= buf.length) break;
       const marker = buf[pos++]!;

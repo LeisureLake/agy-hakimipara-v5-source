@@ -525,7 +525,7 @@ export function tryDecodeWithSystemToolSync(buf: unknown, ext = '.webp') {
       stdio: 'ignore',
       timeout: 5000,
     });
-    if (res.status === 0 && fs.existsSync(outFile)) {
+    if (res.status === 0) {
       return tryDecodePngTo9x8Gray(fs.readFileSync(outFile));
     }
   } catch (cause) {

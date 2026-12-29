@@ -204,6 +204,7 @@ function createSnapshotCodec({
         obj.quarantinedConversations[qk] = qVal;
       }
     }
+    const snapshotTime = Date.now();
     for (const key of keys) {
       const st = socialV2.conversations.get(key)!;
       obj.conversations[key] = {
@@ -227,7 +228,7 @@ function createSnapshotCodec({
         ...(st.providerScopeId ? { providerScopeId: String(st.providerScopeId) } : {}),
         activeTopics: Array.isArray(st.activeTopics) ? st.activeTopics.slice(-50) : [],
         pendingThoughts: Array.isArray(st.pendingThoughts) ? st.pendingThoughts.slice(-50) : [],
-        mutedUntil: st.mutedUntil > Date.now() ? st.mutedUntil : 0,
+        mutedUntil: st.mutedUntil > snapshotTime ? st.mutedUntil : 0,
         postMuteWaitExplicitAt: Boolean(st.postMuteWaitExplicitAt),
         memberImpressions: st.memberImpressions && typeof st.memberImpressions === 'object' ? st.memberImpressions : {},
         ownerProactive: st.ownerProactive

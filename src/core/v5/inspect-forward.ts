@@ -188,7 +188,8 @@ export async function getSocialV2ForwardMessage({ ctx, req, url, sendJson }: Ins
       for (const item of fetchedNested) {
         if (item.ok) {
           const { fid, parentId, depth, nfmt } = item;
-          for (const nm of nfmt.messages || []) {
+          const nestedMessages = nfmt.messages || [];
+          for (const nm of nestedMessages) {
             for (const nfid of nm.nestedForwardIds || []) {
               remember(nfid);
               if (depth < MAX_NESTED_DEPTH && !visitedNested.has(nfid) && fetchedCount + nextFrontier.length < MAX_NESTED_FETCH) {
@@ -197,8 +198,8 @@ export async function getSocialV2ForwardMessage({ ctx, req, url, sendJson }: Ins
               }
             }
           }
-          registerForwardedAvNodes(fid, nfmt.messages || []);
-          rememberForwardMediaAcrossScopes(nfmt.messages || []);
+          registerForwardedAvNodes(fid, nestedMessages);
+          rememberForwardMediaAcrossScopes(nestedMessages);
           nestedPreviews.push({ id: fid, parentId, depth, ...nfmt });
         } else {
           ctx.log(`嵌套转发预览失败 ${key} ${item.fid}:`, item.error?.message ?? item.error);

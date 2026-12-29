@@ -249,12 +249,10 @@ function confirmDelivery(
         ? dietMeta.episode
         : null;
     if (injected) sqliteMemory.episodes.track(injected);
-    const skippedUnreadMsgs =
-      snapshotIntactInPrompt && Array.isArray(wakeSnapshot._skippedUnreadMsgs)
-        ? wakeSnapshot._skippedUnreadMsgs
-        : [];
-    if (snapshotIntactInPrompt)
-      noteModelMessagesV2(wakeState, [...skippedUnreadMsgs, ...deliveredUnreadMsgs, ...deliveredRecentMsgs]);
+    if (snapshotIntactInPrompt) {
+      const skipped = Array.isArray(wakeSnapshot._skippedUnreadMsgs) ? wakeSnapshot._skippedUnreadMsgs : [];
+      noteModelMessagesV2(wakeState, [...skipped, ...deliveredUnreadMsgs, ...deliveredRecentMsgs]);
+    }
     if (isAgyBackend && cfg.socialV2?.fastPath?.promptDiet !== false) {
       let snapMaxSeq = snapshotIntactInPrompt
         ? Number(wakeSnapshot?.readThroughSeq) || 0
