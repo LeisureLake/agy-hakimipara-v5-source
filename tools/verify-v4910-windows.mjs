@@ -72,7 +72,12 @@ for (const f of fixturePaths) {
 }
 const fixtureHashes = Object.fromEntries(fixturePaths.map((f) => [f, sha(blobs.get(f))]));
 console.log({ eol, mismatched, fixtureHashes });
-const scratch = fs.mkdtempSync(path.resolve("..", "QA-Hakimi-")),
+// Use the same short, MSYS-compatible root as the public Windows runner
+// on hosted machines. Native media tests retain a separate user temp root.
+const hostRoot = process.env.GITHUB_ACTIONS === "true"
+  ? path.join(process.env.SystemRoot || "C:/Windows", "Temp")
+  : path.resolve("..");
+const scratch = fs.mkdtempSync(path.join(hostRoot, "QA-Hakimi-")),
   app = path.join(scratch, "app");
 for (const k of [
   "AZURE_SPEECH_KEY",
@@ -101,7 +106,7 @@ for (const k of [
 }
 env.QQ_CAT_SIDECAR_MODE = "0";
 // Windows desktop tooling needs native Python. The singer integration also needs POSIX symlinks.
-let winEnv;
+let winEnv, mediaTemp;
 const results = [],
   stamp = new Date().toISOString();
 async function run(file, group) {
@@ -150,6 +155,14 @@ async function run(file, group) {
     counts,
   });
   console.log("tag", group.length, file, code, JSON.stringify(counts));
+  if (code !== 0 || timedOut || counts.skipped || counts.fail || counts.cancelled || counts.todo) {
+    console.error("Failed suite", JSON.stringify(group.at(-1)));
+    // Only synthetic runner output, bounded to the assertion and its location.
+    const lines = out.split(/\r?\n/).filter(line =>
+      /^(?:✖|not ok|\s*(?:AssertionError|Error:|at TestContext|code:|# fail|# skipped))/.test(line)
+    );
+    console.error(lines.slice(-12).map(line => line.slice(0, 230)).join("\n"));
+  }
   if (code !== 0 || counts.skipped || file.includes("v462-phase2-issue254"))
     console.log(out.slice(0, 6000));
 }
@@ -182,6 +195,10 @@ registerHooks({resolve(specifier, context, nextResolve) {
     [key]: nativeBin + path.delimiter + env[key],
     PYTHONUTF8: "1",
   };
+  if (process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_TEMP) {
+    mediaTemp = fs.mkdtempSync(path.join(fs.realpathSync.native(process.env.RUNNER_TEMP), "QA-Media-"));
+    winEnv.TMP = winEnv.TEMP = mediaTemp;
+  }
   env[key] = bin + path.delimiter + env[key];
   env.PYTHONUTF8 = "1";
   env.MSYS = "winsymlinks:sys";
@@ -284,5 +301,6 @@ with tempfile.TemporaryDirectory() as d:
   )
     process.exitCode = 1;
 } finally {
+  if (mediaTemp) fs.rmSync(mediaTemp, { recursive: true, force: true, maxRetries: 5 });
   fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5 });
 }
