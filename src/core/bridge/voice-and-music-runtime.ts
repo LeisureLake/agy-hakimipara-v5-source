@@ -680,7 +680,8 @@ function createMusicShare(
   async function shareMusicCardV2(
     key: string,
     targetInput: unknown,
-    { format = 'auto', platform = 'auto', comment = '', throughSeq = null, hasAgentToken = false }: Share = {},
+    // Legacy direct callers request a card. The HTTP/MCP entry explicitly selects auto.
+    { format = 'card', platform = 'auto', comment = '', throughSeq = null, hasAgentToken = false }: Share = {},
   ) {
     const cfg = getCfg();
     const state = getState();

@@ -29,7 +29,7 @@ function fixture(guard = () => {}, delivered = true) {
 test('QQ Music defaults to one readable link, including private and group chats', async () => {
   for (const key of ['qq:group:12345','qq:private:45678']) {
     const {send,sent} = fixture();
-    const result = await send(key, 'qq');
+    const result = await send(key, 'qq', {format:'auto'});
     assert.equal(result.deliveryMode, 'link');
     assert.equal(result.messageId, 11);
     assert.deepEqual(sent, [[key,'🎵 《Test》 - Demo\nhttps://example.invalid/song']]);
@@ -38,17 +38,37 @@ test('QQ Music defaults to one readable link, including private and group chats'
 
 test('explicit QQ card, NetEase default and forced link remain distinct', async () => {
   const {send,sent} = fixture(), key = 'qq:group:12345';
+  await send(key,'qq');
   await send(key,'qq',{format:'card'});
   await send(key,'netease');
   await send(key,'netease',{format:'link'});
-  assert.deepEqual(sent, ['qq','163',[key,'🎵 《Test》 - Demo\nhttps://example.invalid/song']]);
+  assert.deepEqual(sent, ['qq','qq','163',[key,'🎵 《Test》 - Demo\nhttps://example.invalid/song']]);
 });
 
 test('expired send permission or suppressed link never reports a successful share', async () => {
   const denied = fixture(() => { throw Error('cancelled'); });
-  await assert.rejects(denied.send('qq:private:12345','qq'),/cancelled/);
+  await assert.rejects(denied.send('qq:private:12345','qq',{format:'auto'}),/cancelled/);
   assert.deepEqual(denied.sent, []);
   const empty = fixture(() => {},false);
-  await assert.rejects(empty.send('qq:private:12345','qq'),/未发出/);
+  await assert.rejects(empty.send('qq:private:12345','qq',{format:'auto'}),/未发出/);
   assert.deepEqual(empty.state.sendTimes, []);
+});
+
+test('agent music route selects auto for an omitted format and preserves explicit card requests',async()=>{
+ const {createMusicRoutes}=await import('../.runtime-ts/src/routes/music.js');
+ const {send,sent}=fixture(), key='qq:group:12345';
+ const route=createMusicRoutes({
+   cfg:{},musicClient:{},v2ToolEnabled:()=>true,allowed:()=>true,agentTokenOk:(id,value)=>id===key&&value==='fixture',
+   botPermissions:{evaluate:()=>({allowed:true})},hasKnownTokenFragment:()=>false,shouldAuditKey:()=>true,
+   shareMusicCardV2:send
+ });
+ const responses=[];
+ for(const format of [undefined,'card']){
+   const req={method:'POST',headers:{'x-agent-token':'fixture','x-agent-call':'1'},socket:{remoteAddress:'127.0.0.1'}};
+   await route(req,{},new URL('http://localhost/api/music/agent/share'),{
+    isLoopback:true,readBody:async()=>({key,target:'qq',format}),sendJson:data=>responses.push(data)
+   });
+ }
+ assert.deepEqual(responses.map(x=>x.deliveryMode),['link','native_qq_card'],JSON.stringify(responses));
+ assert.equal(sent.length,2);
 });
