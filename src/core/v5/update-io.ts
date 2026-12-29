@@ -100,7 +100,7 @@ function isReparsePathSegmentSync(curPath: string, expectedRealPath: string | nu
   return { exists: true, blocked: false as const };
 }
 
-export function findReparsePointInPath(rootDir: string, targetPath: string) {
+export function findReparsePointInPath(rootDir: string, targetPath: string, target?: { exists: boolean }) {
   const absRoot = path.resolve(rootDir);
   const absTarget = path.resolve(targetPath);
   const rel = path.relative(absRoot, absTarget);
@@ -110,9 +110,8 @@ export function findReparsePointInPath(rootDir: string, targetPath: string) {
   let rootReal = absRoot;
   if (process.platform === 'win32') {
     try {
-      const rootCheck = isReparsePathSegmentSync(absRoot);
-      if (rootCheck.exists) {
-        const rootLstat = fs.lstatSync(absRoot);
+      const rootLstat = fs.lstatSync(absRoot, { throwIfNoEntry: false });
+      if (rootLstat) {
         if (rootLstat.isSymbolicLink()) {
           return { blocked: true, path: absRoot, reason: 'root_symlink_or_junction' };
         }
@@ -129,6 +128,7 @@ export function findReparsePointInPath(rootDir: string, targetPath: string) {
     cur = path.join(cur, seg);
     expectedReal = path.join(expectedReal, seg);
     const check = isReparsePathSegmentSync(cur, expectedReal);
+    if (target) target.exists = check.exists;
     if (!check.exists) break;
     if (check.blocked) {
       return { blocked: true, path: cur, reason: check.reason };

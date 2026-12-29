@@ -103,11 +103,10 @@ export function releaseSelfUpdateLock(dstDir: string) {
   if (!dstDir) return;
   const lockPath = path.join(dstDir, SELF_UPDATE_LOCK_FILE);
   try {
-    if (!fs.existsSync(lockPath)) return;
     const cur: Fields = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
     if (Number(cur?.pid) !== process.pid) return;
   } catch (cause) {
-    fallbackChannel.publish('self-updater:lookup:releaseSelfUpdateLock.parse', cause);
+    if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') fallbackChannel.publish('self-updater:lookup:releaseSelfUpdateLock.parse', cause);
     return;
   }
   try {
@@ -327,15 +326,20 @@ export function resolveRepoSlug(codeRoot = CODE_ROOT, explicitRepo = '') {
     const pkg: Fields & { repository?: string | Fields } = JSON.parse(
       fs.readFileSync(path.join(codeRoot, 'package.json'), 'utf8'),
     );
-    const rawUrl =
-      typeof pkg?.repository === 'string'
-        ? pkg.repository
-        : String(pkg?.repository?.url || pkg?.homepage || '');
-    const m = rawUrl.match(/github\.com[/:]([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git|\/|$)/i);
-    if (m && m[1]!) return m[1]!;
+    return packageRepoSlug(pkg);
   } catch (cause) {
     fallbackChannel.publish('self-updater:lookup:resolveRepoSlug.parse', cause);
   }
+  return DEFAULT_GITHUB_REPO;
+}
+
+function packageRepoSlug(pkg: Fields & { repository?: string | Fields }) {
+  const rawUrl =
+    typeof pkg?.repository === 'string'
+      ? pkg.repository
+      : String(pkg?.repository?.url || pkg?.homepage || '');
+  const m = rawUrl.match(/github\.com[/:]([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git|\/|$)/i);
+  if (m && m[1]!) return m[1]!;
   return DEFAULT_GITHUB_REPO;
 }
 
@@ -412,17 +416,18 @@ export function getLocalVersionInfo(codeRoot = CODE_ROOT, { force = false } = {}
     }
   }
 
+  let repo = DEFAULT_GITHUB_REPO;
   let version = '2.0.0';
   try {
     const pkg: Fields & { repository?: string | Fields } = JSON.parse(
       fs.readFileSync(path.join(rootKey, 'package.json'), 'utf8'),
     );
     if (pkg?.version) version = String(pkg.version);
+    repo = packageRepoSlug(pkg);
   } catch (cause) {
     fallbackChannel.publish('self-updater:lookup:getLocalVersionInfo.parse', cause);
   }
 
-  const repo = resolveRepoSlug(rootKey);
   const metaPath = path.join(rootKey, INSTALL_META_FILE);
   let result = null;
   if (fs.existsSync(metaPath)) {
@@ -501,9 +506,13 @@ const standaloneVersion = /^5\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?
 
 export function isStandalonePackage(root: string) {
   const file = path.join(root, 'package.json');
-  if (!fs.existsSync(file)) return false;
-  const pkg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-  return pkg?.name === 'agy-hakimipara' && standaloneVersion.test(String(pkg.version));
+  try {
+    const pkg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    return pkg?.name === 'agy-hakimipara' && standaloneVersion.test(String(pkg.version));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
 }
 
 // Use package identity, not channel metadata left by a previous installation.

@@ -1,4 +1,5 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -65,8 +66,8 @@ export async function getRoles({
   ctx,
   sendJson,
 }: Pick<ConsoleAdminTransportsAndRolesRoutesInputs, 'ctx' | 'sendJson'>) {
+  const summaries = await (ctx.roleSummaries.forConsole?.() ?? ctx.roleSummaries());
   const rs = ctx.readRoleState();
-  const summaries = ctx.roleSummaries();
   sendJson({
     roles: summaries.map((role) => role.name),
     summaries,
@@ -197,11 +198,10 @@ export async function postRolesCreate({
     sendJson({ ok: false, error: error.message }, 400);
     return true;
   }
-  if (fs.existsSync(ctx.roleFilePath(name))) {
+  if (!await createRoleFile(ctx, name, content)) {
     sendJson({ ok: false, error: `人格「${name}」已存在` }, 400);
     return true;
   }
-  ctx.writeRoleContent(name, content);
   log(`控制台：创建人格「${name}」（${content.length} 字符）`);
   sendJson({
     ok: true,
@@ -214,6 +214,32 @@ export async function postRolesCreate({
 
 type RoleContext = ConsoleAdminTransportsAndRolesRoutesInputs['ctx'];
 type Reply = ConsoleAdminTransportsAndRolesRoutesInputs['sendJson'];
+
+// Publish a fully written file without clobbering another concurrent creator.
+async function createRoleFile(ctx: RoleContext, name: string, content: string) {
+  const target = ctx.roleFilePath(name);
+  const stage = path.join(path.dirname(target), '.role-' + randomUUID() + '.tmp');
+  await fs.promises.mkdir(path.dirname(target), { recursive: true });
+  const file = await fs.promises.open(stage, 'wx', 0o600);
+  try {
+    try {
+      const normalized = content.endsWith('\n') || Buffer.byteLength(content) >= maxRoleFileBytes ? content : content + '\n';
+      await file.writeFile(normalized);
+    } finally {
+      await file.close();
+    }
+    try {
+      await fs.promises.link(stage, target);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+      throw error;
+    }
+    ctx.invalidateRolePresetCache?.(name);
+    return true;
+  } finally {
+    await fs.promises.unlink(stage).catch(error => fallbackChannel.publish('roles:create:cleanup', error));
+  }
+}
 
 function rejectConflict(sendJson: Reply, currentSha256: string) {
   sendJson({

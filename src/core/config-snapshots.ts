@@ -81,7 +81,10 @@ function hashText(text: string) {
 }
 
 function readConfig(file: string) {
-  const bytes = fs.readFileSync(file);
+  return decodeConfig(fs.readFileSync(file));
+}
+
+function decodeConfig(bytes: Buffer) {
   try {
     const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     const parsed: unknown = JSON.parse(raw);
@@ -90,6 +93,17 @@ function readConfig(file: string) {
     if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error;
   }
   return { raw: null, parsed: null, bytes };
+}
+
+// An absent configuration is valid on a fresh installation; locked or damaged data must stop export.
+function exportableConfig(configPath: string): Tree {
+  try {
+    const { parsed } = readConfig(configPath);
+    if (parsed) return parsed;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+  }
+  throw Error('现有配置不可读取，导出已停止');
 }
 
 function safeReadJson(file: string) {
@@ -239,6 +253,47 @@ function mergeEmptyProtectedFields(incoming: unknown, current: unknown, result: 
   return out;
 }
 
+function snapshotNames(names: string[]) {
+  return names
+    .filter((n) => /^snap-\d+-[a-z0-9]+\.json$/i.test(n))
+    .sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+}
+
+function snapshotInfo(snap: Tree | null | undefined, st: fs.Stats) {
+  if (!snap?.id || !isPlainObject(snap.config)) return;
+  return {
+    id: String(snap.id),
+    createdAt: Number(snap.createdAt) || st.mtimeMs,
+    reason: String(snap.reason || 'auto'),
+    bytes: st.size,
+    summary: snap.summary || extractConfigSummary(snap.config),
+  };
+}
+
+async function snapshotsForConsole(snapDir: string) {
+  if (!snapDir) return [];
+  const files = await fs.promises.readdir(snapDir).catch(error => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  });
+  // Read only one snapshot at a time, using the same open handle for size and content.
+  const out = [];
+  for (const name of snapshotNames(files)) {
+    try {
+      const file = await fs.promises.open(path.join(snapDir, name), 'r');
+      try {
+        const row = snapshotInfo(decodeConfig(await file.readFile()).parsed, await file.stat());
+        if (row) out.push(row);
+      } finally {
+        await file.close();
+      }
+    } catch (cause) {
+      fallbackChannel.publish('config-snapshots:lookup:console', cause);
+    }
+  }
+  return out;
+}
+
 function createSnapshotStore({
   dataDir = '',
   configPath: specifiedConfig,
@@ -268,11 +323,16 @@ function createSnapshotStore({
   }
 
   function readSnapshotFilesSorted() {
-    if (!snapDir || !fs.existsSync(snapDir)) return [];
-    return fs
-      .readdirSync(snapDir)
-      .filter((n) => /^snap-\d+-[a-z0-9]+\.json$/i.test(n))
-      .sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+    if (!snapDir) return [];
+    try {
+      return fs
+        .readdirSync(snapDir)
+        .filter((n) => /^snap-\d+-[a-z0-9]+\.json$/i.test(n))
+        .sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
   }
 
   function pruneOldSnapshots(existing: string[]) {
@@ -345,21 +405,15 @@ function createSnapshotStore({
       const fp = path.join(snapDir, fileName);
       try {
         const st = fs.statSync(fp);
-        const snap = safeReadJson(fp)?.parsed;
-        if (!snap || !snap.id || !isPlainObject(snap.config)) continue;
-        out.push({
-          id: String(snap.id),
-          createdAt: Number(snap.createdAt) || st.mtimeMs,
-          reason: String(snap.reason || 'auto'),
-          bytes: st.size,
-          summary: snap.summary || extractConfigSummary(snap.config),
-        });
+        const row = snapshotInfo(safeReadJson(fp)?.parsed, st);
+        if (row) out.push(row);
       } catch (cause) {
         fallbackChannel.publish('config-snapshots:lookup:listSnapshots.statSync', cause);
       }
     }
     return out;
   }
+  listSnapshots.forConsole = () => snapshotsForConsole(snapDir);
   return { defaultConfigPath, snapDir, captureBeforeWrite, absDataDir, getAppVersion, listSnapshots };
 }
 
@@ -409,12 +463,11 @@ function createSnapshotRestore({
     if (!/^\d+-[a-z0-9]+$/i.test(cleanId)) {
       throw new Error('快照 ID 格式无效');
     }
-    if (!snapDir || !fs.existsSync(snapDir)) {
-      throw new Error('快照目录不存在');
-    }
+    if (!snapDir) throw new Error('快照目录不存在');
     const targetFile = path.join(snapDir, `snap-${cleanId}.json`);
     const snap = safeReadJson(targetFile)?.parsed;
     if (!snap || !isPlainObject(snap.config)) {
+      if (!fs.existsSync(snapDir)) throw new Error('快照目录不存在');
       throw new Error('未找到指定配置快照或快照已损坏');
     }
     // 回滚前先保留当前状态保护快照
@@ -441,9 +494,7 @@ function createSnapshotRestore({
   }
 
   function readBundle(configPath: string, includeSecrets: boolean, includeRoles: boolean, includeSlang: boolean) {
-    const cur = safeReadJson(configPath);
-    if (!cur && fs.existsSync(configPath)) throw Error('现有配置不可读取，导出已停止');
-    const rawCfg = cur?.parsed || {};
+    const rawCfg = exportableConfig(configPath);
     const strippedFields: string[] = [];
     const sanitizedConfig = sanitizeConfigTree(cloneJson(rawCfg), {
       includeSecrets: Boolean(includeSecrets),
@@ -466,10 +517,12 @@ function createSnapshotRestore({
     }
     if (includeSlang && absDataDir) {
       const file = path.join(absDataDir, 'slang.json');
-      if (fs.existsSync(file)) {
+      try {
         const value: unknown = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
         if (!isPlainObject(value) && !Array.isArray(value)) throw Error('黑话文件格式无效');
         bundle.slang = value;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
     }
 

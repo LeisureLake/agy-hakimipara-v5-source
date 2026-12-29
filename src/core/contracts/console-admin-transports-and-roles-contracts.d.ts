@@ -111,7 +111,7 @@ export interface Context extends Resolver {
   writeRoleState(role: string | null, mode: string, overrides?: Record<string, string>): void;
   sanitizeRoleName(n: unknown): string;
   roleFilePath(n: string): string;
-  roleSummaries(): { name: string }[];
+  roleSummaries: { (): { name: string }[]; forConsole?(): Promise<{ name: string }[]> };
   ROLE_NAME_MAX: number;
   ROLE_CONTENT_MAX_BYTES: number;
   roleInjectMaxChars: number;
