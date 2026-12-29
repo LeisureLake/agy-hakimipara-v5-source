@@ -1,4 +1,5 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
+import { vertexSpeech } from './vertex-tts.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -277,6 +278,7 @@ export async function synthesizeGeminiTts(
   fetchImpl: Fetcher = proxyAwareFetch,
   { signal = null }: { signal?: Signal } = {},
 ) {
+  if (cfg.geminiPlatform === 'vertex') return vertexSpeech(text,cfg,fetchImpl,signal);
   const apiKey = String(cfg?.geminiApiKey || '').trim();
   if (!apiKey) throw new Error('Gemini TTS 尚未配置 API Key');
   const base = (
@@ -331,6 +333,10 @@ export async function synthesizeGeminiTts(
       }
     },
   );
+  return decodeStudioAudio(json);
+}
+
+function decodeStudioAudio(json:Gemini|null) {
   const isAudioObj = (o: AudioPart) =>
     o &&
     typeof o === 'object' &&

@@ -52,8 +52,7 @@ import { mimeFromBuffer } from '../v5/media-formats.js';
 
 const PHOTO_LIMIT = 1024 * 1024;
 const photoId = (src: string) => createHash('sha256').update(src).digest('hex');
-const allowPhotoHost = (host: string) =>
-  /(?:^|\.)(?:qpic\.cn|photo\.store\.qq\.com|qzone(?:pic|style)\.gtimg\.cn)$/i.test(host);
+import { allowPhotoHost } from '../v5/qzone-media.js';
 
 // 详情返回后，重新脱敏可能让配图下标变化。只按标识核对仍可见的 URL，不接受客户端指定地址。
 async function historyPhoto(history: History, params: URLSearchParams, fetchImage: typeof safeFetchBuffer) {

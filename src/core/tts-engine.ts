@@ -287,7 +287,7 @@ function engineSettings(cfg: Config) {
   switch (cfg.engine) {
     case 'doubao': return [cfg.doubaoVoice, cfg.doubaoSpeedRatio, cfg.doubaoResourceId];
     case 'openai': return [cfg.openaiBaseUrl, cfg.openaiVoice, cfg.openaiModel, cfg.openaiPreserveMarkup];
-    case 'gemini': return [cfg.geminiBaseUrl, cfg.geminiVoice, cfg.geminiModel];
+    case 'gemini': return [cfg.geminiPlatform==='vertex' ? 'vertex:'+cfg.geminiLocation : cfg.geminiBaseUrl, cfg.geminiVoice, cfg.geminiModel];
     case 'googlecloud': return [
       cfg.googlecloudBaseUrl,
       cfg.googlecloudVoice, cfg.googlecloudLanguageCode, cfg.googlecloudSpeakingRate, cfg.googlecloudPitch,

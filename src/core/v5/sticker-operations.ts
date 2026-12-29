@@ -7,6 +7,7 @@ import {
   importStickerBatchAsync,
 } from '../sticker-ops.js';
 import {
+  filterStickerEntries, getStickerPrivacyScope,
   getStickerPack,
   isBuiltinStickerEntry,
   normalizeDisabledPacks,
@@ -283,6 +284,14 @@ export async function postStickersDedupScan({
   return true;
 }
 
+function sessionAvailability(url:URL,all:Sticker[],cfg:ExtensionsAndStickersRoutesInputs['cfg']) {
+  const currentKey=url.searchParams.get('session')?.trim();
+  if (!currentKey || !/^(?:(?:qq|wechat):)?(?:group|private):[^:\s]{1,80}$/.test(currentKey)) return {};
+  const settings=cfg?.socialV2?.sticker;
+  const available=filterStickerEntries(all,{currentKey,includeBuiltin:settings?.includeBuiltinStickers!==false,
+    disabledPacks:settings?.disabledPacks??[],shareCollectedAcrossGroups:settings?.collect?.shareAcrossGroups===true}).length;
+  return {available};
+}
 export async function getStickersManage({
   syncStickerLibrary,
   getStickerEntries,
@@ -317,7 +326,7 @@ export async function getStickersManage({
     const disabledPacks = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
     const disabledPackSet = new Set(disabledPacks);
 
-    const stats = { total: all.length, enabled: 0, disabled: 0, builtin: 0, user: 0, qq: 0 };
+    const stats = { ...sessionAvailability(url,all,cfg), total: all.length, enabled: 0, disabled: 0, builtin: 0, user: 0, qq: 0 };
     const packMap = new Map();
     for (const e of all) {
       const origin = classifyStickerOrigin(e);
@@ -388,6 +397,7 @@ export async function getStickersManage({
       const globalDisabled = origin === 'builtin' && !includeBuiltin;
       return {
         ...e,
+        imageScope:getStickerPrivacyScope(e),
         origin,
         pack: packName,
         packDisabled,
@@ -417,6 +427,11 @@ export async function getStickersManage({
   return true;
 }
 
+function publishImage(prev: Sticker) {
+  // Legacy collections can carry the only audience marker on their image.
+  const noteScope=prev.noteScope && prev.noteScope!=='global' ? prev.noteScope : getStickerPrivacyScope(prev);
+  return {imagePublic:true,collectedScope:'global',noteScope};
+}
 export async function postStickersUpdate({
   readBody,
   sendJson,
@@ -504,7 +519,7 @@ export async function postStickersUpdate({
         ...(body?.pack !== undefined
           ? { pack: sanitizeStickerText(body.pack, 40) || getStickerPack(prev) }
           : {}),
-        ...(explicitPublic ? { noteScope: 'global', collectedScope: 'global' } : {}),
+        ...(explicitPublic ? publishImage(prev) : {}),
         updatedAt: nowIso(),
       });
     }

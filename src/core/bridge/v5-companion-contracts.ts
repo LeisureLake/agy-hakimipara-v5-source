@@ -54,6 +54,7 @@ export type Input = {
 };
 export type InputOptions = { token?: string; replyTimeoutMs?: number; injectSharedMemoryPublic?: boolean };
 export type Config = {
+  liteRuntime?: boolean;
   genericChannel?: object;
   ownerQQ: Id;
   slang?: { learnerPreset?: string };
@@ -68,7 +69,7 @@ export type Config = {
     embeddingApiKey?: string;
     openaiFallbacks?: readonly { apiKey?: string }[];
   };
-  agy?: { externalApi?: { openaiApiKey?: string; geminiApiKey?: string } };
+  agy?: { model?: string; externalApi?: { openaiApiKey?: string; geminiApiKey?: string } };
   doctor?: { autoHeal?: boolean; autoHealIntervalMin?: number };
   updater?: object;
   douyin?: { syncToSharedMemory?: boolean };
@@ -80,6 +81,7 @@ export type Config = {
 };
 export type Slot = { activity?: string; scene?: string; mood?: string };
 export type ImageOptions = {
+  current?:()=>boolean;
   slot?: Slot;
   roleName?: string;
   content?: string;
@@ -196,6 +198,7 @@ export type Llm = {
 export type Item = {
   tid: string;
   uin: string;
+  imageUrls?: string[] | undefined;
   llm: Llm;
   actions: {
     type: string;

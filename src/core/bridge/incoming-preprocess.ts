@@ -1,3 +1,4 @@
+import {createMentionFilter} from '../v5/mention-guard.js';
 import { pickServices as pickInbound } from './send-chain-utils.js';
 type Id = string | number;
 type Channel = 'qq' | 'wechat';
@@ -216,7 +217,9 @@ export async function readBefore<T>(
 // A missing optional service stays absent, including for exactOptionalPropertyTypes.
 export { pickInbound };
 
-type IntakeOrder = Pick<Dependencies, 'reserve' | 'waitForTurn'>;
+type IntakeOrder = Pick<Dependencies, 'reserve' | 'waitForTurn'> & {
+  stateDir?:string|undefined; muted?:(key:string)=>boolean;
+};
 type IntakePorts = Omit<Dependencies, keyof IntakeOrder>;
 type IntakeGroups = {
   admission: Pick<
@@ -660,6 +663,7 @@ function selectIntake(deps: IntakePorts): IntakeGroups {
 
 export function assembleIntake(groups: IntakeGroups, order: IntakeOrder) {
   const ports = { ...groups, order };
+  const rejectFlood=createMentionFilter(order.stateDir,order.muted ?? (()=>true),groups.control.sendToQQ);
   return async function preprocessIncomingMessage(
     kind: string,
     id: Id,
@@ -669,6 +673,8 @@ export function assembleIntake(groups: IntakeGroups, order: IntakeOrder) {
   ) {
     const admitted = admit({ ports, kind, id, event, cfg, ticket });
     if (!admitted) return { handled: true as const };
+    if(kind==='group' && admitted.incomingChannel==='qq' && order.stateDir &&
+      await rejectFlood(admitted.key,event,admitted.checkOwner(event.user_id,'qq'),Date.now(),ticket)) return {handled:true as const};
     const lookup = Object.assign(admitted, createNameResolver(admitted));
     return parseMessage(Object.assign(lookup, createQuoteResolver(lookup), prepareVoice(admitted)));
   };

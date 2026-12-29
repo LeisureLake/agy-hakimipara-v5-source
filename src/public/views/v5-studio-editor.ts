@@ -216,6 +216,8 @@ studioNode('studioSaveCfgBtn')?.addEventListener('click', async function () {
   try {
     const body: Record<string, unknown> = {
       autoSelfRefInImages: studioNode('studioAutoSelfRef')?.checked !== false,
+      fallbackCli: studioNode('studioFallbackCli')?.checked === true,
+      fallbackApi: studioNode('studioFallbackApi')?.checked === true,
       provider: studioNode('studioProvider')?.value || 'agy-native',
       proactiveStrategy: studioNode('studioProactiveStrategy')?.value || 'on_request',
       apiBaseUrl: studioNode('studioApiBaseUrl')?.value?.trim() || '',

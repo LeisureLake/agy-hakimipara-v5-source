@@ -130,6 +130,17 @@ function normalizeBrowseSettings(src: Data, base: Data) {
   };
 }
 
+function mediaPolicy(src:Data,base:Data) {
+  return {
+    ...((src.postAgent ?? base.postAgent) === true ? {postAgent:true} : {}),
+    ...((src.postNativeImage ?? base.postNativeImage) === true ? {postNativeImage:true} : {}),
+    ...((src.postSchedule ?? base.postSchedule) === false ? {postSchedule:false} : {}),
+    ...((src.postPublic ?? base.postPublic) === true ? {postPublic:true} : {}),
+    ...((src.browseVision ?? base.browseVision) === true ? {browseVision:true} : {}),
+    ...((src.browseMain ?? base.browseMain) === true ? {browseMain:true} : {}),
+  };
+}
+
 export function normalizeQzoneConfig(raw: unknown = {}, prev: unknown = DEFAULT_QZONE_CONFIG) {
   const src = isRecord(raw) ? raw : {};
   const base: Data = isRecord(prev) ? prev : DEFAULT_QZONE_CONFIG;
@@ -185,6 +196,7 @@ export function normalizeQzoneConfig(raw: unknown = {}, prev: unknown = DEFAULT_
       src.allowAutoSchedulePost !== undefined
         ? src.allowAutoSchedulePost === true
         : base.allowAutoSchedulePost === true,
+    ...mediaPolicy(src,base),
     autoPostHour: clampInt(src.autoPostHour ?? base.autoPostHour, DEFAULT_QZONE_CONFIG.autoPostHour, 0, 23),
     linkStudioSelfie:
       src.linkStudioSelfie !== undefined ? src.linkStudioSelfie !== false : base.linkStudioSelfie !== false,

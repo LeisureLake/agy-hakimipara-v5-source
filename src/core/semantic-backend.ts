@@ -274,6 +274,7 @@ function configureClient({ getConfig, antigravityChatFn = null, antigravityReady
 }
 function createChatApi({ readCfg, antigravityChatFn }: SemanticContext, callOpenAiChat: ReturnType<typeof createSemanticProvider>['callOpenAiChat']) {
   async function requestChat({
+    images = [],
     systemPrompt = '',
     userPrompt = '',
     timeoutMs,
@@ -290,6 +291,7 @@ function createChatApi({ readCfg, antigravityChatFn }: SemanticContext, callOpen
     const modelLabel = (model: string) => safeModelLabel(model, keys);
     if (cfg.backend === 'openai-compatible') {
       return callOpenAiChat({
+        images,
         systemPrompt,
         userPrompt,
         cfg,
@@ -299,6 +301,7 @@ function createChatApi({ readCfg, antigravityChatFn }: SemanticContext, callOpen
         modelLabel,
       });
     }
+    if (images.length) throw new Error('当前辅助通道不支持图片');
     if (typeof antigravityChatFn !== 'function') {
       throw new Error('Antigravity 无状态轻量模型通道当前不可用');
     }

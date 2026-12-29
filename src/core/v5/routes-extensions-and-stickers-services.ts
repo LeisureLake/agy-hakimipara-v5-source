@@ -21,7 +21,7 @@ export type RouteFailure = {
 
 type State = Fields & {
   extensions?: { scheduler?: ReturnType<typeof normalizeSchedulerSettings> };
-  socialV2?: { sticker?: { includeBuiltinStickers?: boolean; disabledPacks?: string[] } };
+  socialV2?: { sticker?: { collect?: {shareAcrossGroups?:boolean}; includeBuiltinStickers?: boolean; disabledPacks?: string[] } };
   updater?: { repo?: string };
 };
 

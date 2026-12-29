@@ -1,3 +1,47 @@
+function bindMentionGuard(panel: HTMLDetailsElement) {
+  const fields=panel.querySelector('fieldset')!;
+  const list=panel.querySelector('[data-blocked]')!;
+  const status=panel.querySelector('[role=status]')!;
+  const inputs=Array.from(fields.querySelectorAll('input'));
+  let busy=false;
+  async function request(body?:object){
+    if(busy)return;
+    busy=true;
+    fields.disabled=true;
+    status.textContent='处理中…';
+    try{
+      const data=await api('/api/mention-guard',body?'POST':'GET',body) as {
+        ok:boolean;policy:Record<string,string|boolean|number>;blocked:{key:string;until:number}[]
+      };
+      if(!data?.ok)throw Error('settings');
+      for(const field of inputs){
+        if(field.type==='checkbox')field.checked=data.policy[field.name]===true;
+        else field.value=String(data.policy[field.name]);
+      }
+      list.replaceChildren();
+      for(const item of data.blocked){
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent='解除 '+item.key+' · 到期 '+new Date(item.until).toLocaleTimeString();
+        button.onclick=()=>void request({release:item.key});
+        list.append(button);
+      }
+      fields.disabled=false;
+      status.textContent='当前冷却 '+data.blocked.length+' 人';
+    }catch{status.textContent='操作失败，请检查数值、警告内容及权限后刷新。';}
+    finally{busy=false;}
+  }
+  panel.ontoggle=()=>{if(panel.open)void request();};
+  panel.querySelector<HTMLButtonElement>('[data-refresh]')!.onclick=()=>void request();
+  panel.querySelector<HTMLButtonElement>('[data-save]')!.onclick=()=>{
+    if(inputs.some(field=>!field.reportValidity()))return;
+    const patch=Object.fromEntries(inputs.map(f=>[f.name,f.type==='checkbox'?f.checked:f.type==='number'?f.valueAsNumber:f.value]));
+    void request(patch);
+  };
+}
+const mentionGuardPanel=document.querySelector?.<HTMLDetailsElement>('#mentionGuard');
+if(mentionGuardPanel)bindMentionGuard(mentionGuardPanel);
+
 // ── 发言模式（reserved2）配置 ─────────────────────────────────────────
 if (typeof window !== 'undefined') {
   window.__v2UnifiedAutoSaveActive = true;

@@ -166,6 +166,12 @@ type QzonePreferences = Partial<{
   recordSightingsToSharedMemory: boolean;
   replyToCommentsEnabled: boolean;
   minPostIntervalMin: number;
+  postAgent: boolean;
+  postNativeImage: boolean;
+  postSchedule: boolean;
+  postPublic: boolean;
+  browseVision: boolean;
+  browseMain: boolean;
   autoPostHour: number;
   friendFilterMode: string;
   interactStrategy: string;
@@ -334,6 +340,12 @@ function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) 
       setVal('qzDailyPostLimit', cfg.dailyPostLimit ?? 3);
       setVal('qzMinPostIntervalMin', cfg.minPostIntervalMin ?? 30);
       setVal('qzDailyInteractLimit', cfg.dailyInteractLimit ?? 20);
+      setChk('qzPostAgent', cfg.postAgent === true);
+      setChk('qzPostNativeImage', cfg.postNativeImage === true);
+      setChk('qzPostSchedule', cfg.postSchedule !== false);
+      setChk('qzPostPublic', cfg.postPublic === true);
+      setChk('qzBrowseVision', cfg.browseVision === true);
+      setChk('qzBrowseMain', cfg.browseMain === true);
       setVal('qzAutoPostHour', cfg.autoPostHour ?? 20);
       setVal('qzFriendFilterMode', cfg.friendFilterMode || 'all');
       setVal('qzInteractStrategy', cfg.interactStrategy || 'like_and_comment');
@@ -426,6 +438,12 @@ async function saveQzoneConfigFromUi({ silentToast = false } = {}) {
       dailyPostLimit: qzoneNumber('qzDailyPostLimit', 3),
       minPostIntervalMin: qzoneNumber('qzMinPostIntervalMin', 30),
       dailyInteractLimit: qzoneNumber('qzDailyInteractLimit', 20),
+      postAgent: (document.getElementById('qzPostAgent') as HTMLInputElement | null)?.checked === true,
+      postNativeImage: (document.getElementById('qzPostNativeImage') as HTMLInputElement | null)?.checked === true,
+      postSchedule: (document.getElementById('qzPostSchedule') as HTMLInputElement | null)?.checked === true,
+      postPublic: (document.getElementById('qzPostPublic') as HTMLInputElement | null)?.checked === true,
+      browseVision: (document.getElementById('qzBrowseVision') as HTMLInputElement | null)?.checked === true,
+      browseMain: (document.getElementById('qzBrowseMain') as HTMLInputElement | null)?.checked === true,
       autoPostHour: qzoneNumber('qzAutoPostHour', 20),
       friendFilterMode: (document.getElementById('qzFriendFilterMode') as HTMLInputElement | null)?.value || 'all',
       interactStrategy:
@@ -497,6 +515,12 @@ for (const id of [
   'qzDailyPostLimit',
   'qzMinPostIntervalMin',
   'qzDailyInteractLimit',
+  'qzPostAgent',
+  'qzPostNativeImage',
+  'qzPostSchedule',
+  'qzPostPublic',
+  'qzBrowseVision',
+  'qzBrowseMain',
   'qzAutoPostHour',
   'qzFriendFilterMode',
   'qzInteractStrategy',

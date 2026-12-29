@@ -40,7 +40,7 @@ export function writeSync(file: string, data: object, trailingNewline = true) {
   }
 }
 
-async function publish(file: string, text: string, current: () => boolean, stage: { renaming?: string }) {
+export async function publishAtomicText(file: string, text: string, current: () => boolean = () => true, stage: { renaming?: string } = {}) {
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
   const tmp = temporaryPath(file);
   let cleanup = true;
@@ -120,7 +120,7 @@ export function createAsyncAtomicJsonWriter(
       try {
         const data = build(latest);
         const text = serializeOffThread ? await serializeOffThread(data) : JSON.stringify(data, null, 2) + '\n';
-        if (owner === epoch) await publish(file, text, () => owner === epoch, stage);
+        if (owner === epoch) await publishAtomicText(file, text, () => owner === epoch, stage);
         if (owner === epoch) retries = 0;
       } catch (err) {
         if (owner !== epoch) continue;

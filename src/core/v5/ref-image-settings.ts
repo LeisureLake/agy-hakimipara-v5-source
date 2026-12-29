@@ -188,13 +188,21 @@ export function isStandaloneTokenMatch(textLower: string, tokenLower: string) {
 /**
  * 规范化 AGY 生图工作室配置。
  */
-export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT_STUDIO_CONFIG) {
-  const src = record(raw) ? raw : {};
-  const base = record(prev) ? prev : DEFAULT_STUDIO_CONFIG;
+function studioProviders(src:JsonRecord,base:JsonRecord) {
   const rawProv = String(src.provider !== undefined ? src.provider : base.provider || 'agy-native').trim();
   const provider = ['agy-native', 'codex', 'openai-compat', 'comfyui'].includes(rawProv)
     ? rawProv
     : 'agy-native';
+  return {
+    provider,
+    ...((src.fallbackCli ?? base.fallbackCli) === true ? {fallbackCli:true} : {}),
+    ...((src.fallbackApi ?? base.fallbackApi) === true ? {fallbackApi:true} : {}),
+  };
+}
+
+export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT_STUDIO_CONFIG) {
+  const src = record(raw) ? raw : {};
+  const base = record(prev) ? prev : DEFAULT_STUDIO_CONFIG;
   const apiBaseUrl = sanitizeRefText(
     src.apiBaseUrl !== undefined ? src.apiBaseUrl : base.apiBaseUrl,
     300,
@@ -288,7 +296,7 @@ export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT
     base.imagegenGuard || DEFAULT_IMAGEGEN_GUARD_CONFIG,
   );
   return {
-    provider,
+    ...studioProviders(src,base),
     apiBaseUrl,
     apiKey,
     model,

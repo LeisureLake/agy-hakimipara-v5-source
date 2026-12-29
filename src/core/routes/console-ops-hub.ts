@@ -1,4 +1,5 @@
 import { archiveJob } from '../v5/backup-archive.js';
+import {mentionSettings} from '../v5/mention-guard.js';
 import { ownerSettings } from '../v5/owner-control.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Request, Response, Tools, Fields } from './http.js';
@@ -102,7 +103,7 @@ function getSnapshotManager(ctx: Context, request: MigrationRequest) {
 
 function readJsonSafely(filePath: string): Fields | null {
   try {
-    if (!filePath || !fs.existsSync(filePath)) return null;
+    if (!filePath) return null;
     return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
   } catch {
     return null;
@@ -319,7 +320,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
   // 4. 配置自动快照与一键回滚
   if (req.method === 'GET' && p === '/api/ops/config-snapshots') {
     const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
-    sendJson({ ok: true, snapshots: mgr ? mgr.listSnapshots() : [] });
+    sendJson({ ok: true, snapshots: mgr ? await (mgr.listSnapshots.forConsole?.() ?? mgr.listSnapshots()) : [] });
     return true;
   }
   if (req.method === 'POST' && p === '/api/ops/config-snapshots/restore') {
@@ -497,13 +498,17 @@ async function handleSessionWorkspace({ req, p, url, sendJson, ctx }: OpsRequest
 }
 
 async function handleOwnerControl(ctx:Context,req:Request,{readBody,sendJson}:Tools,p:string) {
-  if (p !== '/api/owner-control') return false;
+  if (p !== '/api/owner-control' && p !== '/api/mention-guard') return false;
   if (!isAdminRequest(req) || !['GET','POST'].includes(req.method??'')) {
     sendJson({ok:false,error:'仅管理员可用'},403);
     return true;
   }
   try {
     const input=req.method==='POST'?await readBody({maxBytes:128*1024}):undefined;
+    if(p==='/api/mention-guard'){
+      sendJson({ok:true,...await mentionSettings(ctx.STATE_DIR||path.join(ctx.ROOT,'state'),input)});
+      return true;
+    }
     sendJson({ok:true,...await ownerSettings(ctx.STATE_DIR||path.join(ctx.ROOT,'state'),input)});
   } catch {
     sendJson({ok:false,error:'设置未确认，请检查身份、授权版本与存档后刷新'},409);

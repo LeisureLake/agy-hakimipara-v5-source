@@ -180,6 +180,8 @@ function collectTtsConfigFromForm() {
     doubaoVoice: readTrim('v2TtsDoubaoVoice') || 'zh_female_vv_uranus_bigtts',
     doubaoResourceId: readTrim('v2TtsDoubaoResourceId'),
     doubaoSpeedRatio: Number(ttsField('v2TtsDoubaoSpeed')?.value ?? 1) || 1,
+    geminiPlatform: readTrim('v2TtsGeminiPlatform'),
+    geminiLocation: readTrim('v2TtsGeminiLocation'),
     geminiApiKey: readTrim('v2TtsGeminiKey'),
     geminiBaseUrl: readTrim('v2TtsGeminiBaseUrl'),
     geminiModel: readTrim('v2TtsGeminiModel') || 'gemini-3.8-flash-lite-tts',
@@ -310,6 +312,8 @@ function fillTtsConfigForm(cfg: TtsConfig, extra: TtsExtras = {}) {
 function fillTtsProviders(
   cfg: TtsConfig, setVal: (id: string, v: unknown) => void, setChk: (id: string, v: unknown) => void,
 ) {
+  setVal('v2TtsGeminiPlatform', cfg.geminiPlatform || 'studio');
+  setVal('v2TtsGeminiLocation', cfg.geminiLocation || 'global');
   setVal('v2TtsGeminiBaseUrl', cfg.geminiBaseUrl || '');
   const gmSel = ttsField('v2TtsGeminiModel');
   const targetGm = cfg.geminiModel || 'gemini-3.8-flash-lite-tts';

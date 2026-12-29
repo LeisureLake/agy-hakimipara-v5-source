@@ -1,3 +1,4 @@
+import { managedStudio } from './studio-fallback.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { resolveCodexBinary } from '../codex-imagegen.js';
 import { buildSlangContext } from '../slang-learner.js';
@@ -196,7 +197,7 @@ function listPromptTools(ctx: CoreContext) {
     sendExtractedVideo: 'qq_extract_and_send_video',
     ...(() => {
       const stCfg = ctx.refImageStore?.getStudioConfig?.({ maskSecret: false });
-      const hasExtImg =
+      const hasExtImg = managedStudio(stCfg) ||
         (stCfg?.provider === 'openai-compat' && Boolean(stCfg.apiKey)) ||
         (stCfg?.provider === 'comfyui' && Boolean(stCfg.comfyuiBaseUrl));
       return hasExtImg || resolveCodexBinary() ? { codexGenerateImage: 'qq_codex_generate_image' } : {};

@@ -23,6 +23,7 @@ export interface Sticker {
   tagsCustomized?: boolean;
   descCustomized?: boolean;
   collectedScope?: string;
+  imagePublic?: boolean;
   useCount?: number;
   lastUsedAt?: number;
   lastContext?: string;
@@ -155,6 +156,7 @@ export function getStickerPrivacyScope(entry: Partial<Sticker>) {
   if (entry.collectedScope && entry.collectedScope !== 'global') {
     return normalizeNoteScope(entry.collectedScope);
   }
+  if (entry.imagePublic === true && entry.collectedScope === 'global') return 'global';
   const nScope = normalizeNoteScope(entry.noteScope);
   if (
     nScope !== 'global' &&
@@ -203,6 +205,13 @@ export function filterStickerEntries(
   });
 }
 
+function stickerScopes(entry: Record<string,unknown>){
+  return {
+    noteScope: normalizeNoteScope(entry.noteScope),
+    ...(entry.imagePublic === true && entry.collectedScope === 'global' ? {imagePublic:true} : {}),
+    ...(entry.collectedScope ? { collectedScope: normalizeNoteScope(entry.collectedScope) } : {}),
+  };
+}
 export function normalizeStickerEntry(raw: unknown) {
   const entry = isRecord(raw) ? raw : {};
   const id = String(entry.id || entry.emoji_id || entry.resId || '').trim();
@@ -250,8 +259,7 @@ export function normalizeStickerEntry(raw: unknown) {
     // 现在按会话记账：AI 在哪个会话写下的备注，就只在那个会话（以及全局）可见。
     // 兼容：**没有** noteScope 的旧条目一律视为 'global'（保持既有行为不变，
     // 不因为升级让已有备注突然消失）。
-    noteScope: normalizeNoteScope(entry.noteScope),
-    ...(entry.collectedScope ? { collectedScope: normalizeNoteScope(entry.collectedScope) } : {}),
+    ...stickerScopes(entry),
     ...(entry.pendingSync === true ? { pendingSync: true } : {}),
     useCount: Math.max(0, Number(entry.useCount) || 0),
     lastUsedAt: Number(entry.lastUsedAt) || 0,

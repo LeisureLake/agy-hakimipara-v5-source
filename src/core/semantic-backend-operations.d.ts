@@ -8,6 +8,7 @@ export type Settings = Partial<
 >;
 
 export interface ChatRequest {
+  images?: readonly {mimeType:string;data:string}[];
   systemPrompt?: string;
   userPrompt?: string;
   timeoutMs?: number;

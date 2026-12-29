@@ -126,7 +126,7 @@ function createIntake(sources: InboundSources) {
         sendToQQ: inboundDelivery.sendToQQ,
       },
     },
-    { reserve, waitForTurn },
+    { reserve, waitForTurn, stateDir:inboundRuntime.STATE_DIR, muted:inboundMessages.isGroupMutedNow },
   );
   return { recallIncoming, isClear, preprocessIncomingMessage };
 }

@@ -8,7 +8,7 @@ import {
 import { reserveGroupImageQuotaSync } from './routes-social-v2-wechat-file-services.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateImageWithCodex } from '../codex-imagegen.js';
+import { managedStudio, renderStudio } from './studio-fallback.js';
 import { generateImageViaComfyUi, generateImageViaOpenAiCompat } from '../ref-image-lib.js';
 import { mimeFromBuffer } from './media-formats.js';
 import { sendImageCaptionIfAny } from '../generated-preview.js';
@@ -113,6 +113,8 @@ export async function postSocialV2CodexGenerateImage({
   return runImageRequest({
     ctx,
     sendJson,
+    active: () => Boolean(req.headers['x-agent-token']) && ctx.agentTokenOk(key, req.headers['x-agent-token']) &&
+      ctx.v2SessionAllowed(key) && ctx.v2ToolEnabled('sendGeneratedImage') && !ctx.shouldBlockSilentReply(canonicalKey),
     body,
     key,
     canonicalKey,
@@ -131,14 +133,11 @@ type ImageRequest = Pick<SocialV2MediaRoutesInputs, 'ctx' | 'sendJson'> & {
   kind: 'group' | 'private';
   id: number;
   promptText: string;
+  active: ()=>boolean;
   igGuardRes: ReturnType<typeof reserveImagegenGuardOrReject>;
   codexReserve: ReturnType<typeof reserveGroupImageQuotaSync>;
 };
-async function runImageRequest(request: ImageRequest) {
-  const { ctx, sendJson, body, key, canonicalKey, kind, id, promptText, igGuardRes, codexReserve } = request;
-  let outFile = '';
-  let qqSendStarted = false;
-  try {
+async function messageReferences({ctx,key,body}:ImageRequest) {
     const refIds = Array.isArray(body.referenceMessageIds)
       ? body.referenceMessageIds
           .map((x) => String(x ?? '').trim())
@@ -162,6 +161,15 @@ async function runImageRequest(request: ImageRequest) {
       }
       if (refBuffers.length >= 3) break;
     }
+    return refBuffers;
+}
+
+async function runImageRequest(request: ImageRequest) {
+  const { ctx, sendJson, body, key, canonicalKey, kind, id, promptText, igGuardRes, codexReserve } = request;
+  let outFile = '';
+  let qqSendStarted = false;
+  try {
+    const refBuffers = await messageReferences(request);
     const { studioCfg, appliedRefImages } = await matchStudioReferences(request, refBuffers);
     const useComfyUiStudio = studioCfg?.provider === 'comfyui' && Boolean(studioCfg.comfyuiBaseUrl);
     const useOpenAiStudio = studioCfg?.provider === 'openai-compat' && Boolean(studioCfg.apiKey);
@@ -190,21 +198,22 @@ async function runImageRequest(request: ImageRequest) {
             outputDir: path.join(ctx.ROOT, 'cat-workspace', 'codex-out'),
             timeoutMs: 160_000,
           })
-        : await generateImageWithCodex({
+        : await renderStudio(managedStudio(studioCfg) ? studioCfg : {provider:'codex'}, {
             prompt: promptText,
             referenceImages: refBuffers,
             shape: String(body.shape || '1:1 square').trim(),
             transparent: Boolean(body.transparent),
             outputDir: path.join(ctx.ROOT, 'cat-workspace', 'codex-out'),
             timeoutMs: 160_000,
-          });
+          },request.active,()=>ctx.refImageStore?.getStudioConfig?.({maskSecret:false}));
     outFile = genRes.outputPath;
+    if(!request.active()) throw new Error('生图请求已取消');
     qqSendStarted = true;
     const sendRes = await ctx.sendGeneratedImageV2(canonicalKey, outFile, {
       replyToMessageId: body.replyToMessageId,
       atUserId: body.atUserId,
     });
-    const engineLabel = useComfyUiStudio ? '本地 ComfyUI' : useOpenAiStudio ? 'OpenAI 兼容接口' : 'Codex';
+    const engineLabel = useComfyUiStudio ? '本地 ComfyUI' : useOpenAiStudio ? 'OpenAI 兼容接口' : String('engine' in genRes ? genRes.engine : 'Codex');
     ctx.log(
       `[codex-imagegen] 已通过 ${engineLabel} 生成并发送图片 ${key} (${Math.round(genRes.elapsedMs / 1000)}s, ${Math.round(genRes.bytes / 1024)}KB${appliedRefImages.length ? `, 自动命中参考图=${appliedRefImages.map((x) => x.name).join('/')}` : ''})`,
     );

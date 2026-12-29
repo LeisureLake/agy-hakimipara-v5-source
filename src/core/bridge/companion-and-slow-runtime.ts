@@ -6,7 +6,7 @@ import {
 } from '../qzone-client.js';
 import {
   type Fields,
-  type Semantic,
+
   type Options,
   type Ports,
   type QzonePolicy,
@@ -22,6 +22,7 @@ import {
   describeBrowseError,
 } from './v5-companion-contracts.js';
 
+import { qzoneAgent, qzonePhotos, judgeQzone, type QzoneModel } from '../v5/qzone-media.js';
 import { createChannelRuntime } from './v5-companion-generic.js';
 import {
   createMemoryTasks,
@@ -190,6 +191,8 @@ type BrowseDependencies = Required<BrowsePorts>;
 function createBrowseModel({ getCfg, getSemanticAux, qzoneClient, log }: BrowseDependencies) {
   const feedRetryCounts = new Map<string, number>();
   async function browseAux(force = false) {
+    if(getCfg().liteRuntime) return null;
+    if(normalizeQzoneConfig(getCfg().qzone).browseMain) return qzoneAgent(getCfg().agy?.model || '');
     const sc = getCfg().semanticAux || {};
     const base = String(sc.openaiBaseUrl || '').trim();
     const auxReady =
@@ -208,13 +211,23 @@ function createBrowseModel({ getCfg, getSemanticAux, qzoneClient, log }: BrowseD
     return semanticAux;
   }
 
+  async function classify(semanticAux:QzoneModel,item:Item,systemPrompt:string,userPrompt:string,isReply:boolean,current:()=>boolean) {
+    const policy=normalizeQzoneConfig(getCfg().qzone);
+    const vision = !isReply && policy.browseVision;
+    const images = vision ? await qzonePhotos(item.imageUrls || []) : [];
+    const onlyImages = !String(item.content || '').trim();
+    if (vision && onlyImages && !images.length) return {data:{decision:'skip'}};
+    return judgeQzone(semanticAux,{systemPrompt,userPrompt,images,timeoutMs:20_000},onlyImages,current);
+  }
+
   async function judge(
-    semanticAux: Semantic,
+    semanticAux: QzoneModel,
     item: Item,
     run: Run,
     systemPrompt: string,
     userPrompt: string,
     isReply = false,
+    current=()=>true,
   ): Promise<(Fields & { decision: string }) | null> {
     const { tid, llm } = item;
     const tag = `[qzone-browse] ${isReply ? '楼中楼' : '动态'} tid=${String(tid)
@@ -223,11 +236,7 @@ function createBrowseModel({ getCfg, getSemanticAux, qzoneClient, log }: BrowseD
     const started = performance.now();
     let meta: ChatMeta | undefined;
     try {
-      const request = { systemPrompt, userPrompt, timeoutMs: 20_000 };
-      meta =
-        typeof semanticAux.chatJsonWithMeta === 'function'
-          ? await semanticAux.chatJsonWithMeta(request)
-          : { data: await semanticAux.chatJson(request) };
+      meta=await classify(semanticAux,item,systemPrompt,userPrompt,isReply,current);
       const result = meta.data;
       if (!record(result)) throw new SyntaxError('invalid decision');
       const decision = typeof result?.decision === 'string' ? result.decision.trim().toLowerCase() : '';
@@ -286,7 +295,7 @@ function createBrowseRound(
   feedRes: BrowseFeeds,
   options: Required<Pick<Options, 'force' | 'nowMs' | 'rng' | 'isCurrent'>>,
   qCfg: QzonePolicy,
-  aux: Semantic | null,
+  aux: QzoneModel | null,
 ) {
   const { force, nowMs, rng, isCurrent } = options;
   const { qzoneClient, getCfg, getSelfUserId, getSocialV2 } = engine;
@@ -295,6 +304,7 @@ function createBrowseRound(
   function livePolicy(uin?: string, selfUin = feedRes.selfUin) {
     if (!isCurrent()) return null;
     const current = normalizeQzoneConfig(getCfg().qzone);
+    if (getCfg().liteRuntime || current.browseMain!==qCfg.browseMain || current.browseVision!==qCfg.browseVision) return null;
     if (!current.enabled || (!force && (!current.autoBrowseEnabled || getSocialV2().paused))) return null;
     if (uin && !isQzoneFriendAllowed(uin, current, selfUin)) return null;
     return current;
@@ -525,7 +535,7 @@ async function browseFeeds(round: BrowseRound, fallbackLike: boolean) {
         .filter(Boolean)
         .join('\n');
       const usr = `好友「${feed.nickname || '好友'}」发布说说：${feed.content || '[纯图片动态]'}（配图 ${feed.imageCount || 0} 张）`;
-      judged = await judge(semanticAux, item, run, sys, usr);
+      judged = await judge(semanticAux, item, run, sys, usr, false, () => Boolean(livePolicy(feed.uin)));
       // 等待模型期间，其他空间操作可能触发熔断。保留本条的已读状态与重试次数。
       if (paused()) return summary(true);
     } else {
@@ -694,6 +704,12 @@ async function browseReplies(round: BrowseRound) {
   return summary();
 }
 
+function browseModelLabel(config:ReturnType<Ports['getCfg']>,policy:QzonePolicy) {
+  const sc = config.semanticAux || {};
+  if(policy.browseMain) return config.agy?.model || 'flash';
+  return sc.backend==='openai-compatible' ? sc.openaiChatModel || 'gpt-4o-mini' : sc.antigravityModel || 'Antigravity';
+}
+
 function createBrowser(engine: BrowseEngine) {
   const { getCfg, getSocialV2, qzoneClient, browseAux, log } = engine;
   let unavailableLogged = false;
@@ -702,6 +718,7 @@ function createBrowser(engine: BrowseEngine) {
     run: Run,
   ): Promise<Result> {
     const qCfg = normalizeQzoneConfig(getCfg().qzone);
+    if(getCfg().liteRuntime) return {ok:false,skipped:true,error:'轻量模式暂停空间巡检'};
     run.strategy = qCfg.interactStrategy;
     run.commentProbability = qCfg.commentProbability;
     if (!qCfg.enabled) return { ok: false, skipped: true, error: 'QQ 空间物理总开关处于关闭状态' };
@@ -735,11 +752,7 @@ function createBrowser(engine: BrowseEngine) {
     const fallbackLike =
       qCfg.fallbackLikeOnAuxError && ['like_only', 'like_and_comment'].includes(qCfg.interactStrategy);
     const aux = await browseAux();
-    const sc = getCfg().semanticAux || {};
-    run.configuredModel =
-      sc.backend === 'openai-compatible'
-        ? sc.openaiChatModel || 'gpt-4o-mini'
-        : sc.antigravityModel || 'Antigravity';
+    run.configuredModel = browseModelLabel(getCfg(),qCfg);
     if (!isCurrent()) return { ok: false, skipped: true, error: '本轮巡检已取消' };
     if (!aux) {
       const error =

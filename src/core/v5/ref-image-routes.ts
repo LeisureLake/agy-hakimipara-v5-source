@@ -14,7 +14,7 @@ import {
   sanitizeRefText,
   validateLocalComfyUiUrl,
 } from '../ref-image-lib.js';
-import { generateImageWithCodex } from '../codex-imagegen.js';
+import { managedStudio, renderStudio } from './studio-fallback.js';
 import {
   sendImageFile,
   sendChunkableImageJson,
@@ -316,6 +316,7 @@ async function prepareOutfitRequest({ req, refImageStore, ROOT, readJsonBodyWith
     includeAccessories,
     promptUsed,
     studioCfg,
+    currentStudio:()=>refImageStore.getStudioConfig({maskSecret:false}),
     outDir,
   };
 }
@@ -326,6 +327,7 @@ async function generateOutfit(
     includeAccessories,
     promptUsed,
     studioCfg,
+    currentStudio,
     outDir,
   }: Awaited<ReturnType<typeof prepareOutfitRequest>>,
   extractImageImpl: Context['extractImageImpl'],
@@ -374,13 +376,14 @@ async function generateOutfit(
     });
   } else {
     try {
-      genRes = await generateImageWithCodex({
+      genRes = await renderStudio(managedStudio(studioCfg) ? studioCfg : {provider:'codex'}, {
         prompt: promptUsed,
         referenceImages,
         shape: '3:4 portrait',
         outputDir: outDir,
         timeoutMs: 135_000,
-      });
+      },undefined,currentStudio);
+      engineLabel = genRes.engine;
     } catch (codexErr) {
       const msg = String(codexErr instanceof Error ? codexErr.message : codexErr);
       if (/未检测到 OpenAI Codex CLI|codex/i.test(msg)) {

@@ -75,6 +75,8 @@ type StudioReference = {
   matchedTags?: string[];
 };
 type StudioConfig = {
+  fallbackCli?:boolean;
+  fallbackApi?:boolean;
   autoSelfRefInImages?: boolean;
   provider?: string;
   proactiveStrategy?: string;
@@ -762,9 +764,19 @@ function renderRefImages(items: StudioReference[] | undefined, stats: StudioStat
 function syncStudioProviderUi() {
   const prov = studioNode('studioProvider')?.value || 'agy-native';
   const row = studioNode('studioOpenAiFields');
-  if (row) row.hidden = prov !== 'openai-compat';
+  if (row) row.hidden = prov !== 'openai-compat' && !studioNode('studioFallbackApi')?.checked;
   const comfyBox = studioNode('studioComfyUiFields');
   if (comfyBox) comfyBox.hidden = prov !== 'comfyui';
+}
+
+function applyStudioProvider(c:StudioConfig) {
+  const provEl = studioNode('studioProvider');
+  if (provEl) provEl.value = c.provider || 'agy-native';
+  for (const key of ['fallbackCli','fallbackApi'] as const) {
+    const field = studioNode(key==='fallbackCli'?'studioFallbackCli':'studioFallbackApi');
+    if(field)field.checked=c[key]===true;
+  }
+  syncStudioProviderUi();
 }
 
 async function loadAgyStudioConfig() {
@@ -775,9 +787,7 @@ async function loadAgyStudioConfig() {
     if (!r?.ok || !r.config) return;
     const c = r.config;
     autoSelfEl.checked = c.autoSelfRefInImages !== false;
-    const provEl = studioNode('studioProvider');
-    if (provEl) provEl.value = c.provider || 'agy-native';
-    syncStudioProviderUi();
+    applyStudioProvider(c);
     const fields = [
       ['studioProactiveStrategy', c.proactiveStrategy || 'on_request'],
       ['studioApiBaseUrl', c.apiBaseUrl || ''],
@@ -822,6 +832,7 @@ async function loadAgyStudioConfig() {
   }
 }
 
+studioNode('studioFallbackApi')?.addEventListener('change', syncStudioProviderUi);
 studioNode('studioProvider')?.addEventListener('change', syncStudioProviderUi);
 studioNode('studioOpenAiModelSelect')?.addEventListener('change', function () {
   const val = String(this.value || '').trim();
