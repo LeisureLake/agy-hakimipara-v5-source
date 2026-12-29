@@ -121,7 +121,7 @@ function createAnnotationWriter(callClientLsRpc: ClientRpc) {
   ) {
     const cid = String(conversationId || '').trim();
     if (!cid || !endpoint) return { ok: false, method: 'none', error: 'missing endpoint or conversationId' };
-    const guarded = archived && shouldDeferArchiveUntilIdle(endpoint);
+    const guarded = archived && shouldDeferArchiveUntilIdle(endpoint, fetchImpl);
     const blocked = { ok: false, method: 'none', error: 'idle_not_confirmed' };
     if (guarded && !(await idleForArchive(endpoint, cid, fetchImpl))) return blocked;
     if (!valid()) return { ok: false, superseded: true };

@@ -72,7 +72,7 @@ export function openSession(input: ReturnType<typeof createTurnTiming>, candidat
 
   const shouldRegisterSandbox = registerSandbox !== undefined ? Boolean(registerSandbox) : !rawEnvelope;
   const shouldArchive = archiveConversation !== false;
-  const deferMidTurnArchive = shouldArchive && shouldDeferArchiveUntilIdle(endpoint);
+  const deferMidTurnArchive = shouldArchive && shouldDeferArchiveUntilIdle(endpoint, fetchImpl);
   const effectiveTags = Array.isArray(customTags) && customTags.length > 0 ? customTags : shouldRegisterSandbox ? ['qq-cat'] : ['im-task'];
   const convTitle = String(customTitle || '').trim() || (sessionKey ? `[QQ猫猫] ${sessionKey}` : '[QQ猫猫] 会话');
 
@@ -261,7 +261,7 @@ export async function createFresh(input: Session) {
   metrics.turnDispatchedAt = metrics.rpcDispatchedAt;
   session.convId = bootstrap.convId;
   session.endpoint = bootstrap.endpoint;
-  session.deferMidTurnArchive = shouldArchive && shouldDeferArchiveUntilIdle(session.endpoint);
+  session.deferMidTurnArchive = shouldArchive && shouldDeferArchiveUntilIdle(session.endpoint, input.fetchImpl);
   session.effectiveModel = bootstrap.effectiveModel;
 
   if (bootstrap.aborted || turnState?.aborted) {

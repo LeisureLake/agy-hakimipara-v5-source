@@ -176,7 +176,7 @@ export async function executeClientLsTurn(options: ClientTurnOptions = {}): Retu
           };
         }
         const prevConvId = String(err.conversationId || attemptOptions.conversationId || '').trim();
-        const requireIdle = shouldDeferArchiveUntilIdle(err.endpoint);
+        const requireIdle = shouldDeferArchiveUntilIdle(err.endpoint, options.fetchImpl);
         const stillRunning = prevConvId
           ? await isCascadeStillRunningOnEndpoint(err.endpoint, prevConvId, {
               turnState: options.turnState ?? {},

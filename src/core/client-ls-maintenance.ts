@@ -19,7 +19,11 @@ function archiveVersion(endpoint: VersionHint | null | undefined) {
 }
 
 // Every live write, retry, cleanup and turn uses this policy, including hosts not yet known.
-export function shouldDeferArchiveUntilIdle(endpoint: VersionHint | null | undefined) {
+export function shouldDeferArchiveUntilIdle(endpoint: VersionHint | null | undefined, request?: typeof fetch) {
+  // v4 supports a detached caller-owned adapter via the virtual client-ls:// scheme.
+  // Discovered endpoints always carry source, including the injected host profile.
+  if (request && request !== globalThis.fetch && endpoint?.address &&
+      !('source' in endpoint || 'version' in endpoint || 'lsVersion' in endpoint || 'ideVersion' in endpoint)) return false;
   return archiveVersion(endpoint) ?? true;
 }
 

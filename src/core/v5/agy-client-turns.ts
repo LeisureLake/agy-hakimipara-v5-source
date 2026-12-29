@@ -177,7 +177,7 @@ export function _drainSessionQueue(this: AgyClientHost, sessionId: string) {
 
 // A shared note must not enter a reusable LS conversation, CLI process, or
 // external history. Keep cancellation and turn numbers on the live session.
-export async function withGroupContext(
+export function withGroupContext(
   host: Pick<AgyClientHost,'_resolveSessionKey'|'_closeWarmProcess'|'_externalConvStore'>,
   session: AgSession, job: Job, run: (session:AgSession,job:Job)=>Promise<void>,
 ) {
@@ -197,8 +197,12 @@ export async function withGroupContext(
     const scoped = Object.assign({},job,{recallSignal,
       promptPreview:job.promptPreview || '本群问答', promptText:material.text+job.promptText});
     delete scoped.groupContext;
-    await run(isolated,scoped);
-  } finally {
+    return run(isolated,scoped).finally(cleanup);
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+  function cleanup() {
     session.turnSeq=isolated.turnSeq;
     if(isolated.conversationId)host._externalConvStore.delete(isolated.conversationId);
     host._closeWarmProcess(session.sessionId);

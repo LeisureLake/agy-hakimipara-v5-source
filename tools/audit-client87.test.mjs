@@ -18,6 +18,12 @@ test('D5 live archive policy requires a known legacy endpoint, preserving the ba
   for(const item of [{version:'2.40.9'},{ideVersion:'2.39.0-beta'},{lsVersion:'1.90'}]){
     assert.equal(maintenance.shouldDeferArchiveUntilIdle(item),false);
   }
+  const adapter = async () => { throw Error('must not dispatch'); };
+  assert.equal(maintenance.shouldDeferArchiveUntilIdle({address:'offline'},adapter),false);
+  for (const attributes of [{source:'explicit-host'},{source:'injected-transport'},{source:'future'},
+      {source:undefined},{version:''},{lsVersion:'unknown'},{ideVersion:null}]) {
+    assert.equal(maintenance.shouldDeferArchiveUntilIdle({address:'offline',...attributes},adapter),true);
+  }
   assert.equal(runner.shouldDeferArchiveUntilIdle({}),false);
   for(const item of [null,{ideVersion:''},{ideVersion:'unknown'},{address:'loopback'}])
     assert.equal(runner.shouldDeferArchiveUntilIdle(item),true);
