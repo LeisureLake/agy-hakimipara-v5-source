@@ -83,7 +83,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
     'reasoning-policy.js', 'reply-delivery.js', 'reply-ticket.js', 'scheduler-contracts.js',
     'send-chain-utils.js', 'session-activity.js', 'session-presets.js', 'simple-question-budget.js',
     'mention-guard.js', 'developer-check.js', 'developer-zip.js', 'vertex-tts.js', 'studio-fallback.js', 'qzone-media.js',
-    'backup-archive.js', 'bot-turn-images.js', 'owner-control.js', 'owner-group-bridge.js', 'lite-runtime-mode.js',
+    'backup-archive.js', 'upgrade-assistant.js', 'bot-turn-images.js', 'owner-control.js', 'owner-group-bridge.js', 'lite-runtime-mode.js',
     'ui-preferences.js', 'wake-scheduler-helpers.js', 'wechat-config.js', 'public-video-request.js',
     'wechat-bridge.js',
   ),

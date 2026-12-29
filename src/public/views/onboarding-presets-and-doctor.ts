@@ -73,6 +73,7 @@ type V2WakeReply = {
   sessionWakeOverrides?: Record<string, { preset: string }>;
 };
 type V2DoctorCheck = {
+  id?: string;
   status: string;
   title?: string;
   name?: string;
@@ -83,6 +84,7 @@ type V2DoctorCheck = {
   quickAction?: Partial<Record<'type' | 'fixAction' | 'label' | 'page' | 'target', string>>;
 };
 type V2DoctorReply = {
+  storageStatus?: 'ok' | 'low' | 'unknown';
   ok: boolean;
   error?: string;
   message?: string;
@@ -689,13 +691,6 @@ function renderWakeCard(
   return buildWakeCardDetails();
 }
 let lastDoctorReportCache: V2DoctorReply | null = null;
-
-function redactDoctorText(raw: unknown) {
-  return String(raw || '')
-    .replace(/\/Users\/[^/\s)]+/g, '~')
-    .replace(/\/home\/[^/\s)]+/g, '~')
-    .replace(/[A-Za-z]:\\Users\\[^\\\s)]+/g, '~');
-}
 
 function cancelWakeEdits() {
   if (typeof window !== 'undefined') {

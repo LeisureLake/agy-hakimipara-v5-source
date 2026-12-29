@@ -62,7 +62,7 @@ function sourceSteps(source) {
     ['node','--version'],['npm','--version'],['git','--version'],['ffmpeg','-version'],
     ['npm','ci','--no-audit','--no-fund'],['npm','run','baseline'],
     ['npm','run','build:standalone'],['npm','run','build'],['npm','run','check:boundaries'],
-    ['node','tools/check-complexity74.mjs'],['node','tools/check-focus79.mjs'],
+    ['node','tools/check-blocking94.mjs'],['node','tools/check-complexity74.mjs'],['node','tools/check-focus79.mjs'],
     ['node','tools/audit-io-inventory76.mjs','--check'],['node','tools/check-deltas77.mjs'],['npm','run','check:quality'],
     ['node','tools/check-maintenance80.mjs'],['node','tools/check-runtime81.mjs'],
     ['node','--import','./dist/test-environment.js','--test','dist/tests/*.test.js'],
@@ -79,7 +79,7 @@ function sourceSteps(source) {
     if(!steps.some(s=>s.join(' ')===match[1]))steps.push(match[1].split(' '));
   }
   if(process.platform==='win32'){
-    for(const check of ['verify-browser81','verify-owner-browser86','verify-lite86','verify-developer88','verify-console88','verify-pet90','verify-appearance90','verify-sidebar-glass90'])
+    for(const check of ['verify-browser81','verify-owner-browser86','verify-lite86','verify-developer88','verify-console88','verify-pet90','verify-appearance90','verify-sidebar-glass90','verify-journey94'])
       steps.push(['python','-X','utf8','tools/'+check+'.py']);
   }
   return steps;

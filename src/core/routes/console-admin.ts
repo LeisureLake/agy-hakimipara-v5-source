@@ -9,7 +9,7 @@ import {
   getPresetSimPromptBackups,
   postPresetSimPromptRestore,
 } from '../v5/role-import-and-prompts.js';
-import { getWhitelist, getSecurity, postSecurity, postConsoleToken } from '../v5/whitelist-settings.js';
+import { type AccessPost, handleAccess, getWhitelist, getSecurity, postSecurity, postConsoleToken } from '../v5/whitelist-settings.js';
 import {
   postSocialState,
   getSocial,
@@ -31,7 +31,7 @@ import { createConsoleAdminTransportsAndRolesRoutes } from './console-admin-tran
 import { createSoulMarketRoutes } from './soul-market-routes.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync, spawn as spawnDetached } from 'node:child_process';
+import { execFile, spawn as spawnDetached } from 'node:child_process';
 import { text } from '../onebot-client.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { createWallpaperRoutes } from './wallpaper-routes.js';
@@ -58,7 +58,14 @@ export { DEFAULT_UI_OPTICS, DEFAULT_UI_SIDEBAR, normalizeUiSidebar };
  * 创建控制台管理与 OneBot 配置路由处理器。
  * @param {object} ctx - 共享桥接上下文（可变状态实时读取 ctx 属性）
  */
-function resolveWindowsDefaultBrowserExe() {
+function queryRegistry(args: string[]) {
+  return new Promise<string>((resolve, reject) => {
+    execFile('reg.exe', args, { encoding: 'utf8', windowsHide: true, timeout: 1500, maxBuffer: 65536 },
+      (error, stdout) => error ? reject(error) : resolve(stdout));
+  });
+}
+
+async function resolveWindowsDefaultBrowserExe() {
   if (process.platform !== 'win32') return '';
   const expandWinEnv = (s: string) => String(s || '').replace(/%([^%]+)%/g, (_m, k) => process.env[k] || '');
   const regKeys = [
@@ -69,27 +76,19 @@ function resolveWindowsDefaultBrowserExe() {
   ];
   for (const regKey of regKeys) {
     try {
-      const q1 = execFileSync('reg.exe', ['query', regKey, '/v', 'ProgId'], {
-        encoding: 'utf8',
-        windowsHide: true,
-        timeout: 1500,
-      });
+      const q1 = await queryRegistry(['query', regKey, '/v', 'ProgId']);
       const m1 = /\bProgId\s+REG_(?:SZ|EXPAND_SZ)\s+([^\r\n]+)/i.exec(q1);
       const progId = String(m1?.[1] || '').trim();
       if (progId && !/[\s\\/]/.test(progId)) {
-        const q2 = execFileSync('reg.exe', ['query', `HKCR\\${progId}\\shell\\open\\command`, '/ve'], {
-          encoding: 'utf8',
-          windowsHide: true,
-          timeout: 1500,
-        });
+        const q2 = await queryRegistry(['query', `HKCR\\${progId}\\shell\\open\\command`, '/ve']);
         const m2 = /REG_(?:SZ|EXPAND_SZ)\s+([^\r\n]+)/i.exec(q2);
         const cmdRaw = String(m2?.[1] || '').trim();
         const exeMatch = /"([^"]+?\.exe)"/i.exec(cmdRaw) || /^([^\s"]+?\.exe)\b/i.exec(cmdRaw);
         const exePath = expandWinEnv(exeMatch?.[1] || '').trim();
-        if (exePath && fs.existsSync(exePath)) return exePath;
+        if (exePath && (await fs.promises.stat(exePath)).isFile()) return exePath;
       }
     } catch (cause) {
-      fallbackChannel.publish('routes.console-admin:fallback:resolveWindowsDefaultBrowserExe.execFileSync', cause);
+      fallbackChannel.publish('routes.console-admin:fallback:resolveWindowsDefaultBrowserExe.queryRegistry', cause);
     }
   }
   const fallbacks = [
@@ -101,7 +100,7 @@ function resolveWindowsDefaultBrowserExe() {
   ].filter(Boolean);
   for (const p of fallbacks) {
     try {
-      if (fs.existsSync(p)) return p;
+      if ((await fs.promises.stat(p)).isFile()) return p;
     } catch (cause) {
       fallbackChannel.publish('routes.console-admin:fallback:resolveWindowsDefaultBrowserExe.access', cause);
     }
@@ -203,11 +202,9 @@ export function createConsoleAdminRoutes(ctx: Context) {
       log,
       getWallpaperHandler,
     };
-    if (url.pathname === '/api/whitelist/proactive-groups') return proactiveGroups(input);
+    if (url.pathname === '/api/whitelist/proactive-groups') return handleAccess(input, proactiveGroups);
     if (req.method === 'GET' && url.pathname === '/api/whitelist') return getWhitelist({ cfg, sendJson });
-    if (req.method === 'POST' && url.pathname === '/api/whitelist') {
-      return updateAccess(input);
-    }
+    if (req.method === 'POST' && url.pathname === '/api/whitelist') return handleAccess(input, updateAccess);
     return handleSocialAndSecurity(input);
   };
 }
@@ -254,7 +251,7 @@ async function proactiveGroups({
   ROOT,
   readConfigObject,
   atomicWriteJson,
-}: ConsoleAdminRoutesInputs) {
+}: AccessPost) {
   // ── 白名单可视化编辑 ──────────────────────────────────────────────────
   if (url.pathname === '/api/whitelist/proactive-groups' && req.method === 'GET') {
     ctx.seedContactsCacheFromDisk();
@@ -298,7 +295,7 @@ async function proactiveGroups({
     const configFile = path.join(ROOT, 'config.json');
     const file = readConfigObject(configFile);
     file.proactiveGroupIds = [...selected];
-    atomicWriteJson(configFile, file);
+    await atomicWriteJson(configFile, file);
     cfg.proactiveGroupIds = file.proactiveGroupIds;
     const targetKeys = /^(?:qq|wechat):group:/i.test(id)
       ? [id, ...(id.toLowerCase().startsWith('qq:group:') ? [`group:${id.slice(9)}`] : [])]
@@ -313,7 +310,7 @@ async function proactiveGroups({
   }
   return false;
 }
-async function updateAccess({ readBody, ROOT, readConfigObject, cfg, ctx, sendJson, atomicWriteJson, log }: ConsoleAdminRoutesInputs) {
+async function updateAccess({ readBody, ROOT, readConfigObject, cfg, ctx, sendJson, atomicWriteJson, log }: AccessPost) {
   const body = await readBody();
   const configFile = path.join(ROOT, 'config.json');
   const file = readConfigObject(configFile);
@@ -397,7 +394,7 @@ async function updateAccess({ readBody, ROOT, readConfigObject, cfg, ctx, sendJs
     isProactiveGroupAllowed(id) ? 'allowed' : 'denied',
   );
   if (removed.length) file.proactiveGroupIds = allowed;
-  atomicWriteJson(configFile, file);
+  await atomicWriteJson(configFile, file);
   if (removed.length) {
     cfg.proactiveGroupIds = file.proactiveGroupIds!;
     for (const id of removed) {
@@ -564,7 +561,7 @@ async function handleWorkspace(input: ConsoleAdminRoutesInputs) {
       : `http://127.0.0.1:${ctx.boundBridgePort}/`;
     const targetUrl = resolveAllowedLocalOpenUrl(body?.url) || defaultUrl;
     if (process.platform === 'win32') {
-      const browserExe = resolveWindowsDefaultBrowserExe();
+      const browserExe = await resolveWindowsDefaultBrowserExe();
       const launchPsFallback = () => {
         try {
           spawnDetached(

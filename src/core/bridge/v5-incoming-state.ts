@@ -88,7 +88,7 @@ function markGroupOrigin(row:unknown, role:string|undefined, bot:unknown, reply:
     Object.assign(row, {controlRole:role,controlBot:String(bot),controlReply:String(reply??'')});
   }
 }
-export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) {
+export async function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) {
   const {
     sanitizeDisplayName,
     appendSocialV2Message,
@@ -130,6 +130,7 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
   const allForwardIds = [...new Set([...extractForwardIds(event.message ?? []), ...quotedForwardIds])];
   const noAttachments = !mediaList.length && !allForwardIds.length;
   const habitEvidence = isHabitEvidence(event, plainContent, noAttachments);
+  let pending: Promise<void> | undefined;
   const incoming = appendSocialV2Message(
     key,
     sender,
@@ -144,9 +145,10 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
     receivedAt,
     habitEvidence,
     quotedMessageId,
-    explicitAtSelfForBot ? { atSelf: true } : null,
+    { atSelf: Boolean(explicitAtSelfForBot), waitForMemory: write => { pending = write; } },
   );
   markGroupOrigin(incoming,ticket.controlRole,event.self_id,quotedMessageId);
+  if (pending) await pending;
   flushDeferredExtHistory();
   // QQ 的 @ 段与正文不一定有空格。仅给实时、明确点名后的纯文字保留断句提示；
   // 展示、权限、发给模型的原文及落盘快照均不改变。
@@ -226,7 +228,7 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
 
   return { ...input, sender, allForwardIds, incoming };
 }
-type Recorded = NonNullable<ReturnType<typeof recordIncoming>>;
+type Recorded = NonNullable<Awaited<ReturnType<typeof recordIncoming>>>;
 export function resolveTurnState(runtime: ResolveTurnStatePorts, input: Recorded) {
   const { getSocialV2State, log, resolveSessionWakeOverrideV2 } = runtime;
   const { key, plainContent, event, incomingChannel, cfg, receivedAt, selfUserId, kind } = input;

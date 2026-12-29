@@ -160,10 +160,10 @@ function omitRawEvents(db:import('node:sqlite').DatabaseSync) {
   db.exec('VACUUM');
 }
 
-async function snapshot(root:string,stage:string,mode:Mode,includeRaw:boolean) {
+async function snapshot(root:string,stage:string,mode:Mode,includeRaw:boolean, name=database) {
   const {backup, DatabaseSync}=await import('node:sqlite');
-  const source=path.join(root,database);
-  const target=path.join(stage,database);
+  const source=path.join(root,name);
+  const target=path.join(stage,name);
   for(const suffix of ['-wal','-shm','-journal']) {
     const info=await inspect(source+suffix);
     if (info && (mode==='restore' || !info.isFile() || info.nlink!==1)) fail();
@@ -176,7 +176,7 @@ async function snapshot(root:string,stage:string,mode:Mode,includeRaw:boolean) {
     } finally {db.close();}
   } else {
     await fs.copyFile(source,target,fs.constants.COPYFILE_EXCL);
-    if (JSON.stringify(await records(stage,[database]))!==JSON.stringify(await records(root,[database]))) fail();
+    if (JSON.stringify(await records(stage,[name]))!==JSON.stringify(await records(root,[name]))) fail();
   }
   const saved=new DatabaseSync(target);
   try {
@@ -268,6 +268,9 @@ export async function runArchive(root:string,mode:Operation,receipt='',categorie
     throw error;
   }
 }
+
+// Shared by the offline upgrade assistant. No change to portable archive categories.
+export const archiveIO = { inspect, readText, records, snapshot, sourceVersion, stageText, sections, checksum };
 
 let busy=false;
 export async function archiveJob(root:string,mode:Operation,receipt:string,categories?:unknown) {

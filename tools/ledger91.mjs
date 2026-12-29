@@ -28,6 +28,11 @@ if(round93){
   compat.set('539','旧同步卸载接口，正式路由异步删除已退役目录');
   compat.set('654','旧同步清理接口，模型图片与表情压缩使用异步清理');
 }
+const round94=process.argv.includes('--round94');
+if(round94){
+  assert.ok(round93);
+  for(const id of ['421','422'])removed.set(id,'Windows 控制台异步查询浏览器与文件属性');
+}
 const scanned=scan('.');
 const rest=new Set(scanned),current=new Map();
 for(const row of rows){
@@ -60,7 +65,7 @@ for(const r of rows){
  if(!carried.has(id)){
   for(const k of ['calls','us','p95us','maxUs','threads'])l[k]=obs?.[k]??'';
   Object.assign(r,{thread:obs?'合成 '+obs.threads:'未测',frequency:obs?'合成 '+obs.calls+' 次':'未测',
-    observedStack:obs?.stack??'',evidence:(round93?'93 AST ':'91 AST ')+(s?loc(s):'已移除'),
+    observedStack:obs?.stack??'',evidence:(round94?'94 AST ':round93?'93 AST ':'91 AST ')+(s?loc(s):'已移除'),
     verification:obs?'合成 p95='+obs.p95us+'us max='+obs.maxUs+'us':'无本构建命中'});
  }
  if(!s){

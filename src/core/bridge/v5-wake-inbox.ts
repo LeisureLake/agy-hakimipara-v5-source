@@ -130,10 +130,23 @@ export function createWakeInbox(services: Pick<WakeServices,
       userId,
       quoteTargetIsSelf,
       habitEvidence,
+      waitForMemory: extraMeta?.waitForMemory,
     } satisfies ReceivedMessage;
   }
   return prepareIncoming;
 }
+function refreshTopics(st: Conversation, plainContent: string, textContent: string) {
+  const lowerPlain = String(plainContent ?? textContent ?? '');
+  for (const t of st.activeTopics || []) {
+    if (!t || typeof t !== 'object') continue;
+    const prefix = String(t.text || '').slice(0, 10);
+    const topicHit = prefix.length > 0 && lowerPlain.includes(prefix);
+    const participantHit =
+      Array.isArray(t.participants) && t.participants.some((p) => p && lowerPlain.includes(String(p)));
+    if (topicHit || participantHit) t.lastMentionAt = Date.now();
+  }
+}
+
 export function recordWakeMessage(
   services: Pick<WakeServices,
   | 'checkOwnerChat' | 'onOwnerPrivateIncomingV2' | 'observeIncomingSlangReactionV2'
@@ -156,6 +169,7 @@ export function recordWakeMessage(
     userId,
     quoteTargetIsSelf,
     habitEvidence,
+    waitForMemory,
   }: ReceivedMessage,
 ) {
   const {
@@ -221,15 +235,7 @@ export function recordWakeMessage(
     st.recentMessages.splice(0, st.recentMessages.length - recentLimit);
   st.unread.push(msg);
   if (st.unread.length > unreadLimit) st.unread.splice(0, st.unread.length - unreadLimit);
-  const lowerPlain = String(plainContent ?? textContent ?? '');
-  for (const t of st.activeTopics || []) {
-    if (!t || typeof t !== 'object') continue;
-    const prefix = String(t.text || '').slice(0, 10);
-    const topicHit = prefix.length > 0 && lowerPlain.includes(prefix);
-    const participantHit =
-      Array.isArray(t.participants) && t.participants.some((p) => p && lowerPlain.includes(String(p)));
-    if (topicHit || participantHit) t.lastMentionAt = Date.now();
-  }
+  refreshTopics(st, plainContent, textContent);
   const groupSession = isGroupSessionKey(key);
   const bfImages = canBackfillVision(cfg) && groupSession ? pickBackfillableImages(safeMedia) : [];
   if (bfImages.length > 0 && runtimeDb) {
@@ -258,7 +264,7 @@ export function recordWakeMessage(
   saveSocialV2State({ key });
   if (cfg.socialV2?.memoryV2?.enabled !== false && !ownerContext?.isTargetKey?.(key)) {
     const evNick = sender && sender !== '私聊' ? sender : '';
-    sqliteMemory.recordEvent({
+    const event = {
       scope: key,
       groupId: groupSession ? parsePlatformKey(key)?.id || '' : '',
       userId: userId != null ? String(userId) : '',
@@ -268,7 +274,9 @@ export function recordWakeMessage(
       isDirectToBot: Boolean(quoteTargetIsSelf),
       habitEvidence,
       ts: msg.time,
-    });
+    };
+    if (waitForMemory && sqliteMemory.recordEventAsync) waitForMemory(sqliteMemory.recordEventAsync(event));
+    else sqliteMemory.recordEvent(event);
   }
   return msg;
 }
@@ -286,6 +294,7 @@ interface ReceivedMessage {
   userId: Id | null;
   quoteTargetIsSelf: boolean;
   habitEvidence: boolean;
+  waitForMemory?: Extra['waitForMemory'];
 }
 export type { AppendMessage } from './v5-wake-types.js';
 

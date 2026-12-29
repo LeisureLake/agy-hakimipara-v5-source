@@ -349,7 +349,7 @@ export type Metrics = Omit<
         };
   };
 export type Clearable = { clear(): void };
-export type Mark = (id: string, turn: Id, seq?: number) => void;
+export type Mark = (id: string, turn: Id, seq?: number) => void | Promise<void>;
 export type Refresh = (opts: { requireOnline: true }) => Promise<unknown>;
 export type Live = {
   sessionId: string;

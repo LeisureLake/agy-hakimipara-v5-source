@@ -306,6 +306,20 @@ function bindLocalArchive(safeApi: OpsServices['safeApi']) {
 
 function bindSnapshotTools({ escHtml, safeApi, notify }: OpsServices) {
   bindLocalArchive(safeApi);
+  const check = document.querySelector<HTMLButtonElement>('#opsUpgradeCheck');
+  const report = opsNode('opsUpgradeReport');
+  if (check && report) check.addEventListener('click', async () => {
+    check.disabled = true;
+    report.textContent = '正在只读检查当前数据目录…';
+    try {
+      const result = await safeApi('/api/ops/upgrade-check', 'POST', {});
+      report.textContent = result?.archiveResult || result?.error || '未收到预检结果，请重试。';
+    } catch {
+      report.textContent = '连接失败，请检查桥接状态后重试。';
+    } finally {
+      check.disabled = false;
+    }
+  });
   const { loadConfigSnapshots } = createSnapshotList({ escHtml, safeApi });
 
   opsNode('opsSnapshotRefreshBtn')?.addEventListener('click', () => {

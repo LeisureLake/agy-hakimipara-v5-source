@@ -131,7 +131,7 @@ type Extra = {
     at?: number,
     habit?: boolean,
     quoted?: Id | null,
-    opts?: { atSelf: boolean } | null,
+    opts?: { atSelf?: boolean; waitForMemory?: (pending: Promise<void>) => void } | null,
   ): Row;
   resolveSessionWakeOverrideV2(key: string): { preset?: string } | null;
   readThroughSeqV2(st: Conversation): number;

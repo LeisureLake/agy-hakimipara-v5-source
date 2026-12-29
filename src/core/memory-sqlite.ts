@@ -146,6 +146,7 @@ export function createSqliteMemoryEngine(settings: Settings = {}) {
     getSchemaVersion: identity.getSchemaVersion,
     createHotBackup: identity.createHotBackup,
     recordEvent: writes.recordEvent,
+    recordEventAsync: writes.recordEventAsync,
     recordSelfFactsFromReply: history.recordSelfFactsFromReply,
     resolveRoleBondPeerKey: diary.resolveRoleBondPeerKey,
     getRoleBond: diary.getRoleBond,

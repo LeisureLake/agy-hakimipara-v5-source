@@ -24,6 +24,7 @@ import { extractPromisesFromText, hasPromiseCompletionCue, matchCompletedPromise
 import { extractSpecialDaysFromText } from '../lunar-days.js';
 import { TRIVIAL_NOISE_RE, sanitizeDisplayName } from '../memory/text-and-member-heuristics.js';
 interface Ports {
+  origin(scope: string): string;
   insertEvent(scope:string,at:number,write:()=>ReturnType<Statement<Fact>['run']>):ReturnType<Statement<Fact>['run']>;
   log: (text: string) => void;
   db: MemoryDatabase;
@@ -513,17 +514,77 @@ function updateDailyAffection(
 }
 export function createEventWriter(ports: Ports) {
   const { isClosed, log } = ports;
+  function applyEvent(event: RecordedEvent) {
+    storeEvidence(ports, event);
+    recordPromisesAndDates(ports, event);
+    if (!event.isSelf && event.profileGid && event.uid) updateInteractionProfile(ports, event);
+  }
+
   function recordEvent(input: Parameters<typeof normalizeEvent>[0] = {}) {
     if (isClosed()) return;
     const event = normalizeEvent(input);
     if (!event) return;
     try {
-      storeEvidence(ports, event);
-      recordPromisesAndDates(ports, event);
-      if (!event.isSelf && event.profileGid && event.uid) updateInteractionProfile(ports, event);
+      applyEvent(event);
     } catch (err) {
       log(`[memory-sqlite] 写入 L0 事件失败: ${err instanceof Error ? err.message : err}`);
     }
   }
-  return { recordEvent };
+  // Never hold a transaction, or the connection's temporary timeout, across an await.
+  function tryInsert(event: RecordedEvent, timeout: number) {
+    const { db } = ports;
+    db.exec('PRAGMA busy_timeout=0');
+    try {
+      try {
+        db.exec('BEGIN IMMEDIATE');
+      } catch (error) {
+        if ((error as {errcode?: number}).errcode === 5) return false;
+        throw error;
+      }
+      try {
+        applyEvent(event);
+        db.exec('COMMIT');
+        return true;
+      } catch (error) {
+        if (db.isTransaction) db.exec('ROLLBACK');
+        throw error;
+      }
+    } finally {
+      db.exec('PRAGMA busy_timeout=' + timeout);
+    }
+  }
+
+  async function persist(event: RecordedEvent, origin: string, until: number, timeout: number) {
+    let pause = 4;
+    while (!isClosed()) {
+      if (origin !== ports.origin(event.sc)) throw new Error('会话身份已变化');
+      if (tryInsert(event, timeout)) return;
+      const left = until - performance.now();
+      if (left <= 0) throw new Error('数据库忙，写入超时');
+      await new Promise<void>(resolve => setTimeout(resolve, Math.min(pause, left)));
+      pause = Math.min(40, pause * 2);
+    }
+    throw new Error('数据库已关闭');
+  }
+
+  let waiting: Promise<void> | undefined;
+  async function recordEventAsync(input: Parameters<typeof normalizeEvent>[0] = {}) {
+    if (isClosed()) return;
+    const event = normalizeEvent(input);
+    if (!event) return;
+    const origin = ports.origin(event.sc);
+    const timeout = Number(ports.db.prepareCached<{timeout: number}>('PRAGMA busy_timeout').get()?.timeout);
+    const until = performance.now() + timeout;
+    const attempt = () => persist(event, origin, until, timeout);
+    const task = waiting ? waiting.then(attempt, attempt) : attempt();
+    waiting = task;
+    try {
+      await task;
+    } catch (error) {
+      log('[memory-sqlite] 写入 L0 事件失败: ' + (error instanceof Error ? error.message : '未知错误'));
+    } finally {
+      if (waiting === task) waiting = undefined;
+    }
+  }
+  return { recordEvent, recordEventAsync };
 }

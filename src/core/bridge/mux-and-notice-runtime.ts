@@ -142,6 +142,14 @@ function createEnvelopeHandler(parts: MuxAssembly, state: ReturnType<typeof crea
     trackTurnEvent,
     handleMuxControlRequestFrame,
   } = services;
+  function releaseBiliTurn(id: string) {
+    const turns = biliRuntime.activeTurns;
+    const cur = turns.get(id);
+    if (cur === undefined) return;
+    const remaining = (typeof cur === 'object' ? Number(cur?.count) || 0 : 1) - 1;
+    if (remaining <= 0) turns.delete(id);
+    else turns.set(id, { count: remaining, updatedAt: Date.now() });
+  }
   return async function processMuxEnvelope(envelope: Envelope) {
     const frame = envelope?.payload;
     if (!frame) return;
@@ -158,12 +166,7 @@ function createEnvelopeHandler(parts: MuxAssembly, state: ReturnType<typeof crea
     }
     if (frame.type === 'session/event') {
       recordSessionUsage(frame.sessionId, frame.event);
-      if (biliRuntime.activeTurns.has(frame.sessionId) && frame.event?.type === 'turn/end') {
-        const cur = biliRuntime.activeTurns.get(frame.sessionId);
-        const nextCount = (typeof cur === 'object' ? Number(cur?.count) || 0 : 1) - 1;
-        if (nextCount <= 0) biliRuntime.activeTurns.delete(frame.sessionId);
-        else biliRuntime.activeTurns.set(frame.sessionId, { count: nextCount, updatedAt: Date.now() });
-      }
+      if (frame.event.type === 'turn/end') releaseBiliTurn(frame.sessionId);
       const key = reverse.get(frame.sessionId);
       if (!key) {
         handleLearnerSessionEvent(frame);
@@ -177,9 +180,11 @@ function createEnvelopeHandler(parts: MuxAssembly, state: ReturnType<typeof crea
         recordToolEvent(frame, key);
       }
       if (frame.event.type === 'assistant/text_delta') processStreamingDelta({ frame, key, cfg, api, currentMode, social, socialV2 });
-      const { ended } = trackTurnEvent(frame.sessionId, frame.event);
+      const { ended, persisted, acknowledge } = trackTurnEvent(frame.sessionId, frame.event);
+      if (persisted) await persisted;
       if (ended && reasonIsValid(ended)) {
-        return finishTurn({ services, frame, key, ended, cfg, api, isAgyBackend, currentMode, social, socialV2 });
+        await finishTurn({ services, frame, key, ended, cfg, api, isAgyBackend, currentMode, social, socialV2 });
+        if (isCurrentSession(key, frame.sessionId)) await acknowledge();
       }
     } else {
       await handleMuxControlRequestFrame(envelope, frame);

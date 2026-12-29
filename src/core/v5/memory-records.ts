@@ -322,7 +322,8 @@ export function createMemoryWriters(
     resolveFirstOwnerAt,
     expandQqCompatibleScopes,
   });
-  const { recordEvent } = createEventWriter({
+  const { recordEvent, recordEventAsync } = createEventWriter({
+    origin: origins.token,
     insertEvent:(scope,at,write)=>origins.insert('event',origins.token(scope),at,write),
     log,
     db,
@@ -356,6 +357,7 @@ export function createMemoryWriters(
     maybeRecordConflict,
     addFact,
     recordEvent,
+    recordEventAsync,
     reviewPrivateHabit,
     privateInteractionHint,
     setTopicApproval,

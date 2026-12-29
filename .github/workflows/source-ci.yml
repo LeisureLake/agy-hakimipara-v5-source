@@ -93,6 +93,7 @@ jobs:
           python -X utf8 tools/verify-appearance90.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-sidebar-glass90.py
+          python -X utf8 tools/verify-journey94.py
       - run: npm run check:boundaries
       - run: node tools/check-complexity74.mjs
       - run: node tools/check-focus79.mjs
@@ -101,6 +102,7 @@ jobs:
       - run: node tools/check-deltas77.mjs
       - run: npm run check:quality
       - run: node tools/check-evolution92.mjs
+      - run: node tools/check-blocking94.mjs
       - run: node --test "tools/audit-*92.test.mjs"
       - run: node tools/verify-browser78.mjs
       - run: node tools/verify-browser79.mjs
@@ -119,6 +121,7 @@ jobs:
       - run: node --test "tools/audit-*90*.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*91*.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*93.test.mjs"
+      - run: node --test --test-concurrency=1 "tools/audit-*94.test.mjs"
       - run: node tools/check-runtime81.mjs
       - run: node tools/bench-manifest80.mjs
       - run: node tools/bench-poll81.mjs

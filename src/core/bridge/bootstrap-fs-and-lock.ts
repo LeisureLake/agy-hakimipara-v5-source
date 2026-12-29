@@ -193,15 +193,30 @@ function snapshotBeforeWrite(file: string) {
   }
 }
 
+// A legacy synchronous writer cannot wait on a Promise without blocking the event loop.
+const publishing = new Set<string>();
+function writablePath(file: string) {
+  const key = process.platform === 'win32' ? path.resolve(file).toLowerCase() : path.resolve(file);
+  if (publishing.has(key)) throw Object.assign(new Error('文件正在提交，请重新读取后重试'), { code: 'EBUSY' });
+  return key;
+}
+
 export function atomicWriteJson(file: string, obj: unknown, options?: { allowInPlace?: boolean }) {
+  writablePath(file);
   snapshotBeforeWrite(file);
   atomicWriteText(file, JSON.stringify(obj, null, 2) + '\n', options);
 }
 
 // Use only within an ordered read/modify/write operation. Sync callers retain their original contract.
 atomicWriteJson.async = async (file: string, obj: unknown, { allowInPlace = true } = {}) => {
-  snapshotBeforeWrite(file);
-  await publishAtomicText(file, JSON.stringify(obj, null, 2) + '\n', undefined, undefined, { allowInPlace });
+  const key = writablePath(file);
+  publishing.add(key);
+  try {
+    snapshotBeforeWrite(file);
+    await publishAtomicText(file, JSON.stringify(obj, null, 2) + '\n', undefined, undefined, { allowInPlace });
+  } finally {
+    publishing.delete(key);
+  }
 };
 
 import { sanitizeRoleName, isRow } from './v5-bootstrap-inputs.js';

@@ -1,3 +1,4 @@
+import { statfs } from 'node:fs/promises';
 import {memoryReady} from '../v5/semantic-memory-channel.js';
 import { memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
@@ -148,6 +149,19 @@ export function renderConsoleAuthHtml(suppliedToken = '') {
 </html>`;
 }
 
+// Only return a storage band. Never include the data path or a raw filesystem error.
+async function doctorStorageStatus(root: string) {
+  try {
+    const { bavail, bsize } = await statfs(root);
+    const bytes = bavail * bsize;
+    if (!Number.isFinite(bytes) || bytes < 0) return 'unknown';
+    return bytes < 150 * 1024 * 1024 ? 'low' : 'ok';
+  } catch (cause) {
+    fallbackChannel.publish('bridge.console-shell:lookup:doctorStorageStatus', cause);
+    return 'unknown';
+  }
+}
+
 export async function handleConsoleDoctorRoutes(
   req: Pick<IncomingMessage, 'method' | 'headers'>,
   url: Pick<URL, 'pathname'>,
@@ -212,6 +226,7 @@ export async function handleConsoleDoctorRoutes(
     });
     sendJson({
       ...report,
+      storageStatus: await doctorStorageStatus(rootDir),
       autoHealWatchdog: autoHealStatus,
       ok: true,
       healthy: report.ok,

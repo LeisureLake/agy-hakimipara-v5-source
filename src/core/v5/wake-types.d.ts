@@ -53,7 +53,7 @@ export type Message = Omit<
   ownerLabel?: string;
   atSelf?: boolean;
 };
-export type Extra = { kind?: string; articleMarkdown?: string; atSelf?: boolean; skipMemeSuspect?: boolean };
+export type Extra = { waitForMemory?: (pending: Promise<void>) => void; kind?: string; articleMarkdown?: string; atSelf?: boolean; skipMemeSuspect?: boolean };
 export type Conversation = ReplyGateState &
   NonNullable<NonNullable<Parameters<typeof buildTurnTtsPromptAndAutoVoicePlan>[0]>['st']> &
   Omit<ReturnType<Scheduler['getSocialV2State']>, 'recentMessages' | 'unread'> & {
@@ -228,6 +228,7 @@ export type Ports = Omit<
   sqliteMemory: NonNullable<Scheduler['sqliteMemory']> &
     NonNullable<Proactive['sqliteMemory']> & {
       recordEvent(opts: object): void;
+      recordEventAsync?(opts: object): Promise<void>;
       buildPromptInjection(opts: object): string;
       clearRecentInjections?(key: string): void;
       privateInteractionHint?(key: string, m: Message): string;

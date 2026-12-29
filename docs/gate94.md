@@ -1,0 +1,49 @@
+# 第 94 轮同步阻塞防回归门禁
+
+在源码仓库根目录、Node 24 和锁定依赖下运行。一条本地只读命令检查当前源码，不执行产品代码，不使用旧构建。
+
+```sh
+node tools/check-blocking94.mjs
+```
+
+源码工作流 `.github/workflows/source-ci.yml` 在 Windows、Linux 运行，`tools/release-gates.mjs` 的源码预演步骤也显式执行同一命令。公开包不需要私库工具。正反例和动态验证均在源码 CI 及预演按文件串行执行，使用与候选一致的独立构建。
+
+```sh
+node --test --test-concurrency=1 tools/audit-indirect93.test.mjs tools/audit-blocking94.test.mjs
+node --test --test-concurrency=1 tools/audit-write94.test.mjs
+node tools/check-blocking94.mjs --pending
+```
+
+## 判定与证据边界
+
+- 初始参考来自第 93 轮隔离源码。与 [位置表](indirect93-sites.csv) 对账，2,172 行中 2,130 个活跃位置，24 处具名导入统一加 fs 前缀后方法计数一致。按重复次数压缩为 2,116 个位置键和 3,744 个调用关系键，分别代表 2,130 次静态出现和 4,243 条直接关系。保留原有 [运行证据](io88-ledger.csv)、[扩展证据](expanded93.csv) 及全部旧门禁。参考状态并不等同于零阻塞证明。
+- 复用 `indirect93.mjs` 的 TypeScript 符号和类型解析，覆盖 fs、zlib、child_process、Atomics.wait、node:sqlite 同步访问。同步位置由归一化相对文件、词法作用域、线程类别、操作、循环、分支形态和参数语法树指纹确定，不使用行号。指纹保留参数字面量差异，报告中不打印语句或 SQL。回退提示单独列出当前行号供定位。
+- 从所有同步位置反向遍历所有可解析边，检查直接调用、别名、再导出、包装、回调、定时器、循环和可解析的依赖注入。按来源符号、边类型、目标符号、线程和重复次数比较，即使旧函数未变，新调用者也能触发门禁。无逐目录豁免。新增位置或路径失败，删除后残留的旧许可也失败，避免以后无声恢复。仅直接受 node:worker_threads 的 isMainThread 反向分支保护的操作或调用边可静态证明 Worker 隔离。不能仅凭文件名、函数名、局部同名变量或 async 修饰符排除。
+- 不能静态确定的动态调度按作用域和行号输出，另见 [重点入口待核清单](indirect93-unresolved.csv)。全图清单包括非业务入口，口径大于重点入口。注册不保证实际执行，注入可能产生保守的额外路径。动态属性、跨函数别名、反射、运行时加载、同作用域内等量调用移位、未带类型的外部数据库和动态 SQL 的成本仍需独立实测。未知路径不能计作安全。正反例包含真实 Worker 动态分派，核对实际执行线程及结果。
+- 业务故障试验要求实际触发重试，校验响应、提交、重试计数及心跳间隔 P95 ≤ 20 ms、P99 ≤ 50 ms、最大 ≤ 100 ms。不能用旧版本报告替代候选实测。保留超标样本，诊断性兼容对照单列。合成短测不可推算生产频率或 72 小时稳定性。
+
+## 如何核定一次变更
+
+1. 在冻结源码上先运行默认门禁，将每个新增或移除键与业务改动和实际调用栈对照。检查调用方是否在线，失效路径能否回退到同步实现，是否可能跨入主线程。旧位置不允许按整个模块或目录授权。
+2. 优先消除主线程风险。确需保留的调用逐条注明发起入口、定位键、线程、理由、验证命令和失效条件。新线程边界需验证 Worker 身份，无法证实的按可能主线程评审。运行正反例及对应动态业务测试，未触发、超预算或缺少依据时不予核定。
+3. `node tools/check-blocking94.mjs --candidate` 只将当前候选 TSV 发往标准输出。可保存到仓库外临时文件，用 `git diff --no-index -- tools/blocking94.tsv <临时文件>` 对照。仅将已审查的具体增减行手工纳入 `tools/blocking94.tsv`，保留评审依据与独立差异。禁止在 CI、预演或本地检查中直接覆盖许可表。
+4. 再运行默认门禁，要求新增及过期均为零，再执行本轮动态及全量回归。许可只在指定入口、方向和同步位置仍满足审查条件时有效，调用者、线程、参数语义、阻塞分布或频率改变即重审。历史兼容接口退休时同步删除对应键。
+
+## 第 94 轮首版冻结审查
+
+第一轮比较实际阻断 33 个新增键、5 个退休键。审核对象为输出中的具体调用点，并对照当前来源和实际依赖绑定。没有采用候选整表覆盖。初审通过后记录 1,006 个文件、2,133 个位置、4,064 个待核动态作用域，新增和过期均为零。历史门禁与旧基线不变。
+
+| 审查范围 | 核定内容与理由 | 独立验证及撤销条件 |
+|---|---|---|
+| `upgrade-assistant.ts` 离线 CLI | `prepareDatabase` 的 DatabaseSync、trusted_schema、两次 prepare 与 get、finally.close 共 7 项，另 10 条调用关系涉及 command、isolated、hardenDir、snapshot、buildCandidate 与恢复入口。停桥后独立进程操作隔离副本，检查未完成任务，网页仅导入 upgradeSummary | `audit-upgrade94.test.mjs` 核对 WAL、回切、锁及管理接口。禁止从在线桥接或控制台直接执行迁移、检查候选库或改变原库 |
+| 黑话登记、权限保存、发送游标 | 16 个关系键涉及 inOrder、ensureSlangLearnerSession、handleAccess、postSecurity、advance、flushSession、markTurnStarted、markTurnDelivered、replayCompletedTurns 及其调用者。主线程入口共用按文件排队器，图上合并了不同 task 参数。只在黑话实际绑定中可回到旧的小文件读取及失效时的 unlinkSync。游标及权限绑定不执行黑话逻辑。保留既有失效清理是为阻止过期会话复活，持久化走 writeJsonAsync | `audit-write94.test.mjs` 核对占用、故障、注销和重放。若兼容同步写入器被在线注入、回调跨文件执行、新增同步重试或失效清理出现长尾，必须撤销核定 |
+| 控制台打开工作区 | 删除 `console-admin.ts#resolveWindowsDefaultBrowserExe` 中 2 项同步子进程、2 项同步存在性检查及 handleWorkspace 对应风险边。当前用 async 入口及限时子进程 | 若回到同步注册表读取或同步路径校验，原许可已删除，必须阻断 |
+
+本轮只读核验命令 `node --test --test-concurrency=1 tools/audit-blocking94.test.mjs tools/audit-indirect93.test.mjs` 实测 7/7。包含注入、重导出、同步 API 直接当回调、异步正例、身份遮蔽和 Worker 实际动态读取。业务回归结果及冻结版本指纹见总报告。
+
+## 写锁修复后增量审查
+
+首版之后单独审核 `v5/memory-event-writes.ts`。新版本增加 6 个 SQLite 位置及 8 个关系键，撤销 2 个失效关系键。当前检查 1,006 文件、2,139 位置、4,066 个全图待核作用域，0 新增、0 过期。位置表共 5,900 个键，历史文件无改动。
+
+- 限定于 `recordWakeMessage` 收件 → 注册 waitForMemory → `createEventWriter.recordEventAsync` 及其排队任务。由类型接口注入的入口用动态断言补证。涉及的直接同步操作为读取当前超时、将忙等待临时设为零、尝试 BEGIN IMMEDIATE、提交、必要时回滚、恢复原超时。每次重试重新校验来源，提交和异常清理期间不跨 await。旧录入函数和新入口共用 applyEvent。
+- [合成对照](expanded94.md) 证明主线程未在锁上等待，核对真实写入行数、WAL 及备份。若后续扩大事务、改为非零阻塞等待、跨 await 持锁、未恢复原超时、跳过身份复核或绕开调用端的写入等待，必须撤销许可。长期运行、多个生产写者和未接入异步入口的消费者不在本次证明范围内。

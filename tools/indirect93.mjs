@@ -98,7 +98,7 @@ function effects(node,check) {
     if(builtin.test(file))return file+'.'+method+(name==='native'?'.native':'');
   }
 }
-function sourceProgram() {
+export function sourceProgram() {
   const config = ts.readConfigFile('tsconfig.json',ts.sys.readFile);
   const {options}=ts.parseJsonConfigFileContent(config.config,ts.sys,'.');
   const names=fs.readdirSync(sourceRoot,{recursive:true}).map(x=>sourceRoot+stem(x)).filter(x=>/\.[cm]?ts$/.test(x)&&!/(?:\/tests\/|\.test\.[cm]?ts$|\.d\.[cm]?ts$)/.test(x)).sort();
@@ -106,7 +106,7 @@ function sourceProgram() {
 }
 const operation = fn => pathOf(fn)+':'+lineOf(fn)+' '+functionName(fn);
 
-export function graph(program, expected) {
+export function graph(program, expected, hooks = {}) {
   const check=program.getTypeChecker();
   const sources=program.getSourceFiles().filter(sf=>!sf.isDeclarationFile&&path.relative('.',sf.fileName).replaceAll('\\','/').startsWith(sourceRoot));
   const files=new Set(sources);
@@ -115,8 +115,9 @@ export function graph(program, expected) {
     if(!nodes.has(fn)) nodes.set(fn,{from:new Map(),to:new Map(),unresolved:[],timed:false});
     return nodes.get(fn);
   }
-  function link(from,to,kind) {
+  function link(from,to,kind,call) {
     if(!to||!files.has(to.getSourceFile())||from===to)return;
+    hooks.edge?.(from,to,kind,call);
     const src=record(from), dest=record(to);
     if(src.to.get(to)==='repeat'||src.to.get(to)==='call'&&kind!=='repeat')return;
     src.to.set(to,kind);
@@ -134,26 +135,27 @@ export function graph(program, expected) {
     const sf=node.getSourceFile(), pos=sf.getLineAndCharacterOfPosition(node.getStart());
     const loc=sourceRoot+pathOf(node)+':'+(pos.line+1)+':'+(pos.character+1);
     const item=expected.get(loc);
-    const method=item && item.call===expr.getText().replace(/\s/g,'') ? item.call : effects(node,check);
+    const method=item && item.call===expr.getText().replace(/\s/g,'') ? item.call : effects(node,check) ?? hooks.effect?.(node,check);
     if(method){
       // db.prepare(...).all(...) has two separate signatures with the same expression start.
       const member=!item&&expr.name ? sf.getLineAndCharacterOfPosition(expr.name.getStart()) : pos;
       const location=sourceRoot+pathOf(node)+':'+(member.line+1)+':'+(member.character+1);
       assert(!sites.has(location),'duplicate '+location);
-      sites.set(location,{owner,method,loop,guard:guards(node,owner)});
+      sites.set(location,{owner,method,loop,guard:guards(node,owner),node});
       return;
     }
+    hooks.arguments?.(node,owner,check);
     const fn=check.getResolvedSignature(node)?.declaration;
     const local=fn&&files.has(fn.getSourceFile())&&ts.isFunctionLike(fn)&&fn.body;
     const candidates=local?[fn]:targets(expr,check);
-    for(const target of candidates)link(owner,target,loop?'repeat':'call');
+    for(const target of candidates)link(owner,target,loop?'repeat':'call',node);
     if(!candidates.length&&(!fn||files.has(fn.getSourceFile()))){
       let slot=symbolAt(check,expr.name??expr)?.valueDeclaration;
       if(slot&&ts.isBindingElement(slot)&&ts.isObjectBindingPattern(slot.parent)){
         const key=slot.propertyName??slot.name;
         if(ts.isIdentifier(key))slot=check.getTypeAtLocation(slot.parent).getProperty(key.text)?.valueDeclaration??slot;
       }
-      deferred.push({owner,slot,at:lineOf(node)});
+      deferred.push({owner,slot,at:lineOf(node),node});
     }
     for(const [i,arg] of node.arguments?.entries()??[]){
       if(ts.isFunctionLike(arg)||ts.isIdentifier(arg)||ts.isPropertyAccessExpression(arg)){
@@ -162,7 +164,7 @@ export function graph(program, expected) {
           const timed=timerCall.has(name);
           if(timed)record(callback).timed=true;
           if(local && fn.parameters[i]) bind(fn.parameters[i],callback);
-          else link(owner,callback,timed?'timer':loopCall.has(name)?'repeat':'callback');
+          else link(owner,callback,timed?'timer':loopCall.has(name)?'repeat':'callback',node);
         }
       }
     }
@@ -180,9 +182,9 @@ export function graph(program, expected) {
     ts.forEachChild(node,n=>walk(n,owner,loop));
   }
   for(const sf of sources){record(sf);walk(sf,sf);}
-  for(const {owner,slot,at} of deferred){
+  for(const {owner,slot,at,node} of deferred){
     const choices=bindings.get(slot);
-    if(choices?.size)for(const fn of choices)link(owner,fn,'injection');
+    if(choices?.size)for(const fn of choices)link(owner,fn,'injection',node);
     else record(owner).unresolved.push(at);
   }
   for(const loc of expected.keys())if(!sites.has(loc)&&!process.argv.includes('--preview'))throw new Error('stale ledger '+loc);

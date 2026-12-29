@@ -1,3 +1,4 @@
+import { upgradeSummary } from '../v5/upgrade-assistant.js';
 import { archiveJob } from '../v5/backup-archive.js';
 import {mentionSettings} from '../v5/mention-guard.js';
 import { ownerSettings } from '../v5/owner-control.js';
@@ -242,6 +243,8 @@ export function createConsoleOpsHubRoutes(ctx: Context) {
 
     const input = { ctx, req, url, p, readBody, sendJson };
     switch (p) {
+      case '/api/ops/upgrade-check':
+        return handleUpgradeCheck(input);
       case '/api/ops/local-archive':
         return handleLocalArchive(input);
       case '/api/ops/config-snapshots':
@@ -521,6 +524,20 @@ async function handleOwnerControl(ctx:Context,req:Request,{readBody,sendJson}:To
   return true;
 }
 
+function standardArchiveRoot(ctx: Context) {
+  return ctx.ROOT && (!ctx.STATE_DIR || path.resolve(ctx.STATE_DIR) === path.resolve(ctx.ROOT, 'state'));
+}
+
+async function handleUpgradeCheck({ req, ctx, sendJson }: OpsRequest) {
+  if (req.method !== 'POST') return false;
+  if (!standardArchiveRoot(ctx)) {
+    sendJson({ ok: false, error: '自定义状态目录需要停桥后单独核对。' }, 409);
+    return true;
+  }
+  sendJson({ ok: true, archiveResult: await upgradeSummary(ctx.ROOT) });
+  return true;
+}
+
 async function handleLocalArchive({req,ctx,readBody,sendJson}: OpsRequest) {
   if (req.method!=='POST') return false;
   const body=await readBody({maxBytes:1024});
@@ -529,7 +546,7 @@ async function handleLocalArchive({req,ctx,readBody,sendJson}: OpsRequest) {
     sendJson({ok:false,error:'请选择并确认本机操作'},400);
     return true;
   }
-  if (ctx.STATE_DIR && path.resolve(ctx.STATE_DIR)!==path.resolve(ctx.ROOT,'state')) {
+  if (!standardArchiveRoot(ctx)) {
     sendJson({ok:false,error:'自定义状态目录请单独停机备份'},409);
     return true;
   }
