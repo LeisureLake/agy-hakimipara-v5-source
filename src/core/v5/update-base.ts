@@ -103,10 +103,9 @@ export function releaseSelfUpdateLock(dstDir: string) {
   if (!dstDir) return;
   const lockPath = path.join(dstDir, SELF_UPDATE_LOCK_FILE);
   try {
-    if (fs.existsSync(lockPath)) {
-      const cur: Fields = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-      if (Number(cur?.pid) !== process.pid) return;
-    }
+    if (!fs.existsSync(lockPath)) return;
+    const cur: Fields = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    if (Number(cur?.pid) !== process.pid) return;
   } catch (cause) {
     fallbackChannel.publish('self-updater:lookup:releaseSelfUpdateLock.parse', cause);
     return;

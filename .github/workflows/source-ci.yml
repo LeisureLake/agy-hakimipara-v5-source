@@ -45,6 +45,7 @@ jobs:
       - run: node tools/check-complexity74.mjs
       - run: node tools/check-focus79.mjs
       - run: node tools/audit-io-inventory76.mjs --check
+      - run: node tools/audit-io86.mjs --check
       - run: node tools/check-deltas77.mjs
       - run: npm run check:quality
       - run: node tools/verify-browser78.mjs
@@ -57,6 +58,7 @@ jobs:
       - run: node --test "tools/audit-*83*.test.mjs"
       - run: node --test "tools/audit-*84*.test.mjs"
       - run: node --test "tools/audit-*85*.test.mjs"
+      - run: node --test "tools/audit-*86*.test.mjs"
       - run: node tools/check-runtime81.mjs
       - run: node tools/bench-manifest80.mjs
       - run: node tools/bench-poll81.mjs

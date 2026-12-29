@@ -8,7 +8,7 @@
 
 | 核验项 | 预期 |
 |---|---|
-| 插件目录 | `C:\Users\heish\.gemini\config\plugins\agy-hakimipara` |
+| 插件目录 | `%USERPROFILE%\.gemini\config\plugins\agy-hakimipara` |
 | 数据目录 | `D:\antigravity\qq-cat-data`，只确认路径，勿打印配置内容 |
 | 独立源码 | `9440a200c9c4ce735bb06763bb652dbed854392c` |
 | 本地标签 | `local/architecture-77`，含审计记录的提交为 `1a8baf9` |
@@ -101,4 +101,4 @@ console.log(JSON.stringify({source:meta.source,modules:rows.length,code:disk,mat
 
 不要回传令牌、完整日志、用户 ID、真实聊天内容、数据库或备份。不要自动回滚。必要时先停止桥接并完全退出宿主，另备份最新数据，按本机备份目录的 README.md 恢复。仅回退代码时保留验收期间新增数据。
 
-备份目录为 `C:\Users\heish\AppData\Local\HakimiPara-Backups\pre-77-20261229-124054`。
+备份目录为 `%LOCALAPPDATA%\HakimiPara-Backups\pre-77-20261229-124054`。
