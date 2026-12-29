@@ -13,7 +13,7 @@ type Dispatch = {
   nowMs?: number;
   log?: (line: string) => void;
 };
-type Mutation<T> = ({ ok: true } & T) | { ok: false; error: string; status?: number };
+type Mutation<T> = ({ ok: true } & T) | { ok: false; error: string; status?: number; busy?: true };
 function isRecord(raw: unknown): raw is Record<string, unknown> {
   return raw !== null && typeof raw === 'object';
 }
@@ -245,7 +245,7 @@ function createReminderStorage({
     }
   }
 
-  function saveItems(nextItems: Reminder[]): Mutation<object> {
+  function saveItems(nextItems: Reminder[], deferBusy=false): Mutation<object> {
     if (!filePath) return { ok: true };
     if (!writable) return { ok: false, error: '定时提醒存储处于只读保护状态，无法持久化写入' };
     const tmp = `${filePath}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
@@ -259,6 +259,7 @@ function createReminderStorage({
         } catch (renameErr) {
           const code = String(isRecord(renameErr) ? renameErr.code || '' : '');
           if (attempt < 2 && (code === 'EPERM' || code === 'EBUSY')) {
+            if (deferBusy) return {ok:false,busy:true,error:'定时提醒文件被占用'};
             const end = Date.now() + 25 * (attempt + 1);
             while (Date.now() < end) {}
             continue;
@@ -354,7 +355,7 @@ function createReminderEditor(store: ReturnType<typeof createReminderStorage>) {
     nowMs = Date.now(),
   }: Partial<
     Record<'time' | 'key' | 'scheduleType' | 'date' | 'message' | 'speakVoice' | 'createdBy', unknown>
-  > & { nowMs?: number } = {}): Mutation<{ reminder: Reminder }> {
+  > & { nowMs?: number } = {}, deferBusy=false): Mutation<{ reminder: Reminder }> {
     load();
     const canonicalKey = normalizeReminderKey(key);
     if (!canonicalKey) return { ok: false, error: 'key 格式应为 group:群号 或 private:QQ号' };
@@ -412,9 +413,9 @@ function createReminderEditor(store: ReturnType<typeof createReminderStorage>) {
       triggerCount: 0,
     };
     const nextItems = [...store.items, entry];
-    const saveRes = saveItems(nextItems);
+    const saveRes = saveItems(nextItems,deferBusy);
     if (!saveRes.ok) {
-      return { ok: false, status: 500, error: saveRes.error || '写入定时提醒失败' };
+      return { ...saveRes, status: 500 };
     }
     store.items = nextItems;
     clearPendingFlushState();
@@ -432,7 +433,7 @@ function createReminderActions(store: ReturnType<typeof createReminderStorage>) 
     return hit ? { ...hit } : null;
   }
 
-  function toggle(id: unknown, enabled: unknown): Mutation<{ reminder: Reminder }> {
+  function toggle(id: unknown, enabled: unknown, deferBusy=false): Mutation<{ reminder: Reminder }> {
     load();
     const targetId = String(id || '').trim();
     const idx = store.items.findIndex((x) => x.id === targetId);
@@ -440,16 +441,16 @@ function createReminderActions(store: ReturnType<typeof createReminderStorage>) 
     const nextEnabled = typeof enabled === 'boolean' ? enabled : !store.items[idx]!.enabled;
     const updated = { ...store.items[idx]!, enabled: nextEnabled };
     const nextItems = store.items.map((x, i) => (i === idx ? updated : x));
-    const saveRes = saveItems(nextItems);
+    const saveRes = saveItems(nextItems,deferBusy);
     if (!saveRes.ok) {
-      return { ok: false, status: 500, error: saveRes.error || '保存定时提醒状态失败' };
+      return { ...saveRes, status: 500 };
     }
     store.items = nextItems;
     clearPendingFlushState();
     return { ok: true, reminder: { ...updated } };
   }
 
-  function remove(id: unknown, { key = '' } = {}): Mutation<{ removed: Reminder }> {
+  function remove(id: unknown, { key = '' } = {}, deferBusy=false): Mutation<{ removed: Reminder }> {
     load();
     const targetId = String(id || '').trim();
     const idx = store.items.findIndex((x) => x.id === targetId);
@@ -462,9 +463,9 @@ function createReminderActions(store: ReturnType<typeof createReminderStorage>) 
     }
     const removed = { ...store.items[idx]! };
     const nextItems = store.items.filter((_, i) => i !== idx);
-    const saveRes = saveItems(nextItems);
+    const saveRes = saveItems(nextItems,deferBusy);
     if (!saveRes.ok) {
-      return { ok: false, status: 500, error: saveRes.error || '删除定时提醒持久化失败' };
+      return { ...saveRes, status: 500 };
     }
     store.items = nextItems;
     clearPendingFlushState();
