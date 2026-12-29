@@ -269,6 +269,26 @@ function createSlangStore({
   }
   return { revision: () => revision, invalidateSlangLearnerSession, saveSlangStore, queueSlangTask };
 }
+type LearnerPorts = Pick<
+    ReturnType<typeof setupSlang>,
+    | 'getCfg'
+    | 'getApi'
+    | 'getIsAgyBackend'
+    | 'resolvePresetName'
+    | 'readJsonSafe'
+    | 'SLANG_SESSION_FILE'
+    | 'getSlangLearnerSessionId'
+    | 'learnerWaiters'
+    | 'learnerCollectors'
+    | 'stopRetiredSessionWork'
+    | 'learnerSessions'
+    | 'setSlangLearnerSessionId'
+    | 'ensureChatModel'
+    | 'STATE_DIR'
+    | 'atomicWriteJson'
+    | 'log'
+  >;
+
 function createLearner(
   {
     getCfg,
@@ -287,25 +307,7 @@ function createLearner(
     STATE_DIR,
     atomicWriteJson,
     log,
-  }: Pick<
-    ReturnType<typeof setupSlang>,
-    | 'getCfg'
-    | 'getApi'
-    | 'getIsAgyBackend'
-    | 'resolvePresetName'
-    | 'readJsonSafe'
-    | 'SLANG_SESSION_FILE'
-    | 'getSlangLearnerSessionId'
-    | 'learnerWaiters'
-    | 'learnerCollectors'
-    | 'stopRetiredSessionWork'
-    | 'learnerSessions'
-    | 'setSlangLearnerSessionId'
-    | 'ensureChatModel'
-    | 'STATE_DIR'
-    | 'atomicWriteJson'
-    | 'log'
-  >,
+  }: LearnerPorts,
   { invalidateSlangLearnerSession, revision }: Pick<ReturnType<typeof createSlangStore>, 'invalidateSlangLearnerSession' | 'revision'>,
 ) {
   function resetLearner(api: Api, id: string) {
@@ -421,6 +423,20 @@ function createLearner(
     waitLearnerTurn,
   };
 }
+type ExtractionPorts = Pick<
+    ReturnType<typeof setupSlang>,
+    | 'slangWindows'
+    | 'getCfg'
+    | 'getApi'
+    | 'getIsAgyBackend'
+    | 'getDshReady'
+    | 'log'
+    | 'canonicalV2Key'
+    | 'getSlangEntries'
+    | 'maybeQueueSlangResearch'
+    | 'slangExtractionCooldowns'
+  >;
+
 function createExtraction(
   {
     slangWindows,
@@ -433,19 +449,7 @@ function createExtraction(
     getSlangEntries,
     maybeQueueSlangResearch,
     slangExtractionCooldowns,
-  }: Pick<
-    ReturnType<typeof setupSlang>,
-    | 'slangWindows'
-    | 'getCfg'
-    | 'getApi'
-    | 'getIsAgyBackend'
-    | 'getDshReady'
-    | 'log'
-    | 'canonicalV2Key'
-    | 'getSlangEntries'
-    | 'maybeQueueSlangResearch'
-    | 'slangExtractionCooldowns'
-  >,
+  }: ExtractionPorts,
   { saveSlangStore, invalidateSlangLearnerSession, queueSlangTask }: ReturnType<typeof createSlangStore>,
   { ensureSlangLearnerSession, waitLearnerTurn }: ReturnType<typeof createLearner>,
 ) {

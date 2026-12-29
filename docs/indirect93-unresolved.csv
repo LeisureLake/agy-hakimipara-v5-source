@@ -110,12 +110,12 @@ core/system-proxy.ts:611 receiveTunnelResponse,实际轮换前置|插件|定时�
 core/v5/atomic-json-writer.ts:21 writeJsonAsync,外观保存|存档提交与重试,24
 core/v5/image-response.ts:107 sendImageFile,外观保存,136
 core/v5/routes-wallpaper-routes-services.ts:187 readPersistedRoot,外观保存,189
-core/bridge/slang-runtime.ts:320 ensureSlangLearnerSession,外观保存,321|322|323|325|327|329|332|333|337|341|343|345|351|355|361|363|365|366
-core/bridge/delivery-cursors.ts:194 commit,外观保存,208
+core/bridge/slang-runtime.ts:322 ensureSlangLearnerSession,外观保存,323|324|325|327|329|331|334|335|339|343|345|347|353|357|363|365|367|368
+core/bridge/delivery-cursors.ts:191 commit,外观保存,205
 core/v5/image-response.ts:30 sendImageJson,外观保存,40|45|77
 core/bridge/slang-runtime.ts:254 invalidateSlangLearnerSession,外观保存,256|257|258|261|262
-core/bridge/slang-runtime.ts:311 resetLearner,外观保存,313
-core/bridge/slang-runtime.ts:370 registerSession,外观保存,372|381
+core/bridge/slang-runtime.ts:313 resetLearner,外观保存,315
+core/bridge/slang-runtime.ts:372 registerSession,外观保存,374|383
 core/v5/image-response.ts:52 @52,外观保存,53
 core/v5/image-response.ts:66 @66,外观保存,67
 core/v5/image-response.ts:91 @91,外观保存,92

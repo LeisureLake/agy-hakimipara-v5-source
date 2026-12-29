@@ -117,18 +117,15 @@ function setupDelivery({
     pendingDeliveryReplays,
   };
 }
-function createCursorState({
-  deliveryLocks,
-  readJsonSafe,
-  DELIVERY_CURSOR_FILE,
-  deliveryCursors,
-  reverse,
-  atomicWriteJson,
-  log,
-}: Pick<
+type CursorStorage = Pick<
   ReturnType<typeof setupDelivery>,
   'deliveryLocks' | 'readJsonSafe' | 'DELIVERY_CURSOR_FILE' | 'deliveryCursors' | 'reverse' | 'atomicWriteJson' | 'log'
->) {
+>;
+
+function createCursorState({
+  deliveryLocks, readJsonSafe, DELIVERY_CURSOR_FILE,
+  deliveryCursors, reverse, atomicWriteJson, log,
+}: CursorStorage) {
   const eventSeq = (value: unknown) => {
     if (value === null || value === undefined || value === '') return -1;
     const parsed = Number(value);
