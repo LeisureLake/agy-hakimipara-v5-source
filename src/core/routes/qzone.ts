@@ -322,13 +322,7 @@ async function postQzoneAgentAction({
   if (isPublishAction && typeof ctx.resolveDynamicQzoneImages === 'function') {
     const hasExplicitImgs = Array.isArray(body.imagePaths) && body.imagePaths.length > 0;
     const explicitPrompt = String(body.imagePrompt || '').trim();
-    if (
-      !hasExplicitImgs &&
-      (explicitPrompt ||
-        qCfg.postImageMode === 'dynamic' ||
-        qCfg.postImageMode === 'gallery' ||
-        qCfg.postImageMode === 'selfie')
-    ) {
+    if (!hasExplicitImgs && (explicitPrompt || ['dynamic', 'gallery', 'selfie'].includes(qCfg.postImageMode))) {
       const dynImgs = await ctx
         .resolveDynamicQzoneImages({
           qCfg,

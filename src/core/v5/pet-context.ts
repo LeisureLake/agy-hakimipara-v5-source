@@ -77,13 +77,14 @@ export function buildOwnerRecentCrossChannelDialog({
       if (isOwnerPrivateSessionKey(k)) candidateKeys.add(k);
     }
   }
-  const curPersonaSig =
-    typeof resolveChannelPersona === 'function' ? String(resolveChannelPersona(cur) || '') : '';
+  const personaSignature = (key: string) =>
+    typeof resolveChannelPersona === 'function' ? String(resolveChannelPersona(key) || '') : '';
+  const curPersonaSig = personaSignature(cur);
   const items = [];
   const seenDedupe = new Set<string>();
   for (const k of candidateKeys) {
-    if (curPersonaSig && typeof resolveChannelPersona === 'function') {
-      const candSig = String(resolveChannelPersona(k) || '');
+    if (curPersonaSig) {
+      const candSig = personaSignature(k);
       if (candSig && candSig !== curPersonaSig) continue;
     }
     const st = socialV2.conversations.get(k);

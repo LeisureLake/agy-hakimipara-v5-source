@@ -280,10 +280,9 @@ function pickTrpgSpeakerColor(name = '') {
 let __qzFormHydrated = false;
 let __qzCookieDirty = false;
 let __qzEditSeq = 0;
-function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) {
+function renderQzoneBadges(data: QzoneStatus) {
   const cfg = data.config || {};
   const cred = data.credential || {};
-  const ledger = data.ledger || {};
   const mcpBadge = document.getElementById('qzMcpBadge');
   if (mcpBadge) {
     const active = Boolean(data.mcpToolActive ?? cfg.enabled);
@@ -297,6 +296,11 @@ function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) 
       : `凭据通道：${cfg.cookieMode || 'onebot'}`;
     authBadge.className = cred.ready ? 'pill g' : 'pill';
   }
+}
+function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) {
+  const cfg = data.config || {};
+  const ledger = data.ledger || {};
+  renderQzoneBadges(data);
   const clearBtn = document.getElementById('qzClearPauseBtn') as HTMLButtonElement | null;
   if (clearBtn) clearBtn.hidden = !ledger.pausedReason;
   const sumEl = document.getElementById('qzLedgerSummary');

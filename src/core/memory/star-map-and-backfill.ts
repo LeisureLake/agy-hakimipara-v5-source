@@ -156,6 +156,15 @@ function backfillPrivateProfiles(
   return { skipped: true, eventsAdded: 0, factsAdded: 0, profilesAdded: 0, ranSleep: false };
 }
 
+function resolveBackfillScope(scope: string) {
+  const match = /^(?:(qq|wechat):)?(group|private):(\d+)/i.exec(scope);
+  if (!match) return { groupId: '', privateId: '' };
+  const prefix = match[1]?.toLowerCase() === 'wechat' ? 'wechat:' : '';
+  const id = match[3]!;
+  return match[2]?.toLowerCase() === 'private'
+    ? { groupId: prefix + 'private', privateId: id }
+    : { groupId: prefix + id, privateId: '' };
+}
 function importInitialData(
   { db, recordEvent, upsertProfile, addFact, runSleepConsolidation }: Backfill,
   entries: Entries,
@@ -170,26 +179,15 @@ function importInitialData(
       if (!st || typeof st !== 'object') continue;
       const scope = String(rawKey || '').trim();
       if (!scope) continue;
-      const isWcScope = /^wechat:/i.test(scope);
-      const gm = /^(?:(?:qq|wechat):)?group:(\d+)/i.exec(scope);
-      const pm = /^(?:(?:qq|wechat):)?private:(\d+)/i.exec(scope);
-      const groupId = gm
-        ? isWcScope
-          ? `wechat:${gm[1]!}`
-          : gm[1]!
-        : pm
-          ? isWcScope
-            ? 'wechat:private'
-            : 'private'
-          : '';
-      if (pm && wasDeleted(groupId, pm[1]!)) continue;
+      const { groupId, privateId } = resolveBackfillScope(scope);
+      if (privateId && wasDeleted(groupId, privateId)) continue;
       const nameToUid = new Map<string, string>();
 
       const msgs = Array.isArray(st.recentMessages) ? st.recentMessages : [];
       for (const m of msgs) {
         if (!m || typeof m !== 'object') continue;
         const sender = String(m.sender || '').trim();
-        const rawUid = m.userId != null ? String(m.userId) : m.senderId != null ? String(m.senderId) : '';
+        const rawUid = String(m.userId ?? m.senderId ?? '');
         const digitsUid = rawUid.replace(/\D/g, '');
         if (sender && digitsUid) nameToUid.set(sender, digitsUid);
         if (groupId && wasDeleted(groupId, digitsUid || `name:${sender}`)) continue;
@@ -229,7 +227,7 @@ function importInitialData(
           });
           if (ok && Number(imp.interactionCount) > 0) {
             const uidResolved =
-              String(resolvedUid).replace(/\D/g, '') ||
+                numericUid ||
               prepareFor(db)<{ user_id: string }>(
                 `SELECT user_id FROM member_profiles WHERE group_id = ? AND nickname = ? LIMIT 1`,
               ).get(groupId, targetName)?.user_id;

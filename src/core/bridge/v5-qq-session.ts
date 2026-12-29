@@ -246,13 +246,16 @@ function createRoleHints(base: SessionContext) {
     convertExampleSpacesToComma,
   } = base;
 
+  function roleSessionTag(key: string) {
+    const liveState: Sessions = getState ? getState() : state;
+    return key ? String(liveState?.sessions?.[key] ?? '') : '';
+  }
   function roleForWake(key: string, { allowStub = true, forceFull = false, readOnly = false } = {}) {
     const activeRole = resolveSessionRole(key);
     if (!activeRole) return { text: '', full: false };
     if (readOnly && forceFull) return { text: currentRoleHintV2(key), full: true };
     const every = Math.max(1, Number(cfg.role?.injectEveryNWakes) || 12);
-    const liveState: Sessions = getState ? getState() : state;
-    const sessionTag = key ? String(liveState?.sessions?.[key] ?? '') : '';
+    const sessionTag = roleSessionTag(key);
     const cs =
       sessionTag && isAgyBackend && api.getSessionContextStats
         ? api.getSessionContextStats(sessionTag)

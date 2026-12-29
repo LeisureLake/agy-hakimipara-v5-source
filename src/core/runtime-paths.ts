@@ -180,13 +180,14 @@ export function resolveNodeRuntimeExecutable({
   const binName = isWin ? 'node.exe' : 'node';
 
   const rawExec = String(execPath || '').trim();
-  const normForBase = isWin ? rawExec.replace(/\//g, '\\') : rawExec;
+const normForBase = isWin ? rawExec.replace(/\//g, '\\') : rawExec;
+function isNativeNode() {
   const execBase = normForBase ? p.basename(normForBase).toLowerCase() : '';
   const currentNodeCompatible = !versions?.node || isNodeVersionStringCompatible(versions.node);
-  const isStandaloneNodeExec =
-    !versions?.electron && currentNodeCompatible && (execBase === 'node' || execBase === 'node.exe');
+  return !versions?.electron && currentNodeCompatible && (execBase === 'node' || execBase === 'node.exe');
+}
 
-  if (rawExec && isStandaloneNodeExec) {
+  if (rawExec && isNativeNode()) {
     return {
       command: rawExec,
       env: {},

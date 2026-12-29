@@ -607,8 +607,7 @@ function renderUnifiedSessionsTableCore() {
   }
 }
 
-function renderSessionRow(x: ReturnType<typeof buildUnifiedTargetRows>[number], cg: SessionGuard) {
-  const s = x.session;
+function sessionBadges(x: ReturnType<typeof buildUnifiedTargetRows>[number]) {
   const typeTag = x.isBili
     ? '<span class="pill b">B站</span>'
     : x.kind === 'private'
@@ -623,6 +622,11 @@ function renderSessionRow(x: ReturnType<typeof buildUnifiedTargetRows>[number], 
   const roleTag = customRole
     ? ` <span class="pill b" style="font-size:11px;padding:1px 6px" title="本会话专属人设">${esc(customRole)}</span>`
     : '';
+  return { typeTag, ownerTag, roleTag };
+}
+function renderSessionRow(x: ReturnType<typeof buildUnifiedTargetRows>[number], cg: SessionGuard) {
+  const s = x.session;
+  const { typeTag, ownerTag, roleTag } = sessionBadges(x);
   const wakeOv = x.kind === 'group' ? resolveWakeOverrideEntry(x.key) : null;
   const wakeBadgeMap: Record<string, string> = {
     at_only:

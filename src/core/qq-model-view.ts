@@ -284,10 +284,10 @@ type Collection = ReturnType<typeof collectForwardMedia>;
 function selectForwardPage({ imageIndex, sliceIndex, imageOffset, videoOffset, id }: ForwardRequest, { images, videos }: Collection) {
   const PAGE_SIZE = 5;
   const MAX_VIDEOS = 2;
-  const hasZoomIndex = imageIndex !== undefined && imageIndex !== null;
-  const hasSliceIndex = sliceIndex !== undefined && sliceIndex !== null;
-  const hasExplicitImageOffset = imageOffset !== undefined && imageOffset !== null;
-  const hasExplicitVideoOffset = videoOffset !== undefined && videoOffset !== null;
+  const hasZoomIndex = imageIndex != null;
+  const hasSliceIndex = sliceIndex != null;
+  const hasExplicitImageOffset = imageOffset != null;
+  const hasExplicitVideoOffset = videoOffset != null;
   const startOffset = hasExplicitImageOffset && Number.isInteger(imageOffset) && imageOffset > 0 ? imageOffset : 0;
   const videoStartOffset = hasExplicitVideoOffset && Number.isInteger(videoOffset) && videoOffset > 0 ? videoOffset : 0;
   const isFollowUpImagePage = hasZoomIndex || hasSliceIndex || startOffset > 0;

@@ -275,18 +275,16 @@ function createSpeechSender(ports: SpeechServices, { rememberSelfSentMessageId }
       typeof evaluateReplyGuard === 'function'
         ? evaluateReplyGuard(val, { shouldAudit: auditVoice, hasKnownTokenFragment })
         : { allowed: !auditVoice || !hasKnownTokenFragment(val), reason: 'token_fragment' };
-    const textGuard = runVoiceGuard(safeText);
-    if (!textGuard.allowed || (auditVoice && SENSITIVE_RE.test(safeText))) {
-      throw new Error(`语音内容疑似包含敏感信息或违规标记（${textGuard.reason || 'sensitive_pattern'}），已拒绝合成发送`);
-    }
-    const rawInst = typeof instructions === 'string' ? instructions.trim().slice(0, 300) : '';
-    const safeInst = rawInst ? redactKnownTokensOnly(rawInst) : '';
-    if (safeInst) {
-      const instGuard = runVoiceGuard(safeInst);
-      if (!instGuard.allowed || (auditVoice && SENSITIVE_RE.test(safeInst))) {
-        throw new Error(`语音表演指令疑似包含敏感信息或违规标记（${instGuard.reason || 'sensitive_pattern'}），已拒绝合成发送`);
+    function assertVoiceSafe(value: string, label: string) {
+      const guard = runVoiceGuard(value);
+      if (!guard.allowed || (auditVoice && SENSITIVE_RE.test(value))) {
+        throw new Error(`${label}疑似包含敏感信息或违规标记（${guard.reason || 'sensitive_pattern'}），已拒绝合成发送`);
       }
     }
+    assertVoiceSafe(safeText, '语音内容');
+    const rawInst = typeof instructions === 'string' ? instructions.trim().slice(0, 300) : '';
+    const safeInst = rawInst ? redactKnownTokensOnly(rawInst) : '';
+    if (safeInst) assertVoiceSafe(safeInst, '语音表演指令');
 
     const activeRoleName = typeof resolveSessionRole === 'function' ? String(resolveSessionRole(key) || '').trim() : '';
     const normText = safeText.replace(/\s+/g, ' ').trim();

@@ -364,6 +364,23 @@ function ensureV2WakeToolbarBound() {
   });
 }
 
+function syncWakeModelControls(r: V2WakeReply) {
+  if (r.globalModel && typeof msGlobalModelState === 'object') {
+    if (r.globalModel.model) msGlobalModelState.model = String(r.globalModel.model);
+    if (r.globalModel.effort) msGlobalModelState.effort = String(r.globalModel.effort);
+  }
+  if (
+    r.sessionModelOverrides &&
+    typeof r.sessionModelOverrides === 'object' &&
+    typeof msSessionModelOverrides !== 'undefined'
+  ) {
+    msSessionModelOverrides = r.sessionModelOverrides;
+    if (typeof renderModelScopeSidebar === 'function') renderModelScopeSidebar();
+    if (typeof selectModelStudioScope === 'function' && typeof msSelectedScopeKey === 'string') {
+      selectModelStudioScope(msSelectedScopeKey, { animate: false });
+    }
+  }
+}
 async function renderV2WakeMonitor({ useCache = false } = {}) {
   const listEl = presetNode('v2WakeMonitorList');
   const sumEl = presetNode('v2WakeMonitorSummary');
@@ -386,21 +403,7 @@ async function renderV2WakeMonitor({ useCache = false } = {}) {
       return;
     }
     __v2WakeLastStatesResp = r;
-    if (r.globalModel && typeof msGlobalModelState === 'object') {
-      if (r.globalModel.model) msGlobalModelState.model = String(r.globalModel.model);
-      if (r.globalModel.effort) msGlobalModelState.effort = String(r.globalModel.effort);
-    }
-    if (
-      r.sessionModelOverrides &&
-      typeof r.sessionModelOverrides === 'object' &&
-      typeof msSessionModelOverrides !== 'undefined'
-    ) {
-      msSessionModelOverrides = r.sessionModelOverrides;
-      if (typeof renderModelScopeSidebar === 'function') renderModelScopeSidebar();
-      if (typeof selectModelStudioScope === 'function' && typeof msSelectedScopeKey === 'string') {
-        selectModelStudioScope(msSelectedScopeKey, { animate: false });
-      }
-    }
+    syncWakeModelControls(r);
     const allConvs = Array.isArray(r.conversations) ? r.conversations : [];
     const lim = r.limits || {};
     const maxHour = Number(lim.maxWakePerHour) || 0;

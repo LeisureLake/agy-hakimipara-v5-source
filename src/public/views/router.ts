@@ -118,18 +118,21 @@ function createPageLifecycle() {
   return { booted: new Set<string>(), contactsFetched: false, sliderFrame: 0, cancel, hydrate };
 }
 const pageLifecycle = createPageLifecycle();
+function bootOverview() {
+  if (typeof refreshSessions === 'function') void refreshSessions();
+  if (typeof refreshOverviewLivePreview === 'function') void refreshOverviewLivePreview();
+  if (!pageLifecycle.contactsFetched && typeof fetchContactsQuietly === 'function') {
+    pageLifecycle.contactsFetched = true;
+    void fetchContactsQuietly({ manual: false });
+  }
+}
 function ensurePageBootLoaded(page: string) {
   const rawPage = normalizeConsolePage(page);
   page = rawPage === 'access' ? 'sessions' : rawPage;
   if (!window.__allViewsBootstrapped || pageLifecycle.booted.has(page)) return;
   pageLifecycle.booted.add(page);
   if (page === 'overview') {
-    if (typeof refreshSessions === 'function') void refreshSessions();
-    if (typeof refreshOverviewLivePreview === 'function') void refreshOverviewLivePreview();
-    if (!pageLifecycle.contactsFetched && typeof fetchContactsQuietly === 'function') {
-      pageLifecycle.contactsFetched = true;
-      void fetchContactsQuietly({ manual: false });
-    }
+    bootOverview();
   } else if (page === 'persona') {
     if (typeof refreshRoles === 'function') void refreshRoles();
     if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });

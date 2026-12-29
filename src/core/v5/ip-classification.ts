@@ -92,9 +92,7 @@ export function isPrivateIp(ip: string): boolean {
     // Azure WireServer 看起来是公网 IPv4，但在 Azure VM 内指向平台服务。
     // IPv4-mapped / NAT64 / 6to4 同样会递归到这里，不能只在 URL 字面量处拦截。
     if (h === '168.63.129.16') return true;
-    if (parts[0] === 10) return true;
-    if (parts[0] === 127) return true;
-    if (parts[0] === 0) return true;
+    if ([0, 10, 127].includes(parts[0]!)) return true;
     if (parts[0] === 169 && parts[1] === 254) return true;
     if (parts[0] === 172 && parts[1]! >= 16 && parts[1]! <= 31) return true;
     if (parts[0] === 192 && parts[1] === 168) return true;
@@ -107,13 +105,11 @@ export function isPrivateIp(ip: string): boolean {
 
   if (net.isIP(h) === 6) {
     if (h === '::' || h === '::1') return true;
-    if (h.startsWith('fc') || h.startsWith('fd')) return true;
-    if (/^fe[89ab]/.test(h)) return true;
-    if (h.startsWith('fec') || h.startsWith('fed') || h.startsWith('fee') || h.startsWith('fef')) return true;
+    if (/^(?:f[cd]|fe[89a-f])/.test(h)) return true;
     // 本地 NAT64 前缀的 IPv4 位布局不等同 /96；整个本地前缀均不可供公网抓取。
     if (h.startsWith('64:ff9b:1:')) return true;
     if (h.startsWith('2001:db8')) return true;
-    if (h.startsWith('2001:2:') || h.startsWith('2001:10:') || h.startsWith('2001:20:')) return true;
+    if (/^2001:(?:2|10|20):/.test(h)) return true;
     if (h.startsWith('ff')) return true;
 
     const groups = expandIpv6Groups(h);

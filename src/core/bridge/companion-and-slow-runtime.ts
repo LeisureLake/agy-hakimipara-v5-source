@@ -551,6 +551,18 @@ async function browseFeeds(round: BrowseRound, fallbackLike: boolean) {
   }
   return browseReplies(round);
 }
+async function listTrackedComments(round: BrowseRound, item: ReturnType<BrowseRound["engine"]["qzoneClient"]["getTrackedFeeds"]>[number]) {
+  const { engine: { qzoneClient }, nowMs, stats, paused, run } = round;
+  const cmtRes = await qzoneClient
+    .listFeedComments({ tid: item.tid, targetUin: item.hostUin }, nowMs)
+    .catch((err) => ({ ok: false, status: err?.status, code: err?.code, name: err?.name }));
+  if (!cmtRes?.ok) {
+    stats.errors++;
+    run.error = `拉取楼中楼评论失败（${describeBrowseError(cmtRes)}）`;
+  }
+  if (('paused' in cmtRes && cmtRes.paused) || paused()) return undefined;
+  return cmtRes?.ok && 'comments' in cmtRes ? cmtRes.comments ?? null : null;
+}
 async function browseReplies(round: BrowseRound) {
   const {
     engine,
@@ -576,9 +588,7 @@ async function browseReplies(round: BrowseRound) {
     qzoneClient.getLedgerSummary(nowMs).interactions < qCfg.dailyInteractLimit &&
     typeof qzoneClient.getTrackedFeeds === 'function' &&
     typeof qzoneClient.listFeedComments === 'function');
-  if (
-    canReplyToComments()
-  ) {
+  if (canReplyToComments()) {
     run.stage = '处理楼中楼回复';
     const selfUinStr = String(getSelfUserId?.() || '').replace(/\D/g, '');
     const tracked = qzoneClient
@@ -589,15 +599,8 @@ async function browseReplies(round: BrowseRound) {
       if (paused()) return summary(true);
       if (!livePolicy()?.replyToCommentsEnabled) break;
       if (qzoneClient.getLedgerSummary(nowMs).interactions >= qCfg.dailyInteractLimit) break;
-      const cmtRes = await qzoneClient
-        .listFeedComments({ tid: item.tid, targetUin: item.hostUin }, nowMs)
-        .catch((err) => ({ ok: false, status: err?.status, code: err?.code, name: err?.name }));
-      if (!cmtRes?.ok) {
-        stats.errors++;
-        run.error = `拉取楼中楼评论失败（${describeBrowseError(cmtRes)}）`;
-      }
-      if (('paused' in cmtRes && cmtRes.paused) || paused()) return summary(true);
-      const comments = cmtRes?.ok && "comments" in cmtRes ? cmtRes.comments : null;
+      const comments = await listTrackedComments(round, item);
+      if (comments === undefined) return summary(true);
       if (!Array.isArray(comments) || comments.length === 0) continue;
       let feedReplies = Number(item.replyCount) || 0;
       for (const cmt of comments) {

@@ -150,12 +150,16 @@ function resolveEffectiveMergeWaitMsV2(
   const adaptiveQuestions = cfg.socialV2?.fastPath?.enabled !== false && cfg.socialV2?.fastPath?.adaptiveQuestions !== false;
   const smartMergeEnabled = punctFastEnabled && cfg.socialV2?.fastPath?.enabled !== false && cfg.socialV2?.fastPath?.smartMergeCadence === true;
   const latestMsg = cadence ? latestIncomingV2(cadence) : undefined;
-  let cadenceStyle = 'unknown';
-  if (smartMergeEnabled && latestMsg?.userId && !latestMsg.isSelf && !latestMsg.recalled && latestMsg.receivedAt && latestMsg.receivedAt > 0) {
-    const sender = JSON.stringify([key, String(latestMsg.userId)]);
-    userCadenceLearner.observe(sender, latestMsg.receivedAt);
-    cadenceStyle = userCadenceLearner.getHint(sender).style;
+  function observeCadence() {
+    let cadenceStyle = 'unknown';
+    if (smartMergeEnabled && latestMsg?.userId && !latestMsg.isSelf && !latestMsg.recalled && latestMsg.receivedAt && latestMsg.receivedAt > 0) {
+      const sender = JSON.stringify([key, String(latestMsg.userId)]);
+      userCadenceLearner.observe(sender, latestMsg.receivedAt);
+      cadenceStyle = userCadenceLearner.getHint(sender).style;
+    }
+    return cadenceStyle;
   }
+  const cadenceStyle = observeCadence();
   const hasMedia = Boolean(latestMsg?.hasMedia || latestMsg?.media?.length);
   const isBurstContinuation = Boolean((cadence?.unread?.length || 0) >= 2);
   const rawPunctFast = Number(cfg.socialV2?.wake?.punctFastWaitMs);

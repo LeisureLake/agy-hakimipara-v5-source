@@ -231,13 +231,19 @@ function buildObStatusChip(label: string, value: unknown, { warn = false } = {})
   return chip;
 }
 
-function renderObStatusCard(r: ObConsoleReply, w: WhitelistSnapshot) {
+function obStatusNodes() {
   const dotEl = document.getElementById('obStatusDot') as HTMLInputElement;
   const titleEl = document.getElementById('obStatusTitle') as HTMLInputElement;
   const subEl = document.getElementById('obStatusSub') as HTMLInputElement;
   const chipsEl = document.getElementById('obStatusChips') as HTMLInputElement;
   const connectSec = document.getElementById('section-onboarding-step2') as HTMLInputElement;
   if (!dotEl || !titleEl || !subEl || !chipsEl || !connectSec) return;
+  return { dotEl, titleEl, subEl, chipsEl };
+}
+function renderObStatusCard(r: ObConsoleReply, w: WhitelistSnapshot) {
+  const nodes = obStatusNodes();
+  if (!nodes) return;
+  const { dotEl, titleEl, subEl, chipsEl } = nodes;
 
   const ob = r?.onebot || {};
   const connected = Boolean(

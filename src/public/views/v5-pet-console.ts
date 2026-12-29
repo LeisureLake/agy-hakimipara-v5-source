@@ -16,7 +16,7 @@ function renderPetFloatStatus(fl: PetFloatData | null) {
   const desk = fl.sidecar?.desktop || {};
   const installed = Boolean(fl.electronInstalled || desk.installed);
   const installing = Boolean(desk.installing);
-  const floating = Boolean(desk.running && fl.sidecar?.where === 'desktop') || Boolean(desk.running);
+  const floating = Boolean(desk.running);
   const curSize = fl.sidecar?.settings?.size || 'm';
 
   document.querySelectorAll<HTMLButtonElement>('#petFloatSizeGroup [data-pet-size]').forEach((b) => {

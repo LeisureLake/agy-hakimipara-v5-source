@@ -150,6 +150,19 @@ function createGalleryPicker({
 function createQzoneImages(ports: ImagePorts) {
   const { resolveSelfAvatarPath, refImageStore, getCfg, ROOT, log } = ports;
   const pickGalleryQzoneImage = createGalleryPicker(ports);
+  function selfieImages() {
+    if (typeof resolveSelfAvatarPath === 'function') {
+      try {
+        const selfie = resolveSelfAvatarPath();
+        if (selfie && fs.existsSync(selfie)) return [selfie];
+      } catch (cause) {
+        fallbackChannel.publish(
+          'bridge.companion-and-slow-runtime:fallback:resolveDynamicQzoneImages.resolveSelfAvatarPath', cause,
+        );
+      }
+    }
+    return [];
+  }
   async function resolveDynamicQzoneImages({
     qCfg,
     content = '',
@@ -164,17 +177,7 @@ function createQzoneImages(ports: ImagePorts) {
       : String(qCfg?.postImageMode || (qCfg?.linkStudioSelfie === false ? 'none' : 'dynamic')).toLowerCase();
     if (mode === 'none') return [];
     if (mode === 'selfie') {
-      if (typeof resolveSelfAvatarPath === 'function') {
-        try {
-          const selfie = resolveSelfAvatarPath();
-          if (selfie && fs.existsSync(selfie)) return [selfie];
-        } catch (cause) {
-          fallbackChannel.publish(
-            'bridge.companion-and-slow-runtime:fallback:resolveDynamicQzoneImages.resolveSelfAvatarPath', cause,
-          );
-        }
-      }
-      return [];
+      return selfieImages();
     }
     if (mode === 'dynamic') {
       const studioCfg =

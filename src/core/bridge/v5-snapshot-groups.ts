@@ -169,6 +169,13 @@ type WelcomeServices = Pick<RuntimeDeps,
   | 'getBotForKey' | 'SEND_TIMEOUT_MS' | 'rememberSelfSentMessageId' | 'log'
 >;
 
+function groupIncreaseIds(event: Notice) {
+  if (!event || event.notice_type !== 'group_increase') return;
+  const gid = event.group_id ?? event.groupId;
+  const uid = event.user_id ?? event.userId;
+  if (gid == null || uid == null) return;
+  return { gid, uid };
+}
 function createWelcomeHandler(
   deps: WelcomeServices,
   { groupMutedFallback, isGroupMutedNow }: ReturnType<typeof createModeration>,
@@ -205,10 +212,9 @@ function createWelcomeHandler(
     log,
   } = deps;
   async function handleGroupIncreaseNotice(event: Notice) {
-    if (!event || event.notice_type !== 'group_increase') return;
-    const gid = event.group_id ?? event.groupId;
-    const uid = event.user_id ?? event.userId;
-    if (gid == null || uid == null) return;
+    const ids = groupIncreaseIds(event);
+    if (!ids) return;
+    const { gid, uid } = ids;
     const cfg = getCfg();
     const currentMode = getCurrentMode();
     const channel = event?._channel === 'wechat' ? 'wechat' : 'qq';

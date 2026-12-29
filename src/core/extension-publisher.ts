@@ -574,21 +574,23 @@ async function inspectPackage(ports: InspectionPorts, id: string, options: Inspe
   const modNorm = normalizeExtensionModule(effManifest.module || latestRec?.module || 'ops');
   const today = new Date().toISOString().slice(0, 10);
 
+  const field = (manifestValue: unknown, loadedValue: unknown, fallback = '') =>
+    String(manifestValue || loadedValue || fallback);
   const registryEntry = {
     id: cleanId,
-    name: String(effManifest.name || latestRec?.name || cleanId),
+    name: field(effManifest.name, latestRec?.name, cleanId),
     version: ver,
-    description: String(effManifest.description || latestRec?.description || ''),
+    description: field(effManifest.description, latestRec?.description),
     module: modNorm.module,
-    capsuleId: String(effManifest.capsuleId || latestRec?.capsuleId || cleanId),
+    capsuleId: field(effManifest.capsuleId, latestRec?.capsuleId, cleanId),
     capsuleLabel: String(
       effManifest.capsuleLabel || latestRec?.capsuleLabel || effManifest.name || cleanId,
     ),
     tags: Array.isArray(effManifest.tags) ? effManifest.tags.slice(0, 10) : [],
     ...audit.marketMetadata,
-    author: String(effManifest.author || latestRec?.author || 'HAKIMI☆PARA Community'),
-    license: String(effManifest.license || latestRec?.license || 'MIT'),
-    homepage: String(effManifest.homepage || latestRec?.homepage || ''),
+    author: field(effManifest.author, latestRec?.author, 'HAKIMI☆PARA Community'),
+    license: field(effManifest.license, latestRec?.license, 'MIT'),
+    homepage: field(effManifest.homepage, latestRec?.homepage),
     api: Number(effManifest.api ?? 1) || 1,
     minPluginVersion: String(effManifest.minPluginVersion || '3.1.5'),
     requires: Array.isArray(effManifest.requires) ? effManifest.requires : [],

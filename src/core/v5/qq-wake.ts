@@ -248,39 +248,40 @@ function buildWakeText(
   const { guidedWake, snapBlock } = guidance;
   const { precomputedFacts, preCachedImages } = recalled;
   const { wakeTiming } = tasks;
-  const shownSeqs = new Set(wakeSnapshot?.messages?.map((m) => m.seq));
-  const shownRows = (wakeState.unread || []).filter((m) => shownSeqs.has(m.seq) && !m.isSelf);
-  const question =
-    shownRows.findLast((m) =>
-      /上午|下午|早上|昨天|前天|记得|之前|说过|答应|当时|上次/.test(m.plain || m.text),
-    ) || shownRows.at(-1);
   let episode = null;
   if (
     !providerActive &&
     cfg.socialV2?.memoryV2?.enabled !== false &&
     cfg.socialV2?.memoryV2?.groupEpisodes !== false &&
-    question &&
     typeof sqliteMemory?.episodes?.recall === 'function'
   ) {
-    const hit = sqliteMemory.episodes.recall({
-      key,
-      query: question.plain || question.text || '',
-      speaker: String(question.userId || ''),
-      before: Math.min(...shownRows.map((m) => m.time || Date.now())),
-      fresh: !!rotatedReason || opts.wakeReason === 'bootstrap',
-    });
-    if (hit && (hit.explicit || !dietEligible || hit.block !== dietCursor?.lastEpisode)) episode = hit;
+    const shownSeqs = new Set(wakeSnapshot?.messages?.map((m) => m.seq));
+    const shownRows = (wakeState.unread || []).filter((m) => shownSeqs.has(m.seq) && !m.isSelf);
+    const question =
+      shownRows.findLast((m) =>
+        /上午|下午|早上|昨天|前天|记得|之前|说过|答应|当时|上次/.test(m.plain || m.text),
+      ) || shownRows.at(-1);
+    if (question) {
+      const hit = sqliteMemory.episodes.recall({
+        key,
+        query: question.plain || question.text || '',
+        speaker: String(question.userId || ''),
+        before: Math.min(...shownRows.map((m) => m.time || Date.now())),
+        fresh: !!rotatedReason || opts.wakeReason === 'bootstrap',
+      });
+      if (hit && (hit.explicit || !dietEligible || hit.block !== dietCursor?.lastEpisode)) episode = hit;
+    }
   }
   dietMeta.episode = episode;
+  const guidedWithoutExplicitRecall = guidedWake && !episode?.explicit;
   let promptText = buildWakePromptV2(key, opts.wakeReason, {
     providerScopeContext: providerActive ? providerActive.context : null,
     compactHistory: Boolean(
       cfg.socialV2?.fastPath?.simpleQuestionCompact === true &&
       dietEligible &&
-      guidedWake &&
+      guidedWithoutExplicitRecall &&
       wakeSnapshot &&
       !activeSessionStats?.running &&
-      !episode?.explicit &&
       canBudgetHistory(
         key,
         wakeState,
@@ -314,11 +315,10 @@ function buildWakeText(
   const activeBackendMode = String(cfg.agy?.backendMode || '').toLowerCase();
   const quick = activeBackendMode === 'gemini-api' ? fast?.geminiQuickModel : fast?.openaiQuickModel;
   if (
-    guidedWake &&
+    guidedWithoutExplicitRecall &&
     typeof quick === 'string' &&
     quick.trim() &&
     !opts.silent &&
-    !episode?.explicit &&
     !preCachedImages.length &&
     ['simple_question', 'greeting'].includes(privateBudget?.tier ?? '')
   ) {

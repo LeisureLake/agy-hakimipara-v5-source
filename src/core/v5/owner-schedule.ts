@@ -170,13 +170,8 @@ export function normalizeOwnerProactiveSchedule(
   };
 
   // 默认保证 6 个时段；若旧配置只有 5 个时段则自动补足为 6 时段默认结构
-  const srcSlotsValid = Array.isArray(src.slots) && src.slots.length === 6;
-  const baseSlotsValid = Array.isArray(base.slots) && base.slots.length === 6;
-  const rawSlots = srcSlotsValid
-    ? src.slots!
-    : baseSlotsValid
-      ? base.slots
-      : DEFAULT_OWNER_PROACTIVE_SCHEDULE.slots;
+  const fullSchedule = (slots?: Partial<Slot>[]) => Array.isArray(slots) && slots.length === 6 ? slots : undefined;
+  const rawSlots = fullSchedule(src.slots) ?? fullSchedule(base.slots) ?? DEFAULT_OWNER_PROACTIVE_SCHEDULE.slots;
 
   const slots = rawSlots.slice(0, 6).map((item, idx) => {
     const defS = DEFAULT_OWNER_PROACTIVE_SCHEDULE.slots[idx] || {

@@ -730,28 +730,35 @@ function recordInbound(
   return { row, recentMessages, clean };
 }
 type Recorded = NonNullable<ReturnType<typeof recordInbound>>;
+async function decodeVoice(voice: NonNullable<Accepted["m"]["loadVoice"]>, text: string, { signal, config }: Pick<BotConnection, "signal" | "config">, { transcribe }: BotServices, { row, clean }: Recorded) {
+  try {
+    const audio = await voice(AbortSignal.any([signal, AbortSignal.timeout(15000)]));
+    if (signal.aborted || !config.voice || audio.toString('ascii', 0, 4) !== 'OggS') throw Error();
+    const transcript = await transcribe(audio);
+    if (!transcript?.trim()) throw Error();
+    text = text.replace('[语音]', '[语音] ' + transcript).slice(0, 8000);
+    row.text = clean(text);
+    return text;
+  } catch {
+    row.prediction = row.status = '语音识别失败，请检查 ASR 配置';
+    return;
+  }
+}
+
 async function processReply(
   { state, config, signal, active, dirty }: BotConnection,
   services: BotServices,
   { m, sessionKey, send, owner, id, channelId, proactive }: Accepted,
   { row, recentMessages, clean }: Recorded,
 ) {
-  const { transcribe, predict, reply, currentOwner, synthesize, stickers } = services;
+  const { predict, reply, currentOwner, synthesize, stickers } = services;
   if (signal.aborted) return;
   let text = proactive ? '' : m.text.slice(0, 8000);
   const voice = !proactive && config.voice && m.loadVoice;
   if (voice) {
-    try {
-      const audio = await voice(AbortSignal.any([signal, AbortSignal.timeout(15000)]));
-      if (signal.aborted || !config.voice || audio.toString('ascii', 0, 4) !== 'OggS') throw Error();
-      const transcript = await transcribe(audio);
-      if (!transcript?.trim()) throw Error();
-      text = text.replace('[语音]', '[语音] ' + transcript).slice(0, 8000);
-      row.text = clean(text);
-    } catch {
-      row.prediction = row.status = '语音识别失败，请检查 ASR 配置';
-      return;
-    }
+    const decoded = await decodeVoice(voice, text, { signal, config }, services, { row, clean, recentMessages });
+    if (decoded === undefined) return;
+    text = decoded;
   }
   if (signal.aborted || (proactive && active.get(sessionKey) !== id)) return;
   if (!proactive && config.preview) {
@@ -804,14 +811,15 @@ async function processReply(
   )
     return;
   const chars = Array.from(result.replyText);
-  if (voice && config.speak && !signal.aborted && chars.length <= 300) {
+  const canSpeak = () => config.speak && !signal.aborted;
+  if (voice && canSpeak() && chars.length <= 300) {
     let media;
     try {
       media = await synthesize(result.replyText, signal);
     } catch (cause) {
       fallbackChannel.publish('chat-bots:fallback:receive.synthesize', cause);
     }
-    if (media && config.speak && !signal.aborted) {
+    if (media && canSpeak()) {
       await send('', config.quote && m.group, media);
       row.answer = result.replyText;
       row.status = '已发送语音';

@@ -192,16 +192,19 @@ function normalizeBarePrivateToolName(toolName: string) {
   return m ? m[1]!.toLowerCase() : '';
 }
 
+function matchesQqOwner(sk: string, ownerQQ: string) {
+  const ownerRe = ownerQQ
+    ? new RegExp(`^qqb-p-${ownerQQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-[0-9a-f]{8,}$`, 'i')
+    : null;
+  return Boolean(
+    ownerQQ && (sk === `private:${ownerQQ}` || sk === `qq:private:${ownerQQ}` || (ownerRe && ownerRe.test(sk))),
+  );
+}
 function evaluatePrivateBiliDouyinHookAccess(bareTool: string, ctx: SessionContext, args: Fields = {}) {
   const sk = String(ctx?.sessionKey || '').trim();
   const ownerQQ = String(ctx?.ownerQQ || '').trim();
   const ownerMid = String(ctx?.ownerMid || '').trim();
-  const ownerRe = ownerQQ
-    ? new RegExp(`^qqb-p-${ownerQQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-[0-9a-f]{8,}$`, 'i')
-    : null;
-  const isQqOwnerPrivateSession = Boolean(
-    ownerQQ && (sk === `private:${ownerQQ}` || sk === `qq:private:${ownerQQ}` || (ownerRe && ownerRe.test(sk))),
-  );
+  const isQqOwnerPrivateSession = matchesQqOwner(sk, ownerQQ);
   if (QQ_FILE_BRIDGE_PRIVATE_TOOL_RE.test(bareTool)) {
     if (isQqOwnerPrivateSession) return null;
     return '安全边界：QQ 文件桥 (qq-file-bridge) 仅限主人 QQ 私聊会话调用，群聊及非主人会话禁止访问本机文件收发工具。';

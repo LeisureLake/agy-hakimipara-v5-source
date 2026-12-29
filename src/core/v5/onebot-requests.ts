@@ -259,6 +259,12 @@ export async function request(
 ): Promise<Reply> {
   const startEpoch = this._connectionEpoch;
   const startHttpEpoch = this._httpEpoch;
+  const lifecycleChanged = () => this._connectionEpoch !== startEpoch || this._httpEpoch !== startHttpEpoch || this._closedByUser;
+  const abortedByLifecycle = (err: unknown) => {
+    if (lifecycleChanged()) return true;
+    const code = (err as RequestError)?.code;
+    return code === 'ONEBOT_RECONFIGURED' || code === 'ONEBOT_RESET' || code === 'ONEBOT_CLOSED';
+  };
   const cleanAction = String(action || '').replace(/^\/+/, '');
   const safeReadActions = this.transportPolicy.SAFE_HTTP_FALLBACK_READ_ACTIONS;
   const fastHttpActions = this.transportPolicy.HYBRID_FAST_HTTP_ACTIONS;
@@ -277,14 +283,7 @@ export async function request(
     try {
       return await this.requestViaWs(sock, action, params, options);
     } catch (wsErr) {
-      const abortedByLifecycle =
-        this._connectionEpoch !== startEpoch ||
-        this._httpEpoch !== startHttpEpoch ||
-        this._closedByUser ||
-        (wsErr as RequestError)?.code === 'ONEBOT_RECONFIGURED' ||
-        (wsErr as RequestError)?.code === 'ONEBOT_RESET' ||
-        (wsErr as RequestError)?.code === 'ONEBOT_CLOSED';
-      if (abortedByLifecycle) {
+      if (abortedByLifecycle(wsErr)) {
         throw wsErr;
       }
       // 已发出且非安全只读动作，结果未知时严禁自动 HTTP 重放（防止重复发消息/跨账号重放）
@@ -317,7 +316,7 @@ export async function request(
       } else {
         await this.connect();
       }
-      if (this._connectionEpoch !== startEpoch || this._httpEpoch !== startHttpEpoch || this._closedByUser) {
+      if (lifecycleChanged()) {
         const e: RequestError = new Error('OneBot 连接已切换或关闭，已取消旧请求');
         e.code = 'ONEBOT_RECONFIGURED';
         throw e;
@@ -327,14 +326,7 @@ export async function request(
         return await this.requestViaWs(afterSock, action, params, options);
       }
     } catch (connErr) {
-      const abortedByLifecycle =
-        this._connectionEpoch !== startEpoch ||
-        this._httpEpoch !== startHttpEpoch ||
-        this._closedByUser ||
-        (connErr as RequestError)?.code === 'ONEBOT_RECONFIGURED' ||
-        (connErr as RequestError)?.code === 'ONEBOT_RESET' ||
-        (connErr as RequestError)?.code === 'ONEBOT_CLOSED';
-      if (abortedByLifecycle) {
+      if (abortedByLifecycle(connErr)) {
         throw connErr;
       }
       // 已通过重连后的 WS 发送且非安全只读动作，结果未知时严禁再用 HTTP 重放
@@ -345,7 +337,7 @@ export async function request(
     }
   }
 
-  if (this._connectionEpoch !== startEpoch || this._httpEpoch !== startHttpEpoch || this._closedByUser) {
+  if (lifecycleChanged()) {
     const e: RequestError = new Error('OneBot 连接已切换或关闭，已取消旧请求');
     e.code = 'ONEBOT_RECONFIGURED';
     throw e;

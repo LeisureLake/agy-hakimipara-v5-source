@@ -1,3 +1,9 @@
+function formatUsageInterval(ms: number) {
+  if (ms >= 86400000) return `${Math.round(ms / 86400000)} 天`;
+  if (ms >= 3600000) return `${Math.round(ms / 3600000)} 小时`;
+  return `${Math.round(ms / 60000)} 分钟`;
+}
+
 function applyUsageScrubState() {
   if (!usageChartRuntime) return;
   const {
@@ -26,7 +32,7 @@ function applyUsageScrubState() {
   const calloutEl = document.getElementById('usageScrubCallout');
   const svg = usageChartRuntime.svg;
 
-  const targetTs = usageScrubPinnedTs != null ? usageScrubPinnedTs : usageScrubHoverTs;
+  const targetTs = usageScrubPinnedTs ?? usageScrubHoverTs;
   let activeIdx = -1;
   if (targetTs != null) {
     activeIdx = buckets.findIndex((b) => b.t === targetTs);
@@ -47,12 +53,7 @@ function applyUsageScrubState() {
         metric === 'tokens' ? `${usageNum(windowTotal)} Token` : usageMoney(windowTotal, sym);
     }
     if (hintEl) {
-      const bucketLabel =
-        series.bucketMs >= 3600000
-          ? series.bucketMs >= 86400000
-            ? `${Math.round(series.bucketMs / 86400000)} 天`
-            : `${Math.round(series.bucketMs / 3600000)} 小时`
-          : `${Math.round(series.bucketMs / 60000)} 分钟`;
+      const bucketLabel = formatUsageInterval(series.bucketMs);
       const busiest = series.busiest;
       const peakPart =
         busiest && (metric === 'cost' ? busiest.cost > 0 : busiest.tokens > 0)

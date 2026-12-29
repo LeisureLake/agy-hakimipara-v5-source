@@ -158,15 +158,16 @@ function handleLauncherAndRoles({
   readJsonSafe,
   STATE_DIR,
 }: ConsoleAdminTransportsAndRolesRoutesInputs) {
-  if (req.method === 'GET' && url.pathname === '/api/onebot/launcher') return getOnebotLauncher({ req, sendJson, cfg, ctx });
+  const route = `${req.method} ${url.pathname}`;
+  if (route === 'GET /api/onebot/launcher') return getOnebotLauncher({ req, sendJson, cfg, ctx });
 
-  if (req.method === 'POST' && url.pathname === '/api/onebot/launcher/config')
+  if (route === 'POST /api/onebot/launcher/config')
     return postOnebotLauncherConfig({ req, sendJson, readBody, cfg, ROOT, readConfigObject, ctx, log });
 
-  if (req.method === 'POST' && url.pathname === '/api/onebot/launcher/action')
+  if (route === 'POST /api/onebot/launcher/action')
     return postOnebotLauncherAction({ req, sendJson, ctx, readBody });
 
-  if (req.method === 'POST' && url.pathname === '/api/agy/config')
+  if (route === 'POST /api/agy/config')
     return postAgyConfig({
       req,
       sendJson,
@@ -183,46 +184,46 @@ function handleLauncherAndRoles({
   if (req.method === 'POST' && (url.pathname === '/api/agy/external-test' || url.pathname === '/api/agy/external-models'))
     return postAgyExternalTest({ req, sendJson, readBody, api, cfg, ctx, url });
 
-  if (req.method === 'POST' && url.pathname === '/api/agy/bot-home/sync')
+  if (route === 'POST /api/agy/bot-home/sync')
     return postAgyBotHomeSync({ req, sendJson, readBody, cfg, ROOT, api, log });
 
-  if (req.method === 'POST' && url.pathname === '/api/agy/bot-home/login')
+  if (route === 'POST /api/agy/bot-home/login')
     return postAgyBotHomeLogin({ req, sendJson, readBody, cfg, ROOT, api, log });
 
-  if (req.method === 'GET' && url.pathname === '/api/presets') return getPresets({ unwrap, api, sendJson });
+  if (route === 'GET /api/presets') return getPresets({ unwrap, api, sendJson });
 
-  if (req.method === 'POST' && url.pathname === '/api/mode')
+  if (route === 'POST /api/mode')
     return postMode({ readBody, ctx, sendJson, readJsonSafe, STATE_DIR, atomicWriteJson, unwrap, api, log });
 
-  if (req.method === 'POST' && url.pathname === '/api/role') return postRole({ readBody, ctx, sendJson, log });
+  if (route === 'POST /api/role') return postRole({ readBody, ctx, sendJson, log });
 
-  if (req.method === 'POST' && url.pathname === '/api/role-mode') return postRoleMode({ readBody, ctx, log, sendJson });
+  if (route === 'POST /api/role-mode') return postRoleMode({ readBody, ctx, log, sendJson });
 
   // ── 人格管理 ──────────────────────────────────────────────────────────
-  if (req.method === 'GET' && url.pathname === '/api/roles') return getRoles({ ctx, sendJson });
+  if (route === 'GET /api/roles') return getRoles({ ctx, sendJson });
 
-  if (req.method === 'POST' && url.pathname === '/api/roles/session') return postRolesSession({ req, sendJson, readBody, ctx, log });
+  if (route === 'POST /api/roles/session') return postRolesSession({ req, sendJson, readBody, ctx, log });
 
-  if (req.method === 'GET' && url.pathname === '/api/roles/content') return getRolesContent({ ctx, url, sendJson });
+  if (route === 'GET /api/roles/content') return getRolesContent({ ctx, url, sendJson });
 
-  if (req.method === 'POST' && url.pathname === '/api/roles/limit')
+  if (route === 'POST /api/roles/limit')
     return postRolesLimit({ readBody, ctx, ROOT, readConfigObject, atomicWriteJson, cfg, log, sendJson });
 
-  if (req.method === 'POST' && url.pathname === '/api/roles/create') return postRolesCreate({ req, sendJson, readBody, ctx, log });
+  if (route === 'POST /api/roles/create') return postRolesCreate({ req, sendJson, readBody, ctx, log });
 
   if (req.method === 'POST' && (url.pathname === '/api/roles/update' || url.pathname === '/api/roles'))
     return postRolesUpdate({ req, sendJson, readBody, ctx, url, log });
 
-  if (req.method === 'POST' && url.pathname === '/api/roles/rename') return postRolesRename({ readBody, ctx, sendJson, log });
+  if (route === 'POST /api/roles/rename') return postRolesRename({ readBody, ctx, sendJson, log });
 
-  if (req.method === 'POST' && url.pathname === '/api/roles/delete') return postRolesDelete({ readBody, ctx, sendJson, log });
+  if (route === 'POST /api/roles/delete') return postRolesDelete({ readBody, ctx, sendJson, log });
 
-  if (req.method === 'GET' && url.pathname === '/api/roles/snapshots') return getRolesSnapshots({ ctx, url, sendJson });
+  if (route === 'GET /api/roles/snapshots') return getRolesSnapshots({ ctx, url, sendJson });
 
-  if (req.method === 'GET' && url.pathname === '/api/roles/snapshot-content')
+  if (route === 'GET /api/roles/snapshot-content')
     return getRolesSnapshotContent({ req, sendJson, ctx, url });
 
-  if (req.method === 'POST' && url.pathname === '/api/roles/rollback') return postRolesRollback({ readBody, ctx, sendJson, log });
+  if (route === 'POST /api/roles/rollback') return postRolesRollback({ readBody, ctx, sendJson, log });
 
   return false;
 }

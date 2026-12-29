@@ -66,17 +66,12 @@ function matchesV2CustomPreset(c: OvConfig, customPreset?: V2NamedPreset | null)
     if (Math.abs(Number(c.smartChime?.chimeProbability ?? 0.2) - Number(cpV2.smartChime.chimeProbability)) > 0.001)
       return false;
   }
-  if (cpV2.kaomoji && typeof cpV2.kaomoji === 'object' && cpV2.kaomoji.enabled !== undefined) {
-    if ((c.kaomoji?.enabled === true) !== (cpV2.kaomoji.enabled === true)) return false;
-  }
-  if (cpV2.repeatChain && typeof cpV2.repeatChain === 'object' && cpV2.repeatChain.enabled !== undefined) {
-    if ((c.repeatChain?.enabled !== false) !== (cpV2.repeatChain.enabled !== false)) return false;
-  }
-  if (cpV2.longForward && typeof cpV2.longForward === 'object' && cpV2.longForward.enabled !== undefined) {
-    if ((c.longForward?.enabled !== false) !== (cpV2.longForward.enabled !== false)) return false;
-  }
-  if (cpV2.groupWelcome && typeof cpV2.groupWelcome === 'object' && cpV2.groupWelcome.enabled !== undefined) {
-    if ((c.groupWelcome?.enabled === true) !== (cpV2.groupWelcome.enabled === true)) return false;
+  for (const key of ['kaomoji', 'repeatChain', 'longForward', 'groupWelcome'] as const) {
+    const setting = cpV2[key];
+    if (!setting || typeof setting !== 'object' || setting.enabled === undefined) continue;
+    const defaultOn = key === 'repeatChain' || key === 'longForward';
+    const active = (value: unknown) => defaultOn ? value !== false : value === true;
+    if (active(c[key]?.enabled) !== active(setting.enabled)) return false;
   }
   return true;
 }

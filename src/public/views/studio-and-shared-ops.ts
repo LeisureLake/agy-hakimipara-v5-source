@@ -778,12 +778,15 @@ async function loadAgyStudioConfig() {
     const provEl = studioNode('studioProvider');
     if (provEl) provEl.value = c.provider || 'agy-native';
     syncStudioProviderUi();
-    const stratEl = studioNode('studioProactiveStrategy');
-    if (stratEl) stratEl.value = c.proactiveStrategy || 'on_request';
-    const baseEl = studioNode('studioApiBaseUrl');
-    if (baseEl) baseEl.value = c.apiBaseUrl || '';
-    const modelEl = studioNode('studioModel');
-    if (modelEl) modelEl.value = c.model || 'gpt-image-2.6-flare';
+    const fields = [
+      ['studioProactiveStrategy', c.proactiveStrategy || 'on_request'],
+      ['studioApiBaseUrl', c.apiBaseUrl || ''],
+      ['studioModel', c.model || 'gpt-image-2.6-flare'],
+    ] as const;
+    for (const [id, value] of fields) {
+      const control = studioNode(id);
+      if (control) control.value = value;
+    }
     const keyEl = studioNode('studioApiKey');
     if (keyEl) {
       keyEl.value = '';

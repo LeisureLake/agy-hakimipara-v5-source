@@ -487,18 +487,18 @@ export function buildWakeCrossSessionMemoryBlock({
   if ((isPrivateSessionKey(key) || key === 'desktop:pet') && ctxCfg.privateReadGroupMemory !== false) {
     const groupEntries = [];
     const privateEntries = [];
+    const sharesOwnerMemory = (candidate: string) => {
+      const isOwner = typeof isOwnerPrivateSessionKey === 'function' ? isOwnerPrivateSessionKey(candidate) : isOwnerQqSessionKey(candidate);
+      return isOwner && (!currentPersonaSig || !resolveChannelPersona || resolveChannelPersona(candidate) === currentPersonaSig);
+    };
     for (const [gKey, gState] of socialV2.conversations.entries()) {
       if (!gState) continue;
       if (isGroupSessionKey(gKey)) {
         const gParsed = parsePlatformKey(gKey);
         if (!gParsed || !allowed('group', gParsed.id, cfg, gParsed.platform)) continue;
         groupEntries.push({ key: gKey, state: gState });
-      } else if (activeOwnerInterop && gKey !== key) {
-        const isOtherOwnerPriv =
-          typeof isOwnerPrivateSessionKey === 'function' ? Boolean(isOwnerPrivateSessionKey(gKey)) : Boolean(isOwnerQqSessionKey(gKey));
-        if (isOtherOwnerPriv && (!currentPersonaSig || !resolveChannelPersona || resolveChannelPersona(gKey) === currentPersonaSig)) {
-          privateEntries.push({ key: gKey, state: gState, isOwner: true });
-        }
+      } else if (activeOwnerInterop && gKey !== key && sharesOwnerMemory(gKey)) {
+        privateEntries.push({ key: gKey, state: gState, isOwner: true });
       }
     }
     const crossText = buildPrivateCrossGroupMemory({

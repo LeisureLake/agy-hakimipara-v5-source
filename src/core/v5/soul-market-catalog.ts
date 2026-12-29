@@ -426,12 +426,13 @@ function createCatalogPreview(
       }
     }
 
+    const cardKey = String(card.key || `characters/${card.id}`);
     return {
       ok: true,
       sourceType: 'catalog',
-      sourceKey: `${DEFAULT_SOUL_CATALOG_ID}:${card.key || `characters/${card.id}`}@${chosenLang}`,
+      sourceKey: `${DEFAULT_SOUL_CATALOG_ID}:${cardKey}@${chosenLang}`,
       id: String(card.id),
-      key: String(card.key || `characters/${card.id}`),
+      key: cardKey,
       tier: card.tier === 'official' ? 'official' : 'community',
       version: String(card.version || '1.0.0'),
       languages: availLangs,

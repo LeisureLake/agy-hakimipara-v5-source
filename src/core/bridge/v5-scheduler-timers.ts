@@ -156,10 +156,10 @@ export function createMergePreparation(
     maybeNotifyPrivateTypingV2(key, st);
   }
 
-  function canShortenDirectAtV2(key: string, st: Conversation, direct: Direct) {
+  function usesDirectAtDefaults() {
     const fp = cfg.socialV2?.fastPath;
     const wake = cfg.socialV2?.wake ?? {};
-    if (
+    return !(
       fp?.directAtTurbo !== true ||
       fp.enabled === false ||
       fp.punctFastDebounce === false ||
@@ -167,11 +167,13 @@ export function createMergePreparation(
       wake.messageMergeEnabled === false ||
       wake.punctFastWaitMs !== undefined ||
       Number(wake.directBatchWindowMs ?? 500) !== 500 ||
-      Number(st.wakeConfig?.directBatchWindowMs ?? 500) !== 500 ||
       Number(wake.messageMergeWaitMs ?? DEFAULT_MESSAGE_MERGE_WAIT_MS) !== DEFAULT_MESSAGE_MERGE_WAIT_MS ||
       Number(wake.messageMergeMaxWaitMs ?? DEFAULT_MESSAGE_MERGE_MAX_WAIT_MS) !== DEFAULT_MESSAGE_MERGE_MAX_WAIT_MS
-    )
-      return false;
+    );
+  }
+
+  function canShortenDirectAtV2(key: string, st: Conversation, direct: Direct) {
+    if (!usesDirectAtDefaults() || Number(st.wakeConfig?.directBatchWindowMs ?? 500) !== 500) return false;
     const { msg, text } = direct;
     if (
       !/^(?:qq|wechat):group:\d+$/.test(key) ||

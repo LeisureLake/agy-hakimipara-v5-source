@@ -459,6 +459,9 @@ function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
   const { liveFocusId, focusId, qLow, matchedIds, focusMix, pulseOrigin, pulseProgress } = focus;
   // 2. 羁绊与共鸣星轨连线 + 点击发射的星光光子流光脉冲
   const edgeLabelCandidates = [];
+  const sharedAlpha = isDark ? 0.38 : 0.34;
+  const relationAlpha = isDark ? 0.62 : 0.52;
+  const focusColor = isDark ? 'rgba(110, 231, 183, 0.84)' : 'rgba(5, 150, 105, 0.80)';
   for (const e of map.edges) {
     if (!isStarmapEdgeVisible(e)) continue;
     const s = map.nodeById.get(e.source);
@@ -472,7 +475,7 @@ function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
       searchDim ? dimA : normalA - (normalA - dimA) * focusDimFactor;
 
     ctx.save();
-    let pulseRgb = isDark ? '125, 211, 252' : '37, 99, 235';
+    let pulseRgb: string;
     if (e.kind === 'shared_topic') {
       pulseRgb = isDark ? '192, 132, 252' : '124, 58, 237';
       ctx.setLineDash([5, 4]);
@@ -480,7 +483,7 @@ function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
         ? isDark
           ? 'rgba(216, 180, 254, 0.96)'
           : 'rgba(124, 58, 237, 0.90)'
-        : `rgba(${isDark ? '167, 139, 250' : '124, 58, 237'}, ${lerpAlpha(isDark ? 0.38 : 0.34, 0.08).toFixed(3)})`;
+        : `rgba(${isDark ? '167, 139, 250' : '124, 58, 237'}, ${lerpAlpha(sharedAlpha, 0.08).toFixed(3)})`;
       ctx.lineWidth = isFocusEdge ? 1.95 : 1.05;
     } else if (e.kind === 'relation') {
       pulseRgb = isDark ? '244, 114, 182' : '219, 39, 119';
@@ -488,19 +491,17 @@ function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
         ? isDark
           ? 'rgba(249, 168, 212, 0.98)'
           : 'rgba(219, 39, 119, 0.92)'
-        : `rgba(${isDark ? '244, 114, 182' : '219, 39, 119'}, ${lerpAlpha(isDark ? 0.62 : 0.52, 0.1).toFixed(3)})`;
+        : `rgba(${pulseRgb}, ${lerpAlpha(relationAlpha, 0.1).toFixed(3)})`;
       ctx.lineWidth = isFocusEdge ? 2.3 : 1.45;
     } else if (e.kind === 'diary') {
       pulseRgb = isDark ? '232, 121, 249' : '192, 38, 211';
       ctx.setLineDash([2, 3]);
-      ctx.strokeStyle = `rgba(${isDark ? '232, 121, 249' : '192, 38, 211'}, ${(isFocusEdge ? 0.86 : lerpAlpha(0.32, 0.07)).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${pulseRgb}, ${(isFocusEdge ? 0.86 : lerpAlpha(0.32, 0.07)).toFixed(3)})`;
       ctx.lineWidth = 1.05;
     } else {
       pulseRgb = isDark ? '56, 189, 248' : '37, 99, 235';
       ctx.strokeStyle = isFocusEdge
-        ? isDark
-          ? 'rgba(110, 231, 183, 0.84)'
-          : 'rgba(5, 150, 105, 0.80)'
+        ? focusColor
         : `rgba(${isDark ? '148, 163, 184' : '100, 116, 139'}, ${lerpAlpha(0.25, 0.06).toFixed(3)})`;
       ctx.lineWidth = isFocusEdge ? 1.55 : 0.9;
     }
@@ -513,8 +514,7 @@ function drawStarEdges({ ctx, isDark }: StarCanvas, focus: StarFocus) {
 
     // 点击节点后沿所有相连星轨发射的光子流光波
     if (pulseProgress >= 0 && (e.source === pulseOrigin || e.target === pulseOrigin)) {
-      const fromNd = e.source === pulseOrigin ? s : t;
-      const toNd = e.source === pulseOrigin ? t : s;
+      const [fromNd, toNd] = e.source === pulseOrigin ? [s, t] : [t, s];
       const easeP = 1 - Math.pow(1 - pulseProgress, 2.4);
       const tailP = Math.max(0, easeP - 0.24);
       const hx = fromNd.x + (toNd.x - fromNd.x) * easeP;

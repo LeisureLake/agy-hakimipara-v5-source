@@ -397,8 +397,9 @@ export function assembleCoCreatedCardMarkdown(
       ? prevMeta.tags
       : ['AI共创'];
 
-  const innerParsed = parseRoleFrontmatter(String(spec.body || '').trim());
-  const cleanBody = (innerParsed.hasFrontmatter ? innerParsed.body : String(spec.body || '')).trim();
+  const body = String(spec.body || '').trim();
+  const innerParsed = parseRoleFrontmatter(body);
+  const cleanBody = innerParsed.hasFrontmatter ? innerParsed.body.trim() : body;
 
   const mergedMeta = {
     ...prevMeta,

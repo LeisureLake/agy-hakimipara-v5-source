@@ -40,6 +40,18 @@ export function createTabletopRoutes(ctx: Context) {
     return true;
   };
 
+  function saveTabletopConfig(next: ReturnType<typeof normalizeTabletopConfig>) {
+    const configFile = path.join(ctx.ROOT, 'config.json');
+    const file = ctx.readConfigObject(configFile);
+    file.socialV2 = file.socialV2 && typeof file.socialV2 === 'object' ? file.socialV2 : {};
+    file.socialV2.tabletop = next;
+    ctx.atomicWriteJson(configFile, file);
+    ctx.cfg.socialV2 = ctx.cfg.socialV2 && typeof ctx.cfg.socialV2 === 'object' ? ctx.cfg.socialV2 : {};
+    ctx.cfg.socialV2.tabletop = next;
+    ctx.log?.(
+      `控制台：已保存短局桌游配置 (enabled=${next.enabled}, idleMin=${next.idleTimeoutMinutes}, aiHost=${next.aiHost}, games=${JSON.stringify(next.enabledGames)}, prefixless=${next.allowPrefixlessTrigger})`,
+    );
+  }
   return async function handleTabletopRoutes(
     req: Request,
     _res: Response,
@@ -50,27 +62,16 @@ export function createTabletopRoutes(ctx: Context) {
       return false;
     }
 
-    if (req.method === 'GET' && url.pathname === '/api/tabletop/config') {
+    if (url.pathname === '/api/tabletop/config' && (req.method === 'GET' || req.method === 'POST')) {
       if (!requireAdmin(req, sendJson)) return true;
-      sendJson({ ok: true, config: getTabletopCfg() });
-      return true;
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/tabletop/config') {
-      if (!requireAdmin(req, sendJson)) return true;
+      if (req.method === 'GET') {
+        sendJson({ ok: true, config: getTabletopCfg() });
+        return true;
+      }
       const body = await readBody();
       const incoming = body && typeof body.config === 'object' && body.config ? body.config : body;
       const next = normalizeTabletopConfig(incoming, getTabletopCfg());
-      const configFile = path.join(ctx.ROOT, 'config.json');
-      const file = ctx.readConfigObject(configFile);
-      file.socialV2 = file.socialV2 && typeof file.socialV2 === 'object' ? file.socialV2 : {};
-      file.socialV2.tabletop = next;
-      ctx.atomicWriteJson(configFile, file);
-      ctx.cfg.socialV2 = ctx.cfg.socialV2 && typeof ctx.cfg.socialV2 === 'object' ? ctx.cfg.socialV2 : {};
-      ctx.cfg.socialV2.tabletop = next;
-      ctx.log?.(
-        `控制台：已保存短局桌游配置 (enabled=${next.enabled}, idleMin=${next.idleTimeoutMinutes}, aiHost=${next.aiHost}, games=${JSON.stringify(next.enabledGames)}, prefixless=${next.allowPrefixlessTrigger})`,
-      );
+      saveTabletopConfig(next);
       sendJson({ ok: true, config: next });
       return true;
     }

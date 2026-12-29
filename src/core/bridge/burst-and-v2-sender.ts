@@ -431,17 +431,19 @@ function createRhythm({
     });
   }
 
+  function fixedBurstGaps(count: number, gaps: number[] | undefined, gapMs: number | undefined, sendCfg: Send) {
+    if (Array.isArray(gaps) && gaps.length >= count) {
+      return Array.from({ length: count }, (_, i) => clampGapV2(gaps[i], sendCfg));
+    }
+    const gap = clampGapV2(Number(gapMs) || Number(sendCfg.burstIntervalMinMs) || 350, sendCfg);
+    return Array<number>(count).fill(gap);
+  }
   function computeGapsV2(messages: string[], gapMode: string, gapMs: number | undefined, gaps: number[] | undefined, sendCfg: Send) {
     const delays: number[] = [];
     if (!messages || messages.length <= 1) return delays;
     const mode = gapMode === 'fixed' || gapMode === 'byLength' ? gapMode : 'auto';
     if (mode === 'fixed') {
-      if (Array.isArray(gaps) && gaps.length >= messages.length - 1) {
-        for (let i = 0; i < messages.length - 1; i++) delays.push(clampGapV2(gaps[i], sendCfg));
-      } else {
-        const g = clampGapV2(Number(gapMs) || Number(sendCfg.burstIntervalMinMs) || 350, sendCfg);
-        for (let i = 0; i < messages.length - 1; i++) delays.push(g);
-      }
+      return fixedBurstGaps(messages.length - 1, gaps, gapMs, sendCfg);
     } else if (mode === 'byLength') {
       const tScale = typeof getTypingScale === 'function' ? Number(getTypingScale()) || 1 : 1;
       const base = Number(sendCfg.gapBaseMs) || 800;

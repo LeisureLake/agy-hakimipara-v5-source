@@ -573,7 +573,7 @@ export function handleTeamCommand({
     };
   }
 
-  if (sub === 'add' || sub === 'join') {
+  if (['add', 'join'].includes(sub)) {
     const toAdd =
       targets.length > 0
         ? targets
@@ -598,7 +598,7 @@ export function handleTeamCommand({
     };
   }
 
-  if (sub === 'rm' || sub === 'del' || sub === 'remove' || sub === 'leave') {
+  if (['rm', 'del', 'remove', 'leave'].includes(sub)) {
     const toRm = targets.length > 0 ? targets.map((t) => t.userId) : [String(userId || '').trim()];
     const removed = [];
     for (const uid of toRm) {
@@ -611,7 +611,7 @@ export function handleTeamCommand({
     };
   }
 
-  if (sub === 'clr' || sub === 'clear') {
+  if (['clr', 'clear'].includes(sub)) {
     store?.clearTeam?.(sessionKey);
     return { handled: true, publicReply: '🛡️ 已清空当前会话的跑团小队名册。' };
   }
@@ -625,7 +625,7 @@ export function handleTeamCommand({
     };
   }
 
-  if (sub === 'draw' || sub === 'rand' || sub === 'pick') {
+  if (['draw', 'rand', 'pick'].includes(sub)) {
     const chosen = pickOne(members);
     const sheet = store?.getSheet?.(sessionKey, chosen.userId);
     const name = sheet?.customName || sheet?.name || chosen.name || chosen.userId;
@@ -635,7 +635,7 @@ export function handleTeamCommand({
     };
   }
 
-  if (sub === 'call' || sub === 'at') {
+  if (['call', 'at'].includes(sub)) {
     const tags = members.map((m) => `@${m.name || m.userId}`).join(' ');
     return {
       handled: true,
@@ -643,7 +643,7 @@ export function handleTeamCommand({
     };
   }
 
-  if ((sub === 'ra' || sub === 'rc') && tail && typeof batchCheckFn === 'function') {
+  if ((['ra', 'rc'].includes(sub)) && tail && typeof batchCheckFn === 'function') {
     const lines = [`🎲 小队集体「${tail}」检定（${activeRuleSet}）：`];
     for (const m of members) {
       const sheet = store?.getSheet?.(sessionKey, m.userId);
@@ -750,7 +750,7 @@ export function handleBotListCommand({
     .filter(Boolean);
   const sub = (parts[0] || 'list').toLowerCase();
 
-  if (sub === 'list' || sub === 'show') {
+  if (['list', 'show'].includes(sub)) {
     const list = store?.listBotList?.(sessionKey) || [];
     if (!list.length) {
       return {

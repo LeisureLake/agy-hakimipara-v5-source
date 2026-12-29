@@ -307,12 +307,15 @@ async function postDouyinAction({
     const body = await readBody();
     const action = String(body?.action || '').trim();
     let result: DyReply | undefined;
-    if (action === 'next') result = await douyinCdp.nextVideo();
-    else if (action === 'previous') result = await douyinCdp.previousVideo();
-    else if (action === 'pause') result = await douyinCdp.pause();
-    else if (action === 'play') result = await douyinCdp.play();
-    else if (action === 'mute') result = await douyinCdp.setMuted(true);
-    else if (action === 'unmute') result = await douyinCdp.setMuted(false);
+    const playback: Record<string, () => Promise<DyReply | undefined>> = {
+      next: () => douyinCdp.nextVideo(),
+      previous: () => douyinCdp.previousVideo(),
+      pause: () => douyinCdp.pause(),
+      play: () => douyinCdp.play(),
+      mute: () => douyinCdp.setMuted(true),
+      unmute: () => douyinCdp.setMuted(false),
+    };
+    if (Object.hasOwn(playback, action)) result = await playback[action]!();
     else if (action === 'frame') {
       const isLite = Boolean(body?.lite);
       const onlyIfConnected = body?.onlyIfConnected === true;

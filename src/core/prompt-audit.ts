@@ -200,6 +200,11 @@ export function createPromptAuditStore({ maxEntries = 40 } = {}) {
   };
 }
 
+function estimateSkipRatio(stats?: { totalEvaluated?: unknown; wouldSkip?: unknown; actuallyBlocked?: unknown } | null) {
+  const sEvaluated = Number(stats?.totalEvaluated) || 0;
+  const sWould = (Number(stats?.wouldSkip) || 0) + (Number(stats?.actuallyBlocked) || 0);
+  return sEvaluated >= 10 ? Math.min(0.45, Math.max(0.05, sWould / sEvaluated)) : 0.18;
+}
 function prepareSavingsEstimate({
   cfg = {},
   auditReport = null,
@@ -245,9 +250,7 @@ function prepareSavingsEstimate({
   const silenceMode = ['off', 'shadow', 'active'].includes(ov.silenceMode ?? '')
     ? ov.silenceMode
     : safeCfg.socialV2?.silenceJudge?.mode || 'shadow';
-  const sEvaluated = Number(silenceStats?.totalEvaluated) || 0;
-  const sWould = (Number(silenceStats?.wouldSkip) || 0) + (Number(silenceStats?.actuallyBlocked) || 0);
-  const silenceSkipRatio = sEvaluated >= 10 ? Math.min(0.45, Math.max(0.05, sWould / sEvaluated)) : 0.18;
+  const silenceSkipRatio = estimateSkipRatio(silenceStats);
 
   const cgCfg = safeCfg.agy?.contextGuard || {};
   const cgEnabled =

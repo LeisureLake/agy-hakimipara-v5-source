@@ -151,7 +151,7 @@ export function createCliStream(this: CliHost, ctx: CliTurn) {
   const reportStep = createCliStepReporter.call(this, ctx, guards);
   const handleNdjsonLine = (line: string) => {
     const trimmed = line.trim();
-    if (!trimmed || !trimmed.startsWith('{')) return;
+    if (!trimmed.startsWith('{')) return;
     let msg;
     try {
       msg = JSON.parse(trimmed);
@@ -322,6 +322,8 @@ function createCliGuards(this: CliHost, ctx: CliTurn) {
 
   return { maybeUpdateConversationId, tripCliThinkingGuard, resetCliThinkingGuard, emitToolCallForStep };
 }
+const hasMcpTarget = (params?: Fields) =>
+  Boolean(params && (params.ServerName || params.serverName || params.ToolName || params.toolName));
 function createCliStepReporter(this: CliHost, ctx: CliTurn, { resetCliThinkingGuard, emitToolCallForStep }: ReturnType<typeof createCliGuards>) {
   const { stream, job, session, sessionId, turnNumber, turnId, turnModel } = ctx;
   const reportStep = (
@@ -339,12 +341,7 @@ function createCliStepReporter(this: CliHost, ctx: CliTurn, { resetCliThinkingGu
       if (job.clock) job.clock.tools = true;
       const rawToolName = String(su.tool_name || su.tool_info?.name || '');
       const toolInfo = su.tool_info && typeof su.tool_info === 'object' ? su.tool_info : {};
-      const hasMcpParams =
-        rawToolName !== 'call_mcp_tool' ||
-        Boolean(
-          toolInfo.parameters &&
-          (toolInfo.parameters.ServerName || toolInfo.parameters.serverName || toolInfo.parameters.ToolName || toolInfo.parameters.toolName),
-        );
+      const hasMcpParams = rawToolName !== 'call_mcp_tool' || hasMcpTarget(toolInfo.parameters);
 
       if (state === 'ACTIVE') {
         resetCliThinkingGuard();

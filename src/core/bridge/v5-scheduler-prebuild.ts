@@ -109,15 +109,12 @@ function createPromptBuilder(ports: Pick<Ports,
       typeof isOwnerPrivateSessionKey === 'function' ? Boolean(isOwnerPrivateSessionKey(key)) : Boolean(isOwnerQqSessionKey(key));
     const rawOwnerInterop = isOwnerMemorySession && typeof getOwnerInteropContext === 'function' ? getOwnerInteropContext() : null;
     const activeOwnerInterop = rawOwnerInterop && rawOwnerInterop.syncEnabled !== false ? rawOwnerInterop : null;
-    const lastIncomingMsg = [...(Array.isArray(st.recentMessages) ? st.recentMessages : [])].reverse().find((m) => m && !m.isSelf);
-    const recentHumanLines = (Array.isArray(st.recentMessages) ? st.recentMessages : [])
-      .filter((m) => m && !m.isSelf)
-      .slice(-4)
-      .map((m) => String(m.plain || m.text || ''));
+    const humanMessages = (Array.isArray(st.recentMessages) ? st.recentMessages : []).filter((m) => m && !m.isSelf);
+    const lastIncomingMsg = humanMessages.at(-1);
+    const recentHumanLines = humanMessages.slice(-4).map((m) => String(m.plain || m.text || ''));
     const useDietGuess = Boolean(
       cfg.socialV2?.fastPath?.promptDiet !== false &&
-      st._promptDietCursor &&
-      st._promptDietCursor.convId &&
+      st._promptDietCursor?.convId &&
       (Number(st._promptDietCursor.turnsSinceFull) || 0) < 8,
     );
     const wantAsyncEmbed = Boolean(

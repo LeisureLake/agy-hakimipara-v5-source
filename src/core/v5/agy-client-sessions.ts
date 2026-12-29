@@ -29,6 +29,10 @@ export function ensureStateExitHook() {
   });
 }
 
+function finiteSessionCounter(raw: unknown): number {
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : 0;
+}
 export function _loadState(this: AgyClientHost) {
   if (!this.stateFile) return;
   const priorWriter = LIVE_STATE_WRITERS.get(this.stateFile);
@@ -48,7 +52,7 @@ export function _loadState(this: AgyClientHost) {
     const convId = isEphemeralExtConv ? null : rawConvId;
     const recModel = typeof rec.model === 'string' && rec.model ? rec.model : this.defaultModel;
     const convModel = convId ? (typeof rec.conversationModel === 'string' && rec.conversationModel ? rec.conversationModel : recModel) : null;
-    let restoredPromptTokens = isEphemeralExtConv ? 0 : Number.isFinite(Number(rec.lastPromptTokens)) ? Number(rec.lastPromptTokens) : 0;
+    let restoredPromptTokens = isEphemeralExtConv ? 0 : finiteSessionCounter(rec.lastPromptTokens);
     const compactedZero = Number(rec.lastPrivateCompactAt) > 0 && Number(rec.lastPromptTokens) === 0;
     if (convId && restoredPromptTokens <= 0 && !compactedZero && !this._hasCustomSpawn) {
       restoredPromptTokens = probeTranscriptLastPromptTokens(convId, this._homeDir);
@@ -68,17 +72,17 @@ export function _loadState(this: AgyClientHost) {
       running: false,
       activeTurn: null,
       currentTool: null,
-      turnSeq: Number.isFinite(Number(rec.turnSeq)) ? Number(rec.turnSeq) : 0,
-      convTurns: isEphemeralExtConv ? 0 : Number.isFinite(Number(rec.convTurns)) ? Number(rec.convTurns) : 0,
+      turnSeq: finiteSessionCounter(rec.turnSeq),
+      convTurns: isEphemeralExtConv ? 0 : finiteSessionCounter(rec.convTurns),
       lastPromptTokens: restoredPromptTokens,
-      lastTurnEndedAt: Number.isFinite(Number(rec.lastTurnEndedAt)) ? Number(rec.lastTurnEndedAt) : 0,
-      rotationCount: Number.isFinite(Number(rec.rotationCount)) ? Number(rec.rotationCount) : 0,
+      lastTurnEndedAt: finiteSessionCounter(rec.lastTurnEndedAt),
+      rotationCount: finiteSessionCounter(rec.rotationCount),
       privateCompactCount: Number(rec.privateCompactCount) || 0,
       lastPrivateCompactAt: Number(rec.lastPrivateCompactAt) || 0,
       privateCompactFailedAt: Number(rec.privateCompactFailedAt) || 0,
       lastRotationReason: typeof rec.lastRotationReason === 'string' ? rec.lastRotationReason : '',
       rotatedArchiveIds: normalizeRotatedArchiveIds(rec.rotatedArchiveIds),
-      eventSeq: Number.isFinite(Number(rec.eventSeq)) ? Number(rec.eventSeq) : 0,
+      eventSeq: finiteSessionCounter(rec.eventSeq),
       createdAt: Number(rec.createdAt) || Date.now(),
       updatedAt: Number(rec.updatedAt) || Date.now(),
     });
@@ -406,10 +410,11 @@ export function rotateSessionConversation(this: AgyClientHost, sessionId: string
 }
 
 export function willRotateOnNextTurn(this: AgyClientHost, sessionId: string, nowMs = Date.now()) {
-  const s = this._sessions.get(String(sessionId || ''));
-  const sessionKey = this._resolveSessionKey(sessionId) || s?.sessionKey || String(sessionId || '');
+  const id = String(sessionId || '');
+  const s = this._sessions.get(id);
+  const sessionKey = this._resolveSessionKey(sessionId) || s?.sessionKey || id;
   const cg = resolveEffectiveContextGuard(this.contextGuard, sessionKey);
-  if (!cg || !cg.enabled) return { willRotate: false, reason: '' };
+  if (!cg?.enabled) return { willRotate: false, reason: '' };
   if (!s || s.running || !s.conversationId) return { willRotate: false, reason: '' };
 
   let promptTokens = Number(s.lastPromptTokens) || 0;

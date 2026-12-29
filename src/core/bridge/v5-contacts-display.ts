@@ -37,6 +37,16 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
       return groupName ? { displayName: groupName, groupName } : {};
     };
     if (parsed.kind === 'group') { return resolveGroupDisplay(); }
+    function profileNickname(uid: string) {
+      try {
+        const prof = sqliteMemory?.getMemberDetail({ groupId: 'private', userId: uid })?.profile;
+        const pNick = sanitizeDisplayName(prof?.dmNickname || prof?.nickname || '', 40);
+        if (pNick && pNick !== '私聊') return pNick;
+      } catch (cause) {
+        fallbackChannel.publish('bridge.contacts-and-session-runner:fallback:resolveSessionDisplayMetaImpl.getMemberDetail', cause);
+      }
+      return '';
+    }
     if (parsed.kind === 'private') {
       const uid = parsed.id;
       const fInfo = parsed.explicit ? contacts.friendPlatformMap?.get(contactCompositeKey(parsed.platform, uid)) : contacts.friendMap?.get(uid);
@@ -48,13 +58,7 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
         nickname = sanitizeDisplayName(wechatIdMapNames.friends.get(uid) || '', 40);
       }
       if (!remark && !nickname) {
-        try {
-          const prof = sqliteMemory?.getMemberDetail({ groupId: 'private', userId: uid })?.profile;
-          const pNick = sanitizeDisplayName(prof?.dmNickname || prof?.nickname || '', 40);
-          if (pNick && pNick !== '私聊') nickname = pNick;
-        } catch (cause) {
-          fallbackChannel.publish('bridge.contacts-and-session-runner:fallback:resolveSessionDisplayMetaImpl.getMemberDetail', cause);
-        }
+        nickname = profileNickname(uid);
       }
       if (!remark && !nickname && typeof sqliteMemory?.getOverview === 'function') {
         try {

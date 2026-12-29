@@ -4,6 +4,9 @@ import { validateRouteSessionTarget } from '../platform-key.js';
 import { executeOneBotPoke, resolveGroupPokeTargetUid } from '../onebot-client.js';
 import type { SocialV2WakeAndWaitRoutesInputs, RouteError } from '../contracts/social-v2-wake-and-wait-contracts.js';
 
+function pokeTargetInput(body: Awaited<ReturnType<SocialV2WakeAndWaitRoutesInputs['readBody']>>) {
+  return String(body.targetUserId ?? body.userId ?? body.qq ?? body.uid ?? body.to ?? '').trim();
+}
 export async function postSocialV2SendPoke({
   readBody,
   sendJson,
@@ -12,9 +15,7 @@ export async function postSocialV2SendPoke({
 }: Pick<SocialV2WakeAndWaitRoutesInputs, 'readBody' | 'sendJson' | 'ctx' | 'req'>) {
   const body = await readBody();
   const key = String(body.key ?? '').trim();
-  const rawTargetInput = String(
-    body.targetUserId ?? body.userId ?? body.qq ?? body.uid ?? body.to ?? '',
-  ).trim();
+  const rawTargetInput = pokeTargetInput(body);
   if (!key) {
     sendJson({ ok: false, error: 'key 不能为空' }, 400);
     return true;

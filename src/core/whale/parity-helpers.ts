@@ -584,16 +584,17 @@ export function syncWhaleContactsBatch({
           const mAlias = String(mem.wechatId ?? mem.alias ?? '')
             .trim()
             .slice(0, 64);
+          const displayName = mNick || mCard || mWxid;
           const memUp = idStore.upsert({
             wxKey: mWxid,
-            displayName: mNick || mCard || mWxid,
+            displayName,
             wechatId: mAlias,
             accountId: account,
             isGroup: false,
             deferSave: true,
           });
           if (memUp.dirty) anyDirty = true;
-          noteObservedGroupMember(resUp.record.id, memUp.record.id, mNick || mCard || mWxid, mCard, mWxid);
+          noteObservedGroupMember(resUp.record.id, memUp.record.id, displayName, mCard, mWxid);
           syncedGroupMembers += 1;
         }
       }

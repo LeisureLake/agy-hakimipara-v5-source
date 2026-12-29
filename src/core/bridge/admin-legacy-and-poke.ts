@@ -764,15 +764,18 @@ function createPokeHandler(input: Pick<Services,
     saveSocialV2State,
     scheduleWakeV2,
   } = input;
+  function pokeParticipants(event: Poke) {
+    return {
+      groupId: event.group_id ?? event.groupId ?? null,
+      senderId: String(event.sender_id ?? event.user_id ?? event.sender?.user_id ?? ''),
+      targetId: String(event.target_id ?? event.targetId ?? ''),
+    };
+  }
   async function handlePokeNoticeImpl(event: Poke, cfg: Config) {
     if (!event || event.sub_type !== 'poke') return;
     const selfId = event.self_id;
-    const groupId = event.group_id ?? event.groupId ?? null;
-    const senderIdRaw = event.sender_id ?? event.user_id ?? event.sender?.user_id ?? null;
-    const targetIdRaw = event.target_id ?? event.targetId ?? null;
-    const senderId = senderIdRaw != null ? String(senderIdRaw) : '';
+    const { groupId, senderId, targetId } = pokeParticipants(event);
     if (ignoredSender(senderId, cfg)) return;
-    const targetId = targetIdRaw != null ? String(targetIdRaw) : '';
     if (senderId && selfId != null && String(senderId) === String(selfId)) return;
     const pokeChannel = event?._channel === 'wechat' ? 'wechat' : 'qq';
     let key;

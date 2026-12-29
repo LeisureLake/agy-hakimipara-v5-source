@@ -262,6 +262,10 @@ async function getBiliAgentDmHistory({
   return true;
 }
 
+function dmRejectionMessage({ hasLiveTok, guard }: ReturnType<AgentRequest['guardOutbound']>) {
+  const detail = hasLiveTok || guard.reason === 'token_fragment' ? '或会话令牌' : `（${guard.reason || 'sensitive_pattern'}）`;
+  return `安全审计拦截：消息包含疑似敏感凭据${detail}，已拒绝外发`;
+}
 async function postBiliAgentSendDm({
   resolveBiliCaller,
   req,
@@ -339,12 +343,13 @@ async function postBiliAgentSendDm({
       return true;
     }
     if (textMsg) {
-      const { hasLiveTok, guard: dmGuard } = guardOutbound(textMsg);
+    const audit = guardOutbound(textMsg);
+    const { hasLiveTok, guard: dmGuard } = audit;
       if (!dmGuard.allowed || SENSITIVE_RE.test(textMsg) || hasLiveTok) {
         sendJson(
           {
             ok: false,
-            error: `安全审计拦截：消息包含疑似敏感凭据${hasLiveTok || dmGuard.reason === 'token_fragment' ? '或会话令牌' : `（${dmGuard.reason || 'sensitive_pattern'}）`}，已拒绝外发`,
+          error: dmRejectionMessage(audit),
           },
           403,
           { safeError: true },

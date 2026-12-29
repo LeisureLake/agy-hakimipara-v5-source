@@ -302,6 +302,18 @@ function removeIdFromRegistryFile(regFile:string, targetId:string) {
   }
 }
 
+function conversationUpdatedAt(conv: Info, info: Info) {
+  const rawTs = conv?.state?.updateTime
+    || conv?.state?.lastModifiedTime
+    || conv?.updateTime
+    || conv?.updatedAt
+    || conv?.lastModifiedTime
+    || conv?.metadata?.createTime
+    || info?.state?.updateTime
+    || info?.updateTime
+    || '';
+  return Date.parse(String(rawTs));
+}
 /**
  * 按白名单登记表清理已废弃归档的猫猫客户端会话（绝不枚举用户历史，绝不触碰活跃会话或用户个人对话）：
  * 1. 仅扫描 `<stateDir>/client-ls-registry.json` 中由本插件亲手登记的会话 ID；
@@ -417,16 +429,7 @@ export async function cleanupArchivedCatConversations({
     }
 
     if (minAgeMs > 0) {
-      const rawTs = conv?.state?.updateTime
-        || conv?.state?.lastModifiedTime
-        || conv?.updateTime
-        || conv?.updatedAt
-        || conv?.lastModifiedTime
-        || conv?.metadata?.createTime
-        || info?.state?.updateTime
-        || info?.updateTime
-        || '';
-      const updatedAtMs = Date.parse(String(rawTs || ''));
+      const updatedAtMs = conversationUpdatedAt(conv, info);
       if (!Number.isFinite(updatedAtMs) || (nowMs - updatedAtMs) < minAgeMs) {
         summary.skippedTooRecent += 1;
         continue;

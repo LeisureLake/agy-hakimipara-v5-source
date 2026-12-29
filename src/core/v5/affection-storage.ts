@@ -266,20 +266,14 @@ function updateProfile(db: Ports['db'], edit: ProfileEdit, cur: ProfileRow) {
     gid,
     uid,
   } = edit;
-  const hasNickField = nickname !== undefined;
-  const nextNick = hasNickField ? cleanName : cur.nickname || '';
-  const nextNickLock =
-    typeof nicknameLocked === 'boolean'
-      ? nicknameLocked
-        ? 1
-        : 0
-      : hasNickField
-        ? cleanName
-          ? cleanName !== (cur.nickname || '')
-            ? 1
-            : Number(cur.nickname_locked || 0)
-          : 0
-        : Number(cur.nickname_locked || 0);
+  const currentNick = cur.nickname || '';
+  const nextNick = nickname !== undefined ? cleanName : currentNick;
+  let nextNickLock = Number(cur.nickname_locked || 0);
+  if (typeof nicknameLocked === 'boolean') nextNickLock = Number(nicknameLocked);
+  else if (nickname !== undefined) {
+    if (!cleanName) nextNickLock = 0;
+    else if (cleanName !== currentNick) nextNickLock = 1;
+  }
   const nextSum = summary !== undefined ? cleanSum : cur.summary;
   const nextSumSrc = resolveEditedSource(
     summary !== undefined,

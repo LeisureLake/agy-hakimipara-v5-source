@@ -19,14 +19,10 @@ function collectWhaleManagedLauncherFormPayload() {
   };
 }
 
-function renderWhaleWechatPanel(whale: WhalePanel | null, { fillForm = false } = {}) {
-  if (!whale || typeof whale !== 'object') return;
+function renderWebhookUrls(whale: WhalePanel) {
   const wCfg = whale.config || {};
   const eps = whale.endpoints || {};
-  const lSt = whale.launcher || {};
-  const mCfg = wCfg.managedLauncher || lSt.config || {};
   const fb = buildWhaleFallbackUrls();
-
   const localUrlEl = wechatFormControl('wxWhaleLocalUrl');
   if (localUrlEl) localUrlEl.textContent = String(eps.localWebhookUrl || fb.localUrl);
   const dockerUrlEl = wechatFormControl('wxWhaleDockerUrl');
@@ -37,6 +33,13 @@ function renderWhaleWechatPanel(whale: WhalePanel | null, { fillForm = false } =
         : eps.dockerDesktopWebhookUrl || fb.dockerUrl;
     dockerUrlEl.textContent = String(preferredDocker);
   }
+}
+function renderWhaleWechatPanel(whale: WhalePanel | null, { fillForm = false } = {}) {
+  if (!whale || typeof whale !== 'object') return;
+  const wCfg = whale.config || {};
+  const lSt = whale.launcher || {};
+  const mCfg = wCfg.managedLauncher || lSt.config || {};
+  renderWebhookUrls(whale);
 
   const badgeEl = wechatFormControl('wxWhaleStatusBadge');
   if (badgeEl) {

@@ -183,9 +183,24 @@ abstract class PrismGallery {
     };
     return map[kind] || String(kind || '壁纸').toUpperCase();
   }
+  syncStatusBadge(statusObj: WallpaperState) {
+    const { popStatusBadge } = this;
+    const { activeItem } = statusObj;
+    const wp = statusObj.wallpaper || {};
+    if (popStatusBadge) {
+      if (wp.mode === 'prism_sync') {
+        popStatusBadge.textContent = '联动 Prism 中';
+      } else if (wp.mode === 'item' && activeItem) {
+        popStatusBadge.textContent = this.kindDisplayLabel(activeItem.kind) + ' · 已启用';
+      } else if (statusObj.totalItems! > 0) {
+        popStatusBadge.textContent = '已发现 ' + statusObj.totalItems + ' 款壁纸';
+      } else {
+        popStatusBadge.textContent = '未启用';
+      }
+    }
+  }
   syncControlsUi(statusObj: WallpaperState) {
     const {
-      popStatusBadge,
       prismSyncBar,
       prismSyncTitle,
       prismSyncSub,
@@ -213,17 +228,7 @@ abstract class PrismGallery {
     const activeItem = statusObj.activeItem;
     var isDynamic = wp.mode === 'item' || wp.mode === 'prism_sync';
 
-    if (popStatusBadge) {
-      if (wp.mode === 'prism_sync') {
-        popStatusBadge.textContent = '联动 Prism 中';
-      } else if (wp.mode === 'item' && activeItem) {
-        popStatusBadge.textContent = this.kindDisplayLabel(activeItem.kind) + ' · 已启用';
-      } else if (statusObj.totalItems! > 0) {
-        popStatusBadge.textContent = '已发现 ' + statusObj.totalItems + ' 款壁纸';
-      } else {
-        popStatusBadge.textContent = '未启用';
-      }
-    }
+    this.syncStatusBadge(statusObj);
 
     if (prismSyncBar) {
       prismSyncBar.hidden = !prism.installed;

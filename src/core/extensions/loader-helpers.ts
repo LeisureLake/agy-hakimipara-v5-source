@@ -350,6 +350,17 @@ export async function dispatchExtensionHook(
   const { formatHookReturn, collectTickOutputs, collectMessageReplyAndHistory, collectExtraPrompt, observe } =
     collectOutputs(hookName, () => selected);
   const ticking = hookName === 'onTick';
+  function collectOutput(pluginId: string, output: unknown) {
+    if (!isPlainObject(output)) return;
+    requestReplyDelivery?.(pluginId, output.requestReplyDelivery);
+    if (ticking) {
+      collectTickOutputs(pluginId, output);
+      return;
+    }
+    observe(output);
+    collectMessageReplyAndHistory(pluginId, output);
+    collectExtraPrompt(pluginId, output.extraPrompt);
+  }
   if (ticking) {
     selected = eligibleTicks(registry, selected ?? []);
     if (!selected.size) return formatHookReturn();
@@ -397,17 +408,7 @@ export async function dispatchExtensionHook(
       });
       recordSandboxHookResult(res, dispatched, hookName, ticking, slowThresholdMs, log);
       for (const item of res?.results || []) {
-        const out = item?.output;
-        if (isPlainObject(out)) {
-          requestReplyDelivery?.(item.pluginId, out.requestReplyDelivery);
-          if (hookName === 'onTick') {
-            collectTickOutputs(item.pluginId, out);
-            continue;
-          }
-          observe(out);
-          collectMessageReplyAndHistory(item.pluginId, out);
-          collectExtraPrompt(item.pluginId, out.extraPrompt);
-        }
+        if (item) collectOutput(item.pluginId, item.output);
       }
     } catch (err) {
       const detail = hookName === 'onReplyDelivered' ? REPLY_DELIVERY_ERROR : errorMessage(err);
@@ -438,17 +439,7 @@ export async function dispatchExtensionHook(
       );
       recordHookExecution(rec, hookName, performance.now() - t0, { failed: false, slowThresholdMs });
       rec.hitCount = (rec.hitCount || 0) + 1;
-      if (isPlainObject(res)) {
-        requestReplyDelivery?.(rec.id, res.requestReplyDelivery);
-        if (hookName === 'onTick') {
-          collectTickOutputs(rec.id, res);
-          recordTick(rec, true);
-          continue;
-        }
-        observe(res);
-        collectMessageReplyAndHistory(rec.id, res);
-        collectExtraPrompt(rec.id, res.extraPrompt);
-      }
+      collectOutput(rec.id, res);
       if (ticking) recordTick(rec, true);
     } catch (err) {
       const elapsedMs = performance.now() - t0;

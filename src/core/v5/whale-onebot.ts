@@ -117,11 +117,12 @@ function queryOneBot(state: Pick<Outbox,
       if (!m || m.isSelf || !m.userId) continue;
       const uidStr = String(m.userId);
       if (!membersMap.has(uidStr)) {
+        const nickname = String(m.sender || uidStr);
         membersMap.set(uidStr, {
           group_id: gid,
           user_id: Number(uidStr) || uidStr,
-          nickname: String(m.sender || uidStr),
-          card: String(m.sender || uidStr),
+          nickname,
+          card: nickname,
           role: 'member',
         });
       }
@@ -161,11 +162,12 @@ function queryOneBot(state: Pick<Outbox,
       ? st.recentMessages.findLast((m) => m && !m.isSelf && String(m.userId) === uidStr)
       : null;
     if (msgHit) {
+      const nickname = String(msgHit.sender || uidStr);
       return {
         group_id: gid,
         user_id: uid || uidStr,
-        nickname: String(msgHit.sender || uidStr),
-        card: String(msgHit.sender || uidStr),
+        nickname,
+        card: nickname,
         role: 'member',
       };
     }

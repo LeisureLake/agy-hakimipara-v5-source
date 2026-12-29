@@ -56,6 +56,9 @@ interface LookupOptions {
   nowMs?: number | undefined;
 }
 
+function firstLookupHits<T>(items?: T[] | null): T[] {
+  return Array.isArray(items) ? items.slice(0, 6) : [];
+}
 /**
  * 宿主侧 `<lookup type="memory|history|wiki|slang" query="..."/>` 零工具安全代查执行器：
  * 严格将检索作用域锁定在当前会话 `key`，返回脱敏裁剪后的 `<lookup-result>` 续写提示词。
@@ -84,7 +87,7 @@ export function executeHostLookup({
   if (lType === 'history') {
     if (sqliteMemory && typeof sqliteMemory.searchHistory === 'function') {
       const res = sqliteMemory.searchHistory({ scope: cleanKey, query, limit: 6 });
-      for (const item of (Array.isArray(res?.items) ? res.items : []).slice(0, 6)) {
+      for (const item of firstLookupHits(res?.items)) {
         const who = sanitize(String(item.nickname || item.userId || '群友')).slice(0, 20);
         const txt = sanitize(String(item.text || ''))
           .replace(/\s+/g, ' ')
@@ -101,7 +104,7 @@ export function executeHostLookup({
   } else if (lType === 'slang') {
     if (typeof querySlangFn === 'function') {
       const hits = querySlangFn(query, cleanKey);
-      for (const h of (Array.isArray(hits) ? hits : []).slice(0, 6)) {
+      for (const h of firstLookupHits(hits)) {
         const term = sanitize(String(h?.content || h?.term || h?.word || '')).slice(0, 32);
         const meaning = sanitize(String(h?.meaning || h?.definition || '')).slice(0, 100);
         const usage = sanitize(String(h?.usage || '')).slice(0, 60);
@@ -121,7 +124,7 @@ export function executeHostLookup({
         includeNoInject: true,
         nowMs: effectiveNowMs,
       });
-      const pickedFacts = (Array.isArray(facts) ? facts : []).slice(0, 6);
+      const pickedFacts = firstLookupHits(facts);
       for (const f of pickedFacts) {
         const isPerm = Boolean(f?.no_inject || f?.noInject);
         const cat = sanitize(String(f.category || '事实')).slice(0, 12);

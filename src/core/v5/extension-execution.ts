@@ -502,6 +502,22 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
     getMenuCatalog,
     hasMatchingMenuConsumer,
   } = runtime;
+  function commandReply<T>(res: { recordToHistory?: unknown; historySummary?: unknown; reply?: unknown; recordUserMessage?: unknown }, extensionId: T) {
+    const recordToHistory = res.recordToHistory === true;
+    const historySummary = recordToHistory ? sanitizeExtensionHistoryText(res.historySummary) : '';
+    return {
+      handled: true,
+      extensionId,
+      reply: typeof res.reply === 'string' ? res.reply : '',
+      ...(recordToHistory
+        ? {
+            recordToHistory: true,
+            ...(res.recordUserMessage === false ? { recordUserMessage: false } : {}),
+          }
+        : {}),
+      ...(historySummary ? { historySummary } : {}),
+    };
+  }
   async function dispatchCommand(text: string, ctx: Context, replySource: Source, targetExtensionId = '') {
     await lifecycle.servingBarrier;
     const raw = String(text ?? '').trim();
@@ -554,20 +570,7 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
           }
         }
         if (res?.handled || res?.matched) {
-          const recordToHistory = res.recordToHistory === true;
-          const historySummary = recordToHistory ? sanitizeExtensionHistoryText(res.historySummary) : '';
-          return {
-            handled: true,
-            extensionId: res.extensionId || res.pluginId,
-            reply: typeof res.reply === 'string' ? res.reply : '',
-            ...(recordToHistory
-              ? {
-                  recordToHistory: true,
-                  ...(res.recordUserMessage === false ? { recordUserMessage: false } : {}),
-                }
-              : {}),
-            ...(historySummary ? { historySummary } : {}),
-          };
+          return commandReply(res, res.extensionId || res.pluginId);
         }
       } catch (err) {
         log(`[extensions] 沙箱命令 ${cmdToken} 调用异常: ${reason(err)}`);
@@ -597,20 +600,7 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
         );
         rec.hitCount = (rec.hitCount || 0) + 1;
         if (isPlainObject(res) && (res.handled || res.reply)) {
-          const recordToHistory = res.recordToHistory === true;
-          const historySummary = recordToHistory ? sanitizeExtensionHistoryText(res.historySummary) : '';
-          return {
-            handled: true,
-            extensionId: rec.id,
-            reply: typeof res.reply === 'string' ? res.reply : '',
-            ...(recordToHistory
-              ? {
-                  recordToHistory: true,
-                  ...(res.recordUserMessage === false ? { recordUserMessage: false } : {}),
-                }
-              : {}),
-            ...(historySummary ? { historySummary } : {}),
-          };
+          return commandReply(res, rec.id);
         }
       } catch (err) {
         rec.errorCount = (rec.errorCount || 0) + 1;

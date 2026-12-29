@@ -400,6 +400,7 @@ class WinUiaDriver extends NativeState implements Driver {
     }
   }
   private processIncomingRows(rows: unknown[]) {
+    const trimOptionalString = (value: unknown) => typeof value === 'string' ? value.trim() : '';
     const incoming: Incoming[] = [];
     const discovered = new Map<string, Chat>();
     for (let rowIdx = 0; rowIdx < rows.length; rowIdx += 1) {
@@ -414,9 +415,8 @@ class WinUiaDriver extends NativeState implements Driver {
         continue;
       const sender = String(item.senderName || item.chatName);
       const resolvedChatKey = String(item.chatKey || item.chatName);
-      const resolvedAcc =
-        typeof item.accountId === 'string' && item.accountId.trim() ? item.accountId.trim() : this.accountName;
-      const resolvedWin = typeof item.windowId === 'string' && item.windowId.trim() ? item.windowId.trim() : '';
+      const resolvedAcc = trimOptionalString(item.accountId) || this.accountName;
+      const resolvedWin = trimOptionalString(item.windowId);
       if ((!this.primed || !this.lastSessionRaw.has(resolvedChatKey)) && this.onDiscoveredChats) {
         const dk = `${item.isGroup ? 'g' : 'p'}:${resolvedChatKey}`;
         if (!discovered.has(dk)) {

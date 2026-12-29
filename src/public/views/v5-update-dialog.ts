@@ -262,16 +262,20 @@ class UpdateDialog {
       if (!silent) this.checkBtn.disabled = false;
     }
   }
+  renderRemoteVersion(rem: NonNullable<UpdateResult["remote"]>) {
+    const remDisp = rem.displayVersion ? rem.displayVersion : rem.version ? this.fmtVer(rem.version) : '';
+    const remVerLabel = remDisp ? `v${remDisp}` : '未知版本';
+    this.remoteVerEl.textContent = `${remVerLabel}${rem.shortSha ? ' · ' + rem.shortSha : ''}`;
+    const remBits = [];
+    if (rem.commitMessage) remBits.push(rem.commitMessage);
+    if (rem.commitDate) remBits.push(new Date(rem.commitDate).toLocaleString('zh-CN', { hour12: false }));
+    this.remoteMetaEl.textContent = remBits.join(' ｜ ') || rem.repo || '';
+    return remDisp;
+  }
   renderAvailable(r: UpdateResult, silent: boolean, isBetaChan: boolean, chanPrefix: string, locDisp: string) {
   if (!this.updateInProgress) this.applyBtn.disabled = false;
   const rem = r.remote || {};
-  const remDisp = rem.displayVersion ? rem.displayVersion : rem.version ? this.fmtVer(rem.version) : '';
-  const remVerLabel = remDisp ? `v${remDisp}` : '未知版本';
-  this.remoteVerEl.textContent = `${remVerLabel}${rem.shortSha ? ' · ' + rem.shortSha : ''}`;
-  const remBits = [];
-  if (rem.commitMessage) remBits.push(rem.commitMessage);
-  if (rem.commitDate) remBits.push(new Date(rem.commitDate).toLocaleString('zh-CN', { hour12: false }));
-  this.remoteMetaEl.textContent = remBits.join(' ｜ ') || rem.repo || '';
+  const remDisp = this.renderRemoteVersion(rem);
   if (r.hasUpdate) {
     this.currentRemoteUpdateKey = `${isBetaChan ? 'beta' : 'stable'}:${remDisp ? `v${remDisp}` : 'commit'}@${rem.shortSha || ''}`;
     this.openBtn.classList.add('has-update');

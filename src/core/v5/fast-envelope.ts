@@ -370,11 +370,11 @@ export function extractSafeSentencePrefix(
   const scanLimit = Math.min(decoded.length, maxFirstChars + 6);
   let i = 0;
   while (i < scanLimit) {
-    const ch = decoded[i];
+    const ch = decoded[i]!;
     if (ch === '(' || ch === '（') parenDepth += 1;
     else if (ch === ')' || ch === '）') parenDepth = Math.max(0, parenDepth - 1);
-    else if (ch === '[' || ch === '【' || ch === '「' || ch === '『' || ch === '《') bracketDepth += 1;
-    else if (ch === ']' || ch === '】' || ch === '」' || ch === '』' || ch === '》')
+    else if ('[【「『《'.includes(ch)) bracketDepth += 1;
+    else if (']】」』》'.includes(ch))
       bracketDepth = Math.max(0, bracketDepth - 1);
     else if (ch === '{') braceDepth += 1;
     else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);

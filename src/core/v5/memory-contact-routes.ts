@@ -318,6 +318,9 @@ export async function getMemoryV2MemberDetail({
   return true;
 }
 
+function allowListEntries(values: unknown): unknown[] {
+  return Array.isArray(values) ? values : [];
+}
 function collectStarContacts({
   cfg,
   contacts,
@@ -336,7 +339,7 @@ function collectStarContacts({
       cfg.ownerQQ,
       cfg.ownerQq,
       cfg.allow?.owner,
-      ...(Array.isArray(cfg.allow?.owners) ? cfg.allow.owners : []),
+      ...allowListEntries(cfg.allow?.owners),
     ]
       .flatMap((v) => String(v ?? '').split(/[,\s]+/))
       .map((s) => cleanQqAccountRef(s) || s.trim())
@@ -345,9 +348,9 @@ function collectStarContacts({
   const privContactMap = new Map<string, string>();
   const pendingWxAllowIds = [];
   const allowPrivCandidates = [
-    ...(Array.isArray(cfg.allow?.users) ? cfg.allow.users : []),
-    ...(Array.isArray(cfg.allow?.private) ? cfg.allow.private : []),
-    ...(Array.isArray(cfg.allow?.privates) ? cfg.allow.privates : []),
+    ...allowListEntries(cfg.allow?.users),
+    ...allowListEntries(cfg.allow?.private),
+    ...allowListEntries(cfg.allow?.privates),
   ];
   for (const rawU of allowPrivCandidates) {
     const rawStr = String(rawU ?? '').trim();

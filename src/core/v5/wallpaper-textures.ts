@@ -77,7 +77,7 @@ function readPngChunks(buf: unknown) {
 
   return { width, height, stride, colorType, trns, bitDepth, raw, bpp, plte };
 }
-function unfilterRow(
+export function unfilterPngRow(
   raw: Buffer,
   rowStart: number,
   stride: number,
@@ -128,24 +128,16 @@ export function decodePngToRgba(buf: unknown) {
   let prevRow = new Uint8Array(stride);
   let curRow = new Uint8Array(stride);
 
-  const trnsGray =
-    colorType === 0 && trns && trns.length >= 2
-      ? bitDepth === 16
-        ? trns.readUInt16BE(0)
-        : trns.readUInt16BE(0) & 0xff
-      : -1;
+  const sampleMask = bitDepth === 16 ? 0xffff : 0xff;
+  const trnsGray = colorType === 0 && trns && trns.length >= 2 ? trns.readUInt16BE(0) & sampleMask : -1;
   const trnsRgb =
     colorType === 2 && trns && trns.length >= 6
-      ? [
-          bitDepth === 16 ? trns.readUInt16BE(0) : trns.readUInt16BE(0) & 0xff,
-          bitDepth === 16 ? trns.readUInt16BE(2) : trns.readUInt16BE(2) & 0xff,
-          bitDepth === 16 ? trns.readUInt16BE(4) : trns.readUInt16BE(4) & 0xff,
-        ]
+      ? [trns.readUInt16BE(0) & sampleMask, trns.readUInt16BE(2) & sampleMask, trns.readUInt16BE(4) & sampleMask]
       : null;
 
   for (let y = 0; y < height; y += 1) {
     const rowStart = y * (stride + 1);
-    if (!unfilterRow(raw, rowStart, stride, bpp, prevRow, curRow)) return null;
+    if (!unfilterPngRow(raw, rowStart, stride, bpp, prevRow, curRow)) return null;
     const dstRowOff = y * width * 4;
     if (colorType === 6 && bitDepth === 8) {
       out.set(curRow, dstRowOff);

@@ -161,6 +161,15 @@ export function createBiliPollRuntime(ports: PollRuntime) {
   } = ports;
   const { recordBiliCommentTarget, getAllowedBiliMids, resolveBiliStickerFilePath } =
     createBiliTargets(ports);
+  function groupDmBySender(dms: Dm[]) {
+    const byMid = new Map<string, Dm[]>();
+    for (const dm of dms) {
+      const list = byMid.get(dm.talkerMid) || [];
+      list.push(dm);
+      byMid.set(dm.talkerMid, list);
+    }
+    return byMid;
+  }
   async function runBiliPollTickImpl() {
     if (biliRuntime.busy) return;
     const bCfg = normalizeBiliConfig(getCfg().bilibili);
@@ -185,13 +194,7 @@ export function createBiliPollRuntime(ports: PollRuntime) {
 
       if (dms.length > 0) {
         await biliClient.cacheDmPictures?.(dms);
-        const byMid = new Map<string, Dm[]>();
-        for (const dm of dms) {
-          const list = byMid.get(dm.talkerMid) || [];
-          list.push(dm);
-          byMid.set(dm.talkerMid, list);
-        }
-        for (const [mid, list] of byMid.entries()) {
+        for (const [mid, list] of groupDmBySender(dms)) {
           const isOwner = Boolean(bCfg.ownerMid && mid === bCfg.ownerMid);
           const boundMember = !isOwner ? findBiliMemberBindingByMid(bCfg, mid) : null;
           const speakerLabel = isOwner

@@ -17,7 +17,7 @@ function validateSendTarget({ ctx, req, url, sendJson }: InspectCall, body: Body
   const isAgentTraffic = Boolean(token) || req.headers['x-agent-call'] !== undefined;
   const isPrivate = url.pathname === '/api/send/private';
   const isReply = url.pathname === '/api/send/reply';
-  const targetId = isPrivate ? String(body.userId ?? '').trim() : String(body.groupId ?? '').trim();
+  const targetId = String((isPrivate ? body.userId : body.groupId) ?? '').trim();
   const message = ctx.unquoteJsonString(String(body.message ?? '').trim());
   const replyToMessageId = body.replyToMessageId;
   const atUserId = body.atUserId ?? null;
@@ -45,10 +45,7 @@ function validateSendTarget({ ctx, req, url, sendJson }: InspectCall, body: Body
     sendJson({ ok: false, error: '私聊不需要 @' }, 400);
     return true;
   }
-  if (
-    isReply &&
-    (replyToMessageId === undefined || replyToMessageId === null || String(replyToMessageId).trim() === '')
-  ) {
+  if (isReply && !String(replyToMessageId ?? '').trim()) {
     sendJson({ ok: false, error: 'replyToMessageId 不能为空' }, 400);
     return true;
   }

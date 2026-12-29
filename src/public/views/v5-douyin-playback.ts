@@ -135,13 +135,12 @@ function showDouyinActionResult(action: string, label: string, res: DyActionResu
     setDouyinFeedback('ok', `⏮ ${nowTimeStr()} 已切换到上一条${titleSuffix}${timeSuffix}`);
     showConsoleToast(`⏮ 已切回上一条${titleSuffix}`);
   } else if (action === 'mute' || action === 'unmute') {
-    const isMuted = action === 'mute';
-    flashMonitorCenterIcon(isMuted ? '🔇' : '🔊');
-    setDouyinFeedback(
-      'ok',
-      `${isMuted ? '🔇' : '🔊'} ${nowTimeStr()} ${isMuted ? '已将视频静音' : '已恢复视频声音'}${titleSuffix}`,
-    );
-    showConsoleToast(isMuted ? '🔇 已静音' : '🔊 已取消静音');
+    const [icon, feedback, toast] = action === 'mute'
+      ? ['🔇', '已将视频静音', '已静音'] as const
+      : ['🔊', '已恢复视频声音', '已取消静音'] as const;
+    flashMonitorCenterIcon(icon);
+    setDouyinFeedback('ok', `${icon} ${nowTimeStr()} ${feedback}${titleSuffix}`);
+    showConsoleToast(`${icon} ${toast}`);
   } else if (action === 'observe' && res.storyboardBase64) {
     const sbWrap = douyinField('dyStoryboardWrap');
     const sbImg = douyinField('dyStoryboardImg');

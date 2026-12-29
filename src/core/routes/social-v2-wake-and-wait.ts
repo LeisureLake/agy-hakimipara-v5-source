@@ -78,7 +78,8 @@ export function createSocialV2WakeAndWaitRoutes(ctx: WakeContext) {
   ) {
     if (await handleSocialSettings(ctx, req, url, { readBody, sendJson })) return true;
 
-    if (req.method === 'GET' && url.pathname === '/api/socialV2/owner-proactive/status') {
+    const route = `${req.method} ${url.pathname}`;
+    if (route === 'GET /api/socialV2/owner-proactive/status') {
       const status =
         typeof ctx.getOwnerProactiveStatusV2 === 'function'
           ? ctx.getOwnerProactiveStatusV2()
@@ -91,11 +92,11 @@ export function createSocialV2WakeAndWaitRoutes(ctx: WakeContext) {
 
     if (url.pathname === '/api/socialV2/friend-proactive' && (req.method === 'POST' || req.method === 'GET'))
       return handleFriendProactive({ ctx, url, req, readBody, sendJson });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/owner-proactive/action')
+    if (route === 'POST /api/socialV2/owner-proactive/action')
       return applyOwnerAction({ readBody, ctx, sendJson });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/owner-proactive/agent-control')
+    if (route === 'POST /api/socialV2/owner-proactive/agent-control')
       return controlOwnerAgent({ readBody, canonicalSessionKey, sendJson, req, ctx });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/session-hints')
+    if (route === 'POST /api/socialV2/session-hints')
       return postSocialV2SessionHints({
         readBody,
         canonicalSessionKey,
@@ -105,7 +106,7 @@ export function createSocialV2WakeAndWaitRoutes(ctx: WakeContext) {
         normalizeSessionHintOverridesMap,
         resolveEffectiveSessionHints,
       });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/session-wake')
+    if (route === 'POST /api/socialV2/session-wake')
       return postSocialV2SessionWake({
         readBody,
         canonicalSessionKey,
@@ -114,22 +115,22 @@ export function createSocialV2WakeAndWaitRoutes(ctx: WakeContext) {
         ctx,
         normalizeSessionWakeOverridesMap,
       });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/custom-preset') {
+    if (route === 'POST /api/socialV2/custom-preset') {
       return handleSocialV2CustomPresetRoute({ readBody, sendJson });
     }
-    if (req.method === 'GET' && url.pathname === '/api/socialV2/activity') {
+    if (route === 'GET /api/socialV2/activity') {
       sendJson({ ok: true, paused: ctx.socialV2.paused });
       return true;
     }
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/activity')
+    if (route === 'POST /api/socialV2/activity')
       return postSocialV2Activity({ readBody, ctx, sendJson });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/reset')
+    if (route === 'POST /api/socialV2/reset')
       return postSocialV2Reset({ ctx, sendJson });
-    if (req.method === 'GET' && url.pathname === '/api/socialV2/state')
+    if (route === 'GET /api/socialV2/state')
       return getSocialV2State({ url, sendJson, req, ctx });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/mark-read')
+    if (route === 'POST /api/socialV2/mark-read')
       return postSocialV2MarkRead({ readBody, sendJson, req, ctx });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/wake-config')
+    if (route === 'POST /api/socialV2/wake-config')
       return postSocialV2WakeConfig({
         readBody,
         sendJson,
@@ -139,23 +140,23 @@ export function createSocialV2WakeAndWaitRoutes(ctx: WakeContext) {
         normalizeSessionWakeOverridesMap,
         persistSessionWakeCustomTuning,
       });
-    if (req.method === 'GET' && url.pathname === '/api/socialV2/states')
+    if (route === 'GET /api/socialV2/states')
       return getSocialV2States({ ctx, sendJson });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/wake-quota-reset')
+    if (route === 'POST /api/socialV2/wake-quota-reset')
       return postSocialV2WakeQuotaReset({ readBody, ctx, sendJson });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/wake')
+    if (route === 'POST /api/socialV2/wake')
       return postSocialV2Wake({ readBody, sendJson, ctx });
     // 操作者预写的「会话初始提示词」：控制台专用（AI 既读不到也改不了 —— adminOnlyV2Paths）。
     // 内容只在该会话**首次唤醒**（bootstrap）时注入一次，见 buildWakePromptV2。
     if (url.pathname === '/api/socialV2/initial-prompt' && (req.method === 'GET' || req.method === 'POST'))
       return getSocialV2InitialPrompt({ req, url, ctx, sendJson, readBody });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/send-poke')
+    if (route === 'POST /api/socialV2/send-poke')
       return postSocialV2SendPoke({ readBody, sendJson, ctx, req });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/react-emoji')
+    if (route === 'POST /api/socialV2/react-emoji')
       return postSocialV2ReactEmoji({ readBody, sendJson, ctx, req });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/recall-message')
+    if (route === 'POST /api/socialV2/recall-message')
       return postSocialV2RecallMessage({ readBody, sendJson, ctx, req });
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/affection-adjust')
+    if (route === 'POST /api/socialV2/affection-adjust')
       return postSocialV2AffectionAdjust({ readBody, ctx, sendJson, req, resolveAffectionTargetFromSession });
 
     return false;
@@ -165,18 +166,7 @@ export function createSocialV2WakeAndWaitRoutes(ctx: WakeContext) {
 type FriendRequest = Pick<SocialV2WakeAndWaitRoutesInputs, 'ctx' | 'req' | 'readBody' | 'sendJson'> & {
   url: URL;
 };
-async function buildFriendProactivePayload(ctx: WakeContext, { refreshContacts = false } = {}) {
-  ctx.seedContactsCacheFromDisk?.();
-  const proCfg = ctx.cfg.socialV2?.proactive ?? {};
-  const masterEnabled = proCfg.friendPrivateEnabled === true;
-  const rawMap = normalizeFriendProactiveConfigs(proCfg.friendPrivateConfigs ?? {});
-  const isOwnerKey = (k: string) =>
-    Boolean(
-      ctx.isOwnerChatSessionKey?.(k) || ctx.isOwnerQqSessionKey?.(k) || ctx.isOwnerPrivateSessionKey?.(k),
-    );
-  const selfId = String(
-    (typeof ctx.getSelfUserId === 'function' ? ctx.getSelfUserId() : ctx.selfUserId) || '',
-  ).trim();
+async function friendContacts(ctx: WakeContext, refreshContacts: boolean) {
   let contacts = ctx.memContactsCache || {};
   if (refreshContacts || !Array.isArray(contacts?.friends) || !contacts.friends.length) {
     if (typeof ctx.getMemContactsCached === 'function') {
@@ -190,6 +180,21 @@ async function buildFriendProactivePayload(ctx: WakeContext, { refreshContacts =
       }
     }
   }
+  return contacts;
+}
+async function buildFriendProactivePayload(ctx: WakeContext, { refreshContacts = false } = {}) {
+  ctx.seedContactsCacheFromDisk?.();
+  const proCfg = ctx.cfg.socialV2?.proactive ?? {};
+  const masterEnabled = proCfg.friendPrivateEnabled === true;
+  const rawMap = normalizeFriendProactiveConfigs(proCfg.friendPrivateConfigs ?? {});
+  const isOwnerKey = (k: string) =>
+    Boolean(
+      ctx.isOwnerChatSessionKey?.(k) || ctx.isOwnerQqSessionKey?.(k) || ctx.isOwnerPrivateSessionKey?.(k),
+    );
+  const selfId = String(
+    (typeof ctx.getSelfUserId === 'function' ? ctx.getSelfUserId() : ctx.selfUserId) || '',
+  ).trim();
+  const contacts = await friendContacts(ctx, refreshContacts);
   const friendsList = Array.isArray(contacts?.friends) ? contacts.friends : [];
   const nameByKey = new Map<string, string>();
   const availableMap = new Map<string, Fields>();
