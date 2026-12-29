@@ -180,6 +180,7 @@ export async function serveStatus(
   const agyStatus = isAgyBackend ? (api.getLiveStatus?.() ?? null) : null;
   const agyReady = isAgyBackend ? isAgyEngineReady(agyStatus) : false;
   if (agyStatus) agyStatus.engineReady = agyReady;
+  const consoleAssetVer = getConsoleAssetVer();
   const status = {
     version: PLUGIN_VERSION,
     backend: cfg.backend,
@@ -242,7 +243,8 @@ export async function serveStatus(
     reverseWsUrl: `ws://127.0.0.1:${boundBridgePort}${cfg.onebot?.reversePath || '/onebot/v11/ws'}`,
     sidecarMode: Boolean(process.env.QQ_CAT_SIDECAR_MODE),
     dataDir: ROOT,
-    uiAssetVer: getConsoleAssetVer(),
+    uiAssetVer: consoleAssetVer,
+    consoleAssetVer,
     pluginVersion: getLocalVersionInfo(CODE_ROOT),
     activity: readActivityTail(100),
   };

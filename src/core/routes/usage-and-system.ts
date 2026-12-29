@@ -131,6 +131,7 @@ async function handleVersion({
 }: SystemRequest) {
   if (req.method === 'GET' && url.pathname === '/api/system/version') {
     const ownerState = resolveOwnerState();
+    const consoleAssetVer = typeof getConsoleAssetVer === 'function' ? getConsoleAssetVer() : '';
     sendJson({
       ok: true,
       bootId: PROCESS_BOOT_ID,
@@ -140,7 +141,8 @@ async function handleVersion({
       codeFingerprint: computeBridgeCodeFingerprint(CODE_ROOT),
       restarting: Boolean(ownerState.restarting),
       ownerState: ownerState.snapshot(),
-      uiAssetVer: typeof getConsoleAssetVer === 'function' ? getConsoleAssetVer() : '',
+      uiAssetVer: consoleAssetVer,
+      consoleAssetVer,
       local: getLocalVersionInfo(CODE_ROOT),
       updaterConfig: normalizeUpdaterConfig(cfg?.updater),
       installedDir: getInstalledPluginDir(),

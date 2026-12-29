@@ -58,7 +58,7 @@ export function installLocalPlugin({ destRoot = '' } = {}) {
     }
   }
 
-  if (fs.existsSync(dstDir) && fs.lstatSync(dstDir).isSymbolicLink()) {
+  if (fs.lstatSync(dstDir,{throwIfNoEntry:false})?.isSymbolicLink()) {
     fs.rmSync(dstDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
   }
   fs.mkdirSync(dstDir, { recursive: true });
@@ -106,7 +106,7 @@ export function installLocalPlugin({ destRoot = '' } = {}) {
     if (!fs.existsSync(path.join(repoRoot, 'assets', 'stickers', retiredBuiltinPack))) {
       const stalePackDir = path.join(dstDir, 'assets', 'stickers', retiredBuiltinPack);
       try {
-        if (fs.existsSync(stalePackDir) && !fs.lstatSync(stalePackDir).isSymbolicLink()) {
+        if (fs.lstatSync(stalePackDir,{throwIfNoEntry:false})?.isDirectory()) {
           fs.rmSync(stalePackDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
         }
       } catch {
@@ -325,30 +325,29 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   }
 }
 
-function writeInstallMetadata(dstDir: string) {
-  // 写入安装版本指纹 (.install-meta.json)，供控制台「在线更新」精确比对远端 Commit SHA
+// A failed stamp must fail the install before activating the new plugin.
+export function writeInstallMetadata(dstDir: string) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  const gitMeta = readGitHeadMeta(repoRoot);
+  const version = String(pkg?.version || '2.0.0');
+  const channel = inferUpdateChannel({ branch: gitMeta?.branch || '', version });
+  const branch = gitMeta?.branch || (channel === 'beta' ? 'beta' : 'main');
+  const meta = {
+    version, channel, branch,
+    commitSha: gitMeta?.commitSha || '',
+    commitDate: gitMeta?.commitDate || '',
+    commitMessage: gitMeta?.commitMessage || '',
+    installedAt: new Date().toISOString(),
+    repo: resolveRepoSlug(repoRoot),
+    method: 'local-install',
+  };
+  const file = path.join(dstDir, INSTALL_META_FILE);
+  const temp = file + '.' + process.pid + '.' + Date.now() + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(meta, null, 2) + '\n', { flag:'wx', mode:0o600 });
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
-    const gitMeta = readGitHeadMeta(repoRoot);
-    const ver = String(pkg?.version || '2.0.0');
-    const br = gitMeta?.branch || 'main';
-    const metaPayload = {
-      version: ver,
-      channel: inferUpdateChannel({ branch: br, version: ver }),
-      commitSha: gitMeta?.commitSha || '',
-      commitDate: gitMeta?.commitDate || '',
-      commitMessage: gitMeta?.commitMessage || '',
-      installedAt: new Date().toISOString(),
-      repo: resolveRepoSlug(repoRoot),
-      branch: br,
-      method: 'local-install',
-    };
-    fs.writeFileSync(
-      path.join(dstDir, INSTALL_META_FILE),
-      `${JSON.stringify(metaPayload, null, 2)}\n`,
-      'utf8',
-    );
-  } catch {
-    traceFallback('scripts.install-local:write:installLocalPlugin.writeFileSync');
+    fs.renameSync(temp,file);
+  } catch (cause) {
+    fs.rmSync(temp,{force:true});
+    throw cause;
   }
 }
