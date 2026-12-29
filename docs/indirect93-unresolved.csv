@@ -239,6 +239,7 @@ core/external-chat-backend.ts:297 continueTurn,推理,337|346
 core/v5/whale-learner.ts:21 runSingleLearnerPrompt,推理,30|115
 core/v5/whale-reply.ts:233 @233,推理,234
 core/memory/role-bond-diary.ts:538 applyRoleBondTagsForSession,推理,543
+core/v5/whale-reply.ts:27 sensitiveReply,推理,30
 core/whale/parity-helpers.ts:474 resolveWhaleMentionsToWxids,推理,513
 core/client-ls-runner.ts:215 sendExisting,推理|定时器,309
 core/v5/client-turn-session.ts:209 createFresh,推理|定时器,280

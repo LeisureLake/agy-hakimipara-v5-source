@@ -24,6 +24,12 @@ type PromptTurn = SavedMessage & {
   liveRootCfg: ReturnType<InboundServices['getCfg']>;
 };
 
+function sensitiveReply(text: string, token: string | undefined, known: (value: string) => boolean) {
+  if (!text) return false;
+  const prefixLeak = Boolean(token && token.length >= 12 && text.includes(token.slice(0,12)));
+  return SENSITIVE_RE.test(text) || known(text) || prefixLeak;
+}
+
 export async function startModelReply(services: Pick<InboundServices,
   | 'rememberMsgId' | 'runtimeState' | 'hasKnownTokenFragment' | 'runSingleLearnerPrompt' | 'redactKnownTokensOnly'
 >, turn: PromptTurn) {
@@ -53,13 +59,7 @@ export async function startModelReply(services: Pick<InboundServices,
     runtimeState.totalReplied += 1;
   };
   const enableStreamFirstBubble = Boolean(wCfg.streamFirstBubble === true || body.stream_async === true);
-  const isTextSensitive = (txt: string) => {
-    if (!txt) return false;
-    const tokPrefixLeak = Boolean(
-      wCfg.inboundToken && wCfg.inboundToken.length >= 12 && txt.includes(wCfg.inboundToken.slice(0, 12)),
-    );
-    return SENSITIVE_RE.test(txt) || hasKnownTokenFragment(txt) || tokPrefixLeak;
-  };
+  const isTextSensitive = (txt: string) => sensitiveReply(txt, wCfg.inboundToken, hasKnownTokenFragment);
 
   const firstRun = await runSingleLearnerPrompt(
     api,
@@ -529,10 +529,7 @@ export async function deliverModelReply(
     }
 
     const joined = parsed.bubbles.join('\n');
-    const tokPrefixLeak = Boolean(
-      wCfg.inboundToken && wCfg.inboundToken.length >= 12 && joined.includes(wCfg.inboundToken.slice(0, 12)),
-    );
-    if (joined && (SENSITIVE_RE.test(joined) || hasKnownTokenFragment(joined) || tokPrefixLeak)) {
+    if (sensitiveReply(joined, wCfg.inboundToken, hasKnownTokenFragment)) {
       log(`[whale-wechat] 拦截疑似含敏感信息的出站回复 (${sessionKey})`);
       return {
         status: 200,
