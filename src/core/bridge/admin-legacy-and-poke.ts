@@ -493,7 +493,7 @@ function createAdminHandler(input: HandlerGroups['commands'], reset: ResetServic
         await sendToQQ(key, '已清除角色，恢复正常人格。');
       } else {
         const roleFile = path.join(ROOT, 'roles', name + '.md');
-        if (!fs.existsSync(roleFile)) {
+        if (!await roleAvailable(roleFile)) {
           await sendToQQ(key, `角色「${name}」不存在。请将角色文件放入数据目录 roles/ 下。`);
         } else {
           writeRoleState(name, roleState.mode);
@@ -892,4 +892,12 @@ export function assembleAdminHandlers(groups: HandlerGroups) {
     routeNonV2IncomingMessage: createLegacyHandler(legacy),
     handlePokeNoticeImpl: createPokeHandler(poke),
   };
+}
+
+async function roleAvailable(file:string) {
+  try { return (await fs.promises.stat(file)).isFile(); }
+  catch (err) {
+    if ((err as NodeJS.ErrnoException).code==='ENOENT') return false;
+    throw err;
+  }
 }

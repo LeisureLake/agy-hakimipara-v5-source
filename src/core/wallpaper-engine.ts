@@ -660,7 +660,7 @@ export function createWallpaperCatalogManager({
 
   return {
     cacheDir,
-    scan,
+    scan, scanAsync:resolver.scanAsync,
     getItemById,
     resolvePrismActiveItem,
     serializePublicItem,

@@ -204,12 +204,12 @@ export function createWallpaperStore(ctx: Context) {
     return { wallpaper: normalized, updatedAt };
   }
 
-  function resolveEffectiveActiveItem(wp: Prefs, prismInfo: ReturnType<typeof discoverPrismStatus>) {
+  function resolveEffectiveActiveItem(wp: Prefs, prismInfo: ReturnType<typeof discoverPrismStatus>, items: Awaited<ReturnType<typeof catalog.scanAsync>>["items"]) {
     if (wp.mode === 'prism_sync') {
       return catalog.resolvePrismActiveItem(prismInfo);
     }
     if (wp.mode === 'item' && wp.itemId) {
-      return catalog.getItemById(wp.itemId, { customFolders: wp.customFolders });
+      return items.find(candidate=>candidate.id===wp.itemId) ?? null;
     }
     return null;
   }
@@ -227,13 +227,13 @@ export function createWallpaperStore(ctx: Context) {
     return 'image';
   }
 
-  function buildStatusPayload(wp: Prefs, { forceScan = false } = {}) {
-    const { items, steam, prism } = catalog.scan({
+  async function buildStatusPayload(wp: Prefs, { forceScan = false } = {}) {
+    const { items, steam, prism } = await catalog.scanAsync({
       customFolders: wp.customFolders,
       force: forceScan,
     });
     const prismActiveRaw = catalog.resolvePrismActiveItem(prism);
-    const activeRaw = resolveEffectiveActiveItem(wp, prism);
+    const activeRaw = resolveEffectiveActiveItem(wp, prism, items);
     const resolvedMediaKind = activeRaw ? inferResolvedMediaKind(activeRaw) : 'none';
     return {
       ok: true,

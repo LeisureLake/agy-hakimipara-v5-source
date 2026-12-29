@@ -31,11 +31,11 @@ export async function postRole({
       sendJson({ ok: false, error: '角色名无效' }, 400);
       return true;
     }
-    if (!fs.existsSync(ctx.roleFilePath(name))) {
+    if (await readRoleRevision(ctx,name) === null) {
       sendJson({ ok: false, error: `角色「${name}」不存在（roles/${name}.md）` }, 400);
       return true;
     }
-    ctx.writeRoleState(name, rs.mode);
+    ctx.writeRoleState(name, ctx.readRoleState().mode);
     log(`控制台：角色已设置为 ${name}`);
     sendJson({ ok: true, role: name });
   } else {

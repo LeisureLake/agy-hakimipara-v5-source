@@ -25,14 +25,14 @@ import { normalizeWallpaperPrefs, validateCustomWallpaperFolder } from '../wallp
 import { createWebWallpaperHandler } from '../v5/wallpaper-web.js';
 // 每块 512KB 二进制（约 683KB Base64）
 const MAX_MCP_CHUNKED_VIDEO_BYTES = 36 * 1024 * 1024; // 内嵌 MCP IPC 直传上限 36MB
-function wallpaperStatus(state: WallpaperStore, { url, sendJson }: WallpaperRequest) {
+async function wallpaperStatus(state: WallpaperStore, { url, sendJson }: WallpaperRequest) {
   const { readWallpaperState, buildStatusPayload } = state;
   const wp = readWallpaperState();
   const forceScan = url.searchParams.get('refresh') === '1';
-  sendJson(buildStatusPayload(wp, { forceScan }));
+  sendJson(await buildStatusPayload(wp, { forceScan }));
   return true;
 }
-function listWallpapers(state: WallpaperStore, { url, sendJson }: WallpaperRequest) {
+async function listWallpapers(state: WallpaperStore, { url, sendJson }: WallpaperRequest) {
   const { readWallpaperState, catalog } = state;
   const wp = readWallpaperState();
   const forceScan = url.searchParams.get('refresh') === '1';
@@ -44,7 +44,7 @@ function listWallpapers(state: WallpaperStore, { url, sendJson }: WallpaperReque
     .toLowerCase();
   const limit = Math.max(10, Math.min(600, Number(url.searchParams.get('limit')) || 240));
 
-  const { items, steam, prism } = catalog.scan({
+  const { items, steam, prism } = await catalog.scanAsync({
     customFolders: wp.customFolders,
     force: forceScan,
   });
@@ -109,7 +109,12 @@ async function applyWallpaper(state: WallpaperStore, { readBody, sendJson }: Wal
       sendJson({ ok: false, error: '请选择要应用的壁纸条目' }, 400);
       return true;
     }
-    const hit = catalog.getItemById(merged.itemId, { customFolders: merged.customFolders });
+    const { items } = await catalog.scanAsync({customFolders:prev.customFolders});
+    if (JSON.stringify(readWallpaperState()) !== JSON.stringify(prev)) {
+      sendJson({ ok:false, error:'壁纸设置已变化，请刷新后重试' },409);
+      return true;
+    }
+    const hit = items.find(candidate=>candidate.id===merged.itemId);
     if (!hit) {
       sendJson({ ok: false, error: '未找到对应的壁纸条目，请重新扫描壁纸库' }, 404);
       return true;
@@ -117,7 +122,7 @@ async function applyWallpaper(state: WallpaperStore, { readBody, sendJson }: Wal
   }
 
   const { wallpaper } = writeWallpaperState(merged);
-  const statusOut = buildStatusPayload(wallpaper, { forceScan: false });
+  const statusOut = await buildStatusPayload(wallpaper, { forceScan: false });
   log?.(
     `控制台：已更新动态壁纸设置 (mode=${wallpaper.mode}${wallpaper.itemId ? `, id=${wallpaper.itemId}` : ''})`,
   );
@@ -149,7 +154,7 @@ async function editWallpaperFolders(state: WallpaperStore, { readBody, sendJson 
       nextFolders.push(check.path);
     }
     const { wallpaper } = writeWallpaperState({ ...prev, customFolders: nextFolders });
-    const { items } = catalog.scan({ customFolders: wallpaper.customFolders, force: true });
+    const { items } = await catalog.scanAsync({ customFolders: wallpaper.customFolders, force: true });
     log?.(`控制台：已添加自定义壁纸目录 (${check.path})`);
     sendJson({
       ok: true,
@@ -167,16 +172,17 @@ async function editWallpaperFolders(state: WallpaperStore, { readBody, sendJson 
     }
     let targetNorm = rawFolder;
     try {
-      if (fs.existsSync(rawFolder)) targetNorm = fs.realpathSync(rawFolder);
+      targetNorm = await fs.promises.realpath(rawFolder);
     } catch (cause) {
       fallbackChannel.publish('routes.wallpaper-routes:lookup:handleWallpaperRoutes.realpathSync', cause);
     }
     const cmp = (p: string) => (process.platform === 'win32' ? String(p).toLowerCase() : String(p));
-    const nextFolders = prev.customFolders.filter(
+    const current = readWallpaperState();
+    const nextFolders = current.customFolders.filter(
       (f) => cmp(f) !== cmp(rawFolder) && cmp(f) !== cmp(targetNorm),
     );
-    const { wallpaper } = writeWallpaperState({ ...prev, customFolders: nextFolders });
-    const { items } = catalog.scan({ customFolders: wallpaper.customFolders, force: true });
+    const { wallpaper } = writeWallpaperState({ ...current, customFolders: nextFolders });
+    const { items } = await catalog.scanAsync({ customFolders: wallpaper.customFolders, force: true });
     sendJson({
       ok: true,
       customFolders: wallpaper.customFolders,
@@ -191,15 +197,15 @@ async function editWallpaperFolders(state: WallpaperStore, { readBody, sendJson 
 async function serveWallpaperMedia(state: WallpaperStore, { url, sendJson, req, res }: WallpaperRequest) {
   const { readWallpaperState, catalog, resolveEffectiveActiveItem, streamFileWithRange } = state;
   const wp = readWallpaperState();
-  const { prism } = catalog.scan({ customFolders: wp.customFolders });
+  const { prism, items } = await catalog.scanAsync({ customFolders: wp.customFolders });
   const reqId = String(url.searchParams.get('id') || '').trim();
   const slot = String(url.searchParams.get('slot') || 'primary')
     .trim()
     .toLowerCase();
   const slideIndex = Number(url.searchParams.get('index')) || 0;
   const item = reqId
-    ? catalog.getItemById(reqId, { customFolders: wp.customFolders })
-    : resolveEffectiveActiveItem(wp, prism);
+    ? items.find(candidate=>candidate.id===reqId)
+    : resolveEffectiveActiveItem(wp, prism, items);
   if (!item) {
     sendJson({ ok: false, error: '未找到请求的壁纸条目' }, 404);
     return true;

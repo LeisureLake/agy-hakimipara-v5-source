@@ -260,11 +260,11 @@ async function serveWebSite(state: WebState, { req, res, url, sendJson }: Wallpa
 async function openWebEntry(state: WebState, { url, sendJson }: WallpaperRequest) {
   const { readWallpaperState, catalog, resolveEffectiveActiveItem, mintWebSiteSession } = state;
   const wp = readWallpaperState();
-  const { prism } = catalog.scan({ customFolders: wp.customFolders });
+  const { prism, items } = await catalog.scanAsync({ customFolders: wp.customFolders });
   const reqId = String(url.searchParams.get('id') || '').trim();
   const item = reqId
-    ? catalog.getItemById(reqId, { customFolders: wp.customFolders })
-    : resolveEffectiveActiveItem(wp, prism);
+    ? items.find(candidate=>candidate.id===reqId)
+    : resolveEffectiveActiveItem(wp, prism, items);
   if (!item) {
     sendJson({ ok: false, error: '未找到对应的 Web 壁纸' }, 404);
     return true;
@@ -296,7 +296,7 @@ async function serveWebAsset(state: WebState, { url, sendJson, req, res }: Wallp
     MCP_CHUNK_RAW_BYTES,
   } = state;
   const wp = readWallpaperState();
-  const { prism } = catalog.scan({ customFolders: wp.customFolders });
+  const { prism, items } = await catalog.scanAsync({ customFolders: wp.customFolders });
   const reqId = String(url.searchParams.get('id') || '').trim();
   const rawPath = String(url.searchParams.get('path') || '').trim();
   if (!rawPath) {
@@ -304,8 +304,8 @@ async function serveWebAsset(state: WebState, { url, sendJson, req, res }: Wallp
     return true;
   }
   const item = reqId
-    ? catalog.getItemById(reqId, { customFolders: wp.customFolders })
-    : resolveEffectiveActiveItem(wp, prism);
+    ? items.find(candidate=>candidate.id===reqId)
+    : resolveEffectiveActiveItem(wp, prism, items);
   if (!item || item.kind !== 'web' || !item._fs?.projectDir || !item._fs?.primaryAbs) {
     sendJson({ ok: false, error: '未找到对应的 Web 壁纸' }, 404);
     return true;
@@ -401,11 +401,11 @@ async function serveWebAsset(state: WebState, { url, sendJson, req, res }: Wallp
 async function sendWebBundle(state: WebState, { url, sendJson }: WallpaperRequest) {
   const { readWallpaperState, catalog, resolveEffectiveActiveItem, getCachedWebBundleBuffer } = state;
   const wp = readWallpaperState();
-  const { prism } = catalog.scan({ customFolders: wp.customFolders });
+  const { prism, items } = await catalog.scanAsync({ customFolders: wp.customFolders });
   const reqId = String(url.searchParams.get('id') || '').trim();
   const item = reqId
-    ? catalog.getItemById(reqId, { customFolders: wp.customFolders })
-    : resolveEffectiveActiveItem(wp, prism);
+    ? items.find(candidate=>candidate.id===reqId)
+    : resolveEffectiveActiveItem(wp, prism, items);
   if (!item) {
     sendJson({ ok: false, error: '未找到对应的 Web 壁纸' }, 404);
     return true;
