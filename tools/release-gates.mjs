@@ -78,7 +78,10 @@ function sourceSteps(source) {
   for(const match of workflow.matchAll(/^\s*- run: (node tools\/[\w.-]+\.mjs(?: --[\w-]+)*)\s*$/gm)){
     if(!steps.some(s=>s.join(' ')===match[1]))steps.push(match[1].split(' '));
   }
-  if(process.platform==='win32')steps.push(['python','-X','utf8','tools/verify-browser81.py']);
+  if(process.platform==='win32'){
+    for(const check of ['verify-browser81','verify-owner-browser86','verify-lite86'])
+      steps.push(['python','-X','utf8','tools/'+check+'.py']);
+  }
   return steps;
 }
 
@@ -99,7 +102,11 @@ export function sourceGates({source,report,dir,gate,env,repo,pin,oldFile}){
   check(process.versions.node.split('.')[0]==='24','requires-node24');
   const steps=sourceSteps(source);
   for(const [i,args] of steps.entries()){
-    const result=gate(source,'source-'+(i+1),args,env);
+    // Chrome needs Windows known-folder locations to initialize. Browser tests use
+    // disposable user-data directories and offline pages, never the default profile.
+    const browser=process.platform==='win32' && args.some(name=>/^tools\/verify-(?:browser|owner-browser|lite)\d+\.(?:mjs|py)$/.test(name));
+    const runtime=browser?{...env,APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,USERPROFILE:process.env.USERPROFILE}:env;
+    const result=gate(source,'source-'+(i+1),args,runtime);
     if(i<4)report.versions[args[0]]=lines(result.output)[0]?.split(' ').slice(0,3).join(' ');
   }
   inventory(source,report,dir,gate,env);
