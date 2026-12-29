@@ -52,14 +52,15 @@ def run(page,width):
       window.showSaveFilePicker=async ({suggestedName})=>({
         name:suggestedName,createWritable:async()=>({
           write:async blob=>{window.savedZip=Array.from(new Uint8Array(await blob.arrayBuffer()))},
-          close:async()=>{window.savedClosed=true}
+          close:async()=>{window.savedClosed=true;document.documentElement.dataset.savedClosed='true'}
         })
       })
     }''')
     assert page.is_visible('#devAi') and not page.is_visible('#devTemplate')
     page.click('#devPro summary')
     page.click('#devTemplate')
-    page.wait_for_function('window.savedClosed===true')
+    page.wait_for_selector('html[data-saved-closed="true"]',state='attached')
+    assert page.evaluate('window.savedClosed===true')
     assert '已保存' in page.inner_text('#devSaveStatus')
     with ZipFile(BytesIO(bytes(page.evaluate('window.savedZip')))) as saved:
         assert saved.testzip() is None and 'extension.json' in saved.namelist()
@@ -184,9 +185,12 @@ with sync_playwright() as pp:
         page.add_init_script("Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('denied')}}})")
         page.on('pageerror',lambda e:errors.append(str(e)))
         try:run(page,width)
-        except Exception:
-            print(errors[:4])
-            page.screenshot(path=dest/f'debug-{width}.png')
+        except Exception as failure:
+            print(width,repr(failure),errors[:4],flush=True)
+            try:
+                page.screenshot(path=dest/f'debug-{width}.png')
+            except Exception as diagnostic:
+                print('Debug screenshot unavailable',repr(diagnostic),flush=True)
             raise
         page.close()
     browser.close()

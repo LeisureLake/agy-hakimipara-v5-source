@@ -63,6 +63,32 @@ jobs:
       - run: npm run baseline
       - run: npm run build:standalone
       - run: npm run build
+      - if: runner.os == 'Windows'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Windows'
+        run: |
+          python -m pip install playwright==1.66.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:CHROMIUM_PATH = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
+          if (-not (Test-Path -LiteralPath $env:CHROMIUM_PATH)) { throw 'Chrome is required' }
+          python -X utf8 tools/verify-browser81.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Keep the installed Chrome coverage check. Use Playwright's matched
+          # headless shell for the interactive synthetic browser suites.
+          python -m playwright install --only-shell chromium
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $shell = Get-ChildItem "$env:LOCALAPPDATA/ms-playwright" -Recurse -File -Filter chrome-headless-shell.exe | Select-Object -First 1
+          if (-not $shell) { throw 'Missing Playwright Chromium headless shell' }
+          $env:CHROMIUM_PATH = $shell.FullName
+          python -X utf8 tools/verify-developer88.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-console88.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-pet90.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-appearance90.py
       - run: npm run check:boundaries
       - run: node tools/check-complexity74.mjs
       - run: node tools/check-focus79.mjs
@@ -99,25 +125,6 @@ jobs:
         run: npm --prefix .runtime-ts run perf:soak -- 20
       - if: github.event_name == 'schedule'
         run: npm --prefix .runtime-ts run perf:soak -- 600
-      - if: runner.os == 'Windows'
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - if: runner.os == 'Windows'
-        run: |
-          python -m pip install playwright==1.66.0
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $env:CHROMIUM_PATH = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
-          if (-not (Test-Path -LiteralPath $env:CHROMIUM_PATH)) { throw 'Chrome is required' }
-          python -X utf8 tools/verify-browser81.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -X utf8 tools/verify-developer88.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -X utf8 tools/verify-console88.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -X utf8 tools/verify-pet90.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -X utf8 tools/verify-appearance90.py
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:

@@ -9,7 +9,7 @@ const boundary = /[a-z0-9_]/;
 function matches(query: string, name: string) {
   const word = name.toLowerCase();
   if ([...word].length < 2) return false;
-  if (!/^[a-z0-9_-]+$/.test(word)) return query.includes(word);
+  if (!/^[\x20-\x7e]+$/.test(word)) return query.includes(word);
   for (let pos = query.indexOf(word); pos >= 0; pos = query.indexOf(word, pos + 1)) {
     if (!boundary.test(query[pos - 1] ?? '') && !boundary.test(query[pos + word.length] ?? '')) return true;
   }

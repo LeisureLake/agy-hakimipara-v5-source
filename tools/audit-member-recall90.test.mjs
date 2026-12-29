@@ -74,3 +74,13 @@ test('#373 only 200 recent profiles, index supports bounded group scan', async t
   assert.equal(db.prepare(sql).all('90001','70001').length,200);
   assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='idx_profiles_group_updated'").get().n,0);
 });
+
+test('#373 ASCII aliases containing punctuation or spaces respect word boundaries', async t => {
+  const { add, hints } = await fixture(t);
+  add('70002', '摄影师', ['a.b', 'sky blue', 'C++'], 'landscape');
+  for (const name of ['a.b', 'sky blue', 'C++']) {
+    assert.deepEqual(hints('x' + name), []);
+    assert.deepEqual(hints(name + '_ext'), []);
+    assert.match(hints('问问' + name + '吧').join(''), /landscape/);
+  }
+});
