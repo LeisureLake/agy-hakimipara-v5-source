@@ -489,9 +489,13 @@ class OwnerSession {
       before:plan.earlier ? ref?.oldestId ?? '' : '', after:plan.newer ? ref?.newestId ?? '' : '',
       replyTo:plan.kind==='replies' ? ref?.reply ?? '' : '', active };
     if (plan.kind==='replies' && !q.replyTo) return null;
+    // A live snapshot is taken inside the host read. A date-specific query keeps its fixed cutoff.
+    const live=!plan.day && plan.kind==='recent';
+    if (live) delete q.until;
     const found=range.since>range.until ? [] : await this.ports.read(q);
     if (!active()) return null;
-    const rows=found.slice(-q.limit).filter(row=>validRow(row,q,range.until));
+    const window=live ? bounds(this.now(),g,plan) : range;
+    const rows=found.slice(-q.limit).filter(row=>row.at>=window.since && validRow(row,q,window.until));
     const rendered=renderRows(rows,g,budget,plan);
     const cursor=anchors(rendered.ids,plan,ref);
     const view:View={...ticket,...cursor,kind:plan.kind,keyword:q.keyword,ids:rendered.ids,

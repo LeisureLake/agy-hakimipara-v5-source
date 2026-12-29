@@ -64,7 +64,8 @@ const MCP_SLIM_SECTIONS = [
   'section-reference',
   'section-slang',
   'section-image-studio',
-  'section-observability',
+  'ovClientLsSpeedupDrawer',
+  'ovStabilityDiagDrawer',
   'section-join-requests',
   'section-v2-trpg',
   'section-v2-tabletop',
@@ -104,7 +105,8 @@ export function packConsoleSections(html: string) {
     const marker = `id="${id}"`;
     const idIdx = out.indexOf(marker);
     if (idIdx < 0) continue;
-    const openStart = out.lastIndexOf('<section', idIdx);
+    const tag = id.startsWith('section-') ? 'section' : 'details';
+    const openStart = out.lastIndexOf('<'+tag, idIdx);
     if (openStart < 0) continue;
     const openEnd = out.indexOf('>', idIdx);
     if (openEnd < 0) continue;
@@ -115,8 +117,8 @@ export function packConsoleSections(html: string) {
     let cursor = openEnd + 1;
     let closeStart = -1;
     while (depth > 0 && cursor < out.length) {
-      const nextOpen = out.indexOf('<section', cursor);
-      const nextClose = out.indexOf('</section>', cursor);
+      const nextOpen = out.indexOf('<'+tag, cursor);
+      const nextClose = out.indexOf('</'+tag+'>', cursor);
       if (nextClose < 0) break;
       if (nextOpen >= 0 && nextOpen < nextClose) {
         const chAfter = out[nextOpen + 8];

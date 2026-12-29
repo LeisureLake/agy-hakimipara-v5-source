@@ -12,8 +12,8 @@ test('console single-file rendering restores all packed sections and styles',asy
  const {buildMcpConsoleHtml,getConsoleUiHash}=await import('../.runtime-ts/src/mcp-console-app.js');
  assert.ok(getConsoleUiHash({force:true}));
  const html=buildMcpConsoleHtml();
- assert.ok(/<section[^>]+id="section-observability"[^>]+data-mcp-html=/.test(html),'noninitial observability section packed');
- for(const id of ['v2TtsOpenaiPreserveMarkup','v2TtsDashscopePanel'])assert.ok(html.includes('id="'+id+'"'));
+ assert.ok(/<details[^>]+id="ovClientLsSpeedupDrawer"[^>]+data-mcp-html=/.test(html),'diagnostics drawer packed');
+ for(const id of ['silentToggle','v2TtsOpenaiPreserveMarkup','v2TtsDashscopePanel'])assert.ok(html.includes('id="'+id+'"'));
  assert.ok(Buffer.byteLength(html)<3445*1024);
  for(const pattern of [/data-mcp-html="([^"]+)" data-mcp-size="(\d+)"/g,/data-mcp-css="([^"]+)" data-size="(\d+)"/g]){
    const sections=Array.from(html.matchAll(pattern));
