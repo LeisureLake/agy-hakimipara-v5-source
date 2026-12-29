@@ -957,6 +957,22 @@
       </div>
     </section>
 <section id="section-maintenance" data-page="operations" class="card span-all">
+      <div class="setting-list" id="liteRuntimeCard">
+        <div class="setting-row">
+          <div class="setting-info">
+            <label for="liteRuntime"><strong>轻量省电运行（仅保留 QQ 对话与控制台）</strong></label>
+            <div id="liteRuntimeState" class="meta" role="status" aria-live="polite">正在读取运行模式…</div>
+            <div class="meta">保留 QQ 收发、角色、基础记忆、主人按需查群、全部推理后端和当前控制台端口。</div>
+            <div class="meta">轻量模式暂停微信、Telegram、Discord、B 站和 QQ 空间轮询、桌宠、扩展、记忆后台归档、黑话提取和主动搭话。取消勾选并重启可恢复原配置。</div>
+          </div>
+          <input type="checkbox" role="switch" id="liteRuntime" aria-describedby="liteRuntimeState" disabled>
+        </div>
+        <div class="actions">
+          <button type="button" id="liteRuntimeReload">重新读取</button>
+          <button type="button" id="liteRuntimeSave" disabled>保存模式</button>
+          <button type="button" id="liteRuntimeRestart" class="primary" disabled>保存并重启桥接</button>
+        </div>
+      </div>
       <div class="card-head-unified">
         <div>
           <h2>桥接与升级控制</h2>
@@ -1020,6 +1036,14 @@
         <button type="button" class="small primary" id="opsMigrationExportBtn">导出迁移包</button>
         <label class="small ops-file-btn" tabindex="0">导入迁移包<input type="file" id="opsMigrationImportFile" accept=".json,application/json" hidden></label>
         <span class="meta" id="opsMigrationMsg" role="status"></span>
+      </div>
+      <h3>本机存档备份与隔离恢复</h3>
+      <div class="meta">包含角色卡、黑话、长期和共享记忆、主人互通设置及插件配置。配置中的常见密钥字段将清空，不复制会话凭据文件和插件代码。自由文本可能含隐私，请将明文备份保存在仅本人可读的位置。恢复只创建新目录，原目录可回切。</div>
+      <div class="ops-mig-bar u-mt-10">
+        <button type="button" class="small" id="opsArchive-create">创建本机备份</button>
+        <label>备份凭据 <input id="opsMigReceipt" type="text" maxlength="160" autocomplete="off" placeholder="目录名:SHA-256"></label>
+        <button type="button" class="small" id="opsArchive-restore">校验并隔离恢复</button>
+        <span class="meta" id="opsArchiveStatus" role="status"></span>
       </div>
     </section>
     <section id="section-extensions" data-page="operations" class="card span-all">

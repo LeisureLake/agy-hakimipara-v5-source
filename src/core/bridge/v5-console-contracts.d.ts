@@ -86,6 +86,7 @@ type ConsoleRuntimeParams = Getters &
     Required<RoleRunner>,
     'genericChannelLocks' | 'learnerSessions' | 'learnerCollectors' | 'waitLearnerTurn' | 'ensureChatModel'
   > & {
+    resolveSessionPlatform?(key:string):{ok:boolean;key?:string|null};
     isVirtualSystemFriend(v: { user_id: string }): boolean;
     proxyAwareFetch: typeof fetch;
     getCfg(): Config;
@@ -218,6 +219,7 @@ export type HttpPorts = Pick<Ports,
   | 'isVirtualSystemFriend'
   | 'getCfg'
   | 'getState'
+  | 'resolveSessionPlatform'
   | 'getStateWritable'
   | 'getApi'
   | 'getIsAgyBackend'

@@ -82,6 +82,15 @@ const MCP_SLIM_SECTIONS = [
   'section-shared-memory',
   'section-douyin-social',
   'section-semantic-aux',
+  'section-bili-auth',
+  'section-bili-config',
+  'section-remote-task',
+  'section-maintenance',
+  'section-douyin-now',
+  'section-ncm-config',
+  'section-generic-channel',
+  'section-douyin-browser',
+  'section-douyin-config',
 ];
 
 /**

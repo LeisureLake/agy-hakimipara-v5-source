@@ -542,7 +542,7 @@ export function wireSocial(ctx: SocialDependencies) {
 
   cfg.desktopPet = normalizeDesktopPetConfig(cfg.desktopPet);
   const desktopPetRuntime = createDesktopPetRuntime({
-    stateDir: STATE_DIR, getConfig: () => cfg.desktopPet,
+    stateDir: STATE_DIR, getConfig: () => cfg.liteRuntime ? { ...cfg.desktopPet, enabled: false } : cfg.desktopPet,
     saveConfig: (nextPetCfg) => {
       cfg.desktopPet = nextPetCfg;
       try {
@@ -586,6 +586,7 @@ export function wireSocial(ctx: SocialDependencies) {
   };
 
   const ownerProactiveScheduler = createOwnerProactiveScheduler({
+    manualGroupAccess: true,
     rootDir: ROOT, cfg, socialV2, convKey, boundedTimerDelay, readConfigObject, atomicWriteJson, getCurrentMode: () => ctx.stores.currentMode,
     getDshReady: () => ctx.stores.dshReady, isOnebotOnline: () => Boolean(onebotHealth.connected || ctx.stores.bot?.isConnected),
     isWechatOnline: () =>
@@ -870,17 +871,18 @@ export async function wireTransport(ctx: TransportDependencies) {
 
   ctx.stores.wechatLauncher = createOneBotLauncher({ getConfig: () => resolveWechatLauncherConfig(), log });
   globalThis.__qqCatStopWechatLauncher = () => ctx.stores.wechatLauncher?.stop();
-  ctx.stores.wechatBot = new OneBotClient({
-    mode: 'ws-reverse', reversePath: cfg.wechat?.reversePath || '/onebot/v11/wechat', strictReversePath: true,
-    accessToken: cfg.onebot?.accessToken || '', reconnect: true,
-  }) as BridgeBot;
-  globalThis.__qqCatStopWechatBot = () => ctx.stores.wechatBot?.close?.();
-
-  attachWechatBotDispatch(ctx.stores.wechatBot);
+  if (!cfg.liteRuntime) {
+    ctx.stores.wechatBot = new OneBotClient({
+      mode: 'ws-reverse', reversePath: cfg.wechat?.reversePath || '/onebot/v11/wechat', strictReversePath: true,
+      accessToken: cfg.onebot?.accessToken || '', reconnect: true,
+    }) as BridgeBot;
+    globalThis.__qqCatStopWechatBot = () => ctx.stores.wechatBot?.close?.();
+    attachWechatBotDispatch(ctx.stores.wechatBot);
+  }
 
   stability.start({ reminderStore, remoteTaskRunner });
   startConsoleServer();
-  void ctx.stores.whaleWechatAdapter!.syncDedicatedServer().catch((cause) => fallbackChannel.publish('bridge:fallback:syncDedicatedServer', cause));
+  if (!cfg.liteRuntime) void ctx.stores.whaleWechatAdapter!.syncDedicatedServer().catch((cause) => fallbackChannel.publish('bridge:fallback:syncDedicatedServer', cause));
   if (isAgyBackend && cfg.remoteTask?.enabled === true && cfg.remoteTask?.bootPrewarm !== false) {
     setTimeout(() => {
       remoteTaskRunner.prewarmStandby().catch((cause) => fallbackChannel.publish('bridge:fallback:prewarmStandby', cause));

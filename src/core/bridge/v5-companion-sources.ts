@@ -1,3 +1,4 @@
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import path from 'node:path';
 import { runtimeResources } from './v5-resource-scope.js';
@@ -42,7 +43,10 @@ export function createCompanionSources(ports: Pick<Ports,
   const ncmTogether = createNcmTogetherManager({
     stateFile: path.join(STATE_DIR, 'ncm-together.json'),
     cacheDir: path.join(STATE_DIR, 'media-cache'),
-    getConfig: () => getCfg().ncm,
+    getConfig: () => {
+      const ncm = getCfg().ncm;
+      return allowsBackground() ? ncm : { ...ncm, processHookEnabled: false };
+    },
     fetchImpl: proxyAwareFetch,
     log,
     onSoloClientOpened: async ({ openedAt, track }) => {
@@ -292,7 +296,7 @@ export function createDouyinSources(
     onIncomingChat: createIncomingChat(ports, () => douyinWatch),
     log,
   });
-  douyinWatch.syncChatPoller();
+  if (allowsBackground()) douyinWatch.syncChatPoller();
 
   return { douyinCdp, douyinWatch };
 }

@@ -1,3 +1,4 @@
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { PollConfig } from '../bili-client.js';
 import type { Sticker } from '../sticker-lib.js';
@@ -149,6 +150,12 @@ function createBiliTargets({
   }
   return { recordBiliCommentTarget, getAllowedBiliMids, resolveBiliStickerFilePath };
 }
+function activeBiliConfig(getCfg: PollRuntime['getCfg']) {
+  if (!allowsBackground()) return null;
+  const cfg = normalizeBiliConfig(getCfg().bilibili);
+  return cfg.enabled || cfg.roamEnabled ? cfg : null;
+}
+
 export function createBiliPollRuntime(ports: PollRuntime) {
   const {
     getCfg,
@@ -172,8 +179,8 @@ export function createBiliPollRuntime(ports: PollRuntime) {
   }
   async function runBiliPollTickImpl() {
     if (biliRuntime.busy) return;
-    const bCfg = normalizeBiliConfig(getCfg().bilibili);
-    if (!bCfg.enabled && !bCfg.roamEnabled) {
+    const bCfg = activeBiliConfig(getCfg);
+    if (!bCfg) {
       biliRuntime.running = false;
       return;
     }
@@ -277,8 +284,8 @@ export function createBiliPollRuntime(ports: PollRuntime) {
       clearInterval(biliRuntime.timer);
       biliRuntime.timer = null;
     }
-    const bCfg = normalizeBiliConfig(getCfg().bilibili);
-    if (!bCfg.enabled && !bCfg.roamEnabled) {
+    const bCfg = activeBiliConfig(getCfg);
+    if (!bCfg) {
       biliRuntime.running = false;
       return;
     }

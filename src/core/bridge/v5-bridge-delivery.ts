@@ -130,7 +130,7 @@ export function wireCompanion(ctx: CompanionDependencies) {
     'agyDailySchedule' | 'ncmTogether' | 'genericAdapter'
   >;
 
-  agyDailySchedule.startAutoScheduler();
+  if (!cfg.liteRuntime) agyDailySchedule.startAutoScheduler();
   globalThis.__qqCatStopAgySchedule = () => {
     stopQzoneAutoScheduler?.();
     return agyDailySchedule.stopAutoScheduler();
@@ -663,7 +663,7 @@ export function wireMedia(ctx: MediaDependencies) {
 
   function maybeQueueSlangResearch(candidates: Parameters<typeof runSlangResearch>[0]) {
     if (!Array.isArray(candidates) || candidates.length === 0) return;
-    if (cfg.slang?.enabled !== true || cfg.slang?.autoResearch !== true) return;
+    if (cfg.liteRuntime || cfg.slang?.enabled !== true || cfg.slang?.autoResearch !== true) return;
     const now = Date.now();
     if (now - ctx.stores.slangResearchCooldownAt < SLANG_RESEARCH_COOLDOWN_MS) return;
     ctx.stores.slangResearchCooldownAt = now;

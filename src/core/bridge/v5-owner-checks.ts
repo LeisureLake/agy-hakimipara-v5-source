@@ -1,3 +1,4 @@
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import {
   deriveOwnerSleepWindow,
   classifyOwnerProactiveEvent,
@@ -228,7 +229,7 @@ export function createStartupCheck(ctx: StartupPolicy) {
   } = ctx;
   let ownerStartupCheckDone = false;
   function triggerOwnerStartupProactiveCheckV2(source = 'startup') {
-    if (ownerStartupCheckDone) return;
+    if (!allowsBackground() || ownerStartupCheckDone) return;
     if (
       !getDshReady() ||
       getCurrentMode() !== 'reserved2' ||

@@ -1,3 +1,4 @@
+import { allowsBackground } from './lite-runtime-mode.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { normalizeExtensionModule } from '../extension-modules.js';
@@ -109,7 +110,7 @@ export function createReloadQueue(runtime: ExtensionServices) {
     const scope = useSandbox && initialized && changedEntry ? hostForEntry(changedEntry) : null;
     const rolling = Boolean(scope && warm);
     const run = async () => {
-      if (lifecycle.closed) return list();
+      if (!allowsBackground() || lifecycle.closed) return list();
       const result = await doReload(scope, rolling, validate);
       initialized = true;
       return result;
@@ -238,7 +239,7 @@ export function createExtensionWatch(base: ExtensionBase, reload: Reload) {
     },
   });
   function startWatch() {
-    if (lifecycle.closed) return;
+    if (!allowsBackground() || lifecycle.closed) return;
     watchDesired = true;
     if (watcher || watchRetryTimer) return;
     watchRetryCount = 0;

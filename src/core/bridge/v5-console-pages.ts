@@ -2,6 +2,7 @@ const host = globalThis as typeof globalThis & {
   __catActiveLiveSseStreams?: { size: number };
   __qqCatCloseConsoleServers?: () => void;
 };
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { evaluateQuotaBrake } from './quota-brake.js';
 import { readConsoleHtmlCached } from '../console-template-assembler.js';
@@ -134,7 +135,7 @@ export async function serveStatus(
     probeFfmpegExecutable,
     runtimeMetrics,
     silenceJudge,
-    getState,
+    getState, resolveSessionPlatform,
     biliClient,
     biliRuntime,
     boundBridgePort,
@@ -147,7 +148,7 @@ export async function serveStatus(
   | 'readRoleState' | 'getDshReady' | 'getIsAgyBackend' | 'getApi' | 'req'
   | 'sendJson' | 'socialV2' | 'isAgyEngineReady' | 'PLUGIN_VERSION' | 'getClosedAgentPreset'
   | 'onebotHealthSnapshot' | 'wechatHealthSnapshot' | 'STATE_DIR' | 'probeFfmpegExecutable' | 'runtimeMetrics'
-  | 'silenceJudge' | 'getState' | 'biliClient' | 'biliRuntime' | 'boundBridgePort'
+  | 'silenceJudge' | 'getState' | 'resolveSessionPlatform' | 'biliClient' | 'biliRuntime' | 'boundBridgePort'
   | 'ROOT' | 'getConsoleAssetVer' | 'getLocalVersionInfo' | 'CODE_ROOT' | 'readActivityTail'
 >,
   cfg: ReturnType<Ports['getCfg']>,
@@ -217,7 +218,7 @@ export async function serveStatus(
             ffmpeg: ffmpegInfo,
             sseClients: host.__catActiveLiveSseStreams?.size || 0,
             sqliteDbPath: path.join(STATE_DIR, 'memory-v2.sqlite'),
-            activeSessions: Object.keys(getState().sessions || {}).length,
+            activeSessions: countSessions(getState().sessions, resolveSessionPlatform),
           }),
           quotaBrake: evaluateQuotaBrake({
             stateDir: STATE_DIR,
@@ -276,7 +277,7 @@ export function listenConsoleServer(deps: Pick<Ports,
       if (
         !wechatBot?.handleUpgrade?.(req, socket, head) &&
         !bot.handleUpgrade(req, socket, head) &&
-        !genericAdapter.handleUpgrade(req, socket, head)
+        !(allowsBackground() && genericAdapter.handleUpgrade(req, socket, head))
       ) {
         socket.destroy();
       }
@@ -289,6 +290,7 @@ export function listenConsoleServer(deps: Pick<Ports,
     }
   });
   server.once('listening', () => {
+    if (!allowsBackground()) return;
     for (const key of platforms) {
       try {
         const file = path.join(ROOT, 'state', key + '-bot.json');
@@ -305,7 +307,7 @@ export function listenConsoleServer(deps: Pick<Ports,
   server.once('close', () => genericAdapter.bots?.close());
   server.listen(port, '127.0.0.1', () => {
     const actual = boundPortOf(server) ?? port;
-    deps.desktopPetRuntime?.bindServerPort?.(actual, (boundP) => {
+    if (allowsBackground()) deps.desktopPetRuntime?.bindServerPort?.(actual, (boundP) => {
       const u = new URL(`http://127.0.0.1:${boundP}/pet`);
       const liveTok = typeof getConsoleToken === 'function' ? String(getConsoleToken() || '').trim() : '';
       if (liveTok) u.searchParams.set('token', liveTok);
@@ -403,4 +405,13 @@ function attachSidecar(
     }
   };
   return server;
+}
+
+function countSessions(sessions:object,resolve:Ports['resolveSessionPlatform']) {
+  const keys=new Set<string>();
+  for(const key of Object.keys(sessions||{})) {
+    const resolved=/^(?:group|private):/.test(key) ? resolve?.(key) : undefined;
+    keys.add(resolved?.ok && resolved.key ? resolved.key : key);
+  }
+  return keys.size;
 }

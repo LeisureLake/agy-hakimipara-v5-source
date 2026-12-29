@@ -1,3 +1,4 @@
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { isInNightQuietHours } from '../group-enhancements.js';
 import { parsePlatformKey, isGroupSessionKey, isPrivateSessionKey } from '../platform-key.js';
 import { boundedTimerDelay, convKey } from './bootstrap-fs-and-lock.js';
@@ -84,7 +85,12 @@ export function createProactiveSelection(ports: Pick<Ports,
     return ownerProactiveScheduler.getOwnerProactiveSchedule();
   }
 
-  return { isGroupInProactiveSelection, proactiveTargetEnabled, syncProactiveTimersV2, getOwnerProactiveSchedule };
+  return {
+    isGroupInProactiveSelection,
+    proactiveTargetEnabled: (key: string) => allowsBackground() && proactiveTargetEnabled(key),
+    syncProactiveTimersV2,
+    getOwnerProactiveSchedule,
+  };
 }
 export function createProactiveTimer(ports: Pick<Ports,
   | 'cfg' | 'isSessionAllowedInCurrentMode' | 'isOwnerQqSessionKey' | 'ownerProactiveScheduler' | 'checkOwnerChat'

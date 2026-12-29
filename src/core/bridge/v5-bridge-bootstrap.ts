@@ -25,7 +25,7 @@ import { loadSlang, } from '../slang-learner.js';
 import { loadStickerStore, } from '../sticker-lib.js';
 import { createRefImageStore, } from '../ref-image-lib.js';
 import { readJsonSafe, readConfigObject, atomicWriteJson, } from './bootstrap-fs-and-lock.js';
-import { createMuxAndNoticeRuntime, } from './mux-and-notice-runtime.js';
+import { activateBridgeMode, allowsBackground } from '../v5/lite-runtime-mode.js';
 import { createJoinRequestManager, } from '../join-requests.js';
 import { createAgySessionResolvers, } from './lifecycle-and-whale-wiring.js';
 import { createOwnerContext, loadOwnerProvider, } from '../owner-context.js';
@@ -80,6 +80,7 @@ export function wireStores(ctx: StoresDependencies) {
   fs.mkdirSync(STATE_DIR, { recursive: true });
   hardenStateDirAcl();
   acquireLock();
+  activateBridgeMode(cfg.liteRuntime === true);
   if (proxyBoot?.applied && proxyBoot.proxyUrl) {
     log(
       `[proxy] 已自动继承系统代理 ${proxyBoot.proxyUrl}（来源=${proxyBoot.source}，本地回环与内网直连）`,
@@ -107,7 +108,6 @@ export function wireStores(ctx: StoresDependencies) {
   const dshPresetIds: string[] = [];
   const dshDefaultPreset = '';
   const sessionEpoch = 0;
-  const pending: Inputs<typeof createMuxAndNoticeRuntime>['pending'] = new Map();
   const selfNickname = '';
   const selfDisplayName = '';
   const selfUserId = '';
@@ -124,7 +124,7 @@ export function wireStores(ctx: StoresDependencies) {
   }
   const {
     slangWindows, slangExtractionCooldowns, slangSubmitTimes, feedbackTimes, turnNoticeTimes,
-    slangResearchingIds, learnerSessions, learnerCollectors, learnerWaiters, collectors,
+    slangResearchingIds, learnerSessions, learnerCollectors, learnerWaiters, collectors, pending,
     sendToolSucceededSessions, v2TurnStartAt, toolCallNames, pendingSendToolCalls, pendingWakeKeys,
     activeTurnReadOnlyLeases, hostLookupUsedKeys, activeWaits, turnLeaseNoted, pendingWakeLeaseTimers,
     wakeConfigUpdatedKeys, markReadCalledKeys, wakeConfigMissCount, sessionPromises, promptQueues,
@@ -260,9 +260,9 @@ export async function wireBackend(ctx: BackendDependencies) {
     getGroupMembers: (sKey) => extGroupReaders.list(sKey), getIdentityLinks: () => extGroupReaders.identityLinks(),
     getPublicContacts: (plat) => extGroupReaders.publicContacts(plat),
   }) as ReturnType<typeof createExtensionManager> & Resource<'extensionManager'>;
-  await extensionManager.init();
-  const provider = await loadOwnerProvider(ROOT, STATE_DIR, rememberProtectedCredential, log);
-  extensionManager.startWatch();
+  if (allowsBackground()) await extensionManager.init();
+  const provider = allowsBackground() ? await loadOwnerProvider(ROOT, STATE_DIR, rememberProtectedCredential, log) : null;
+  if (allowsBackground()) extensionManager.startWatch();
   globalThis.__qqCatStopExtensions = () => {
     void provider?.close();
     try {

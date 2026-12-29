@@ -21,6 +21,7 @@ export function createBridgeStateStores() {
   const learnerCollectors: Inputs<typeof createMuxAndNoticeRuntime>['learnerCollectors'] = new Map();
   const learnerWaiters: Inputs<typeof createSlangRuntime>['learnerWaiters'] = new Map();
 
+  const pending: Inputs<typeof createMuxAndNoticeRuntime>['pending'] = new Map();
   const collectors: Inputs<typeof createMuxAndNoticeRuntime>['collectors'] = new Map();
   const toolCallNames: Inputs<typeof createMuxAndNoticeRuntime>['toolCallNames'] = new Map();
   const pendingSendToolCalls: Inputs<typeof createMuxAndNoticeRuntime>['pendingSendToolCalls'] = new Map();
@@ -122,6 +123,7 @@ export function createBridgeStateStores() {
     learnerCollectors,
     learnerWaiters,
     collectors,
+    pending,
     sendToolSucceededSessions,
     v2TurnStartAt,
     toolCallNames,

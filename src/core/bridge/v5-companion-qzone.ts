@@ -1,3 +1,4 @@
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -425,6 +426,7 @@ export function startQzoneScheduler(
   }
   function syncQzoneAutoScheduler() {
     stopQzoneAutoScheduler();
+    if (!allowsBackground()) return;
     const qCfg = normalizeQzoneConfig(getCfg().qzone);
     if (!qCfg.enabled) return;
     if (qCfg.allowAutoSchedulePost) {

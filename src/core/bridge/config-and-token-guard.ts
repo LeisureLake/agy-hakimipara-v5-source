@@ -597,6 +597,11 @@ function applyBackend(cfg: ReturnType<typeof initialBackend>, log: GuardDeps['lo
     }
   }
 }
+function runtimeModeOption(value: unknown) {
+  // Preserve legacy config shapes until the user explicitly saves a preference.
+  return typeof value === 'boolean' ? { liteRuntime: value } : {};
+}
+
 function loadConfig(this: GuardDeps & { rememberProtectedCredential(raw: unknown): void }) {
   const { ROOT, safeResolveAgyBinary, setRoleInjectMaxChars, log, rememberProtectedCredential } = this;
   const p = path.join(ROOT, 'config.json');
@@ -632,6 +637,7 @@ function loadConfig(this: GuardDeps & { rememberProtectedCredential(raw: unknown
     ackMessage: file.ackMessage ?? '🤔 收到，正在思考…',
     sendDelayMs: file.sendDelayMs ?? 300,
     questionTimeoutMs: file.questionTimeoutMs ?? 5 * 60 * 1000,
+    ...runtimeModeOption(file.liteRuntime),
     consolePort: file.consolePort ?? 3120,
     consoleToken: file.consoleToken ?? '',
     pricing: file.pricing ?? null,

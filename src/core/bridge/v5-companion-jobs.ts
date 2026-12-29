@@ -1,3 +1,4 @@
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { runtimeResources } from './v5-resource-scope.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
@@ -276,6 +277,7 @@ export function startSlowQueue(ports: Pick<Ports,
   | 'getSemanticAux' | 'getFetchMediaData'
 >, { runSleepWithSemantic }: MemoryTasks) {
   const { runtimeDb, log } = ports;
+  if (!allowsBackground()) return { slowQueueTimer: null, drainSlowRuntimeQueue: async () => 0 };
   const drainSlowRuntimeQueue = createDrain(ports, runSleepWithSemantic);
   try {
     const recoveredSlow = runtimeDb.recoverStaleRunningTasks({ staleAfterMs: 120_000 });
@@ -371,7 +373,7 @@ export function startWatchdog(ports: Pick<Ports,
     },
     log,
   });
-  autoHealWatchdog.start();
+  if (allowsBackground()) autoHealWatchdog.start();
   return { autoHealWatchdog };
 }
 export function createUpdateCheck(ports: Pick<Ports,
@@ -461,6 +463,8 @@ export function startMaintenanceTimers(
   let sleepTimer: Timer = null;
   let updateNotifyBootTimer: Timer = null;
   let updateNotifyInterval: Timer = null;
+  const { checkAndNotifyOwnerUpdate } = createUpdateCheck(ports);
+  if (!slowQueueTimer) return checkAndNotifyOwnerUpdate;
   runtimeResources().register('timers', slowQueueTimer, () => {
     clearInterval(slowQueueTimer);
     if (sleepTimer) {
@@ -515,7 +519,6 @@ export function startMaintenanceTimers(
   }, 30 * 1000);
   sleepTimer.unref?.();
 
-  const { checkAndNotifyOwnerUpdate } = createUpdateCheck(ports);
   updateNotifyBootTimer = setTimeout(() => {
     void checkAndNotifyOwnerUpdate();
   }, 35_000);

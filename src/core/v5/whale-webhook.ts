@@ -1,3 +1,8 @@
+import { allowsBackground } from './lite-runtime-mode.js';
+
+function whaleEnabled(enabled: boolean) {
+  return allowsBackground() && enabled;
+}
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { recordOperationFailure } from '../runtime-error-telemetry.js';
 import type { Webhook } from '../whale/send-permission-and-status.js';
@@ -47,9 +52,10 @@ function createHttpHandler(services: Pick<InboundServices,
     if (!isWhaleProtocolPath(pathname)) return false;
 
     const wCfg = readWhaleConfig();
+    const enabled = whaleEnabled(wCfg.enabled);
 
     if (req.method === 'GET' && pathname === '/healthz') {
-      if (!wCfg.enabled) {
+      if (!enabled) {
         sendJson(
           { ok: false, up: false, service: 'agy-hakimipara', error: 'Whale 微信 4.x 兼容网关未开启' },
           503,
@@ -70,7 +76,7 @@ function createHttpHandler(services: Pick<InboundServices,
     }
 
     if (req.method === 'GET' && pathname === '/webhook/wechat') {
-      if (!wCfg.enabled) {
+      if (!enabled) {
         sendJson({ ok: true, skipped: 'adapter_disabled' }, 200);
         return true;
       }
@@ -196,7 +202,7 @@ async function handleWebhookAction(
   }
 
   if (req.method === 'POST' && pathname === '/webhook/wechat') {
-    if (!wCfg.enabled) {
+    if (!whaleEnabled(wCfg.enabled)) {
       sendJson({ ok: true, skipped: 'adapter_disabled' }, 200);
       return true;
     }
@@ -304,7 +310,7 @@ function createDedicatedServer(
 
   async function syncDedicatedServer() {
     const wCfg = readWhaleConfig();
-    const targetPort = wCfg.enabled ? wCfg.dedicatedPort : 0;
+    const targetPort = whaleEnabled(wCfg.enabled) ? wCfg.dedicatedPort : 0;
     const targetHost = wCfg.dockerBindAll ? ['0', '0', '0', '0'].join('.') : ['127', '0', '0', '1'].join('.');
 
     if (!targetPort) {

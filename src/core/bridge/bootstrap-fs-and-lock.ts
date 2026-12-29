@@ -52,6 +52,7 @@ function errorCode(value: unknown) {
   return isRow(value) ? String(value.code ?? '') : '';
 }
 
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -814,12 +815,12 @@ export function startBridgeTransportLaunchers({ cfg, bot, onebotLauncher, wechat
     });
   }
 
-  if (cfg.wechat?.enabled && cfg.wechat?.autoStart) {
+  if (allowsBackground() && cfg.wechat?.enabled && cfg.wechat?.autoStart) {
     wechatLauncher.start({ manual: false }).catch((err) => {
       log(`[wechat] 自动拉起微信本地桥失败: ${err instanceof Error ? err.message : err}`);
     });
   }
-  if (cfg.wechat?.whaleWebhook?.enabled && cfg.wechat?.whaleWebhook?.managedLauncher?.autoStart) {
+  if (allowsBackground() && cfg.wechat?.whaleWebhook?.enabled && cfg.wechat?.whaleWebhook?.managedLauncher?.autoStart) {
     whaleWechatAdapter.launcher.start({ manual: false, consolePort: cfg.consolePort }).catch((err) => {
       log(`[whale-launcher] 自动托管拉起微信 4.x 外部桥失败: ${err instanceof Error ? err.message : err}`);
     });

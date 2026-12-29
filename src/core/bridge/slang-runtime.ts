@@ -1,3 +1,4 @@
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Entry, Message } from '../slang-learner.js';
 type Session = { preset: string; scope: string; sessionId: string };
@@ -441,12 +442,16 @@ function createExtraction(
     if (cutoff >= 0) slangWindows.set(key, win.slice(cutoff + 1));
   }
 
+  function learnerReady() {
+    return allowsBackground() && getDshReady();
+  }
+
   async function runSlangExtraction(key: string) {
     const cfg = getCfg();
     const api = getApi();
     const isAgyBackend = getIsAgyBackend();
     if (cfg.slang?.enabled === false) return;
-    if (!getDshReady()) return;
+    if (!learnerReady()) return;
     const min = normalizeSlangExtractMinMessages(cfg.slang?.extractMinMessages);
     const win = slangWindows.get(key) ?? [];
     if (win.length < min) return;
@@ -610,6 +615,7 @@ function createTeaching(
   }
 
   function feedSlangWindow(key: string, sender: string, plainContent: string, opts?: { isOwner?: boolean }) {
+    if (!allowsBackground()) return;
     const cfg = getCfg();
     if (cfg.slang?.enabled === false) return;
     if (!key || !plainContent || typeof plainContent !== 'string') return;

@@ -40,7 +40,7 @@ import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { createSlangAdminRoutes } from './slang-admin-routes.js';
 import { DEFAULT_UI_SIDEBAR, normalizeUiSidebar } from './console-admin-ui-prefs.js';
 
-import { postRestart } from '../v5/admin-restart.js';
+import { handleRuntimeRequest } from '../v5/admin-restart.js';
 import { handleUiPrefs } from '../v5/admin-appearance.js';
 const DEFAULT_UI_OPTICS = Object.freeze({
   refract: 1.2,
@@ -607,9 +607,8 @@ async function handleWorkspace(input: ConsoleAdminRoutesInputs) {
   return handleCompanionAndStyles(input);
 }
 function handleCompanionAndStyles(input: ConsoleAdminRoutesInputs) {
-  const { req, url, sendJson, ctx, readConfigObject, ROOT, cfg, bot, log, STATE_DIR, readBody, atomicWriteJson } = input;
-  if (req.method === 'POST' && url.pathname === '/api/restart')
-    return postRestart({ req, sendJson, url, ctx, readConfigObject, ROOT, cfg, bot, log, STATE_DIR });
+  const { req, url, sendJson, ctx, readConfigObject, ROOT, cfg, log, readBody, atomicWriteJson } = input;
+  if (['/api/restart', '/api/system/lite-runtime'].includes(url.pathname)) return handleRuntimeRequest(input);
 
   if (req.method === 'GET' && url.pathname === '/api/companion/status') {
     const cs = ctx.companionState;

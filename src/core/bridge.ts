@@ -440,7 +440,7 @@ function wireWhaleAdapter(
   const { getVisibleStickerEntries, getStickerImageData, readStickerImageBuffer, rememberSelfSentMessageId } = ctx.media;
   const { api, isAgyBackend, extensionManager, toModelMedia } = ctx.backend;
   const { sqliteMemory, silenceJudge } = ctx.memory;
-  const { companionState, agyDailySchedule, semanticAux } = ctx.companion;
+  const { companionState, agyDailySchedule, semanticAux, groupStyleManager } = ctx.companion;
   const { redactKnownTokensOnly } = ctx.outbound;
   const { resolveSessionWakeOverrideV2, desktopPetRuntime, waitLearnerTurn, confirmedSlangListV2 } = ctx.social;
   const { saveSocialV2State } = ctx.notices;
@@ -448,7 +448,7 @@ function wireWhaleAdapter(
   const whaleState = {
     STATE_DIR, getCfg: () => cfg, getCurrentMode: () => ctx.stores.currentMode, getDshReady: () => ctx.stores.dshReady, getIsAgyBackend: () => isAgyBackend,
     getApi: () => api, getSocialV2: () => socialV2, getSocialV2State, saveSocialV2State, sqliteMemory, sharedMemory, companionState,
-    agyDailySchedule, silenceJudge, reminderStore, trpgStore, repeatChain, resolveSessionWakeOverride: resolveSessionWakeOverrideV2,
+    agyDailySchedule, groupStyleManager, silenceJudge, reminderStore, trpgStore, repeatChain, resolveSessionWakeOverride: resolveSessionWakeOverrideV2,
     extensionManager,
   } satisfies Partial<WhaleWeChatBridgeInstanceOptions>;
   const whaleIdentity = {

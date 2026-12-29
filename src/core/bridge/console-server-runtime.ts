@@ -1,3 +1,4 @@
+import { suspendedByMode } from '../v5/lite-runtime-mode.js';
 import type { Incoming, Conversation, Ports } from './v5-console-contracts.js';
 export type { ReadBody, SendJson, Ports, ConsoleDependencies } from './v5-console-contracts.js';
 function describeError(e: unknown) {
@@ -303,7 +304,7 @@ function runtimeBindings(deps: Ports) {
     getConsoleAssetVer,
     isVirtualSystemFriend,
     getCfg,
-    getState,
+    getState, resolveSessionPlatform,
     getStateWritable,
     getApi,
     getIsAgyBackend,
@@ -365,7 +366,7 @@ function runtimeBindings(deps: Ports) {
     },
     session: {
       getCfg,
-      getState,
+      getState, ...(resolveSessionPlatform ? {resolveSessionPlatform} : {}),
       getStateWritable,
       getApi,
       getIsAgyBackend,
@@ -511,7 +512,7 @@ function createConsoleHttpServer(
     const sidecarShellGet =
       isSidecarReq &&
       req.method === 'GET' &&
-      (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/preload.js');
+      ['/', '/index.html', '/preload.js'].includes(url.pathname);
     const sidecarAuthOk =
       isSidecarReq && (sidecarShellGet || tokenEq(suppliedSidecarToken, runtimeSidecarToken));
     const suppliedToken = String(queryToken ?? req.headers['x-console-token'] ?? '');
@@ -524,6 +525,10 @@ function createConsoleHttpServer(
         if (a.length !== b.length) return false;
         return crypto.timingSafeEqual(a, b);
       })();
+    if (suspendedByMode(url.pathname)) {
+      sendJson({ ok: false, error: '服务暂停，请切回完整模式并重启后使用' }, 503);
+      return;
+    }
     if (req.method === 'POST' && url.pathname === '/api/generic/v1/message') {
       const ctype = String(req.headers['content-type'] ?? '');
       if (!ctype.toLowerCase().includes('application/json')) {
