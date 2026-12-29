@@ -1,6 +1,7 @@
 import { createOwnerRuntime } from '../v5/owner-control.js';
 import type { InboundSources, Message, DispatchTicket, Id } from './v5-incoming-contracts.js';
 
+import { readGroupMemory } from '../v5/group-memory.js';
 interface QQ {
   getGroupList(options:{noCache:boolean}):Promise<unknown>;
   getGroupMemberInfo(group:string,member:string,options:{noCache:boolean}):Promise<unknown>;
@@ -55,8 +56,8 @@ function verifiedSource(kind:string,id:Id,event:Message,self:string) {
 }
 
 export function bindOwnerControl({
-  inboundRuntime:system,inboundSocial:social,inboundMessages:guard,inboundRoles:roles,inboundDelivery:delivery,
-}:Pick<InboundSources,'inboundRuntime'|'inboundSocial'|'inboundMessages'|'inboundRoles'|'inboundDelivery'>){
+  inboundKnowledge, inboundRuntime:system,inboundSocial:social,inboundMessages:guard,inboundRoles:roles,inboundDelivery:delivery,
+}:Pick<InboundSources,'inboundKnowledge'|'inboundRuntime'|'inboundSocial'|'inboundMessages'|'inboundRoles'|'inboundDelivery'>){
   const root=system.STATE_DIR;
   if(!root)return;
   const issuer=()=>String(system.getSelfUserId?.()??'');
@@ -70,6 +71,12 @@ export function bindOwnerControl({
       const key='qq:group:'+id;
       if(!enabled(key) || !guard.allowed('group',id,system.getCfg(),'qq'))return false;
       return !write || (!guard.isGroupMutedNow(key) && roles.readRoleState().mode!=='silent');
+    },
+    longTerm:q=>{
+      if(!q.active() || system.getCfg().socialV2?.memoryV2?.enabled===false)return [];
+      const memory=inboundKnowledge?.sqliteMemory;
+      if(!memory)return [];
+      return readGroupMemory(memory,{...q,botId:issuer(),role:role(q.groupId)});
     },
     rows:id=>{
       const chats:unknown=social.getSocialV2().conversations;

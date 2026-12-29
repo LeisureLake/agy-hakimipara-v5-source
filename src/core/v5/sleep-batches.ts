@@ -68,6 +68,7 @@ function persistSummary(
       scope: sc,
       kind: 'llm_sleep',
       source: 'sleep_llm',
+      groupSourceIds: events.filter(e=>!e.isSelf).map(e=>e.id),
       category: f.category || '其他',
       factKey: f.factKey || '',
       ownerUid: f.ownerUid || ownerUid,

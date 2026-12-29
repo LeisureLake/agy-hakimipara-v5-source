@@ -175,6 +175,36 @@ export function _drainSessionQueue(this: AgyClientHost, sessionId: string) {
   }
 }
 
+// A shared note must not enter a reusable LS conversation, CLI process, or
+// external history. Keep cancellation and turn numbers on the live session.
+export async function withGroupContext(
+  host: Pick<AgyClientHost,'_resolveSessionKey'|'_closeWarmProcess'|'_externalConvStore'>,
+  session: AgSession, job: Job, run: (session:AgSession,job:Job)=>Promise<void>,
+) {
+  if (!job.groupContext) return run(session,job);
+  const key=host._resolveSessionKey(session.sessionId) || session.sessionKey;
+  const material=key && (!session.sessionKey || key===session.sessionKey) && job.groupContext?.(key);
+  if(!material || material.signal.aborted) return run(session,job);
+  const isolated:AgSession={
+    ...session, conversationId:null, conversationModel:null, convTurns:0, lastPromptTokens:0,
+    _standbyBootstrapPending:false, _standbyCascadeConfig:null,
+    get activeTurn(){return session.activeTurn;},
+    set activeTurn(value){session.activeTurn=value;},
+  };
+  const recallSignal=job.recallSignal ? AbortSignal.any([job.recallSignal,material.signal]) : material.signal;
+  host._closeWarmProcess(session.sessionId);
+  try {
+    const scoped = Object.assign({},job,{recallSignal,
+      promptPreview:job.promptPreview || '本群问答', promptText:material.text+job.promptText});
+    delete scoped.groupContext;
+    await run(isolated,scoped);
+  } finally {
+    session.turnSeq=isolated.turnSeq;
+    if(isolated.conversationId)host._externalConvStore.delete(isolated.conversationId);
+    host._closeWarmProcess(session.sessionId);
+  }
+}
+
 export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job, isRetryWithoutConversation = false) {
   if (this.perf?.metrics && (!job.silent || job.lookupContinuation) && !job.clock) {
     const wake = job.wakeTiming;
@@ -308,7 +338,7 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
         waitTurnStub.finished = true;
         return;
       }
-      return await this._runTurnWithSlot(session, job, false);
+      return await withGroupContext(this,session,job,(s,j)=>this._runTurnWithSlot(s,j,false));
     } finally {
       loadMonitor.change('slots', -1);
       if (heavy) loadMonitor.change('heavy', -1);

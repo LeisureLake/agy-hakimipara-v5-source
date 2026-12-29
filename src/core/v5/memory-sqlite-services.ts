@@ -87,6 +87,7 @@ export type Settings = Pick<PromptPorts, 'resolveWechatUid' | 'lookupFriendRemar
 };
 
 export interface FactOptions {
+  groupSourceIds?: readonly number[];
   id?: Id;
   scope?: string;
   kind?: string;

@@ -197,6 +197,7 @@ export type Ports = Pick<
     syncOwnerFirstEraFactsInTx(): void;
     maybeRecordConflict(row: Fact, rows: Fact[], now: number, index: Map<number, Set<string>>): number;
     addFact(input: {
+      groupSourceIds?: readonly number[];
       scope: string;
       kind: string;
       source: string;

@@ -266,6 +266,7 @@ export function createMemoryWriters(
   }: MemoryIdentity,
   {
     writeAudit,
+    origins,
     stmtInsertEvent,
     stmtUpsertActivity,
     stmtSelectScopeFacts,
@@ -304,6 +305,7 @@ export function createMemoryWriters(
     vectorRecall,
   });
   const { maybeRecordConflict, addFact, updateFact } = createFactWriter({
+    origins,
     db,
     isClosed: () => state.closed,
     markSuperseded: () => {
@@ -321,6 +323,7 @@ export function createMemoryWriters(
     expandQqCompatibleScopes,
   });
   const { recordEvent } = createEventWriter({
+    insertEvent:(scope,at,write)=>origins.insert('event',origins.token(scope),at,write),
     log,
     db,
     isClosed: () => state.closed,

@@ -277,6 +277,7 @@ export type Api = {
       wakeTiming?: object | undefined;
       lookupContinuation?: boolean;
       guidedWake?: boolean;
+      groupContext?: import('./shared-group-context.js').GroupContext;
       recallSignal?: AbortSignal;
       quickModel?: string;
       quickProvider?: string | undefined;
@@ -387,6 +388,7 @@ export type Ports = {
   sessionPolicy(key: string): string;
   isSessionAllowedInCurrentMode: Predicate;
   readRoleState(): { role: string | null; mode: string };
+  groupStateDir?: string;
   resolveSessionRole(key: string): string | null;
   isDirectedAtAi: Predicate;
   saveSocialV2State(): void;

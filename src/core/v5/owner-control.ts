@@ -14,6 +14,7 @@ type Host = {
   groups(): Promise<Group[]>;
   member(id:string): Promise<boolean>;
   rows(id:string): readonly unknown[];
+  longTerm?(q:OwnerQuery):OwnerRow[];
   deliver(key:string,text:string,reply:string,active:Active):Promise<string>;
 };
 type State = { policy:OwnerPolicy; memories:OwnerMemory[] };
@@ -34,23 +35,27 @@ function scopedRow(raw:unknown,bot:string,role:string):OwnerRow|null {
 function page(host:Host,q:OwnerQuery) {
   const rows=host.rows(q.groupId);
   const out:OwnerRow[]=[];
-  let before=!q.before;
   const bot=host.bot(),role=host.role(q.groupId);
-  if(q.after && !rows.slice(-500).some(raw=>scopedRow(raw,bot,role)?.id===q.after))return [];
+  const start=Math.max(0,rows.length-500);
+  const step=q.after?1:-1;
+  let i=rows.length-1;
+  const anchor=q.after || q.before;
+  if(anchor){
+    while(i>=start && scopedRow(rows[i],bot,role)?.id!==anchor)i--;
+    if(i<start)return [];
+    i+=step;
+  }
   const seen=new Set<string>();
-  for(let i=rows.length-1;i>=Math.max(0,rows.length-500) && out.length<q.limit;i--){
+  for(;i>=start && i<rows.length && out.length<q.limit;i+=step){
     const row=scopedRow(rows[i],bot,role);
-    if(!row)continue;
-    if(!before){before=row.id===q.before;continue;}
-    if(row.id===q.after)break;
-    if(!qualifies(row,q) || seen.has(row.id))continue;
+    if(!row || !qualifies(row,q) || seen.has(row.id))continue;
     seen.add(row.id);
     out.push(row);
   }
-  return out.reverse();
+  return q.after?out:out.reverse();
 }
 function qualifies(r:OwnerRow,q:OwnerQuery){
-  return r.at>=q.since && (!q.replyTo || r.replyTo===q.replyTo) && (!q.keyword || r.text.includes(q.keyword));
+  return r.at>=q.since && r.at<=Math.min(Date.now(),q.until??Infinity) && (!q.replyTo || r.replyTo===q.replyTo) && (!q.keyword || r.text.includes(q.keyword));
 }
 
 // No conversation is created and no content survives in model history.
@@ -67,6 +72,21 @@ function localExtract(material:string) {
 
 class Control {
   private state:State;
+  private consent=new AbortController();
+  get signal(){return this.consent.signal;}
+  cancelRecall(){
+    const previous=this.consent;
+    this.consent=new AbortController();
+    previous.abort();
+  }
+  approved(sessionKey:string,bot:string,role:string,query=''):OwnerMemory[]{
+    const id=/^qq:group:([1-9]\d*)$/.exec(sessionKey)?.[1];
+    if(!id || bot!==this.host.bot() || role!==this.host.role(id))return [];
+    if(!this.host.current() || !this.host.allowed(id,true))return [];
+    const expiry=this.policy().groups.find(g=>g.id===id)?.expiresAt||Infinity;
+    return this.bridge.approved(id,query).map(row=>({...row,expiresAt:Math.min(row.expiresAt,expiry)}));
+  }
+
   private readonly file:string;
   private readonly ready:Promise<void>;
   private disabled=false;
@@ -132,6 +152,7 @@ class Control {
       if(!active())throw Error('授权已变化');
       await fs.rename(tmp,this.file);
       this.state=next;
+      this.cancelRecall();
     }finally{await fs.rm(tmp,{force:true});}
   }
   private async canUse(id:string,active:Active){
@@ -144,14 +165,14 @@ class Control {
   }
   private async read(q:OwnerQuery):Promise<OwnerRow[]>{
     if(!await this.canUse(q.groupId,q.active))throw Error('不在群内');
-    if(q.kind==='memory'){
-      return this.bridge.approved(q.groupId,q.keyword)
-        .filter(m=>!q.keyword || m.text.includes(q.keyword) || m.topic.includes(q.keyword))
-        .map(m=>({id:'shared-'+m.id,at:m.createdAt??0,text:m.text,sender:'本群指定记忆'}));
-    }
-    const items=page(this.host,q);
-    if(q.kind!=='members')return items;
-    return items.map(r=>({...r,text:r.sender||'匿名'}));
+    if(q.kind!=='memory')return page(this.host,q);
+    const shared=q.memoryScope==='longTerm'?[]:this.bridge.approved(q.groupId,'')
+      .filter(m=>!q.keyword || m.text.includes(q.keyword) || m.topic.includes(q.keyword))
+      .map(m=>({id:'shared-'+m.id,at:m.createdAt??0,text:m.text,sender:'本群指定记忆'}));
+    const stored=q.memoryScope==='shared'?[]:this.host.longTerm?.(q)??[];
+    if(!q.active())return [];
+    return [...shared,...stored].filter(row=>row.at>=q.since && row.at<=(q.until??Date.now()))
+      .sort((a,b)=>a.at-b.at).slice(-q.limit);
   }
   private async change(input:Mutation){
     const prev=this.policy(true);
@@ -178,6 +199,7 @@ class Control {
     if(input){
       if(input.policy?.enabled===false)this.disabled=true;
       this.changes++;
+      this.cancelRecall();
       this.bridge.invalidate();
       try{await this.queue(()=>this.change(input));}
       finally{this.changes--;}
@@ -225,11 +247,20 @@ export function createOwnerRuntime(root:string,host:Host){
     allowed:(id,write)=>current() && host.allowed(id,write),
     deliver:(session,text,reply,active)=>host.deliver(session,text,reply,()=>current() && active()),
   });
+  const previous=controls.get(key);
   controls.set(key,control);
+  previous?.cancelRecall();
   return (event:OwnerEvent)=>controls.get(key)===control?control.receive(event):Promise.resolve(false);
 }
 export async function ownerSettings(root:string,input?:Mutation){
   const control=controls.get(path.resolve(root));
   if(!control)throw Error('QQ 桥接尚未就绪');
   return control.settings(input);
+}
+
+export function approvedGroupMemories(root:string,sessionKey:string,botId:string,role:string,query=''):OwnerMemory[]{
+  return controls.get(path.resolve(root))?.approved(sessionKey,botId,role,query)??[];
+}
+export function approvedGroupSignal(root:string):AbortSignal|undefined{
+  return controls.get(path.resolve(root))?.signal;
 }

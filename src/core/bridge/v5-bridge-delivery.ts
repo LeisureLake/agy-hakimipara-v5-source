@@ -299,7 +299,7 @@ type OutboundDependencies = {
     'isCurrentSession' | 'isSessionAllowedInCurrentMode' | 'queued' | 'retireSession' | 'sessionPolicy'>;
   files: Pick<BridgeAssembly['files'], 'EXTRA_PROTECTED_TOKENS' | 'KNOWN_AGENT_TOKENS' | 'allowed' |
     'appendActivity' | 'canonicalV2Key' | 'hasKnownTokenFragment' | 'log' | 'readRoleState' | 'redactSensitiveText' |
-    'resolveSessionRole' | 'state'>;
+    'STATE_DIR' | 'resolveSessionRole' | 'state'>;
   stores: Pick<BridgeAssembly['stores'], 'biliRuntime' | 'bot' | 'cfg' | 'currentMode' | 'dshReady' | 'getBotForKey' |
     'getSocialV2State' | 'pendingCarryoverReasons' | 'pendingWakeKeys' | 'promptQueues' | 'selfDisplayName' |
     'selfNickname' | 'selfUserId' | 'social' | 'socialV2' | 'turnNoticeTimes' | 'wechatHealth'>;
@@ -353,6 +353,7 @@ export function wireOutbound(ctx: OutboundDependencies) {
     getOwnerInteropContext,
   } satisfies SendChainAndPromptQueueInputs;
   const conversationFlow = {
+    groupStateDir: ctx.files.STATE_DIR,
     rememberSelfSentMessageId: (k, id) => ctx.media.rememberSelfSentMessageId(k, id),
     markGroupMuted: (...a) => ctx.notices.markGroupMuted(...a), sessionPolicy, isSessionAllowedInCurrentMode, readRoleState, resolveSessionRole,
     isDirectedAtAi: (...a) => ctx.notices.isDirectedAtAi(...a), saveSocialV2State: (...a) => ctx.notices.saveSocialV2State(...a),

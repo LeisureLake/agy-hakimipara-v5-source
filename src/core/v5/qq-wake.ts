@@ -119,6 +119,19 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
 
 export type WakeSnapshot = ReturnType<typeof selectSnapshot>;
 
+export function groupWakeContext(base:Pick<DeliveryServices,'isAgyBackend'|'groupContext'>,turn:Turn, snapshot:WakeSnapshot|undefined, promptLength:number) {
+  const {key,opts,providerActive}=turn;
+  if(!base.isAgyBackend || !snapshot?.wakeSnapshot || opts.silent || opts.lookupContinuation || providerActive || !/^qq:group:\d+$/.test(key))return {};
+  const shown=new Set(snapshot.wakeSnapshot.messages.map(m=>m.seq));
+  const question=snapshot.wakeState.unread.findLast(row=>!row.isSelf && shown.has(row.seq));
+  const groupContext=base.groupContext?.(key,question);
+  if(!groupContext)return {};
+  return {groupContext:(session:string)=>{
+    const result=groupContext(session);
+    return result && result.text.length+promptLength<=turn.promptCharBudget ? result : undefined;
+  }};
+}
+
 function startRecall(base: Pick<DeliveryServices,
   | 'isAgyBackend' | 'cfg' | 'sqliteMemory' | 'extractContextQueryV2' | 'inputPlan'
   | 'recallWakeFacts' | 'preCacheWakeSnapshotImages' | 'cacheWakeImages'

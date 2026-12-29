@@ -24,6 +24,7 @@ import { extractPromisesFromText, hasPromiseCompletionCue, matchCompletedPromise
 import { extractSpecialDaysFromText } from '../lunar-days.js';
 import { TRIVIAL_NOISE_RE, sanitizeDisplayName } from '../memory/text-and-member-heuristics.js';
 interface Ports {
+  insertEvent(scope:string,at:number,write:()=>ReturnType<Statement<Fact>['run']>):ReturnType<Statement<Fact>['run']>;
   log: (text: string) => void;
   db: MemoryDatabase;
   isClosed: () => boolean;
@@ -129,7 +130,8 @@ function storeEvidence(ports: Ports, event: RecordedEvent) {
     ports;
   const { gm, pm, uid, cleanName, cleanText, now, sc, profileGid, isSelf, habitEvidence } = event;
   const directEvidence = !isSelf && habitEvidence === true && /^\d{1,24}$/.test(uid);
-  const evRes = stmtInsertEvent.run(
+  const source = directEvidence && gm?.[1]===profileGid ? sc : '';
+  const evRes = ports.insertEvent(source,now,()=>stmtInsertEvent.run(
     sc,
     profileGid,
     uid,
@@ -138,7 +140,7 @@ function storeEvidence(ports: Ports, event: RecordedEvent) {
     isSelf ? 1 : 0,
     now,
     directEvidence ? 1 : 0,
-  );
+  ));
   upsertRawEventSegFts(evRes.lastInsertRowid, cleanName, cleanText);
   if (directEvidence && (gm || pm)) {
     try {

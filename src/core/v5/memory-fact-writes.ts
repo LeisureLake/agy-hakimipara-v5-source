@@ -1,3 +1,4 @@
+import { verifiedBatch, type GroupOrigins } from './group-memory.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Statement, Id, MemoryDatabase, ConflictCandidate, Fact, FactOptions } from './memory-sqlite-services.js';
 import { memoryTextDigest } from '../memory/erasure-guards.js';
@@ -11,6 +12,7 @@ import {
   passesMemoryQualityGate,
 } from '../memory/text-and-member-heuristics.js';
 interface Ports {
+  origins: GroupOrigins;
   db: MemoryDatabase;
   isClosed: () => boolean;
   markSuperseded: () => void;
@@ -91,9 +93,17 @@ function recordConflict(
 function isReviewOnlyHabit(kind: string, category: string, key: string) {
   return (kind === 'habit' && category === '候选习惯') || String(key || '').startsWith('habit-candidate.');
 }
+function factOrigin(ports:Ports,scope:string,visibility:string,kind:string,source:string,ids?:readonly number[]) {
+  if(visibility!=='public')return '';
+  const origin=ports.origins.token(scope);
+  if(kind==='llm_sleep' || source==='sleep_llm')return verifiedBatch(ports.db,scope,origin,ids);
+  if(kind==='topic' || kind==='habit' || !['','manual','agent'].includes(source))return '';
+  return origin;
+}
 function prepareFact(
   ports: Ports,
   {
+    groupSourceIds,
     scope = 'global',
     kind = 'fact',
     category = '其他',
@@ -170,6 +180,7 @@ function prepareFact(
     ? Math.max(-1, Math.min(1, numericValence))
     : inferFactValence(clean);
   const compatScopes = expandQqCompatibleScopes(sc);
+  const origin = factOrigin(ports, sc, vis, cleanKind, source, groupSourceIds);
   const existingRows =
     compatScopes.length === 1
       ? stmtSelectScopeFacts.all(compatScopes[0]!)
@@ -223,7 +234,8 @@ function prepareFact(
       cleanValence,
       clean,
       nowMs,
-      existingRows,
+      origin,
+      existingRows:ports.origins.matching(sc,origin,existingRows),
       firstEraFlag,
       autoSupersede,
       source,
@@ -360,7 +372,7 @@ function storeFact(ports: Ports, fact: PreparedFact) {
     if (erased || archived.some((r) => memoryTextDigest(r.content) === digest))
       return { ok: false, reason: 'explicitly_removed_fact' };
   }
-  const res = stmtInsertFact.run(
+  const res = ports.origins.insert('fact',fact.origin,nowMs,()=>stmtInsertFact.run(
     sc,
     cleanKind,
     cleanCat,
@@ -378,7 +390,7 @@ function storeFact(ports: Ports, fact: PreparedFact) {
     cleanValence,
     nowMs,
     nowMs,
-  );
+  ));
   const newId = Number(res.lastInsertRowid);
   upsertMemoryFactSegFts(newId, clean, cleanKey, cleanHooks);
   const supersededIds = supersedeOlderFacts(ports, fact, existing, newId);

@@ -1,5 +1,6 @@
 type Fields = Record<string, unknown>;
 type RpcPayload = Fields & {
+  groupContext?: import('../v5/shared-group-context.js').GroupContext;
   wakeTiming?: Fields & { retryCount?: number };
   model?: string;
   agentPreset?: string;
@@ -22,6 +23,7 @@ export type QueueEntry = {
   quickProvider: string;
   quickModel: string;
   recallSignal: AbortSignal | null;
+  groupContext?: import('../v5/shared-group-context.js').GroupContext;
   rawEnvelope: boolean;
   incomingBiliDmReply?: { mid: string; attempted: boolean };
   registerSandbox?: boolean;
@@ -374,6 +376,7 @@ export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { sl
             ? payload.quickModel
             : '',
         recallSignal: payload.recallSignal instanceof AbortSignal ? payload.recallSignal : null,
+        ...(typeof payload.groupContext==='function' ? {groupContext:payload.groupContext} : {}),
         rawEnvelope: payload.rawEnvelope === true,
         ...(typeof payload.incomingBiliDmMid === 'string' &&
         /^\d{1,20}$/.test(payload.incomingBiliDmMid) &&

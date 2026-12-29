@@ -123,7 +123,8 @@ function renderOwnerControl(host:HTMLElement,data:OwnerControlData,update:(body?
   const groups=new Map(data.available.map(g=>[g.id,g]));
   for(const grant of p.groups) if(!groups.has(grant.id))groups.set(grant.id,grant);
   const cards:ReturnType<typeof ownerControlCard>[]=[];
-  form.append(heading,enabled.el,hint,help);
+  const privacy=ownerControlElement('p','试试“今天项目群发生了什么”“搜索项目群关于测试版本的消息”“查项目群长期记忆”。长期记忆只查授权时段内能核实机器人、角色和群来源的本地记录。启用指定共享后，本群相关提问可将已批准的资料送入本轮模型请求。撤销不会删除已经送达的消息。');
+  form.append(heading,enabled.el,hint,help,privacy);
   for(const group of groups.values()) {
     const card=ownerControlCard(group,p.groups.find(g=>g.id===group.id),()=>{
       if(confirm('清除该群指定记忆？未保存的设置将丢失。'))void update({clearGroup:group.id,version:p.version});

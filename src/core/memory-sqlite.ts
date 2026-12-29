@@ -1,3 +1,4 @@
+import { registerGroupMemory } from './v5/group-memory.js';
 import { buildCjkFtsTerms, cosineSimilarity, extractMemberFactsFromTexts, filterEventsWithAntiFeedbackFirewall, passesMemoryQualityGate, sanitizeDisplayName } from './memory/text-and-member-heuristics.js';
 import { openMemoryDatabase, createMemoryIdentity } from './v5/memory-sqlite-services.js';
 import type { Settings, MemoryRuntime, MemoryIdentity } from './v5/memory-sqlite-services.js';
@@ -131,7 +132,7 @@ function createMemoryServices(settings: Settings) {
 
 export function createSqliteMemoryEngine(settings: Settings = {}) {
   const { runtime, identity, tracking, history, diary, profiles, writes, search, maintenance, reports, lifecycle } = createMemoryServices(settings);
-  return {
+  return registerGroupMemory({
     dbPath: runtime.dbPath,
     getSqlitePragmaSnapshot: lifecycle.getSqlitePragmaSnapshot,
     setQuerySlangFn: runtime.setQuerySlangFn,
@@ -260,5 +261,5 @@ export function createSqliteMemoryEngine(settings: Settings = {}) {
     backfillFromSocialV2: reports.backfillFromSocialV2,
     getOverview: reports.getOverview,
     close: lifecycle.close,
-  };
+  }, runtime);
 }

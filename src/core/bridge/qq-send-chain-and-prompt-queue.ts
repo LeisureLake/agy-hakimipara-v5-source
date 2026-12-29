@@ -18,7 +18,7 @@ import { createTransport } from './v5-qq-transport.js';
 import { ownsWake, beginTurn, checkDelivery, isWake, prepareBudget, prepareProvider, type ActiveProvider, type Turn, type WakeOptions } from '../v5/qq-turn.js';
 import type { Content, Options, Ports, Result } from '../v5/qq-types.js';
 import {
-  buildWakeText,
+  buildWakeText, groupWakeContext,
   finishRecall,
   previewWake,
   selectSnapshot,
@@ -219,7 +219,7 @@ async function submitPrompt(
   | 'getSocialV2State' | 'resolveMediaList' | 'isCurrentSession' | 'social' | 'isOwnerQqSessionKey' | 'isSessionAllowedInCurrentMode'
   | 'socialV2' | 'canonicalV2Key' | 'api' | 'isAgyBackend' | 'checkOwnerChat'
   | 'ownerContext' | 'shouldAuditKey' | 'reportTurnFailure' | 'getCurrentMode' | 'currentMode'
-  | 'auditAndSend' | 'lastSendSucceeded' | 'sqliteMemory' | 'cfg' | 'noteModelMessagesV2'
+  | 'groupContext' | 'auditAndSend' | 'lastSendSucceeded' | 'sqliteMemory' | 'cfg' | 'noteModelMessagesV2'
 >,
   turn: Turn,
   gate: { skipWake: () => Result; wakeBlocked: () => boolean | string | undefined },
@@ -298,6 +298,7 @@ async function submitPrompt(
     let accepted;
     try {
       accepted = await api.sessions.prompt({
+        ...groupWakeContext(base,turn,snapshot,finalPromptWithSlang.length),
         sessionId,
         mode: 'queue',
         content,
@@ -402,19 +403,22 @@ const transportKeys = {
   ],
 } as const;
 
+function queueTransport(base: ReturnType<typeof createQueueBase>) {
+  return createTransport({
+    policy: pickServices(base, ...transportKeys.policy),
+    encode: pickServices(base, ...transportKeys.encode),
+    delivery: pickServices(base, ...transportKeys.delivery),
+    notices: pickServices(base, ...transportKeys.notices),
+  });
+}
+
 export function assembleSendChainAndPromptQueue(parts: QueueAssembly) {
   const base = createQueueBase(parts);
   const { cfg, api } = base;
   function isActiveExternalBackend() {
     return isExternalChatBackendMode(cfg.agy?.backendMode || cfg.agy?.mode || api?.backendMode) || Boolean(api?.isExternalBackendActive?.());
   }
-
-  const transport = createTransport({
-    policy: pickServices(base, ...transportKeys.policy),
-    encode: pickServices(base, ...transportKeys.encode),
-    delivery: pickServices(base, ...transportKeys.delivery),
-    notices: pickServices(base, ...transportKeys.notices),
-  });
+  const transport = queueTransport(base);
   const tools = createSessionTools(base, transport.redactKnownTokensOnly);
   const inputs = createWakeInputs({
     cfg: base.cfg, semanticAux: base.semanticAux, deps: base.deps, isActiveExternalBackend,
@@ -470,7 +474,7 @@ export function assembleSendChainAndPromptQueue(parts: QueueAssembly) {
       sqliteMemory: base.sqliteMemory, resolveMediaList: base.resolveMediaList,
       isCurrentSession: base.isCurrentSession, shouldAuditKey: transport.shouldAuditKey,
       auditAndSend: base.auditAndSend, lastSendSucceeded: transport.lastSendSucceeded,
-      noteModelMessagesV2: base.noteModelMessagesV2, getSocialV2State: base.getSocialV2State,
+      groupContext: base.groupContext, noteModelMessagesV2: base.noteModelMessagesV2, getSocialV2State: base.getSocialV2State,
     },
   });
   const queue = createPromptQueue({
