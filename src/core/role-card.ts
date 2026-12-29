@@ -771,6 +771,38 @@ function roleSnapshotDir(snapshotRoot: string, roleName: string) {
   return path.join(String(snapshotRoot || ''), `role_${hash}`);
 }
 
+function snapshotRecord(name: string, body: string, reason: string, nowMs: number, entropy = 2) {
+  const ts = Math.max(0, Math.round(Number(nowMs) || Date.now()));
+  const rand = randomBytes(entropy).toString('hex');
+  const id = `${ts}_${rand}`;
+  const meta = extractRoleMetadata(body, name);
+  return {
+    id,
+    role: name,
+    savedAt: ts,
+    reason: String(reason || 'update'),
+    chars: body.length,
+    bodyChars: meta.body.length,
+    content: body,
+  };
+}
+
+function snapshotSummary(obj: Meta & { content: string }, name: string, file: string) {
+  const meta = extractRoleMetadata(obj.content, name);
+  const preview = String(meta.body || obj.content)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return {
+    id: String(obj.id || file.replace(/\.json$/, '')),
+    role: String(obj.role || name),
+    savedAt: Number(obj.savedAt) || 0,
+    reason: String(obj.reason || 'update'),
+    chars: Number(obj.chars) || obj.content.length,
+    preview,
+  };
+}
+
 /**
  * 为人设内容保存一份历史快照（保存/删除/回滚前调用）。
  * 与最新一份快照内容完全一致时自动去重；超出 maxSnapshots 时清理最旧快照。
@@ -806,19 +838,8 @@ export function saveRoleSnapshot(
     }
   }
 
-  const ts = Math.max(0, Math.round(Number(nowMs) || Date.now()));
-  const rand = randomBytes(2).toString('hex');
-  const id = `${ts}_${rand}`;
-  const meta = extractRoleMetadata(body, name);
-  const record = {
-    id,
-    role: name,
-    savedAt: ts,
-    reason: String(reason || 'update'),
-    chars: body.length,
-    bodyChars: meta.body.length,
-    content: body,
-  };
+  const record = snapshotRecord(name, body, reason, nowMs);
+  const { id, savedAt: ts } = record;
   fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(record, null, 2), 'utf8');
 
   const allAfter = Array.from(new Set([...existingFiles, `${id}.json`])).sort().reverse();
@@ -851,19 +872,7 @@ export function listRoleSnapshots(snapshotRoot: string, roleName: string) {
     try {
       const obj = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
       if (!obj || typeof obj.content !== 'string') continue;
-      const meta = extractRoleMetadata(obj.content, name);
-      const preview = String(meta.body || obj.content)
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 80);
-      out.push({
-        id: String(obj.id || file.replace(/\.json$/, '')),
-        role: String(obj.role || name),
-        savedAt: Number(obj.savedAt) || 0,
-        reason: String(obj.reason || 'update'),
-        chars: Number(obj.chars) || obj.content.length,
-        preview,
-      });
+      out.push(snapshotSummary(obj, name, file));
     } catch (cause) {
       fallbackChannel.publish('role-card:lookup:listRoleSnapshots.parse', cause);
     }
@@ -887,5 +896,87 @@ export function readRoleSnapshot(snapshotRoot: string, roleName: string, snapsho
     return obj;
   } catch {
     return null;
+  }
+}
+
+// The CLI keeps its synchronous API. Console calls share the same encoder,
+// summary and validation, but process at most one historical card at a time.
+async function snapshotFiles(dir: string) {
+  try {
+    return (await fs.promises.readdir(dir)).filter(file => file.endsWith('.json')).sort().reverse();
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw cause;
+  }
+}
+
+async function loadSnapshot(file: string) {
+  try {
+    const obj = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+    return typeof obj?.content === 'string' ? obj : null;
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') fallbackChannel.publish('role-card:lookup:loadSnapshot', cause);
+    return null;
+  }
+}
+
+export async function listRoleSnapshotsAsync(root: string, role: string) {
+  const name = roleFileStem(role);
+  if (!root || !name) return [];
+  const dir = roleSnapshotDir(root, name);
+  const rows = [];
+  for (const file of await snapshotFiles(dir)) {
+    const obj = await loadSnapshot(path.join(dir, file));
+    if (obj) rows.push(snapshotSummary(obj, name, file));
+  }
+  return rows;
+}
+
+export async function readRoleSnapshotAsync(root: string, role: string, id: string) {
+  const name = roleFileStem(role);
+  if (!root || !name || !SNAPSHOT_ID_RE.test(id)) return null;
+  return loadSnapshot(path.join(roleSnapshotDir(root, name), id + '.json'));
+}
+
+async function publishSnapshot(dir: string, name: string, body: string, reason: string) {
+  await fs.promises.mkdir(dir, { recursive: true });
+  const files = await snapshotFiles(dir);
+  const head = files[0] && await loadSnapshot(path.join(dir, files[0]));
+  if (head?.content === body) return { saved: false, skipped: 'duplicate', id: head.id };
+  const record = snapshotRecord(name, body, reason, Date.now(), 8);
+  const file = path.join(dir, record.id + '.json');
+  const stage = file + '.tmp';
+  const handle = await fs.promises.open(stage, 'wx');
+  try {
+    try {
+      await handle.writeFile(JSON.stringify(record, null, 2));
+    } finally {
+      await handle.close();
+    }
+    await fs.promises.rename(stage, file);
+  } catch (cause) {
+    await fs.promises.rm(stage, { force: true }).catch(err => fallbackChannel.publish('role-card:cleanup:stage', err));
+    throw cause;
+  }
+  for (const old of files.slice(19)) {
+    await fs.promises.rm(path.join(dir, old), { force: true })
+      .catch(err => fallbackChannel.publish('role-card:cleanup:oldSnapshot', err));
+  }
+  return { saved: true, id: record.id, savedAt: record.savedAt, chars: body.length };
+}
+
+const pendingSnapshots = new Map<string, ReturnType<typeof publishSnapshot>>();
+export async function saveRoleSnapshotAsync(root: string, role: string, body: string, reason: string) {
+  const name = roleFileStem(role);
+  if (!root || !name || !body.trim()) return { saved: false, reason: 'empty' };
+  const dir = roleSnapshotDir(path.resolve(root), name);
+  const write = () => publishSnapshot(dir, name, body, reason);
+  const previous = pendingSnapshots.get(dir);
+  const current = previous ? previous.then(write, write) : write();
+  pendingSnapshots.set(dir, current);
+  try {
+    return await current;
+  } finally {
+    if (pendingSnapshots.get(dir) === current) pendingSnapshots.delete(dir);
   }
 }

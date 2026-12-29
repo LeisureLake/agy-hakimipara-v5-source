@@ -20,7 +20,6 @@ export type RoleBody = Fields & {
 };
 export interface Context extends Pick<
   Setup,
-  | 'readRoleContent'
   | 'writeRoleContent'
   | 'validateRoleContent'
   | 'refImageStore'
@@ -31,6 +30,7 @@ export interface Context extends Pick<
   ROOT: string;
   STATE_DIR?: string;
   ROLE_SNAPSHOTS_DIR: string;
+  readRoleContent(name: string, options?: { fresh?: boolean }): string;
   roleFilePath: (name: string) => string;
   validateRoleName: (name: unknown) => string;
   soulMarket?: Manager;

@@ -1,3 +1,4 @@
+import { extractTarGzBuffer } from './v5/update-tar.js';
 type Pack = (typeof OFFICIAL_STICKER_PACKS)[number];
 interface CatalogOptions {
   codeRoot?: string;
@@ -44,7 +45,6 @@ import { proxyAwareFetch } from './system-proxy.js';
 import {
   compareVersions,
   DEFAULT_GITHUB_REPO,
-  extractTarGzBufferSync,
   findReparsePointInPath,
   isSafeGitBranchName,
   readResponseBytesWithIdleTimeout,
@@ -608,7 +608,7 @@ export async function installOfficialStickerPack({
   const backup = path.join(tmpBase, 'previous');
   let published = false;
   try {
-    extractTarGzBufferSync(gzBuf, stage, { stripComponents: 1 });
+    await extractTarGzBuffer(gzBuf, stage, { stripComponents: 1 });
     const verified = await validateExtractedStickerPackDir(stage);
     publishStickerPack(rootAbs, dstPackDir, stage, backup);
     published = true;

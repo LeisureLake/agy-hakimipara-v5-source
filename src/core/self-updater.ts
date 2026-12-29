@@ -1,4 +1,4 @@
-import { extractTarEntriesSync } from './v5/update-tar.js';
+import { extractTarEntriesSync, extractTarGzBuffer } from './v5/update-tar.js';
 export { MANIFEST_ITEMS_TO_SYNC, MINIMAL_CORE_VERIFY_FILES } from './v5/update-base.js';
 import zlib from 'node:zlib';
 import path from 'node:path';
@@ -40,12 +40,11 @@ import {
   runCommandAsync,
   assertSufficientDiskSpace,
   copyToStage,
-  verifyStagingIntegrity,
   sameDependencies,
-  syncTreeTrackedSync,
+  syncTreeTracked,
   findReparsePointInPath,
   recordProtectedSkip,
-  writeFileAtomicWithBackupSync,
+  publishTrackedFile,
   rollbackTrackedFiles,
 } from './v5/update-io.js';
 import { CODE_ROOT } from './runtime-paths.js';
@@ -311,7 +310,7 @@ async function downloadTarball({
     });
   }
   try {
-    extractTarGzBufferSync(buf, tarStagingDir, { stripComponents: 1 });
+    await extractTarGzBuffer(buf, tarStagingDir, { stripComponents: 1 });
   } catch (errValue) {
     const err = errValue as UpdateError;
     throw new Error(`解压更新包失败：${err?.message ?? err}`);
@@ -524,7 +523,7 @@ async function stageRelease(
 
 type Staged = Awaited<ReturnType<typeof stageRelease>>;
 
-function synchronizeFiles(
+async function synchronizeFiles(
   { dstDir }: Target,
   { stagingDir, removedRelPaths }: Staged,
   rollbackDir: string,
@@ -539,8 +538,8 @@ function synchronizeFiles(
     const pct = 74 + Math.round(((idx + 1) / Math.max(1, ITEMS_TO_SYNC.length)) * 14);
     emit('sync', pct, `同步目录 (${idx + 1}/${ITEMS_TO_SYNC.length})：${rel}`);
     const srcItem = path.join(stagingDir, rel);
-    if (!fs.existsSync(srcItem)) continue;
-    syncTreeTrackedSync(srcItem, path.join(dstDir, rel), rollbackDir, rel, tracker, {
+    if (!(await updatePathExists(srcItem))) continue;
+    await syncTreeTracked(srcItem, path.join(dstDir, rel), rollbackDir, rel, tracker, {
       filter: syncFilter,
       guardRoot: dstDir,
       skipExisting: rel === 'roles',
@@ -549,14 +548,14 @@ function synchronizeFiles(
 
   // 若全量包或增量包已将历史内置扩展表情迁出 assets/stickers/，自动纳入带回滚备份的清理清单（仅限插件代码目录）
   const effectiveRemovedRels = new Set(removedRelPaths);
-  if (fs.existsSync(path.join(stagingDir, 'assets', 'stickers'))) {
+  if (await updatePathExists(path.join(stagingDir, 'assets', 'stickers'))) {
     for (const retiredPack of ['gemini-neko', 'gemini-flash']) {
-      if (fs.existsSync(path.join(stagingDir, 'assets', 'stickers', retiredPack))) continue;
+      if (await updatePathExists(path.join(stagingDir, 'assets', 'stickers', retiredPack))) continue;
       const oldPackDir = path.join(dstDir, 'assets', 'stickers', retiredPack);
-      if (!fs.existsSync(oldPackDir) || findReparsePointInPath(dstDir, oldPackDir)) continue;
+      if (!(await updatePathExists(oldPackDir)) || findReparsePointInPath(dstDir, oldPackDir)) continue;
       try {
-        if (!fs.lstatSync(oldPackDir).isDirectory()) continue;
-        for (const ent of fs.readdirSync(oldPackDir, { withFileTypes: true })) {
+        if (!(await fs.promises.lstat(oldPackDir)).isDirectory()) continue;
+        for (const ent of await fs.promises.readdir(oldPackDir, { withFileTypes: true })) {
           if (ent.isFile()) effectiveRemovedRels.add(`assets/stickers/${retiredPack}/${ent.name}`);
         }
       } catch (cause) {
@@ -575,7 +574,7 @@ function synchronizeFiles(
     }
     let st = null;
     try {
-      st = fs.lstatSync(dstItem);
+      st = await fs.promises.lstat(dstItem);
     } catch (cause) {
       fallbackChannel.publish('self-updater:lookup:performOnlineUpdate.lstatSync', cause);
     }
@@ -586,18 +585,38 @@ function synchronizeFiles(
     }
     if (st.isFile() && dstCleanFilter(dstItem)) {
       const bakPath = path.join(rollbackDir, rmRel);
-      fs.mkdirSync(path.dirname(bakPath), { recursive: true });
-      fs.copyFileSync(dstItem, bakPath);
+      await fs.promises.mkdir(path.dirname(bakPath), { recursive: true });
+      await fs.promises.copyFile(dstItem, bakPath, fs.constants.COPYFILE_EXCL);
+      if (findReparsePointInPath(dstDir, dstItem)) throw Error('清理路径已变化');
       tracker.overwritten.push({ rel: rmRel, dstPath: dstItem, bakPath });
-      fs.rmSync(dstItem, { force: true });
+      await fs.promises.rm(dstItem, { force: true });
       try {
         const parentDir = path.dirname(dstItem);
-        if (fs.readdirSync(parentDir).length === 0) fs.rmdirSync(parentDir);
+        await fs.promises.rmdir(parentDir);
       } catch (cause) {
-        fallbackChannel.publish('self-updater:lookup:performOnlineUpdate.readdirSync', cause);
+        if ((cause as UpdateError).code !== 'ENOTEMPTY')
+          fallbackChannel.publish('self-updater:cleanup:performOnlineUpdate.rmdir', cause);
       }
     }
   }
+}
+
+type DependencySwap = { moved: boolean; installed?: fs.Stats | null };
+
+async function restoreDependencies(swap: DependencySwap, dst: string, saved: string) {
+  if (swap.moved && !(await updatePathExists(saved))) throw Error('缺少原依赖备份');
+  const current = await fs.promises.lstat(dst).catch((err: NodeJS.ErrnoException) => {
+    if (err.code !== 'ENOENT') throw err;
+    return null;
+  });
+  // A callback or external installer may have replaced node_modules. Never
+  // recursively remove a directory unless this transaction installed it.
+  if (current) {
+    if (current.dev !== swap.installed?.dev || current.ino !== swap.installed.ino)
+      throw Error('依赖目录已在更新期间被其他程序替换');
+    await fs.promises.rm(dst, { recursive: true, force: true, maxRetries: 2, retryDelay: 30 });
+  }
+  if (swap.moved) await fs.promises.rename(saved, dst);
 }
 
 async function replaceDependencies(
@@ -605,20 +624,20 @@ async function replaceDependencies(
   { stagingDir, depsUnchanged }: Staged,
   dstMods: string,
   backupMods: string,
-  backup: { moved: boolean },
+  backup: DependencySwap,
   _depsBackupTestHook: UpdateOptions['_depsBackupTestHook'],
   emit: Emit,
 ) {
   if (!depsUnchanged) {
     emit('deps', 89, '同步更新后的依赖目录…');
     const stageMods = path.join(stagingDir, 'node_modules');
-    if (fs.existsSync(stageMods)) {
-      if (fs.existsSync(dstMods)) {
+    if (await updatePathExists(stageMods)) {
+      if (await updatePathExists(dstMods)) {
         try {
           if (typeof _depsBackupTestHook === 'function') {
             await _depsBackupTestHook({ dstMods, backupMods });
           }
-          fs.renameSync(dstMods, backupMods);
+          await fs.promises.rename(dstMods, backupMods);
           backup.moved = true;
         } catch (backupErrValue) {
           const backupErr = backupErrValue as UpdateError;
@@ -627,8 +646,10 @@ async function replaceDependencies(
           );
         }
       }
+      const incoming = await fs.promises.lstat(stageMods);
       try {
-        fs.renameSync(stageMods, dstMods);
+        await fs.promises.rename(stageMods, dstMods);
+        backup.installed = incoming;
       } catch {
         const npmArgs = [
           'install',
@@ -650,6 +671,10 @@ async function replaceDependencies(
                 },
               )
             : await runCommandAsync('npm', npmArgs, { cwd: dstDir, timeoutMs: 180_000 });
+        backup.installed = await fs.promises.lstat(dstMods).catch((err: NodeJS.ErrnoException) => {
+          if (err.code !== 'ENOENT') throw err;
+          return null;
+        });
         if (npmRes2.status !== 0) {
           throw new Error(
             `同步 npm 依赖到生产目录失败：${(npmRes2.stderr || npmRes2.stdout || '').slice(0, 300)}`,
@@ -660,7 +685,7 @@ async function replaceDependencies(
   }
 }
 
-function finalizeRelease(
+async function finalizeRelease(
   { effectiveChannel, effectiveBranch, safeBetaBranch, slug, dstDir, localBefore }: Target,
   { remoteInfo, method }: Staged,
   rollbackDir: string,
@@ -668,7 +693,7 @@ function finalizeRelease(
 ) {
   let finalVersion = remoteInfo.version || localBefore.version || '2.0.0';
   try {
-    const newPkg: Fields = JSON.parse(fs.readFileSync(path.join(dstDir, 'package.json'), 'utf8'));
+    const newPkg: Fields = JSON.parse(await fs.promises.readFile(path.join(dstDir, 'package.json'), 'utf8'));
     if (newPkg?.version) finalVersion = String(newPkg.version);
   } catch (cause) {
     fallbackChannel.publish('self-updater:lookup:performOnlineUpdate.parse', cause);
@@ -691,16 +716,16 @@ function finalizeRelease(
     branch: effectiveBranch,
     method,
   };
-  writeFileAtomicWithBackupSync(
+  await publishTrackedFile(
     path.join(dstDir, INSTALL_META_FILE),
-    (p) => fs.writeFileSync(p, `${JSON.stringify(metaPayload, null, 2)}\n`, 'utf8'),
+    Buffer.from(`${JSON.stringify(metaPayload, null, 2)}\n`, 'utf8'),
     rollbackDir,
     INSTALL_META_FILE,
     tracker,
-    { guardRoot: dstDir },
+    dstDir,
   );
 
-  verifyStagingIntegrity(dstDir);
+  await verifyStagedFiles(dstDir);
 }
 
 /**
@@ -742,21 +767,21 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
 
     const dstMods = path.join(dstDir, 'node_modules');
     const backupMods = path.join(dstDir, `.node_modules.rollback-${process.pid}-${Date.now()}`);
-    const backup = { moved: false };
+    const backup: DependencySwap = { moved: false };
     selfUpdateLockPath = acquireSelfUpdateLock(dstDir, {
       version: remoteInfo?.version || '',
       commitSha: remoteInfo?.commitSha || '',
     });
 
     try {
-      synchronizeFiles(target, staged, rollbackDir, tracker, emit);
+      await synchronizeFiles(target, staged, rollbackDir, tracker, emit);
       await replaceDependencies(target, staged, dstMods, backupMods, backup, _depsBackupTestHook, emit);
       emit('finalize', 92, '写入版本元信息并复核完整性…');
       if (typeof _beforeFinalizeTestHook === 'function') {
         await _beforeFinalizeTestHook({ dstDir, stagingDir });
       }
 
-      finalizeRelease(target, staged, rollbackDir, tracker);
+      await finalizeRelease(target, staged, rollbackDir, tracker);
       if (backup.moved) {
         try {
           await fs.promises.rm(backupMods, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
@@ -773,10 +798,9 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
         rollbackDir,
         _rollbackInjectTestHook,
       );
-      if (backup.moved && await updatePathExists(backupMods)) {
+      if (backup.moved || backup.installed) {
         try {
-          await fs.promises.rm(dstMods, { recursive: true, force: true, maxRetries: 2, retryDelay: 30 });
-          await fs.promises.rename(backupMods, dstMods);
+          await restoreDependencies(backup, dstMods, backupMods);
         } catch (modsRbErrValue) {
           const modsRbErr = modsRbErrValue as UpdateError;
           rollbackErrors.push(`node_modules: ${modsRbErr?.message ?? modsRbErr}`);

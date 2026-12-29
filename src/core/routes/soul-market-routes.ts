@@ -9,7 +9,7 @@ import type { Manager, RoleBody, Context } from '../contracts/market-admin.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createSoulMarketManager } from '../soul-market.js';
-import { extractRoleMetadata, saveRoleSnapshot } from '../role-card.js';
+import { extractRoleMetadata, saveRoleSnapshotAsync } from '../role-card.js';
 import {
   VOICE_CRAFT_PARADIGMS,
   assembleCoCreatedCardMarkdown,
@@ -473,6 +473,30 @@ async function syncSelfRef(input: MarketRequest) {
   return true;
 }
 
+function currentCard(ctx: Context, name: string) {
+  try {
+    return ctx.readRoleContent(name, { fresh: true });
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw cause;
+  }
+}
+
+function hasCardConflict(content: string, expected: string, body: RoleBody) {
+  return Boolean(expected) && body?.forceOverwrite !== true && computeRoleContentSha256(content) !== expected;
+}
+
+function reportCardConflict(sendJson: Send, content: string | null, preflight = false) {
+  sendJson({
+    ok: false, conflict: true, code: 'ERR_ROLE_SHA256_MISMATCH',
+    currentSha256: content === null ? '' : computeRoleContentSha256(content),
+    error: preflight
+      ? '该角色卡已在外部（CLI 或其他窗口）被修改，请先刷新载入最新版或选择备份并强制覆盖'
+      : '该角色卡已在外部被修改，请先刷新或选择备份并强制覆盖',
+  }, 409);
+  return true;
+}
+
 async function coCreateCard(input: MarketRequest) {
   const { ctx, readBody, sendJson, getManager } = input;
   const body = await readBody({ maxBytes: 8_000_000 });
@@ -507,27 +531,15 @@ async function coCreateCard(input: MarketRequest) {
     let appliedSession = '';
 
     if (saveNow) {
-      const targetExists = fs.existsSync(ctx.roleFilePath(finalRoleName));
-      if (targetExists) {
-        const curText = ctx.readRoleContent(finalRoleName);
-        const currentSha256 = expectedSha256 && computeRoleContentSha256(curText);
-        if (currentSha256 !== expectedSha256 && body?.forceOverwrite !== true) {
-          sendJson(
-            {
-              ok: false,
-              conflict: true,
-              code: 'ERR_ROLE_SHA256_MISMATCH',
-              currentSha256,
-              error: '该角色卡已在外部被修改，请先刷新或选择备份并强制覆盖',
-            },
-            409,
-          );
-          return true;
+      const previous = currentCard(ctx, finalRoleName);
+      if (previous !== null) {
+        if (hasCardConflict(previous, expectedSha256, body)) {
+          return reportCardConflict(sendJson, previous);
         }
-        if (curText !== validatedMarkdown) {
-          snapshotSaved = saveRoleSnapshot(ctx.ROLE_SNAPSHOTS_DIR, finalRoleName, curText, {
-            reason: 'before_cocreate',
-          });
+        if (previous !== validatedMarkdown) {
+          snapshotSaved = await saveRoleSnapshotAsync(ctx.ROLE_SNAPSHOTS_DIR, finalRoleName, previous, 'before_cocreate');
+          const latest = currentCard(ctx, finalRoleName);
+          if (latest !== previous) return reportCardConflict(sendJson, latest);
         }
       }
       ctx.writeRoleContent(finalRoleName, validatedMarkdown);
@@ -839,7 +851,7 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
     const cleanReqName = ctx.validateRoleName(requestedName);
     diskExists = await roleExists(ctx.roleFilePath(cleanReqName));
     if (diskExists) {
-      diskContent = ctx.readRoleContent(cleanReqName);
+      diskContent = ctx.readRoleContent(cleanReqName, { fresh: true });
       if (!existingContent && body?.mode === 'revise') {
         existingContent = diskContent;
       }
@@ -854,21 +866,9 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
   const expectedSha256 = String(body?.expectedSha256 || '')
     .trim()
     .toLowerCase();
-  if (saveNow && diskExists && expectedSha256) {
-    const currentSha256 = computeRoleContentSha256(diskContent);
-    if (expectedSha256 !== currentSha256 && body?.forceOverwrite !== true) {
-      sendJson(
-        {
-          ok: false,
-          conflict: true,
-          code: 'ERR_ROLE_SHA256_MISMATCH',
-          currentSha256,
-          error: '该角色卡已在外部（CLI 或其他窗口）被修改，请先刷新载入最新版或选择备份并强制覆盖',
-        },
-        409,
-      );
-      return null;
-    }
+  if (saveNow && diskExists && hasCardConflict(diskContent, expectedSha256, body)) {
+    reportCardConflict(sendJson, diskContent, true);
+    return null;
   }
 
   const decodedImg = rawImage

@@ -84,7 +84,6 @@ export function acquireSelfUpdateLock(dstDir: string, meta: Fields = {}) {
         if (
           ageMs < SELF_UPDATE_LOCK_STALE_MS &&
           prev?.pid &&
-          prev.pid !== process.pid &&
           isPidAliveBestEffort(prev.pid)
         ) {
           throw new Error(`检测到另一进程 (PID ${prev.pid}) 正在执行热更新，请稍后再试。`);

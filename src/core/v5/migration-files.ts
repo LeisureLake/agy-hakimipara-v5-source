@@ -20,20 +20,40 @@ const journalName = '.hakimi-import-pending';
 // The synchronous API must finish cleanup before returning. Console callers
 // can wait outside the lock for both contention and private-directory cleanup.
 export type MigrationRequest = { cleanup: Set<string> };
+// Only the request runner can own a deferred transaction. Callers passing a
+// plain cleanup context keep the synchronous publication and close contract.
+type DeferredWriter = {
+  stage?: () => Promise<() => void>;
+  release?: () => void;
+};
+const deferredWriters = new WeakMap<MigrationRequest, DeferredWriter>();
 class WriterBusy extends Error {}
 
-export async function runMigrationRequest<T>(operation: (request: MigrationRequest) => T): Promise<T> {
+export async function runMigrationRequest<T>(
+  operation: (request: MigrationRequest) => T,
+  onPublished?: (result: T) => void,
+): Promise<T> {
   const deadline = performance.now() + 5000;
   const request: MigrationRequest = { cleanup: new Set() };
+  const writer: DeferredWriter = {};
+  deferredWriters.set(request, writer);
   let backoff = 10;
   try {
     for (;;) {
       try {
-        return operation(request);
+        const result = operation(request);
+        // Keep the atomic switch and in-memory refresh in one JS turn. No
+        // callback can observe new files paired with stale runtime settings.
+        if (writer.stage) {
+          const publish = await writer.stage();
+          publish();
+        }
+        onPublished?.(result);
+        return result;
       } catch (error) {
         // Only a failed BEGIN is retried. Never replay a failed publish or a
         // recovery step that has already retired a journal.
-        if (!(error instanceof WriterBusy) || request.cleanup.size) throw error;
+        if (!(error instanceof WriterBusy) || writer.release || request.cleanup.size) throw error;
         const remaining = deadline - performance.now();
         if (remaining <= 0) throw error;
         await pause(Math.min(remaining, backoff));
@@ -41,6 +61,8 @@ export async function runMigrationRequest<T>(operation: (request: MigrationReque
       }
     }
   } finally {
+    deferredWriters.delete(request);
+    writer.release?.();
     for (const dir of request.cleanup) {
       try {
         await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 2, retryDelay: 30 });
@@ -106,7 +128,7 @@ function resolveTargets(root: string, config: string, names: string[], journal?:
     const id = target.normalize('NFC').toLowerCase();
     if (seen.has(id)) throw Error(journal ? '迁移记录包含重复目标，请保留备份：' + journal : '迁移文件重名：' + name);
     seen.add(id);
-    const old = fs.lstatSync(target, { throwIfNoEntry: false });
+    const old = fs.lstatSync(target, { throwIfNoEntry: false, bigint: true });
     if (old && !old.isFile()) throw Error('迁移目标不是普通文件：' + name);
     return { target, old };
   });
@@ -181,25 +203,49 @@ function rollback(root: string, config: string, journal: string, entries: Entry[
   removeJournal(journal, request);
 }
 
-// Separate processes can reach recovery before the bridge owns its main lock.
+// A synchronous caller waiting on a writer owned by this event loop would
+// prevent that very writer from finishing. Compare identities, including
+// aliases to the same data directory, without disabling cross-process waits.
+const localWriters = new Set<string>();
+function lockId(entry: fs.BigIntStats) {
+  return String(entry.dev) + ':' + String(entry.ino);
+}
+
+function beginWriter(db: DatabaseSync, request?: MigrationRequest) {
+  try {
+    db.exec(request ? 'PRAGMA busy_timeout=0; BEGIN IMMEDIATE' : 'PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
+  } catch (error) {
+    if (request && (error as { errcode?: number }).errcode === 5)
+      throw new WriterBusy('数据目录正在迁移，请稍后重试', { cause: error });
+    throw error;
+  }
+}
+
 // SQLite releases the writer lock even after an abrupt process exit. Keep the
 // lock file in place so competing open handles always address the same inode.
 function withMigrationLock<T>(root: string, operation: () => T, request?: MigrationRequest) {
   const file = path.join(root, '.hakimi-import.lock');
-  const entry = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (entry && (!entry.isFile() || entry.nlink !== 1)) throw Error('迁移锁文件异常');
+  const entry = fs.lstatSync(file, { throwIfNoEntry: false, bigint: true });
+  if (entry && (!entry.isFile() || entry.nlink !== 1n)) throw Error('迁移锁文件异常');
+  if (entry && localWriters.has(lockId(entry))) throw new WriterBusy('数据目录正在迁移，请稍后重试');
   const db = new DatabaseSync(file);
+  let retained = false;
   try {
-    try {
-      db.exec(request ? 'PRAGMA busy_timeout=0; BEGIN IMMEDIATE' : 'PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
-    } catch (error) {
-      if (request && (error as { errcode?: number }).errcode === 5)
-        throw new WriterBusy('数据目录正在迁移，请稍后重试', { cause: error });
-      throw error;
+    beginWriter(db, request);
+    const result = operation();
+    const writer = request && deferredWriters.get(request);
+    if (writer?.stage) {
+      const key = lockId(entry ?? fs.lstatSync(file, { bigint: true }));
+      localWriters.add(key);
+      writer.release = () => {
+        localWriters.delete(key);
+        db.close();
+      };
+      retained = true;
     }
-    return operation();
+    return result;
   } finally {
-    db.close();
+    if (!retained) db.close();
   }
 }
 
@@ -260,7 +306,15 @@ export function migrationTransaction<T>(root: string, config: string, operation:
   fs.mkdirSync(root, { recursive: true });
   return withMigrationLock(root, () => {
     recoverPending(root, config, request);
-    return operation(files => commitLocked(root, config, files, request));
+    return operation(files => {
+      const plan = stagePlan(root, config, files);
+      const writer = request && deferredWriters.get(request);
+      if (writer && request) {
+        writer.stage = () => stagePending(plan, request);
+      } else {
+        commitLocked(plan, fs.mkdtempSync(path.join(root, '.hakimi-import-stage-')));
+      }
+    });
   }, request);
 }
 
@@ -271,29 +325,77 @@ export function commitMigration(root: string, config: string, prepare: PendingFi
   }, request);
 }
 
-function commitLocked(root: string, config: string, files: PendingFile[], request?: MigrationRequest) {
-  const journal = path.join(root, journalName);
-  const targets = resolveTargets(root, config, files.map(file => file.target));
-  const stage = fs.mkdtempSync(path.join(root, '.hakimi-import-stage-'));
+type StagingPlan = ReturnType<typeof stagePlan>;
+type StageWrite = { name: string; source: string } | { name: string; bytes: string };
+
+function stagePlan(root: string, config: string, files: PendingFile[]) {
+  const names = files.map(file => file.target);
+  const targets = resolveTargets(root, config, names);
   const entries: Entry[] = [];
+  const writes: StageWrite[] = [];
+  for (const [i, file] of files.entries()) {
+    const { target, old } = targets[i]!;
+    if (old) writes.push({ name: i + '.old', source: target });
+    writes.push({ name: i + '.new', bytes: file.text });
+    entries.push({ name: file.target, existed: !!old });
+  }
+  writes.push({
+    name: 'plan.json',
+    bytes: JSON.stringify({ pid: process.pid, config: path.resolve(config), entries }),
+  });
+  return { root, config, names, targets, entries, writes };
+}
+
+async function writePending(stage: string, item: StageWrite) {
+  const file = await fs.promises.open(path.join(stage, item.name), 'wx', 0o600);
+  try {
+    const bytes = 'source' in item ? await fs.promises.readFile(item.source) : item.bytes;
+    await file.writeFile(bytes);
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+}
+
+// Ordinary editors and configuration writes need not know about the SQLite
+// lock. Never replace a file or roll it back from a different generation.
+function verifyTargets({ root, config, names, targets }: StagingPlan) {
+  const current = resolveTargets(root, config, names);
+  for (const [i, { old }] of current.entries()) {
+    const prior = targets[i]!.old;
+    if (prior?.dev !== old?.dev || prior?.ino !== old?.ino || prior?.size !== old?.size ||
+        prior?.mtimeNs !== old?.mtimeNs || prior?.ctimeNs !== old?.ctimeNs) {
+      throw Error('迁移期间目标文件已更改，请重新载入后再试');
+    }
+  }
+}
+
+async function stagePending(plan: StagingPlan, request: MigrationRequest) {
+  const stage = await fs.promises.mkdtemp(path.join(plan.root, '.hakimi-import-stage-'));
+  request.cleanup.add(stage);
+  // Bound open files and wait for all in-flight writes before cleanup, even
+  // when one disk operation failed and others still have open handles.
+  for (let i = 0; i < plan.writes.length; i += 4) {
+    const batch = plan.writes.slice(i, i + 4);
+    const settled = await Promise.allSettled(batch.map(item => writePending(stage, item)));
+    for (const item of settled) if (item.status === 'rejected') throw item.reason;
+  }
+  return () => {
+    verifyTargets(plan);
+    commitLocked(plan, stage, request);
+  };
+}
+
+function commitLocked({ root, config, entries, writes }: StagingPlan, stage: string, request?: MigrationRequest) {
+  const journal = path.join(root, journalName);
   let published = false;
   try {
-    for (const [i, file] of files.entries()) {
-      const { target, old } = targets[i]!;
-      if (old) write(path.join(stage, i + '.old'), fs.readFileSync(target));
-      write(path.join(stage, i + '.new'), file.text);
-      entries.push({ name: file.target, existed: !!old });
+    if (!request) {
+      for (const item of writes) write(path.join(stage, item.name), 'source' in item ? fs.readFileSync(item.source) : item.bytes);
     }
-    write(
-      path.join(stage, 'plan.json'),
-      JSON.stringify({
-        pid: process.pid,
-        config: path.resolve(config),
-        entries,
-      }),
-    );
     fs.renameSync(stage, journal);
     published = true;
+    request?.cleanup.delete(stage);
     const directories = new Set<string>();
     for (const [i, entry] of entries.entries()) {
       const target = filePath(root, entry.name, config);
@@ -315,10 +417,7 @@ function commitLocked(root: string, config: string, files: PendingFile[], reques
     }
     throw err;
   } finally {
-    if (!published) {
-      if (request) request.cleanup.add(stage);
-      else fs.rmSync(stage, { recursive: true, force: true });
-    }
+    if (!published && !request) fs.rmSync(stage, { recursive: true, force: true });
   }
 }
 

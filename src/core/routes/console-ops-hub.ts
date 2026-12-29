@@ -323,11 +323,10 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const body = await readBody();
     const id = String(body?.id || '').trim();
     try {
-      const out = await runMigrationRequest(request => {
-        const restored = mgr.restoreSnapshot(id, mgr.configPath || path.join(ctx.ROOT, 'config.json'), request);
-        reloadCfgInPlace(ctx, restored.config);
-        return restored;
-      });
+      const out = await runMigrationRequest(
+        request => mgr.restoreSnapshot(id, mgr.configPath || path.join(ctx.ROOT, 'config.json'), request),
+        restored => reloadCfgInPlace(ctx, restored.config),
+      );
       ctx?.appendActivity?.(`[ops] 已回滚配置至快照 ${id}`);
       sendJson({ ok: true, id: out.id, summary: out.summary, damagedConfigBackup: out.damagedConfigBackup });
     } catch (caught) {
@@ -369,23 +368,24 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const body = await readBody({ maxBytes: maxBundleBytes + 1024 * 1024 });
     try {
       const configPath = mgr.configPath || path.join(ctx.ROOT, 'config.json');
-      const res = await runMigrationRequest(request => {
-        const result = mgr.importMigrationBundle(body?.bundle, {
+      const res = await runMigrationRequest(
+        request => mgr.importMigrationBundle(body?.bundle, {
           configPath,
           applyConfig: body?.applyConfig !== false,
           applyRoles: body?.applyRoles !== false,
           applySlang: body?.applySlang !== false,
           mergeSecretsFromCurrent: body?.mergeSecretsFromCurrent !== false,
           recoverDamagedConfig: body?.recoverDamagedConfig === true,
-        }, request);
-        // Refresh before the first yield after publication, even if retired
-        // directory cleanup overlaps a later import.
-        if (result.appliedConfig) {
-          const nextCfg = readJsonSafely(configPath);
-          if (nextCfg) reloadCfgInPlace(ctx, nextCfg);
-        }
-        return result;
-      });
+        }, request),
+        result => {
+          // Refresh before the first yield after publication, even if retired
+          // directory cleanup overlaps a later import.
+          if (result.appliedConfig) {
+            const nextCfg = readJsonSafely(configPath);
+            if (nextCfg) reloadCfgInPlace(ctx, nextCfg);
+          }
+        },
+      );
       ctx?.appendActivity?.(
         `[ops] 已导入换机迁移包（角色卡 ${res.appliedRoles} 份，黑话=${res.appliedSlang ? '已导入' : '跳过'}）`,
       );

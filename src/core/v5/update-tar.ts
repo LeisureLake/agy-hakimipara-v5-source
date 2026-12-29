@@ -1,3 +1,5 @@
+import { Worker, workerData, parentPort } from 'node:worker_threads';
+import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import fs from 'node:fs';
 
@@ -143,4 +145,36 @@ export function extractTarEntriesSync(tarBuf: Buffer, destDir: string, stripComp
   }
 
   return { extractedFiles };
+}
+
+type Extraction = ReturnType<typeof extractTarEntriesSync>;
+interface TarJob {
+  kind: 'extract-tar-gz';
+  data: Uint8Array;
+  destDir: string;
+  stripComponents: number;
+}
+
+// Unpack only into the caller's private staging tree. Wait for worker exit
+// before handing ownership back, including when a write or decompression fails.
+export function extractTarGzBuffer(gzBuf: Buffer, destDir: string, { stripComponents = 1 } = {}) {
+  return new Promise<Extraction>((resolve, reject) => {
+    const workerData: TarJob = { kind: 'extract-tar-gz', data: gzBuf, destDir, stripComponents };
+    const worker = new Worker(new URL(import.meta.url), { workerData, execArgv: [] });
+    let result: Extraction | undefined;
+    let failure: Error | undefined;
+    worker.once('message', (value: Extraction) => { result = value; });
+    worker.once('error', (error: Error) => { failure = error; });
+    worker.once('exit', code => {
+      if (failure) reject(failure);
+      else if (code !== 0 || !result) reject(new Error('解包任务异常退出 (' + code + ')'));
+      else resolve(result);
+    });
+  });
+}
+
+if (parentPort && workerData?.kind === 'extract-tar-gz') {
+  const job: TarJob = workerData;
+  const tar = gunzipSync(job.data, { maxOutputLength: 256 * 1024 * 1024 });
+  parentPort.postMessage(extractTarEntriesSync(tar, job.destDir, job.stripComponents));
 }

@@ -1,3 +1,4 @@
+import { extractTarGzBuffer } from './v5/update-tar.js';
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 interface InstallOptions {
   stateDir?: string;
@@ -34,7 +35,6 @@ import { CODE_ROOT } from './runtime-paths.js';
 import { proxyAwareFetch } from './system-proxy.js';
 import {
   DEFAULT_GITHUB_REPO,
-  extractTarGzBufferSync,
   findReparsePointInPath,
   isSafeGitBranchName,
   readResponseBytesWithIdleTimeout,
@@ -241,26 +241,37 @@ function scanArtDirStatsSync(targetDir: string) {
   };
 }
 
+function installedArtStatus(managedDir: string, managedStats: { webpCount: number; bytesOnDisk: number; version: string }) {
+  return {
+    ...CROSSPET_ART_PACK_META,
+    installed: true,
+    managedInstalled: true,
+    canUninstall: true,
+    source: 'managed',
+    installDir: managedDir,
+    activeDir: managedDir,
+    installedWebpCount: managedStats.webpCount,
+    bytesOnDisk: managedStats.bytesOnDisk,
+    installedVersion: managedStats.version || CROSSPET_ART_PACK_META.version,
+  };
+}
+
+async function discardInstallTree(target: string, root: string) {
+  try {
+    if (findReparsePointInPath(root, target)) throw new Error('拒绝清理重解析点目录');
+    await fs.promises.rm(target, { recursive: true, force: true, maxRetries: 2 });
+  } catch (cause) {
+    fallbackChannel.publish('pet-art-store:cleanup:discardInstallTree', cause);
+  }
+}
+
 /**
  * 检查当前立绘包安装状态（区分当前数据目录托管安装 vs 本机已装其他目录复用）。
  */
 export function inspectCrossPetArtPack(stateDir = '', { strictStateOnly = false } = {}) {
   const managedDir = getCrossPetArtInstallDir(stateDir);
   const managedStats = scanArtDirStatsSync(managedDir);
-  if (managedStats.valid) {
-    return {
-      ...CROSSPET_ART_PACK_META,
-      installed: true,
-      managedInstalled: true,
-      canUninstall: true,
-      source: 'managed',
-      installDir: managedDir,
-      activeDir: managedDir,
-      installedWebpCount: managedStats.webpCount,
-      bytesOnDisk: managedStats.bytesOnDisk,
-      installedVersion: managedStats.version || CROSSPET_ART_PACK_META.version,
-    };
-  }
+  if (managedStats.valid) return installedArtStatus(managedDir, managedStats);
 
   if (!strictStateOnly) {
     const fallbackIdle = resolveCrossPetArtFile('idle.webp', {
@@ -312,6 +323,7 @@ async function validateArtMetadata(fp: string, name: string, size: number) {
   if (lower.endsWith('.json')) {
     const parsed = JSON.parse(await fs.promises.readFile(fp, 'utf8'));
     if (!parsed || typeof parsed !== 'object') throw new Error(`${name} JSON 结构无效`);
+    return parsed.version ? String(parsed.version).trim() : '';
   } else if (lower.endsWith('.png')) {
     if (!isValidStickerImageMagic(await fs.promises.readFile(fp))) {
       throw new Error(`托盘图标 ${name} 魔数校验未通过`);
@@ -321,6 +333,8 @@ async function validateArtMetadata(fp: string, name: string, size: number) {
 
 async function validateExtractedCrossPetDir(stageDir: string) {
   let validWebps = 0;
+  let bytesOnDisk = 0;
+  let version = '';
   const required = new Set(['idle.webp', 'compact.webp']);
   const checkDir = async (dir: string, relPrefix = ''): Promise<void> => {
     for (const d of await fs.promises.readdir(dir, { withFileTypes: true })) {
@@ -341,10 +355,12 @@ async function validateExtractedCrossPetDir(stageDir: string) {
       if (!st.isFile()) {
         throw new Error(`桌宠立绘包内包含非常规文件: ${d.name}`);
       }
+      bytesOnDisk += st.size;
       const lower = d.name.toLowerCase();
       const isOutfitRig = ALLOWED_OUTFIT_DIRS.has(relPrefix) && d.name === 'rig.json';
       if ((!relPrefix && ALLOWED_ROOT_META.has(d.name)) || isOutfitRig) {
-        await validateArtMetadata(fp, d.name, st.size);
+        const declared = await validateArtMetadata(fp, d.name, st.size);
+        if (d.name === 'pack-meta.json') version = declared || '';
         continue;
       }
       if (!/^[a-z0-9_-]{1,40}\.webp$/i.test(d.name)) {
@@ -369,7 +385,7 @@ async function validateExtractedCrossPetDir(stageDir: string) {
   if (validWebps < 2) {
     throw new Error('下载的桌宠立绘包内未找到有效的分层 WebP 立绘');
   }
-  return { validWebps };
+  return { webpCount: validWebps, bytesOnDisk, version };
 }
 
 async function fetchRemotePetArtSha256({
@@ -541,9 +557,9 @@ export async function installCrossPetArtPack({
   const backupDir = path.join(assetsRoot, `.bak-crosspet-${runTag}`);
   const completed: [string, string][] = [];
 
+  await fs.promises.mkdir(stageDir);
   try {
-    await fs.promises.mkdir(stageDir);
-    extractTarGzBufferSync(gzBuf, stageDir, { stripComponents: 1 });
+    await extractTarGzBuffer(gzBuf, stageDir, { stripComponents: 1 });
     const verified = await validateExtractedCrossPetDir(stageDir);
     if (findReparsePointInPath(stateAbs, dstDir)) throw new Error('桌宠安装目录已变更');
 
@@ -556,19 +572,12 @@ export async function installCrossPetArtPack({
       fs.renameSync(from, to);
       completed.push([to, from]);
     }
-    const statusAfter = inspectCrossPetArtPack(stateAbs, { strictStateOnly: true });
-
-    if (replacing) {
-      try {
-        removeTreeSafeSync(backupDir, assetsRoot);
-      } catch (cause) {
-        fallbackChannel.publish('pet-art-store:cleanup:installCrossPetArtPack.removeTreeSafeSync', cause);
-      }
-    }
+    const statusAfter = installedArtStatus(dstDir, verified);
+    if (replacing) await discardInstallTree(backupDir, assetsRoot);
     return {
       ok: true,
       packId: CROSSPET_ART_PACK_ID,
-      installedWebpCount: statusAfter.installedWebpCount || verified.validWebps,
+      installedWebpCount: verified.webpCount,
       bytesOnDisk: statusAfter.bytesOnDisk,
       sha256: actualSha256,
       artPack: statusAfter,
@@ -579,13 +588,8 @@ export async function installCrossPetArtPack({
     } catch (cause) {
       fallbackChannel.publish('pet-art-store:write:installCrossPetArtPack.renameSync', cause);
     }
+    await discardInstallTree(stageDir, assetsRoot);
     throw err;
-  } finally {
-    try {
-      removeTreeSafeSync(stageDir, assetsRoot);
-    } catch (cause) {
-      fallbackChannel.publish('pet-art-store:cleanup:installCrossPetArtPack.removeTreeSafeSync', cause);
-    }
   }
 }
 
