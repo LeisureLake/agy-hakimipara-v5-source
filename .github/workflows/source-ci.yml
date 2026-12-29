@@ -54,6 +54,7 @@ jobs:
       - run: node --test "tools/audit-*71.test.mjs" "tools/audit-*72.test.mjs" "tools/audit-*74.test.mjs" "tools/audit-*75.test.mjs" "tools/audit-*76.test.mjs"
       - run: node tools/bench-delivery.mjs
       - run: node tools/bench-workload79.mjs
+      - run: node tools/bench-wake79.mjs
       - run: npm --prefix .runtime-ts run perf:gate
       - if: github.event_name != 'schedule'
         run: npm --prefix .runtime-ts run perf:soak -- 20
