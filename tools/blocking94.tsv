@@ -218,7 +218,6 @@
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#availableCliPath	call	src/core/agy/prompt-budget-and-preview.ts#validateSafeAgyBinaryPath
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#availableCliPath	repeat	src/core/agy/prompt-budget-and-preview.ts#validateSafeAgyBinaryPath
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticAndRolloverRuntime	call	src/core/config-snapshots.ts#createConfigSnapshotManager
-1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticAndRolloverRuntime.@registerConfigSnapshotHook[1]	call	src/core/config-snapshots.ts#createSnapshotStore.captureBeforeWrite
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticService.antigravityChatFn	call	src/core/agy/prompt-budget-and-preview.ts#resolveAgyBinary
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticService.antigravityChatFn.runCliFallback	call	src/core/v5/agy-cli-print.ts#executeAgyCliPrintTurn
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticService.antigravityChatFn.runClientLs	call	src/core/client-ls-runner.ts#executeClientLsTurn

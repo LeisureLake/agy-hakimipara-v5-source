@@ -1,6 +1,8 @@
 type Id = string | number;
 type Row = Record<string, unknown>;
-type SnapshotHook = (file: string, reason: string) => void;
+type SnapshotHook = ((file: string, reason: string) => void) & {
+  async?: (file: string, reason: string) => Promise<void>;
+};
 type RoleState = { role: string | null; mode: string; overrides: Record<string, string> };
 type State = { sessions: Record<string, string>; sessionPolicies: Row };
 type FileManager = {
@@ -180,12 +182,13 @@ export function registerConfigSnapshotHook(configPath: string, hookFn: SnapshotH
   _configSnapshotHook = typeof hookFn === 'function' ? hookFn : null;
 }
 
-function snapshotBeforeWrite(file: string) {
+function snapshotBeforeWrite(file: string, ordered = false) {
   if (_configSnapshotHook && _configSnapshotTargetPath && file) {
     try {
       const target = path.resolve(file);
       const match =
         process.platform === 'win32' ? target.toLowerCase() === _configSnapshotTargetPath.toLowerCase() : target === _configSnapshotTargetPath;
+      if (match && ordered && _configSnapshotHook.async) return _configSnapshotHook.async(target, 'auto_save');
       if (match) _configSnapshotHook(target, 'auto_save');
     } catch (cause) {
       fallbackChannel.publish('bridge.bootstrap-fs-and-lock:fallback:atomicWriteJson.toLowerCase', cause);
@@ -212,7 +215,7 @@ atomicWriteJson.async = async (file: string, obj: unknown, { allowInPlace = true
   const key = writablePath(file);
   publishing.add(key);
   try {
-    snapshotBeforeWrite(file);
+    await snapshotBeforeWrite(file, true);
     await publishAtomicText(file, JSON.stringify(obj, null, 2) + '\n', undefined, undefined, { allowInPlace });
   } finally {
     publishing.delete(key);

@@ -41,7 +41,7 @@ core/v5/qq-inputs.ts:37 wakeAccess,实际轮换前置,38
 core/bridge/qq-send-chain-and-prompt-queue.ts:71 describeCachedInputs,实际轮换前置,94
 core/v5/qq-prompt.ts:282 recentSlangQuery,实际轮换前置,284
 core/bridge/qq-send-chain-and-prompt-queue.ts:303 submitAndTrackPrompt,实际轮换前置,306|312|329|334|336|337|342|346|347|348|349|351
-core/bridge/bootstrap-fs-and-lock.ts:419 @419,实际轮换前置|日志,419
+core/bridge/bootstrap-fs-and-lock.ts:422 @422,实际轮换前置|日志,422
 core/routes/sessions-and-live.ts:162 reserveLiveStreamSlot,实际轮换前置,172
 core/routes/sessions-and-live.ts:450 cleanup,实际轮换前置|定时器,460
 core/v5/live-translation.ts:226 runSingleProviderTranslate,实际轮换前置,233
@@ -325,10 +325,10 @@ core/routes/console-ops-hub.ts:396 @396,控制台,399
 core/bot-credentials.ts:52 load,控制台,53|57
 core/routes/console-ops-hub.ts:179 reloadCfgInPlace,控制台,183
 core/bot-credentials.ts:24 save,控制台,26|28|30|31|35|36|37|39|42|43
-core/config-snapshots.ts:496 readBundle,控制台,506
+core/config-snapshots.ts:540 readBundle,控制台,550
 core/v5/migration-files.ts:346 @346,控制台,348
-core/config-snapshots.ts:461 restoreLocked,控制台,475
-core/config-snapshots.ts:348 captureBeforeWrite,控制台,394
+core/config-snapshots.ts:505 restoreLocked,控制台,519
+core/config-snapshots.ts:397 captureBeforeWrite,控制台,412
 core/v5/soul-market-assets.ts:231 syncRoleAvatarToSelfRef,角色,240|284
 core/v5/soul-market-assets.ts:180 readRoleAvatar,角色,181|184
 core/ref-image-lib.ts:240 loadRawEntries,角色|定时器,246
@@ -873,7 +873,7 @@ core/memory/lexical-recall.ts:215 gatherCandidates,定时器,239|241|253|267|282
 core/memory/lexical-recall.ts:346 scoringPolicy,定时器,354
 core/memory/lexical-recall.ts:378 findRelatedFacts,定时器,432|454
 core/memory/lexical-recall.ts:73 prepareRecallStmt,定时器,80
-core/bridge/bootstrap-fs-and-lock.ts:434 appendActivity,日志,435
+core/bridge/bootstrap-fs-and-lock.ts:437 appendActivity,日志,438
 core/self-updater.ts:751 performOnlineUpdate,更新,798
 core/self-updater.ts:637 replaceDependencies,更新,653
 core/self-updater.ts:758 emit,更新,760
@@ -895,7 +895,7 @@ core/memory/schema-and-migrations.ts:535 getSchemaVersion,冷启动,538
 core/memory/schema-and-migrations.ts:543 createHotBackup,冷启动,583
 core/memory/schema-and-migrations.ts:662 stripLegacyTail,冷启动,663
 core/extensions-loader.ts:315 saveConfigStore,存档提交与重试,327
-core/bridge/bootstrap-fs-and-lock.ts:183 snapshotBeforeWrite,存档提交与重试,189
+core/bridge/bootstrap-fs-and-lock.ts:185 snapshotBeforeWrite,存档提交与重试,191|192
 core/sticker-pack-store.ts:305 resolveCatalogPacks,媒体与表情,339
 core/sticker-pack-store.ts:707 downloadStickerArchive,媒体与表情,730
 public/views/v5-wallpaper-storage.ts:294 @294,媒体与表情,295

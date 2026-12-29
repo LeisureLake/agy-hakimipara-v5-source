@@ -197,9 +197,7 @@ export function createSemanticAndRolloverRuntime(ports: Services) {
     maxSnapshots: 5,
     log,
   });
-  registerConfigSnapshotHook(path.join(ROOT, 'config.json'), (fp, reason) => {
-    configSnapshots.captureBeforeWrite(fp, reason);
-  });
+  registerConfigSnapshotHook(path.join(ROOT, 'config.json'), configSnapshots.captureBeforeWrite);
   globalThis.__hakimiDecisionTrace = decisionTrace;
   globalThis.__hakimiConfigSnapshots = configSnapshots;
 

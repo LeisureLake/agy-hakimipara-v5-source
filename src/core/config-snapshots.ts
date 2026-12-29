@@ -294,6 +294,23 @@ async function snapshotsForConsole(snapDir: string) {
   return out;
 }
 
+async function writeSnapshot(dir: string, name: string, text: string) {
+  const tmp = path.join(dir, '.hakimi-swap-' + crypto.randomUUID() + '.tmp');
+  const file = await fs.promises.open(tmp, 'wx', 0o600);
+  try {
+    try {
+      await file.writeFile(text);
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await fs.promises.rename(tmp, path.join(dir, name));
+  } catch (error) {
+    await fs.promises.rm(tmp, { force: true });
+    throw error;
+  }
+}
+
 function createSnapshotStore({
   dataDir = '',
   configPath: specifiedConfig,
@@ -345,50 +362,51 @@ function createSnapshotStore({
     }
   }
 
+  function planSnapshot(cur: { raw: string; parsed: Tree }, existingFiles: string[], latest: Tree | null, reason: string) {
+    const curHash = hashText(cur.raw);
+    if (existingFiles.length > 0) {
+      // A matching source hash alone does not prove the snapshot is still restorable.
+      if (
+        latest?.hash === curHash &&
+        existingFiles[0] === 'snap-' + latest.id + '.json' &&
+        JSON.stringify(latest.config) === JSON.stringify(cur.parsed)
+      ) {
+        return { result: { skipped: true, id: String(latest.id), hash: curHash } };
+      }
+    }
+    // 文件名按时间倒序用于去重与裁剪。即使同毫秒写入或系统时间回拨，也让后一次快照排在前面。
+    const now = Date.now();
+    const latestFileTime = Number(existingFiles[0]?.match(/^snap-(\d+)-/)?.[1] || 0);
+    const sequenceTime = Math.max(now, latestFileTime + 1);
+    const shortRand = crypto.randomBytes(3).toString('hex');
+    const id = `${sequenceTime}-${shortRand}`;
+    const fileName = `snap-${id}.json`;
+    const record = {
+      id,
+      createdAt: now,
+      reason: String(reason || 'auto').slice(0, 40),
+      hash: curHash,
+      summary: extractConfigSummary(cur.parsed),
+      config: cur.parsed,
+    };
+    const serialized = `${JSON.stringify(record, null, 2)}\n`;
+    const result = { id, createdAt: now, reason: record.reason, hash: curHash, bytes: Buffer.byteLength(serialized, 'utf8') };
+    return { result, fileName, serialized };
+  }
+
   function captureBeforeWrite(configPath = defaultConfigPath, reason = 'auto') {
     try {
       if (!configPath || !ensureSnapDir()) return null;
       const cur = safeReadJson(configPath);
       if (!cur) return null;
-      const curHash = hashText(cur.raw);
-      const existingFiles = readSnapshotFilesSorted();
-      if (existingFiles.length > 0) {
-        const latest = safeReadJson(path.join(snapDir, existingFiles[0]!));
-        // A matching source hash alone does not prove the snapshot is still restorable.
-        if (
-          latest?.parsed.hash === curHash &&
-          existingFiles[0] === 'snap-' + latest.parsed.id + '.json' &&
-          JSON.stringify(latest.parsed.config) === JSON.stringify(cur.parsed)
-        ) {
-          return { skipped: true, id: String(latest.parsed.id), hash: curHash };
-        }
+      const existing = readSnapshotFilesSorted();
+      const latest = existing[0] ? safeReadJson(path.join(snapDir, existing[0]))?.parsed : null;
+      const plan = planSnapshot(cur, existing, latest ?? null, reason);
+      if (plan.fileName) {
+        replaceLocal(path.join(snapDir, plan.fileName), plan.serialized);
+        pruneOldSnapshots(existing);
       }
-      // 文件名按时间倒序用于去重与裁剪。即使同毫秒写入或系统时间回拨，也让后一次快照排在前面。
-      const now = Date.now();
-      const latestFileTime = Number(existingFiles[0]?.match(/^snap-(\d+)-/)?.[1] || 0);
-      const sequenceTime = Math.max(now, latestFileTime + 1);
-      const shortRand = crypto.randomBytes(3).toString('hex');
-      const id = `${sequenceTime}-${shortRand}`;
-      const fileName = `snap-${id}.json`;
-      const record = {
-        id,
-        createdAt: now,
-        reason: String(reason || 'auto').slice(0, 40),
-        hash: curHash,
-        summary: extractConfigSummary(cur.parsed),
-        config: cur.parsed,
-      };
-      const serialized = `${JSON.stringify(record, null, 2)}\n`;
-      replaceLocal(path.join(snapDir, fileName), serialized);
-      // The monotonic sequence puts this snapshot before every existing file.
-      pruneOldSnapshots(existingFiles);
-      return {
-        id,
-        createdAt: now,
-        reason: record.reason,
-        hash: curHash,
-        bytes: Buffer.byteLength(serialized, 'utf8'),
-      };
+      return plan.result;
     } catch (err) {
       try {
         log(`[config-snapshots] 自动快照失败（不影响写入）: ${err instanceof Error ? err.message : err}`);
@@ -398,6 +416,32 @@ function createSnapshotStore({
       return null;
     }
   }
+
+  // Only the ordered bridge writer awaits this path. Restore and migration keep
+  // their synchronous, non-yielding publication contract.
+  captureBeforeWrite.async = async (configPath: string, reason: string) => {
+    const bytes = await fs.promises.readFile(configPath).catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (!bytes) return;
+    const cur = decodeConfig(bytes);
+    if (!cur.parsed || !snapDir) throw Error('无法备份当前配置，已停止保存');
+    await fs.promises.mkdir(snapDir, { recursive: true });
+    const existing = snapshotNames(await fs.promises.readdir(snapDir));
+    const latest = existing[0] ? decodeConfig(await fs.promises.readFile(path.join(snapDir, existing[0]))).parsed : null;
+    const plan = planSnapshot(cur, existing, latest, reason);
+    if (plan.fileName) {
+      await writeSnapshot(snapDir, plan.fileName, plan.serialized);
+      for (const oldName of existing.slice(cap - 1)) {
+        await fs.promises.unlink(path.join(snapDir, oldName)).catch(cause =>
+          fallbackChannel.publish('config-snapshots:cleanup:pruneOldSnapshots.unlink', cause));
+      }
+    }
+    if (!(await fs.promises.readFile(configPath)).equals(bytes)) {
+      throw Object.assign(Error('备份期间配置发生变化，请重新读取后重试'), { code: 'EBUSY' });
+    }
+  };
 
   function listSnapshots() {
     const out = [];

@@ -10,7 +10,7 @@ group,entryFunctions,reachableFunctions,possibleSites,unknownCalls
 会话恢复,4,51,6,4
 轮换,5,19,7,3
 群记忆,10,64,11,21
-控制台,4,154,63,24
+控制台,4,155,63,24
 角色,16,144,31,5
 插件,29,637,32,118
 轮询,4,305,14,186
@@ -19,5 +19,5 @@ group,entryFunctions,reachableFunctions,possibleSites,unknownCalls
 更新,6,160,24,25
 退出与取消,8,46,8,26
 冷启动,4,63,84,21
-存档提交与重试,10,37,45,3
+存档提交与重试,10,37,45,4
 媒体与表情,11,121,46,4
