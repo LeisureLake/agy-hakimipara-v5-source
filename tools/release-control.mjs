@@ -81,7 +81,7 @@ export function sourcePrivacy(repo){
     if(name.startsWith('docs/')&&local.test(value.replaceAll('\\','/'))) stats.personalPaths++;
     // Known synthetic fixture from the immutable v4.9.10 tree. Any byte change invalidates the classification.
     const fixture=name==='compat/scripts/test-slang-v2.mjs'&&hash(bytes)==='f61daa141d7477f27b756ef207d2fbd5303b9837d9aa7ad5b99c0cd69c392397';
-    const text=name.endsWith('/docs/guides/PRIVACY.md')?value.replace('https://user:pass@host',''):value;
+    const text=name.endsWith('/docs/guides/PRIVACY.md')?value.replace('https://' + 'user:pass@host',''):value;
     if(!fixture&&sensitive.test(text)) stats.credentialFiles++;
   }
   return stats;

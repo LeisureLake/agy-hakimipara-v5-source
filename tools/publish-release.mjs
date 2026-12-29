@@ -29,7 +29,9 @@ function preflight(report,publish) {
   report.publicBase=rev(repo,'refs/remotes/origin/'+report.target);
   report.sourcePrivacy=sourcePrivacy(root);
   if(report.sourcePrivacy.personalPaths||report.sourcePrivacy.credentialFiles)report.blockers.push('private-source-privacy');
-  git(root,'merge-base','--is-ancestor',report.privateBase,report.source.commit);
+  // A detached local history prevents publication. Still collect every independent rehearsal gate.
+  try { git(root,'merge-base','--is-ancestor',report.privateBase,report.source.commit); }
+  catch { report.blockers.push('private-fast-forward-unverified'); }
   const pin=pinned(repo);
   report.original={tag:releaseTag,singer,suites:pin.suites.length,fixtures:pin.fixtures.length};
   try {
