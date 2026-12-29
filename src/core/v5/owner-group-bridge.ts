@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+type MemoryScope = 'all' | 'shared' | 'longTerm';
 type QueryKind = 'recent' | 'history' | 'memory' | 'replies' | 'members';
 type Purpose = 'send' | 'share';
 type Operation = QueryKind | Purpose;
@@ -20,6 +21,7 @@ export type OwnerEvent = {
 export type OwnerRow = { id: string; text: string; at: number; sender?: string; replyTo?: string };
 export type OwnerQuery = {
   groupId: string; kind: QueryKind; limit: number; since: number; keyword: string;
+  until?: number; memoryScope?: MemoryScope;
   before: string; after: string; replyTo: string; active: () => boolean;
 };
 export type OwnerSend = Pick<OwnerQuery, 'groupId' | 'active' | 'replyTo'> & { text: string };
@@ -101,10 +103,13 @@ function label(g: OwnerGrant) {
 type Ticket = {
   groupId: string; expires: number; role: string; epoch: number; grant: string;
 };
-type View = Ticket & { ids: string[]; reply: string; kind: QueryKind; keyword: string };
+type View = Ticket & {
+  ids: string[]; reply: string; kind: QueryKind; keyword: string;
+  newestId: string; oldestId: string; day:string;
+};
 type Draft = Ticket & { op: Purpose; text: string; replyTo: string; topic: string; until: number };
 type Target = { grant: OwnerGrant; tail: string };
-type QueryPlan = { kind: QueryKind; keyword: string; summarize: boolean; count: number; earlier: boolean; newer: boolean };
+type QueryPlan = { kind: QueryKind; memoryScope: MemoryScope; day:string; keyword: string; summarize: boolean; count: number; earlier: boolean; newer: boolean };
 
 function matchTarget(input: string, grants: OwnerGrant[]): Target | undefined {
   const matches = [];
@@ -116,39 +121,109 @@ function matchTarget(input: string, grants: OwnerGrant[]): Target | undefined {
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-function queryKind(text: string):QueryKind {
-  return /回复|怎么回|回音/.test(text) ? 'replies'
-    : /记忆/.test(text) ? 'memory' : /成员|群友/.test(text) ? 'members'
-    : /历史|搜索|检索|翻页|下一页|上一页|更早/.test(text) ? 'history' : 'recent';
-}
+// Match the operation only at the front and only take keywords from the
+// remaining argument. Group ids, names and verbs may occur in the keyword.
+const question = /^(?:都?在?聊(?:了|着)?(?:些|点)?(?:什么|啥)|讨论到哪了|讨论(?:了|的)?(?:什么|啥|结论)|发生(?:了)?(?:些)?(?:什么|啥)(?:事|事情)?|有(?:些)?什么(?:事|消息|动态|新鲜事|新消息)|都?在?说了?什么|都在干嘛|商量的事情怎么样了)(?:呢|啊|呀|吗)?$/;
+const activity = /^(?:谁(?:比较|最|很)?活跃|谁(?:发言|说话)(?:比较多|最多)|(?:成员|群友)活跃(?:度|情况)|活跃(?:群友|成员|榜))(?:呢|啊|呀)?$/;
+const messages = /^(?:(?:最近|最新|前|后)?\s*(?:\d+|[一二三四五六七八九十两]+)\s*条)?(?:的)?(?:聊天记录|记录|消息|发言|内容|原文|讨论|话题|动态|情况|结论)?$/;
+const earlier = /^(?:翻页|下一页|上一页|更早(?:的消息)?|(?:再)?往前(?:看|看看|翻|翻翻)(?:一下|一点)?)$/;
+const newer = /^(?:只看|继续看|再看|再看看|看看|查看|查|看)?(?:刚才|上次)?(?:之?后)?的?(?:新消息|增量|更新)$/;
+const replies = /^(?:刚才(?:那条)?)?(?:他们|大家|群友)?(?:怎么回(?:复)?(?:我)?(?:的|了)?|有没有人回复|回复|回音|怎么说的)(?:呢|啊)?$/;
+const lookup = /^(?:查看|查询|查查|查|看看|看|总结|分析|概括|检索|搜索|搜)(?:一下|下)?\s*/;
+const period = /^(今天|今日|昨天|昨日|最近|刚刚|刚才|最新|现在)\s*/;
+const syntax = /^[的里内，,：:\s]*/;
+const days = { '今天':'today', '今日':'today', '昨天':'yesterday', '昨日':'yesterday' } as const;
 
-function queryPlan(text: string, grants:OwnerGrant[]) {
-  let terms=text;
-  for (const g of grants) {
-    if(g.name)terms=terms.replace(g.name,'');
-    terms=terms.replace('群号'+g.id,'').replace(g.id,'');
-  }
-  const kind=queryKind(terms);
-  const amount = text.match(/(?:最近|最新|前)?\s*(\d+|十|五|三)\s*条/)?.[1];
-  const number = amount && ({十:10, 五:5, 三:3} as Record<string,number>)[amount];
-  const keyword = terms.match(/(?:关键词|关于|搜索|检索|[:：])\s*(.+)$/)?.[1]?.replace(/^(?:的|群)?(?:历史|长期记忆|记忆)?[：:\s]*/,'').trim().slice(0,80) ?? '';
-  const earlier=/翻页|下一页|上一页|更早/.test(text);
-  const newer=/增量|新消息|更新/.test(text);
-  return { kind, keyword, count: Math.min(20,number || Number(amount) || 10),
-    summarize:/总结|分析|概括/.test(text), earlier, newer, needsReference:earlier || newer || kind==='replies' };
-}
-
-function queryTargets(text:string, grants:OwnerGrant[]) {
+function queryTargets(input:string, grants:OwnerGrant[]) {
   const groups:OwnerGrant[]=[];
-  let rest=text.replace(/^(?:请)?(?:帮我)?(?:查看|查询|查查|查|看看|看一下|看|总结|分析|概括|检索|搜索|翻页|下一页|上一页|继续看)\s*/,'');
+  let rest=input;
   for (;;) {
     const target=matchTarget(rest,grants);
-    if (!target) return groups.length ? null : [];
+    if (!target) return groups.length ? null : {groups,tail:rest};
     if (groups.includes(target.grant) || groups.length>=3) return null;
     groups.push(target.grant);
-    if (!/^[和、与]/.test(target.tail)) return groups;
+    if (!/^[和、与]/.test(target.tail)) return {groups,tail:target.tail};
     rest=target.tail.slice(1).trim();
   }
+}
+
+function splitQuery(text:string, grants:OwnerGrant[]) {
+  const start=text.replace(/^(?:请问|请|麻烦你|麻烦)?(?:帮我)?\s*/,'').replace(/[？?。！!]+$/,'').trim();
+  const verb=start.match(lookup)?.[0] ?? '';
+  const body=start.slice(verb.length);
+  // Time words can be part of a group name. Always try the actual full name first.
+  const first=queryTargets(body,grants);
+  const prefix=first?.groups.length===0 ? body.match(period)?.[0] ?? '' : '';
+  const result=prefix ? queryTargets(body.slice(prefix.length),grants) : first;
+  if (!result) return null;
+  const tail=result.tail.replace(syntax,'');
+  const span=tail.match(period)?.[0] ?? '';
+  const when=(prefix || span).trim();
+  const day=Object.hasOwn(days,when) ? days[when as keyof typeof days] : '';
+  return {groups:result.groups, verb, tail, day, subject:tail.slice(span.length).replace(syntax,'')};
+}
+
+type QueryParts = NonNullable<ReturnType<typeof splitQuery>>;
+
+function rowCount(terms: string) {
+  const amount=terms.match(/^(?:前|后)?\s*(\d+|[一二三四五六七八九十两]+)\s*条/)?.[1];
+  if (!amount) return 10;
+  const digit=(v:string)=>'零一二三四五六七八九'.indexOf(v.replace('两','二'));
+  if (/^\d+$/.test(amount)) return Math.min(20,Number(amount));
+  if (amount.length===1) return amount==='十' ? 10 : digit(amount);
+  if (/^十[一二三四五六七八九]$/.test(amount)) return 10+digit(amount.slice(1));
+  return amount==='二十' ? 20 : 0;
+}
+
+function searchTerm(input:string) {
+  const term=input.replace(/^(?:关于|包含|关键词(?:为|是)?|搜索|检索)\s*/,'').replace(/^[：:\s]*/,'')
+    .replace(/(?:的)?(?:聊天记录|历史消息|消息|发言|记录)$/,'').trim();
+  const unquoted=term.replace(/^(?:“(.+)”|「(.+)」|"(.+)")$/,'$1$2$3').trim();
+  return unquoted.length>0 && unquoted.length<=80 ? unquoted : null;
+}
+
+function basePlan(kind:QueryKind, query:QueryParts):QueryPlan {
+  return {kind,keyword:'',memoryScope:'all',day:query.day,earlier:false,newer:false,
+    count:rowCount(query.subject),summarize:/^(?:分析|总结|概括)/.test(query.verb)};
+}
+
+function withKeyword(plan:QueryPlan, value:string) {
+  if (!value) return plan;
+  const keyword=searchTerm(value);
+  return keyword ? {...plan,keyword} : null;
+}
+
+function explicitLookup(query:QueryParts) {
+  const {subject,verb,day}=query;
+  const memory=subject.match(/^(授权|共享|指定|长期)?记忆/);
+  if (memory) {
+    const plan=basePlan('memory',query);
+    if (memory[1]) plan.memoryScope=memory[1]==='长期'?'longTerm':'shared';
+    return withKeyword(plan,subject.slice(memory[0].length).replace(syntax,''));
+  }
+  if (/^(?:群友|成员|成员列表|群成员)$/.test(subject)) return basePlan('members',query);
+  const search=/^(?:搜索|检索|搜)/.test(verb) || /^(?:历史|关键词|关于|包含|检索|搜索)/.test(subject);
+  if (!search) return messages.test(subject) ? basePlan(day==='yesterday'?'history':'recent',query) : null;
+  return withKeyword(basePlan('history',query),subject.replace(/^历史(?:记录|消息)?[：:\s]*/,''));
+}
+
+function queryPlan(query:QueryParts) {
+  const {subject,tail,verb,day,groups}=query;
+  if (earlier.test(tail)) return {...basePlan('history',query),earlier:true};
+  if (newer.test(tail)) return {...basePlan('recent',query),newer:true};
+  if (replies.test(tail)) return basePlan('replies',query);
+  if (!groups.length) return null;
+  if (activity.test(subject)) return basePlan('members',query);
+  if (question.test(subject)) return basePlan(day==='yesterday'?'history':'recent',query);
+  return verb ? explicitLookup(query) : null;
+}
+
+function bounds(now:number, grant:OwnerGrant, plan:QueryPlan) {
+  const since=now-(grant.hours ?? 24)*3600000;
+  if (!plan.day) return {since,until:now};
+  const today=Math.floor((now+8*3600000)/86400000)*86400000-8*3600000;
+  return plan.day==='today' ? {since:Math.max(since,today),until:now}
+    : {since:Math.max(since,today-86400000),until:today-1};
 }
 
 function crop(s: string, budget: number) {
@@ -162,13 +237,49 @@ function crop(s: string, budget: number) {
   return result.join('');
 }
 
-function renderRows(rows: OwnerRow[], grant: OwnerGrant, budget: number) {
-  const heading = label(grant) + ' · 仅本地记录（北京时间，最近 ' + (grant.hours ?? 24) + ' 小时）';
+function activityRows(rows:OwnerRow[]) {
+  const byName=new Map<string,{row:OwnerRow;count:number}>();
+  for(const row of rows){
+    const name=display(row.sender?.trim() || '匿名',64);
+    const count=(byName.get(name)?.count ?? 0)+1;
+    byName.set(name,{row,count});
+  }
+  return [...byName.values()].sort((a,b)=>b.count-a.count || b.row.at-a.row.at)
+    .map(({row,count})=>({...row,text:'发言 '+count+' 条'}));
+}
+
+function anchors(ids:string[],plan:QueryPlan,ref?:View) {
+  const incremental=plan.newer;
+  // Numbering follows the displayed order. Cursor order always follows arrival.
+  const newestId=incremental ? ids.at(-1) : ids[0];
+  const oldestId=incremental ? ids[0] : ids.at(-1);
+  if (!ids.length && ref && (plan.newer || plan.earlier)) return {oldestId:ref.oldestId,newestId:ref.newestId};
+  return {oldestId:oldestId ?? '',newestId:newestId ?? ''};
+}
+
+function continuePlan(plan:QueryPlan, ref:View):QueryPlan|null {
+  if (!plan.newer && !plan.earlier) return plan;
+  if (ref.kind==='members' || ref.kind==='memory') return null;
+  if (!(plan.newer?ref.newestId:ref.oldestId)) return null;
+  const kind=ref.kind==='recent' && plan.earlier ? 'history' : ref.kind;
+  return {...plan,kind,keyword:ref.keyword,day:ref.day};
+}
+
+function validRow(row:OwnerRow,q:OwnerQuery,until:number) {
+  return row.at>=q.since && row.at<=until && validId(row.id) &&
+    typeof row.text==='string' && (!q.replyTo || row.replyTo===q.replyTo);
+}
+
+function renderRows(rows: OwnerRow[], grant: OwnerGrant, budget: number, plan:QueryPlan) {
+  const note=plan.kind==='members' ? ' · 按显示名统计本页 '+rows.length+' 条发言' : '';
+  const heading = label(grant) + ' · 仅本地记录（北京时间，最近 ' + (grant.hours ?? 24) + ' 小时）' + note;
   const lines: string[] = [];
   const ids: string[] = [];
   let left = budget - Buffer.byteLength(heading) - 8;
   let truncated = false;
-  for (const row of rows.toReversed()) {
+  const ordered=plan.newer ? rows : rows.toReversed();
+  const shown=plan.kind==='members' ? activityRows(rows) : ordered;
+  for (const row of shown) {
     const time = new Date(row.at + 8 * 3600000).toISOString().slice(0,16).replace('T',' ');
     const prefix = (ids.length + 1) + '. ' + time + ' ' + display(row.sender ?? '',20) + ' ';
     const rendered = display(row.text, byteLimit);
@@ -250,7 +361,9 @@ class OwnerSession {
   }
 
   private reference(event: OwnerEvent) {
-    const token=event.replyTo ? this.receipts.get(event.replyTo) : event.text.match(/#([0-9a-f]{16})\b/)?.[1];
+    const explicit=[...event.text.matchAll(/#([0-9a-f]{16})\b/g)];
+    const token=event.replyTo ? this.receipts.get(event.replyTo) : explicit[0]?.[1];
+    if (explicit.length>1 || (explicit[0] && explicit[0][1]!==token)) return undefined;
     return token ? this.views.get(token) : undefined;
   }
 
@@ -274,7 +387,7 @@ class OwnerSession {
     }
     boundedSet(this.drafts,token,{...ticket,op,text,replyTo,topic,until},32);
     const mode = op==='send' ? '发送' : '记忆';
-    const note = op==='send' ? '群内发言可能被本群保留。' : '仅本群生效，至 ' + new Date(until).toISOString() + '，话题 ' + (topic || '不限');
+    const note = op==='send' ? '群内发言可能被本群保留。' : '仅本群生效，相关提问可将资料送入本轮模型请求，至 ' + new Date(until).toISOString() + '，话题 ' + (topic || '不限');
     return 'QQ 机器人 ' + this.ports.policy().botId + ' → ' + label(g) + (replyTo ? ' · 引用 ' + replyTo : '') +
       '\n' + note + '\n正文：' + text + '\n五分钟内回复：确认' + mode + ' ' + token;
   }
@@ -289,7 +402,8 @@ class OwnerSession {
       if (!active() || !response.messageId || !validId(response.messageId)) return '平台已受理。';
       const ticket = this.ticketFrom(d);
       return '平台已受理（群号 ' + d.groupId + '）。' +
-        this.remember({...ticket,ids:[],reply:response.messageId,kind:'replies',keyword:''});
+        this.remember({...ticket,ids:[],reply:response.messageId,kind:'replies',keyword:'',
+          newestId:'',oldestId:'',day:''});
     } catch {
       return '投递结果未知，请先核实，勿重复发送。';
     }
@@ -343,7 +457,7 @@ class OwnerSession {
   }
 
   recall(groupId: string, query=''): string[] {
-    return this.approved(groupId,query).slice(-5).map(m=>m.text);
+    return this.approved(groupId,query).filter(m=>!m.topic || query.includes(m.topic)).slice(-5).map(m=>m.text);
   }
 
   approved(groupId:string,query:string) {
@@ -353,34 +467,41 @@ class OwnerSession {
       if (!p || !grant || !this.active(this.ticket(grant),'share')) return [];
       const role=this.ports.role(groupId);
       return this.ports.memories().filter(m=>sameScope(m,p,groupId,role) && m.expiresAt>this.now() &&
-        plain(m.text) && (m.topic==='' || (typeof m.topic==='string' && query.includes(m.topic))))
-        .slice(-20);
+        plain(m.text) && (m.topic==='' || (typeof m.topic==='string' && (!query || query.includes(m.topic)))))
+        .slice(-500);
     } catch {
       return [];
     }
   }
 
+  private canRead(ticket:Ticket,plan:QueryPlan) {
+    const historicalActivity=plan.kind==='members' && plan.day==='yesterday';
+    return this.active(ticket,plan.kind) && (!historicalActivity || this.active(ticket,'history'));
+  }
+
   private async page(g: OwnerGrant, plan: QueryPlan, budget: number, ref?: View) {
     const ticket=this.ticket(g);
-    const active=()=>this.active(ticket,plan.kind);
+    const active=()=>this.canRead(ticket,plan);
     if (!active()) return null;
+    const range=bounds(this.now(),g,plan);
     const q: OwnerQuery = { groupId:g.id, kind:plan.kind, limit:Math.min(plan.count,g.limit ?? 10),
-      since:this.now()-(g.hours ?? 24)*3600000, keyword:plan.keyword,
-      before:plan.earlier ? ref?.ids.at(-1) ?? '' : '', after:plan.newer ? ref?.ids[0] ?? '' : '',
+      ...range,keyword:plan.keyword,memoryScope:plan.memoryScope,
+      before:plan.earlier ? ref?.oldestId ?? '' : '', after:plan.newer ? ref?.newestId ?? '' : '',
       replyTo:plan.kind==='replies' ? ref?.reply ?? '' : '', active };
     if (plan.kind==='replies' && !q.replyTo) return null;
-    const found=await this.ports.read(q);
+    const found=range.since>range.until ? [] : await this.ports.read(q);
     if (!active()) return null;
-    const rows=found.slice(-q.limit).filter(row=>row.at>=q.since && row.at<=this.now() &&
-      validId(row.id) && typeof row.text==='string' && (!q.replyTo || row.replyTo===q.replyTo));
-    const rendered=renderRows(rows,g,budget);
-    const view:View={...ticket,kind:plan.kind,keyword:q.keyword,ids:rendered.ids,reply:q.replyTo};
+    const rows=found.slice(-q.limit).filter(row=>validRow(row,q,range.until));
+    const rendered=renderRows(rows,g,budget,plan);
+    const cursor=anchors(rendered.ids,plan,ref);
+    const view:View={...ticket,...cursor,kind:plan.kind,keyword:q.keyword,ids:rendered.ids,
+      reply:q.replyTo,day:plan.day};
     return {...rendered,view,active};
   }
 
   private async query(event:OwnerEvent, plan:QueryPlan, groups:OwnerGrant[], ref?: View) {
     if (!groups.length || groups.length>plan.count) return ambiguous;
-    if (groups.some(g=>!this.active(this.ticket(g),plan.kind))) return denied;
+    if (groups.some(g=>!this.canRead(this.ticket(g),plan))) return denied;
     const request={...plan,count:Math.floor(plan.count/groups.length)};
     const budget=Math.floor((byteLimit-4)/groups.length);
     const pages:Array<NonNullable<Awaited<ReturnType<OwnerSession['page']>>>>=[];
@@ -393,7 +514,7 @@ class OwnerSession {
     const material=pages.map(p=>p.text).join('\n');
     let response=material;
     if (plan.summarize && this.ports.summarize && pages.some(p=>p.ids.length)) {
-      response=display(await this.ports.summarize(material),1000);
+      response=crop(display(await this.ports.summarize(material),byteLimit),byteLimit);
     }
     if (!pages.every(p=>p.active())) return denied;
     event.guardResult?.(()=>pages.every(p=>p.active()));
@@ -403,22 +524,20 @@ class OwnerSession {
   }
 
   private request(event:OwnerEvent,text: string, policy: OwnerPolicy, ref?:View) {
-    const groups=queryTargets(text,policy.groups);
-    if (!groups) return ambiguous;
-    const plan=queryPlan(text,groups);
-    if (ref) {
-      const source=policy.groups.find(g=>g.id===ref.groupId);
-      if (!source || !this.active(ref,ref.kind)) return denied;
-      if (!groups.length) {
-        if(text.includes('群'))return ambiguous;
-        groups.push(source);
-      }
-      if (groups.length!==1 || groups[0]?.id!==source.id) return ambiguous;
-      if (plan.needsReference) plan.keyword ||= ref.keyword;
+    const parts=splitQuery(text,policy.groups);
+    if (!parts) return ambiguous;
+    const plan=queryPlan(parts);
+    if (!plan) return parts.verb && /群/.test(text) ? ambiguous : null;
+    const groups=parts.groups;
+    if (!ref) {
+      if (event.replyTo || plan.earlier || plan.newer || plan.kind==='replies') return ambiguous;
+      return this.query(event,plan,groups);
     }
-    else if (plan.needsReference) return ambiguous;
-    if (!groups.length) return /群|他们怎么回|回复|翻页|新消息|上一页|下一页/.test(text) ? ambiguous : null;
-    return this.query(event,plan,groups,ref);
+    const source=policy.groups.find(g=>g.id===ref.groupId);
+    if (!source || !this.active(ref,ref.kind)) return denied;
+    if (groups.some(group=>group!==source)) return ambiguous;
+    const next=continuePlan(plan,ref);
+    return next ? this.query(event,next,[source],ref) : ambiguous;
   }
 
   private compose(text: string, p:OwnerPolicy, ref?:View) {
@@ -452,14 +571,15 @@ class OwnerSession {
     if (confirm) return this.confirm(confirm[1]==='发送'?'send':'share',confirm[2]!);
     const revoke=text.match(/^撤销记忆\s+([0-9a-f]{16})$/);
     if (revoke) return this.enqueue('memory',()=>this.revoke(p,revoke[1]!));
+    if (text.length>820) return null;
     const ref=this.reference(event);
     const command=text.replace(/#([0-9a-f]{16})\b/,'').trim();
-    const read=/^(?:请)?(?:帮我)?(?:查|看|总结|分析|概括|检索|搜索|翻页|下一页|上一页|继续看)/.test(command);
     const write=/^(?:请)?(?:帮我)?(?:记住|共享记忆|回复|给|向|在|发到).*(?:群|发|说|第)|群里只说/.test(command);
-    if (!read && !write) return null;
-    if (!ref && (event.replyTo || command!==text)) return ambiguous;
+    if (command!==text && !ref) return ambiguous;
+    if (!write) return this.request(event,command,p,ref);
+    if (!ref && event.replyTo) return ambiguous;
     if (/^(?:记住|共享记忆)/.test(command)) return this.memoryProposal(command,p);
-    return read ? this.request(event,command,p,ref) : this.compose(command,p,ref);
+    return this.compose(command,p,ref);
   }
 
   async handle(event:OwnerEvent):Promise<string|null> {
