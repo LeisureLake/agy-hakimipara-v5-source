@@ -1,5 +1,5 @@
 import io from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import path, { dirname } from 'node:path';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 
 const maxEntries = 4096;
@@ -121,7 +121,7 @@ class CappedFile {
 export function createLogQueues() {
   const files = new Map<string, CappedFile>();
   function open(file: string, maxLines: number) {
-    const key = resolve(file);
+    const key = path.resolve(file);
     let writer = files.get(key);
     if (!writer) {
       if (!Number.isSafeInteger(maxLines) || maxLines < 1) throw new RangeError('Invalid log limit');
