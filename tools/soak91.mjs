@@ -8,13 +8,14 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {summarize} from './soak-report89.mjs';
+import {summarizeWork} from './soak93.mjs';
 
-export function aggregate(rows){
+export function aggregate(rows,withWork=false){
  const latest=rows.at(-1);
  const peak=k=>Math.max(...rows.map(r=>r[k]));
  const faults={};
  for(const r of rows)for(const [key,n] of Object.entries(r.io.faults??{}))faults[key]=(faults[key]??0)+n;
- return {from:rows[0].seq,to:latest.seq,at:latest.at,windows:rows.length,
+ return {...(withWork?summarizeWork(rows):{}),from:rows[0].seq,to:latest.seq,at:latest.at,windows:rows.length,
   rssMiB:peak('rssMiB'),heapMiB:peak('heapMiB'),handles:peak('handles'),workerThreads:peak('workers'),
   p95Peak:peak('lagP95ms'),p99Peak:peak('lagP99ms'),max:peak('lagMaxMs'),
   reconnects:rows.reduce((n,r)=>n+r.reconnects,0),faults,
@@ -35,7 +36,7 @@ async function observe(name,seconds,windows,build){
  const file=name+'.jsonl';
  const child=spawn(process.execPath,['tools/bench-lite86.mjs'],{stdio:['ignore','pipe','inherit'],env:{
   ...process.env,HAKIMI_SOAK89_SECONDS:String(seconds),HAKIMI_SOAK89_INTERVAL:'60',
-  LITE86_SAMPLES:'4',LITE86_ROUNDS:'1',HAKIMI_IDLE91:name==='idle'?'1':'0',HAKIMI_IO_PROFILE:'',
+  HAKIMI_MIXED93:'1',LITE86_SAMPLES:'4',LITE86_ROUNDS:'1',HAKIMI_IDLE91:name==='idle'?'1':'0',HAKIMI_IO_PROFILE:'',
   HAKIMI_SOAK89_STOP:path.resolve('STOP')}});
  const done=once(child,'close');
  let buffer=[];
@@ -45,13 +46,18 @@ async function observe(name,seconds,windows,build){
   if(row.event!=='sample')continue;
   buffer.push(row);
   if(buffer.length===windows){
-   fs.appendFileSync(name+'-intervals.jsonl',JSON.stringify(aggregate(buffer))+'\n');
+   fs.appendFileSync(name+'-intervals.jsonl',JSON.stringify(aggregate(buffer,name!=='idle'))+'\n');
    buffer=[];
   }
  }
  const [code]=await done;
  assert.equal(code,0);
- const summary=summarize(fs.readFileSync(file,'utf8'));
+ const log=fs.readFileSync(file,'utf8');
+ const summary=summarize(log);
+ if(name!=='idle'){
+  const samples=log.trim().split(/\r?\n/).map(line=>JSON.parse(line)).filter(row=>row.event==='sample');
+  summary.work=summarizeWork(samples);
+ }
  fs.writeFileSync(name+'-report.json',JSON.stringify({build,...summary},null,2));
  assert.ok(summary.complete && !summary.gaps && !buffer.length);
  assert.equal(summary.windows,seconds/60);

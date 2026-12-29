@@ -1,7 +1,8 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { archiveClientConversationQuietly, executeClientLsTurn, probeTranscriptLastPromptTokens } from '../client-ls-runner.js';
+import { archiveClientConversationQuietly, executeClientLsTurn } from '../client-ls-runner.js';
 import { executeExternalChatTurn } from '../external-chat-backend.js';
 import { finishInputSample, normalizeAgyUsage, recentCacheRatio } from './prompt-budget-and-preview.js';
+import {probeTranscriptLastPromptTokensAsync} from '../client-ls/conversation-archiver.js';
 import type { AgSession, AgJob, AgState, TurnHost, Reuse, StallError } from '../v5/agy-turn-types.js';
 export type { AgSession, AgJob, AgState, TurnHost } from '../v5/agy-turn-types.js';
 /**
@@ -25,6 +26,18 @@ function finishRecall(client: TurnHost, sessionId: string, turnId: string, turn:
 }
 
 import { createLsContext, buildLsOptions, reportLsFailure } from '../v5/agy-turn-ls.js';
+async function resolveTurnTokens(host:TurnHost,ctx:NonNullable<ReturnType<typeof createLsContext>>,reported:unknown) {
+  const {session,job,turnState}=ctx;
+  const count=Number(reported);
+  if (Number.isFinite(count) && count>0) return count;
+  const cid=session.conversationId, home=host._homeDir;
+  if (!cid || host._hasCustomSpawn || turnState.aborted) return 0;
+  const value=await probeTranscriptLastPromptTokensAsync(cid,home);
+  if (session.conversationId!==cid || home!==host._homeDir || job.recallSignal?.aborted ||
+      (host._sessions && host._sessions.get(session.sessionId)!==session)) turnState.aborted=true;
+  return value;
+}
+
 export async function executeClientLsTurnMethod(this: TurnHost, session: AgSession, job: AgJob) {
   const ctx = createLsContext.call(this, session, job);
   if (!ctx) return;
@@ -68,6 +81,8 @@ export async function executeClientLsTurnMethod(this: TurnHost, session: AgSessi
   try {
     const result = await executeClientLsTurn(buildLsOptions.call(this, ctx, standbyBootstrap, standbyCascadeConfig));
 
+    const stepCtx = await resolveTurnTokens(this,ctx,result?.lastStepPromptTokens);
+    if (session.activeTurn !== turnState || session.turnSeq !== turnNumber) return;
     turnState.finished = true;
     const durationSeconds = Number(((Date.now() - startedAt) / 1000).toFixed(3));
 
@@ -93,10 +108,6 @@ export async function executeClientLsTurnMethod(this: TurnHost, session: AgSessi
 
     const finalTurnModel = result?.model || turnModel;
     const normFinalUsage = normalizeAgyUsage(result?.usage, finalTurnModel);
-    let stepCtx = Number(result?.lastStepPromptTokens) || 0;
-    if (stepCtx <= 0 && session.conversationId && !this._hasCustomSpawn) {
-      stepCtx = probeTranscriptLastPromptTokens(session.conversationId, this._homeDir);
-    }
     if (stepCtx > 0) session.lastPromptTokens = stepCtx;
     session.lastCacheRatio = recentCacheRatio(normFinalUsage);
     finishInputSample(session, job, hadExistingConv);

@@ -409,6 +409,10 @@ export class AgyApiClient implements AgyClientHost {
     }
   }
 
+  preparePromptTokens(sessionId?: string) {
+    return sessionsOps.preparePromptTokens(this,sessionId);
+  }
+
   _loadState() {
     return sessionsOps._loadState.call(this);
   }

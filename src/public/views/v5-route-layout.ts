@@ -1,3 +1,48 @@
+interface Window {
+  __catTouchCanceled?: (event: Event) => boolean;
+  __catTouchClicks?: WeakSet<MouseEvent>;
+}
+
+// Track taps in capture phase without preventing browser scrolling or zoom.
+// Older WebViews send MouseEvent for touch clicks; keyboard activation has detail 0.
+(function bindTouchGuard() {
+  if (!window.addEventListener || window.__catTouchClicks) return;
+  const clicks = window.__catTouchClicks = new WeakSet<MouseEvent>();
+  let point: {id: number; x: number; y: number; moved: boolean; canceled: boolean; ended: number} | undefined;
+  const passive = { capture: true, passive: true };
+  const cancel = () => { if (point && !point.ended) point.canceled = true; };
+  window.__catTouchCanceled = ev => !!point?.canceled && (ev as PointerEvent).pointerId === point.id;
+  window.addEventListener('pointerdown', ev => {
+    if (ev.pointerType !== 'touch') { point = undefined; return; }
+    if (ev.isPrimary === false) { cancel(); return; }
+    point = {id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false, canceled: false, ended: 0};
+  }, passive);
+  function track(ev: PointerEvent) {
+    if (!point || ev.pointerId !== point.id || point.ended) return;
+    const dx = Math.abs(ev.clientX - point.x);
+    const dy = Math.abs(ev.clientY - point.y);
+    if (Math.hypot(dx, dy) >= 10) point.moved = true;
+    if (dy >= 8 && dy >= dx) point.canceled = true;
+    if (ev.type === 'pointercancel') point.canceled = true;
+    if (ev.type !== 'pointermove') point.ended = performance.now();
+  }
+  window.addEventListener('pointermove', track, passive);
+  window.addEventListener('pointerup', track, passive);
+  window.addEventListener('pointercancel', track, passive);
+  window.addEventListener('scroll', cancel, passive);
+  window.addEventListener('blur', cancel);
+  window.addEventListener('click', ev => {
+    const kind = (ev as PointerEvent).pointerType;
+    if (!ev.detail || (kind && kind !== 'touch')) return;
+    const recent = point?.ended && performance.now() - point.ended < 650;
+    if (kind !== 'touch' && !recent) return;
+    clicks.add(ev);
+    if (!recent || !point || (!point.moved && !point.canceled)) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  }, true);
+})();
+
 function bindBottomDockEvents(host: RouteControl) {
   if (!host.__lgWheelBound && typeof host.addEventListener === 'function') {
     host.__lgWheelBound = true;

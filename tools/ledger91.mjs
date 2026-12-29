@@ -4,11 +4,12 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {scan,loc,csv,write,consume,scope} from './audit-io88.mjs';
+import {scan,loc,csv,write,consume,scope,mapJs} from './audit-io88.mjs';
 
 const [dir,out]=process.argv.slice(2);
 assert.ok(dir&&out&&path.resolve(out).startsWith(path.resolve('.data')+path.sep));
-const baseline=file=>csv(execFileSync('git',['show','883a93cc:docs/'+file+'.csv'],{encoding:'utf8',maxBuffer:32e6}));
+const round93=process.argv.includes('--round93');
+const baseline=file=>round93?csv(fs.readFileSync('docs/'+file+'.csv','utf8')):csv(execFileSync('git',['show','883a93cc:docs/'+file+'.csv'],{encoding:'utf8',maxBuffer:32e6}));
 const rows=baseline('V5-SYNC-IO-AUDIT'),ledger=baseline('io88-ledger');
 const byId=new Map(ledger.map(r=>[r.id,r]));
 const old=baseline('io88-traces');
@@ -21,7 +22,14 @@ const compat=new Map([
  ...['88','89','90','91','92','93'].map(id=>[id,'历史同步日志契约；生产追加与控制台尾读改为异步']),
  ...['197','198'].map(id=>[id,'同步发现兼容接口；宿主轮询使用异步目录发现'])
 ]);
-const rest=new Set(scan('.')),current=new Map();
+if(round93){
+  for(const id of ['342','343','344'])removed.set(id,'客户端轮询仅目录配置异步列举，启动前核对监控代际');
+  for(const id of ['180','181','X012','X013','X014'])compat.set(id,'旧同步首次读取契约，实际启动、统计、轮换与回合使用异步尾读');
+  compat.set('539','旧同步卸载接口，正式路由异步删除已退役目录');
+  compat.set('654','旧同步清理接口，模型图片与表情压缩使用异步清理');
+}
+const scanned=scan('.');
+const rest=new Set(scanned),current=new Map();
 for(const row of rows){
  if(!row.current||removed.has(row.id))continue;
  let candidates=[...rest].filter(s=>s.file===row.source&&s.name===row.call);
@@ -31,9 +39,14 @@ for(const row of rows){
  rest.delete(site);current.set(row.id,site);
 }
 assert.deepEqual([...rest].map(loc),[]);
-const {records,details,unknown}=consume(current,dir,'.runtime-ts/src');
+// Historical IDs and JS traversal order diverge where X/Y/Z sites were appended.
+const ids=new Map([...current].map(([id,site])=>[site,id]));
+const ordered=new Map(scanned.map(s=>[ids.get(s),s]));
+const {table}=mapJs(ordered,'.runtime-ts/src');
+const {records,details,unknown}=consume(ordered,dir,'.runtime-ts/src');
 const hashes=new Map();
 const traces=old.filter(t=>{
+ if(table.get(t.js)!==t.id)return false;
  const s=current.get(t.id);
  if(!s||records.has(t.id)||s.signature!==byId.get(t.id).siteHash)return false;
  const file=t.js.split(' ')[1].split(':')[0];
@@ -47,7 +60,7 @@ for(const r of rows){
  if(!carried.has(id)){
   for(const k of ['calls','us','p95us','maxUs','threads'])l[k]=obs?.[k]??'';
   Object.assign(r,{thread:obs?'合成 '+obs.threads:'未测',frequency:obs?'合成 '+obs.calls+' 次':'未测',
-    observedStack:obs?.stack??'',evidence:'91 AST '+(s?loc(s):'已移除'),
+    observedStack:obs?.stack??'',evidence:(round93?'93 AST ':'91 AST ')+(s?loc(s):'已移除'),
     verification:obs?'合成 p95='+obs.p95us+'us max='+obs.maxUs+'us':'无本构建命中'});
  }
  if(!s){

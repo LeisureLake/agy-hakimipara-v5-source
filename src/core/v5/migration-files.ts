@@ -19,7 +19,7 @@ const journalName = '.hakimi-import-pending';
 
 // The synchronous API must finish cleanup before returning. Console callers
 // can wait outside the lock for both contention and private-directory cleanup.
-export type MigrationRequest = { cleanup: Set<string> };
+export type MigrationRequest = { cleanup: Set<string>; cancelled?: () => boolean };
 // Only the request runner can own a deferred transaction. Callers passing a
 // plain cleanup context keep the synchronous publication and close contract.
 type DeferredWriter = {
@@ -170,11 +170,11 @@ export function replaceLocal(target: string, bytes: string | Buffer, beforeSwap?
   }
 }
 
-function installStaged(staged: string, target: string) {
+function installStaged(staged: string, target: string, directory = false) {
   try {
     fs.renameSync(staged, target);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+    if (directory || (error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
     // Removing the .new name marks this target as eligible for rollback, even
     // after a crash between the two renames. Neither rename crosses volumes.
     replaceLocal(target, fs.readFileSync(staged), () => fs.renameSync(staged, staged + '.applying'));
@@ -196,7 +196,20 @@ function removeJournal(journal: string, request?: MigrationRequest) {
   }
 }
 
-function rollback(root: string, config: string, journal: string, entries: Entry[], request?: MigrationRequest) {
+function rollback(root: string, config: string, journal: string, entries: Entry[], request?: MigrationRequest, roleSwap?: string) {
+  // The complete staged directory is the publication marker. If still here,
+  // no new role is live. Restore the original folder before retiring the journal.
+  if (roleSwap && assertDirectory(path.join(journal, 'roles.next'))) {
+    const preserved = path.join(journal, 'roles.previous');
+    const saved = assertDirectory(preserved);
+    if (saved) {
+      const live = path.join(root, 'roles');
+      if (folderId(saved) !== roleSwap || assertDirectory(live)) throw Error('角色目录已被外部重建，请保留迁移备份');
+      installStaged(preserved, live, true);
+    }
+    removeJournal(journal, request);
+    return;
+  }
   // Keep the backup until every restoration succeeds, including after a second interruption.
   for (let i = entries.length - 1; i >= 0; i--) {
     if (fs.existsSync(path.join(journal, i + '.new'))) continue;
@@ -282,6 +295,7 @@ function recoverPending(root: string, expected?: string, request?: MigrationRequ
     pid: number;
     config: string;
     entries: Entry[];
+    roleSwap?: string;
   };
   const config = recoveryConfig(root, expected, plan.config);
   if (
@@ -307,7 +321,7 @@ function recoverPending(root: string, expected?: string, request?: MigrationRequ
     const prior = fs.lstatSync(path.join(journal, i + '.old'), { throwIfNoEntry: false });
     if (!prior?.isFile()) throw Error('迁移备份异常，请保留目录：' + journal);
   }
-  rollback(root, config, journal, plan.entries, request);
+  rollback(root, config, journal, plan.entries, request, plan.roleSwap);
 }
 
 
@@ -349,11 +363,10 @@ function stagePlan(root: string, config: string, files: PendingFile[]) {
     writes.push({ name: i + '.new', bytes: file.text });
     entries.push({ name: file.target, existed: !!old });
   }
-  writes.push({
-    name: 'plan.json',
-    bytes: JSON.stringify({ pid: process.pid, config: path.resolve(config), entries }),
-  });
-  return { root, config, names, targets, entries, writes };
+  const record = { pid: process.pid, config: path.resolve(config), entries };
+  const manifest = { name: 'plan.json', bytes: JSON.stringify(record) };
+  writes.push(manifest);
+  return { root, config, names, targets, entries, writes, manifest, record };
 }
 
 async function writePending(stage: string, item: StageWrite) {
@@ -380,19 +393,84 @@ function verifyTargets({ root, config, names, targets }: StagingPlan) {
   }
 }
 
+function folderId(dir?: fs.Stats) {
+  return dir ? dir.dev + ':' + dir.ino : 'new';
+}
+
+function samePermissions(a: fs.Stats, b: fs.Stats) {
+  return a.mode === b.mode && a.uid === b.uid && a.gid === b.gid && a.dev === b.dev;
+}
+
+// Only a complete, same-volume role tree is eligible. A partial bundle,
+// custom directory permissions, unrelated files or mixed data keep the
+// per-file journal. No scan or yield occurs between verification and swap.
+async function prepareRoleDirectory(plan: StagingPlan, stage: string) {
+  if (plan.names.length < 16 || plan.names.some(n => !n.endsWith('.md'))) return;
+  const live = path.join(plan.root, 'roles');
+  const before = await fs.promises.lstat(live).catch((cause: NodeJS.ErrnoException) => {
+    if (cause.code !== 'ENOENT') throw cause;
+    return undefined;
+  });
+  if (before) {
+    if (!before.isDirectory() || !(before.mode & 0o200)) return;
+    const expected = new Set(plan.names);
+    const actual = await fs.promises.readdir(live);
+    if (actual.some(name => !expected.has(name))) return;
+    if (plan.targets.some(({old}) => old && (old.nlink !== 1n || !(old.mode & 0o200n)))) return;
+  }
+  const next = path.join(stage, 'roles.next');
+  await fs.promises.mkdir(next);
+  const staged = await fs.promises.lstat(next);
+  if (before && !samePermissions(before, staged)) {
+    await fs.promises.rmdir(next);
+    return;
+  }
+  for (const item of plan.writes) {
+    if (item.name.endsWith('.new')) item.name = path.join('roles.next', plan.names[parseInt(item.name, 10)]!);
+  }
+  plan.manifest.bytes = JSON.stringify({ ...plan.record, roleSwap: folderId(before) });
+  return {live, before};
+}
+
+type DirectorySwap = NonNullable<Awaited<ReturnType<typeof prepareRoleDirectory>>>;
+
+function publishRoles({live, before}: DirectorySwap, journal: string) {
+  const latest = assertDirectory(live);
+  if (before?.dev !== latest?.dev || before?.ino !== latest?.ino ||
+      before?.ctimeMs !== latest?.ctimeMs || before?.mtimeMs !== latest?.mtimeMs) {
+    throw Error('迁移期间角色目录已更改，请重新载入后再试');
+  }
+  if (before) {
+    const previous = path.join(journal, 'roles.previous');
+    installStaged(live, previous, true);
+    const moved = assertDirectory(previous);
+    if (folderId(moved) !== folderId(before) || moved?.mtimeMs !== before.mtimeMs)
+      throw Error('角色目录发布时已更改，请重新载入后再试');
+  }
+  installStaged(path.join(journal, 'roles.next'), live, true);
+}
+
+function ensureActive(request: MigrationRequest) {
+  if (request.cancelled?.()) throw Error('迁移请求已取消');
+}
+
 async function stagePending(plan: StagingPlan, request: MigrationRequest) {
+  ensureActive(request);
   const stage = await fs.promises.mkdtemp(path.join(plan.root, '.hakimi-import-stage-'));
   request.cleanup.add(stage);
+  const swap = await prepareRoleDirectory(plan, stage);
   // Bound open files and wait for all in-flight writes before cleanup, even
   // when one disk operation failed and others still have open handles.
   for (let i = 0; i < plan.writes.length; i += 4) {
+    ensureActive(request);
     const batch = plan.writes.slice(i, i + 4);
     const settled = await Promise.allSettled(batch.map(item => writePending(stage, item)));
     for (const item of settled) if (item.status === 'rejected') throw item.reason;
   }
   return () => {
+    ensureActive(request);
     verifyTargets(plan);
-    commitLocked(plan, stage, request);
+    commitLocked(plan, stage, request, swap);
   };
 }
 
@@ -402,7 +480,16 @@ function retryStagePublication(error: unknown, attempt: number) {
   return code === 'EPERM';
 }
 
-function commitLocked({ root, config, entries, writes }: StagingPlan, stage: string, request?: MigrationRequest) {
+function abortPublication(plan: StagingPlan, journal: string, err: unknown, request?: MigrationRequest, swap?: DirectorySwap) {
+  try {
+    rollback(plan.root, plan.config, journal, plan.entries, request, swap && folderId(swap.before));
+  } catch (rollbackError) {
+    throw new AggregateError([err, rollbackError], '恢复未完成，请保留备份并重启：' + journal);
+  }
+}
+
+function commitLocked(plan: StagingPlan, stage: string, request?: MigrationRequest, swap?: DirectorySwap) {
+  const { root, config, entries, writes } = plan;
   const journal = path.join(root, journalName);
   let published = false;
   try {
@@ -421,6 +508,11 @@ function commitLocked({ root, config, entries, writes }: StagingPlan, stage: str
     }
     published = true;
     request?.cleanup.delete(stage);
+    if (swap) {
+      publishRoles(swap, journal);
+      removeJournal(journal, request);
+      return;
+    }
     const directories = new Set<string>();
     for (const [i, entry] of entries.entries()) {
       const target = filePath(root, entry.name, config);
@@ -433,13 +525,7 @@ function commitLocked({ root, config, entries, writes }: StagingPlan, stage: str
     }
     removeJournal(journal, request);
   } catch (err) {
-    if (published) {
-      try {
-        rollback(root, config, journal, entries, request);
-      } catch (rollbackError) {
-        throw new AggregateError([err, rollbackError], '恢复未完成，请保留备份并重启：' + journal);
-      }
-    }
+    if (published) abortPublication(plan, journal, err, request, swap);
     throw err;
   } finally {
     if (!published && !request) fs.rmSync(stage, { recursive: true, force: true });

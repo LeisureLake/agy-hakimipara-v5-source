@@ -255,5 +255,5 @@ function main(){
  if(before)write(path.join(out,'io88-before.csv'),before.details);
  fs.writeFileSync(path.join(out,'unmapped.json'),JSON.stringify(after.unknown));
 }
-export {scan,loc,csv,write,consume,scope};
+export {scan,loc,csv,write,consume,scope,mapJs};
 if(process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)main();

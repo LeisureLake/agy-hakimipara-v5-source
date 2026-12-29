@@ -143,7 +143,7 @@ async function handleVersion({
       ownerState: ownerState.snapshot(),
       uiAssetVer: consoleAssetVer,
       consoleAssetVer,
-      local: getLocalVersionInfo(CODE_ROOT),
+      local: await getLocalVersionInfo(CODE_ROOT),
       updaterConfig: normalizeUpdaterConfig(cfg?.updater),
       installedDir: getInstalledPluginDir(),
     });
@@ -202,7 +202,7 @@ async function handleVersion({
         typeof rawUpd.betaEnabled === 'boolean' || Boolean(rawUpd.channel) || Boolean(rawUpd.branch);
       let effChannel = qChannel;
       if (!effChannel && !qBranch && !hasExplicitCfgChannel) {
-        const localInfo = getLocalVersionInfo(targetRoot);
+        const localInfo = await getLocalVersionInfo(targetRoot);
         if (/^5\.\d+\.\d+-(?:beta|alpha|rc)(?:$|[.-])/i.test(String(localInfo?.version || ''))) {
           effChannel = 'beta';
         }
@@ -370,7 +370,7 @@ async function prepareUpdate(
     typeof rawUpd.betaEnabled === 'boolean' || Boolean(rawUpd.channel) || Boolean(rawUpd.branch);
   let effReqCh = reqCh;
   if (!effReqCh && !reqBr && !hasExplicitCfgChannel) {
-    const localInfo = ctx.getLocalVersionInfo?.(await pathExists(targetPluginDir) ? targetPluginDir : CODE_ROOT);
+    const localInfo = await ctx.getLocalVersionInfo?.(await pathExists(targetPluginDir) ? targetPluginDir : CODE_ROOT);
     if (/^5\.\d+\.\d+-(?:beta|alpha|rc)(?:$|[.-])/i.test(String(localInfo?.version || ''))) {
       effReqCh = 'beta';
     }

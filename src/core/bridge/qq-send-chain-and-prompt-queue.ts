@@ -144,6 +144,11 @@ function createTurnDispatcher(parts: {
   const { ensureSession, errorDetail, enqueueForRetry } = parts.session;
 
   const { pendingCarryoverReasons, ownerContext, getSocialV2State } = parts.session;
+  async function prepareRotation(key:string,sessionId:string) {
+    if (!parts.provider.api.preparePromptTokens) return;
+    await parts.provider.api.preparePromptTokens(sessionId);
+    if (!parts.submission.isCurrentSession(key,sessionId)) throw new Error('读取上下文期间会话已失效');
+  }
   async function dispatchTurn(key: string, promptText: string, opts: Options = {}): Promise<Result> {
     const request = { key, promptText, opts };
     const gate = checkDelivery(parts.admission, request);
@@ -177,6 +182,7 @@ function createTurnDispatcher(parts: {
       if (prepared.ok !== undefined) return prepared;
       ({ sessionId, rotatedReason, providerActive } = prepared);
     }
+    await prepareRotation(key,sessionId);
     const turn = beginTurn(parts.provider, request, budget, sessionId, sessionReadyAt, rotatedReason, providerActive);
     let snapshot: WakeSnapshot | undefined;
     let tasks: Recall | undefined;

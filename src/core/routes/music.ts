@@ -1,5 +1,9 @@
 import type { Request, Response, Tools, Fields, ConfigFiles } from './http.js';
 import type { AgentContext } from './route-guards.js';
+function musicFormat(value: unknown) {
+  return value === 'card' || value === 'link' ? value : 'auto';
+}
+
 type Resolver = NonNullable<Parameters<typeof validateRouteSessionTarget>[2]>;
 type Config = Fields & { socialV2?: Fields & { music?: Fields; tools?: Fields } };
 interface Music {
@@ -272,6 +276,7 @@ async function postMusicAgentShare({ loopbackOk, sendJson, ctx, readBody, req }:
   try {
     const result = await ctx.shareMusicCardV2(resolvedKey, targetInput, {
       platform,
+      format: musicFormat(body?.format),
       comment: rawComment,
       throughSeq: body?.throughSeq,
       hasAgentToken: true,

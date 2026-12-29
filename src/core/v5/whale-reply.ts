@@ -519,11 +519,12 @@ export async function deliverModelReply(
     const wantPat = Boolean(parsed.pat);
     const patId = wantPat ? `pat_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}` : '';
 
-    if (parsed.silent && !wantPat && !stagedStickerJob) {
+    if (!parsed.bubbles.length && !wantPat && !stagedStickerJob) {
+      const reason = parsed.stickerRef ? 'sticker_unavailable' : 'model_silent';
       if (msgId) rememberMsgId(msgId);
       return {
         status: 200,
-        payload: { ok: true, action: 'ignore', reply: '', bubbles: [], reason: 'model_silent' },
+        payload: { ok: true, action: 'ignore', reply: '', bubbles: [], reason },
       };
     }
 

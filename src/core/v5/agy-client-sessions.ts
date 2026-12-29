@@ -13,6 +13,59 @@ import { prewarmExternalChatEndpoint, isExternalChatBackendMode } from '../exter
 import { createAsyncAtomicJsonWriter } from './atomic-json-writer.js';
 import { normalizeContextGuardConfig, normalizeEffortValue, readJsonSafe, resolveEffectiveContextGuard } from '../agy/prompt-budget-and-preview.js';
 import type { AgyClientHost, Fields, Session, Options } from './agy-client-types.js';
+import {createTokenBatch} from '../client-ls/conversation-archiver.js';
+type TokenHost = Pick<AgyClientHost,'_sessions'|'_homeDir'|'_hasCustomSpawn'>;
+// Bridge bootstrap manages the entire client, including sessions restored after startup.
+const managedClients = new WeakSet<TokenHost>();
+const preparedSessions = new WeakSet<Session>();
+const pendingTokens = new WeakMap<Session,{valid:()=>boolean; task:Promise<void>}>();
+
+function needsProbe(host:TokenHost,s:Session) {
+  return !host._hasCustomSpawn && !!s.conversationId && !s.conversationId.startsWith('ext-') &&
+    !s.lastPrivateCompactAt && !(s.lastPromptTokens>0);
+}
+
+// Called only at asynchronous boundaries. No negative cache: a newly written tail may change the decision.
+async function prepareOne(host:TokenHost,id:string,read:ReturnType<typeof createTokenBatch>) {
+  const s = host._sessions.get(id);
+  if (!s) return;
+  preparedSessions.add(s);
+  if (!needsProbe(host,s) || s.running) return;
+  const previous = pendingTokens.get(s);
+  if (previous?.valid()) return previous.task;
+  const home=host._homeDir, cid=s.conversationId!, seq=s.turnSeq, key=s.sessionKey;
+  const valid=()=>host._sessions.get(id)===s && host._homeDir===home && s.conversationId===cid &&
+    s.turnSeq===seq && s.sessionKey===key && !s.running && needsProbe(host,s);
+  const task=read(cid).then(tokens=>{
+    if (tokens>0 && pendingTokens.get(s)?.task===task && valid()) s.lastPromptTokens=tokens;
+  }).finally(()=>{
+    if (pendingTokens.get(s)?.task===task) pendingTokens.delete(s);
+  });
+  pendingTokens.set(s,{valid,task});
+  return task;
+}
+
+export async function preparePromptTokens(host:TokenHost,id?:string) {
+  const home=host._homeDir, read=createTokenBatch(home);
+  if (id!==undefined) return prepareOne(host,id,read);
+  managedClients.add(host);
+  const ids=Array.from(host._sessions.keys());
+  let next=0;
+  async function consume(){
+    while(next<ids.length && home===host._homeDir) await prepareOne(host,ids[next++]!,read);
+  }
+  await Promise.all(Array.from({length:Math.min(4,ids.length)},consume));
+}
+
+// Direct synchronous callers outside the managed bridge retain immediate first-read semantics.
+function promptSnapshot(host:TokenHost,s:Session) {
+  if (!managedClients.has(host) && !preparedSessions.has(s) && needsProbe(host,s)) {
+    const value=probeTranscriptLastPromptTokens(s.conversationId!,host._homeDir);
+    if (value>0) s.lastPromptTokens=value;
+  }
+  return Number(s.lastPromptTokens)||0;
+}
+
 export const LIVE_STATE_WRITERS = new Map<string, ReturnType<typeof createAsyncAtomicJsonWriter>>();
 let stateExitHookRegistered = false;
 export function ensureStateExitHook() {
@@ -52,11 +105,7 @@ export function _loadState(this: AgyClientHost) {
     const convId = isEphemeralExtConv ? null : rawConvId;
     const recModel = typeof rec.model === 'string' && rec.model ? rec.model : this.defaultModel;
     const convModel = convId ? (typeof rec.conversationModel === 'string' && rec.conversationModel ? rec.conversationModel : recModel) : null;
-    let restoredPromptTokens = isEphemeralExtConv ? 0 : finiteSessionCounter(rec.lastPromptTokens);
-    const compactedZero = Number(rec.lastPrivateCompactAt) > 0 && Number(rec.lastPromptTokens) === 0;
-    if (convId && restoredPromptTokens <= 0 && !compactedZero && !this._hasCustomSpawn) {
-      restoredPromptTokens = probeTranscriptLastPromptTokens(convId, this._homeDir);
-    }
+    const restoredPromptTokens = isEphemeralExtConv ? 0 : finiteSessionCounter(rec.lastPromptTokens);
     this._sessions.set(sessionId, {
       sessionId,
       sessionKey: typeof rec.sessionKey === 'string' ? rec.sessionKey : '',
@@ -284,12 +333,7 @@ export function getSessionContextStats(this: AgyClientHost, sessionId: string) {
       running: false,
     };
   }
-  let promptTokens = Number(s.lastPromptTokens) || 0;
-  const compactedZero = Number(s.lastPrivateCompactAt) > 0 && promptTokens === 0;
-  if (s.conversationId && !String(s.conversationId).startsWith('ext-') && promptTokens <= 0 && !compactedZero && !this._hasCustomSpawn) {
-    promptTokens = probeTranscriptLastPromptTokens(s.conversationId, this._homeDir);
-    if (promptTokens > 0) s.lastPromptTokens = promptTokens;
-  }
+  const promptTokens = promptSnapshot(this,s);
   return {
     exists: true,
     conversationId: s.conversationId || null,
@@ -311,6 +355,7 @@ export function rotateSessionConversation(this: AgyClientHost, sessionId: string
     s._pendingRotateReason = reason;
     return { rotated: false, queued: true, reason: 'session_busy_queued' };
   }
+  pendingTokens.delete(s);
   s._pendingRotateReason = '';
   const oldConvId = s.conversationId || null;
   if (!oldConvId && !s.convTurns && !s.lastPromptTokens) {
@@ -417,12 +462,7 @@ export function willRotateOnNextTurn(this: AgyClientHost, sessionId: string, now
   if (!cg?.enabled) return { willRotate: false, reason: '' };
   if (!s || s.running || !s.conversationId) return { willRotate: false, reason: '' };
 
-  let promptTokens = Number(s.lastPromptTokens) || 0;
-  const compactedZero = Number(s.lastPrivateCompactAt) > 0 && promptTokens === 0;
-  if (promptTokens <= 0 && !compactedZero && !String(s.conversationId).startsWith('ext-') && !this._hasCustomSpawn) {
-    promptTokens = probeTranscriptLastPromptTokens(s.conversationId, this._homeDir);
-    if (promptTokens > 0) s.lastPromptTokens = promptTokens;
-  }
+  const promptTokens = promptSnapshot(this,s);
   const turns = Number(s.convTurns) || 0;
   const lastEnd = Number(s.lastTurnEndedAt) || Number(s.updatedAt) || 0;
   const idleMin = lastEnd > 0 ? Math.max(0, (nowMs - lastEnd) / 60_000) : 0;
@@ -486,6 +526,7 @@ export async function compactSessionInPlace(
   const s = this._sessions.get(sid);
   if (!s || !s.conversationId) return { ok: false, reason: 'no_conversation' };
   if (s.running || (Array.isArray(s.queue) && s.queue.length > 0)) return { ok: false, reason: 'session_busy' };
+  pendingTokens.delete(s);
   const cfg = normalizePrivateCompactConfig(compactCfg);
   const warm = this._warmPool.get(sid);
   if (warm?.child) {
@@ -540,6 +581,7 @@ export async function stopSessionWork(this: AgyClientHost, sessionId: string) {
 
   // Invalidate the preparation ticket before a late completion can repopulate
   // a cancelled or recreated session. A started standby is already archived.
+  pendingTokens.delete(session);
   this._standbyClientLsInFlight.delete(sessionId);
   const removed = session.queue.length;
   session.queue.length = 0;

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { DEFAULT_WALLPAPER_PREFS, normalizeWallpaperPrefs } from '../wallpaper-engine.js';
 import { sendImageFile } from './image-response.js';
 import {
+  loadPrefs,
   MAX_UI_CUSTOM_BG_BYTES,
   UI_CUSTOM_BG_TYPES,
   DEFAULT_UI_PREFS,
@@ -18,17 +19,7 @@ import {
 
 import type { ConsoleAdminRoutesInputs } from '../contracts/console-admin-contracts.js';
 type UiCall = ConsoleAdminRoutesInputs & { DEFAULT_UI_OPTICS: typeof import('./ui-preferences.js').DEFAULT_UI_OPTICS };
-const pending = new Map<string, Promise<unknown>>();
-async function inOrder<T>(file: string, task: () => Promise<T>) {
-  const prior = pending.get(file);
-  const current = prior ? prior.then(task, task) : task();
-  pending.set(file, current);
-  try {
-    return await current;
-  } finally {
-    if (pending.get(file) === current) pending.delete(file);
-  }
-}
+import { inOrder, writeJsonAsync } from './atomic-json-writer.js';
 
 async function backgroundInfo(dir: string) {
   if (!dir) return null;
@@ -45,17 +36,6 @@ async function backgroundInfo(dir: string) {
     return null;
   }));
   return candidates.find(item => item !== null) ?? null;
-}
-
-async function loadPrefs(file: string) {
-  try {
-    const text = await fs.promises.readFile(file, 'utf8');
-    const value: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
-    return isSection(value) ? value : null;
-  } catch (cause) {
-    if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') fallbackChannel.publish('admin-appearance:read', cause);
-    return null;
-  }
 }
 
 async function removeBackgrounds(dir: string, keep = '') {
@@ -227,7 +207,7 @@ async function saveAppearance(
     }
   }
   const updatedAt = Date.now();
-  atomicWriteJson(uiPrefsPath, {
+  await writeJsonAsync(atomicWriteJson, uiPrefsPath, {
     ...nextPrefs,
     optics: nextOptics,
     wallpaper: nextWallpaper,
@@ -387,7 +367,7 @@ async function saveBackground(
   const nextOptics = normalizeUiOptics(incomingOptics, prevOptics);
   const nextWallpaper = normalizeWallpaperPrefs({ ...prevWallpaper, mode: 'upload', itemId: '' }, prevWallpaper);
   const updatedAt = Date.now();
-  atomicWriteJson(uiPrefsPath, {
+  await writeJsonAsync(atomicWriteJson, uiPrefsPath, {
     ...nextPrefs,
     optics: nextOptics,
     wallpaper: nextWallpaper,
@@ -424,7 +404,7 @@ async function clearBackground(
     const prevWallpaper = normalizeWallpaperPrefs(prevRaw?.wallpaper || {}, DEFAULT_WALLPAPER_PREFS);
     const prevSidebar = normalizeUiSidebar(prevRaw?.sidebar || {}, DEFAULT_UI_SIDEBAR);
     nextWallpaper = normalizeWallpaperPrefs({ ...prevWallpaper, mode: 'none', itemId: '' }, prevWallpaper);
-    atomicWriteJson(uiPrefsPath, {
+    await writeJsonAsync(atomicWriteJson, uiPrefsPath, {
       ...nextPrefs,
       optics: prevOptics,
       wallpaper: nextWallpaper,

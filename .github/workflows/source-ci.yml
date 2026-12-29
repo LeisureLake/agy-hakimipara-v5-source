@@ -118,6 +118,7 @@ jobs:
       - run: node --test "tools/audit-*89*.test.mjs"
       - run: node --test "tools/audit-*90*.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*91*.test.mjs"
+      - run: node --test --test-concurrency=1 "tools/audit-*93.test.mjs"
       - run: node tools/check-runtime81.mjs
       - run: node tools/bench-manifest80.mjs
       - run: node tools/bench-poll81.mjs

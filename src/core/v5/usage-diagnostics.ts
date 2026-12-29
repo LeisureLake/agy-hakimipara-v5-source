@@ -174,7 +174,7 @@ export async function handleDiagnostics(input: SystemRequest) {
     const sqliteHealth = runMaint ? scheduler.runMaintenanceNow() : scheduler.getLastMaintenance();
     if (!ctx.stability) scheduler.stop();
     const bundle = buildSanitizedDiagnosticBundle({
-      version: getLocalVersionInfo?.()?.version || '',
+      version: (await getLocalVersionInfo?.())?.version || '',
       memoryHealth: memHealth,
       sqliteHealth,
       queueStats: typeof ctx.slowWorkerPool?.stats === 'function' ? ctx.slowWorkerPool.stats() : null,

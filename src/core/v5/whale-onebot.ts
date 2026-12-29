@@ -240,6 +240,17 @@ async function pokeContact(state: Pick<Outbox, 'idStore' | 'groupMembersByGroupI
   const result = await enqueuePatAction({ target: targetRec, targetUid, targetName, canClaim });
   return typeof canClaim === 'function' ? result : { ok: true };
 }
+function whaleImageInput(type: string, data: Fields) {
+  const file = String(data.file ?? '').trim();
+  const reference = file || String(data.url ?? '').trim();
+  // URL 别名及新增的表情段只接受内嵌内容，文件路径仅沿用 image.file 原有能力。
+  if ((!file || type === 'sticker') && !/^(?:base64:\/\/|data:image\/)/.test(reference)) {
+    throw new Error('微信图片引用缺失或不支持，请使用内嵌图片');
+  }
+  const sticker = type === 'sticker' || String(data.sub_type ?? data.subType) === '1';
+  return { reference, hintId: sticker ? 'sticker' : 'image' };
+}
+
 function createMessageSender(state: Pick<Outbox,
   | 'idStore' | 'sentOutboxMsgMap' | 'groupMembersByGroupId' | 'decodeOneBotImageFileRef' | 'enqueueStickerOrImageBuffer'
   | 'enqueueShareCardAction' | 'enqueuePatAction' | 'enqueueAsyncTextMessage'
@@ -294,12 +305,13 @@ function createMessageSender(state: Pick<Outbox,
       } else if (seg.type === 'reply') {
         const rid = String(data.id ?? '').trim();
         if (rid) quoteMsgId = sentOutboxMsgMap.get(rid)?.realMsgId || rid;
-      } else if (seg.type === 'at' && isGroup) { appendMention(); } else if (seg.type === 'image') {
-        const imgBuf = decodeOneBotImageFileRef(String(data.file ?? ''));
+      } else if (seg.type === 'at' && isGroup) { appendMention(); } else if (['image', 'sticker'].includes(seg.type)) {
+        const { reference, hintId } = whaleImageInput(seg.type, data);
+        const imgBuf = decodeOneBotImageFileRef(reference);
         enqueueStickerOrImageBuffer({
           target: rec,
           buffer: imgBuf,
-          hintId: data.sub_type === 1 ? 'sticker' : 'image',
+          hintId,
           initialStatus: 'pending',
         });
       } else if (seg.type === 'music') {

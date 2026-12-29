@@ -5,7 +5,7 @@ import { isBuiltinStickerEntry, normalizeDisabledPacks, normalizeStickerEntry } 
 import {
   installOfficialStickerPack,
   listOfficialStickerPacks,
-  uninstallOfficialStickerPack,
+  uninstallOfficialStickerPackAsync,
 } from '../sticker-pack-store.js';
 import type { ExtensionsAndStickersRoutesInputs, RouteFailure } from './routes-extensions-and-stickers-services.js';
 
@@ -280,10 +280,13 @@ export async function postStickersOfficialPacksUninstall({
     });
     // 先落盘表情索引，再物理清理扩展包目录，确保磁盘写失败时文件不丢失
     persistStickerEntriesStrict(nextList);
-    const removed = uninstallOfficialStickerPack({
-      packId,
-      userStickersDir: USER_STICKERS_DIR,
-    });
+    installingOfficialPacks.add(packId);
+    let removed;
+    try {
+      removed = await uninstallOfficialStickerPackAsync({ packId, userStickersDir: USER_STICKERS_DIR });
+    } finally {
+      installingOfficialPacks.delete(packId);
+    }
     const curDisabled = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
     if (curDisabled.includes(removed.packId)) {
       persistDisabledPacks(curDisabled.filter((p) => p !== removed.packId));

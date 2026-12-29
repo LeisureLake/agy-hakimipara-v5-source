@@ -1,4 +1,6 @@
 import type { Request, Response, Fields, Tools } from '../contracts/http.js';
+import { loadPrefs } from './ui-preferences.js';
+import { inOrder, writeJsonAsync } from './atomic-json-writer.js';
 import path from 'node:path';
 import { DEFAULT_WALLPAPER_PREFS, createWallpaperCatalogManager, normalizeWallpaperPrefs } from '../wallpaper-engine.js';
 import fs from 'node:fs';
@@ -182,26 +184,29 @@ export function createWallpaperStore(ctx: Context) {
     explicitPrismDataDir,
     ...(homeDir ? { homeDir } : {}),
   });
-  function readPersistedRoot(): Fields {
+  async function readPersistedRoot(): Promise<Fields> {
+    if ('async' in atomicWriteJson) return (await loadPrefs(uiPrefsPath)) ?? {};
     const raw = readJsonSafe(uiPrefsPath, null);
     return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Fields) : {};
   }
 
   function readWallpaperState() {
-    const root = readPersistedRoot();
-    return normalizeWallpaperPrefs(root.wallpaper, DEFAULT_WALLPAPER_PREFS);
+    return inOrder(uiPrefsPath, async () => {
+      const root = await readPersistedRoot();
+      return normalizeWallpaperPrefs(root.wallpaper, DEFAULT_WALLPAPER_PREFS);
+    });
   }
 
-  function writeWallpaperState(nextWp: Prefs) {
-    const root = readPersistedRoot();
-    const normalized = normalizeWallpaperPrefs(nextWp, DEFAULT_WALLPAPER_PREFS);
-    const updatedAt = Date.now();
-    atomicWriteJson(uiPrefsPath, {
-      ...root,
-      wallpaper: normalized,
-      updatedAt,
+  function writeWallpaperState(nextWp: Prefs, expected: Prefs) {
+    return inOrder(uiPrefsPath, async () => {
+      const root = await readPersistedRoot();
+      const current = normalizeWallpaperPrefs(root.wallpaper, DEFAULT_WALLPAPER_PREFS);
+      if (JSON.stringify(current) !== JSON.stringify(expected)) return null;
+      const wallpaper = normalizeWallpaperPrefs(nextWp, DEFAULT_WALLPAPER_PREFS);
+      const updatedAt = Date.now();
+      await writeJsonAsync(atomicWriteJson, uiPrefsPath, { ...root, wallpaper, updatedAt });
+      return { wallpaper, updatedAt };
     });
-    return { wallpaper: normalized, updatedAt };
   }
 
   function resolveEffectiveActiveItem(wp: Prefs, prismInfo: ReturnType<typeof discoverPrismStatus>, items: Awaited<ReturnType<typeof catalog.scanAsync>>["items"]) {

@@ -12,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 
 const idleOnly=process.env.HAKIMI_IDLE91==='1';
 const soak=Number(process.env.HAKIMI_SOAK89_SECONDS||0);
+const mixed=soak&&!idleOnly&&process.env.HAKIMI_MIXED93==='1' ? await import('./soak93.mjs') : null;
 const interval=Number(process.env.HAKIMI_SOAK89_INTERVAL||60);
 assert.ok(Number.isInteger(soak)&&soak>=0&&soak<=259200);
 assert.ok(Number.isInteger(interval)&&interval>=1&&interval<=3600);
@@ -50,6 +51,7 @@ net.Socket.prototype.connect=function(...args){
 if (isMainThread) {
  const slow=${soak?('((await import('+JSON.stringify(probe)+')).installSlowMonitor(5,{errors:true}))'):'null'};
  if(slow) process.once('disconnect',()=>process.emit('SIGINT'));
+ const fallback=${mixed?'(await import('+JSON.stringify(new URL('./soak93.mjs',import.meta.url).href)+')).readFallback':'null'};
  const timers=new Set(),workers=new Set(),hosts=new Set(),workerStarts=[];
  createHook({init(id,type){
    if(type==='Timeout')timers.add(id);
@@ -63,6 +65,7 @@ if (isMainThread) {
  const lag=monitorEventLoopDelay({resolution:5});
  let start, cpu;
  process.on('message',key=>{
+   if(key==='tokens93' && fallback)return fallback(process.cwd()).then(value=>process.send(value));
    if(key==='io89')return process.send(slow.snapshot());
    if(key==='stop')return process.emit('SIGINT');
    if(key==='reset'){
@@ -94,7 +97,7 @@ function ask(child,key) {
  const result=once(child,'message',{signal:AbortSignal.timeout(3500)});
  child.send(key);return result.then(([v])=>v)
 }
-async function qqProbe(id){
+async function qqProbe(id,concurrent){
  const ws=new WebSocket(url.replace('http','ws')+'/onebot/v11/ws?access_token='+token);
  let received=0;
  const latency=[];
@@ -112,6 +115,11 @@ async function qqProbe(id){
    await open;
    ws.send(JSON.stringify({time:Math.floor(Date.now()/1000),self_id:900002,post_type:'meta_event',meta_event_type:'lifecycle',sub_type:'connect'}));
    await pause(300);
+   const [work]=await Promise.all([concurrent?.(),exchange()]);
+   if (soak && !idleOnly) { await pause(120); assert.equal(received,samples,'unexpected duplicate reply'); }
+   return {latency:latency.sort((a,b)=>a-b)[Math.ceil(.95*latency.length)-1],work};
+ } finally {ws.close()}
+ async function exchange(){
    for(let i=0;i<samples;i++){
      const t=performance.now();
      ws.send(JSON.stringify({time:Math.floor(Date.now()/1000),self_id:900002,post_type:'message',message_type:'private',sub_type:'friend',
@@ -120,9 +128,7 @@ async function qqProbe(id){
      assert.equal(received,i+1,'expect one QQ reply per command');
      latency.push(performance.now()-t);
    }
-   if (soak && !idleOnly) { await pause(120); assert.equal(received,samples,'unexpected duplicate reply'); }
-   return latency.sort((a,b)=>a-b)[Math.ceil(.95*latency.length)-1];
- } finally {ws.close()}
+ }
 }
 async function consoleScenario() {
  const name='SyntheticCard',renamed='SyntheticCardNew';
@@ -132,26 +138,29 @@ async function consoleScenario() {
  await request('/api/roles/rename',{from:name,to:renamed});
  await request('/api/roles/delete',{name:renamed});
 }
-async function observe(child) {
+async function observe(child,dir) {
  const start=performance.now();
  let previous=start,seq=0;
  const write=record=>console.log(JSON.stringify({at:new Date().toISOString(),...record}));
- write({event:'start',idleOnly,seconds:soak,interval,samples,io:await ask(child,'io89')});
+ write({event:'start',idleOnly,mixed93:!!mixed,seconds:soak,interval,samples,io:await ask(child,'io89')});
  do {
    await ask(child,'reset');
    seq++;
-   let replyP95ms=0;
+   let replyP95ms=0,work;
    if(!idleOnly){
-     const [latency,status]=await Promise.all([qqProbe(seq),request()]);
-     assert.equal(status.active,false);
-     replyP95ms=latency;
+     if(mixed)await mixed.stageWindow(dir,seq);
+     const probe=await qqProbe(seq,mixed?
+       ()=>mixed.mixedWindow(dir,seq,request,()=>ask(child,'tokens93')):
+       async()=>{assert.equal((await request()).active,false)});
+     replyP95ms=probe.latency;
+     work=probe.work;
    }
    const remaining=Math.min(seq*interval,soak)*1000-(performance.now()-start);
    if(remaining>0)await pause(Math.ceil(remaining)+1);
    const {heapMiB,rssMiB,cpuPct,handles,workers,pluginHosts,timers,lagP95ms,lagP99ms,lagMaxMs}=await ask(child,'measure');
    const io=await ask(child,'io89');
    const now=performance.now();
-   write({event:'sample',seq,elapsedMs:now-start,windowMs:now-previous,replyP95ms,heapMiB,rssMiB,cpuPct,reconnects:idleOnly?0:1,
+   write({event:'sample',seq,...work,elapsedMs:now-start,windowMs:now-previous,replyP95ms,heapMiB,rssMiB,cpuPct,reconnects:idleOnly?0:1,
      handles,workers,pluginHosts,timers,lagP95ms,lagP99ms,lagMaxMs,io});
    previous=now;
    if(process.env.HAKIMI_SOAK89_STOP && await fs.stat(process.env.HAKIMI_SOAK89_STOP)
@@ -176,14 +185,14 @@ async function measure(dir,active,id,next) {
    const bootMs=performance.now()-t0;
    assert.equal(mode.active,active);assert.equal(mode.pending,false);
    await pause(750);
-   if(soak)return await observe(child);
+   if(soak)return await observe(child,dir);
    await ask(child,'reset');
    await pause(idle);
    const {resources,workerStarts,...rest}=await ask(child,'measure');
    if (active) assert.equal(workerStarts.some(s=>/extension|plugin-host|ncm-together/.test(s)),false);
    console.error(workerStarts);
    const exercise=process.env.HAKIMI_IO_SCENARIOS==='1';
-   const [replyP95ms]=await Promise.all([qqProbe(id),exercise?consoleScenario():null]);
+   const [{latency:replyP95ms}]=await Promise.all([qqProbe(id),exercise?consoleScenario():null]);
    const {lagP99ms,lagP95ms,lagMaxMs}=await ask(child,'measure');
    if(next!==null){
      const state=await request(undefined,{liteRuntime:next});

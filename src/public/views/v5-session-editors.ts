@@ -334,12 +334,14 @@ if (__ovSilentSeg) {
 (document.getElementById('silentToggle') as HTMLInputElement | null)?.addEventListener('change', function () {
   void setOverviewSilentMode((this as HTMLInputElement).checked ? 'silent' : 'active');
 });
-document.getElementById('tsSend')!.addEventListener('click', async () => {
-  const r = await api('/api/test-send', 'POST', {
+document.getElementById('tsSend')!.addEventListener('click', async ev => {
+  const payload = {
     kind: (document.getElementById('tsKind') as HTMLInputElement).value,
     id: (document.getElementById('tsId') as HTMLInputElement).value.trim(),
     message: (document.getElementById('tsMsg') as HTMLInputElement).value,
-  });
+  };
+  if (window.__catTouchClicks?.has(ev) && !await uiConfirm('确认向目标 ' + payload.id + ' 发送测试消息？')) return;
+  const r = await api('/api/test-send', 'POST', payload);
   document.getElementById('tsMsg2')!.textContent = r.ok
     ? '✅ 已发送 message_id=' + r.message_id
     : '❌ ' + (r.error || '失败');

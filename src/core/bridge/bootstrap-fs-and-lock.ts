@@ -52,6 +52,7 @@ function errorCode(value: unknown) {
   return isRow(value) ? String(value.code ?? '') : '';
 }
 
+import { publishAtomicText } from '../v5/atomic-json-writer.js';
 import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
@@ -117,7 +118,7 @@ export function renameWithRetry(from: string, to: string, attempts = 4) {
       return;
     } catch (error) {
       lastError = error;
-      if (errorCode(error) !== 'EPERM' && errorCode(error) !== 'EBUSY' && errorCode(error) !== 'EACCES') throw error;
+      if (i + 1 >= attempts || !['EPERM','EBUSY','EACCES'].includes(String(errorCode(error)))) throw error;
       try {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40 * (i + 1));
       } catch (cause) {
@@ -136,7 +137,7 @@ export function writeFileSyncWithRetry(file: string, content: string, attempts =
       return;
     } catch (error) {
       lastError = error;
-      if (errorCode(error) !== 'EPERM' && errorCode(error) !== 'EBUSY' && errorCode(error) !== 'EACCES') throw error;
+      if (i + 1 >= attempts || !['EPERM','EBUSY','EACCES'].includes(String(errorCode(error)))) throw error;
       try {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 35 * (i + 1));
       } catch (cause) {
@@ -179,7 +180,7 @@ export function registerConfigSnapshotHook(configPath: string, hookFn: SnapshotH
   _configSnapshotHook = typeof hookFn === 'function' ? hookFn : null;
 }
 
-export function atomicWriteJson(file: string, obj: unknown, options?: { allowInPlace?: boolean }) {
+function snapshotBeforeWrite(file: string) {
   if (_configSnapshotHook && _configSnapshotTargetPath && file) {
     try {
       const target = path.resolve(file);
@@ -190,8 +191,18 @@ export function atomicWriteJson(file: string, obj: unknown, options?: { allowInP
       fallbackChannel.publish('bridge.bootstrap-fs-and-lock:fallback:atomicWriteJson.toLowerCase', cause);
     }
   }
+}
+
+export function atomicWriteJson(file: string, obj: unknown, options?: { allowInPlace?: boolean }) {
+  snapshotBeforeWrite(file);
   atomicWriteText(file, JSON.stringify(obj, null, 2) + '\n', options);
 }
+
+// Use only within an ordered read/modify/write operation. Sync callers retain their original contract.
+atomicWriteJson.async = async (file: string, obj: unknown, { allowInPlace = true } = {}) => {
+  snapshotBeforeWrite(file);
+  await publishAtomicText(file, JSON.stringify(obj, null, 2) + '\n', undefined, undefined, { allowInPlace });
+};
 
 import { sanitizeRoleName, isRow } from './v5-bootstrap-inputs.js';
 export {

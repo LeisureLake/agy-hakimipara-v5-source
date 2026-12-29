@@ -293,6 +293,8 @@ async function handleSessionList(request: SessionRequest) {
         'routes.sessions-and-live:fallback:handleSessionsAndLiveRoutes.getMemContactsCached', cause,
       );
     }
+    if (isAgyBackend && 'preparePromptTokens' in api && typeof api.preparePromptTokens==='function')
+      await api.preparePromptTokens();
     const overviewCacheRef = { profiles: null };
     const list: Array<Fields & { key: string; sessionId: string }> = [];
     const seenSessionIds = new Set();

@@ -2,6 +2,17 @@ import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Fields } from '../contracts/http.js';
 const isFields = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Array.isArray(v);
 const asFields = (v: unknown): Fields => (isFields(v) ? v : {});
+export async function loadPrefs(file: string) {
+  try {
+    const text = await fs.promises.readFile(file, 'utf8');
+    const value: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
+    return isFields(value) ? value : null;
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') fallbackChannel.publish('admin-appearance:read', cause);
+    return null;
+  }
+}
+
 function cleanIds(raw: unknown, pattern: RegExp, limit: number) {
   const ids = new Set<string>();
   if (Array.isArray(raw))

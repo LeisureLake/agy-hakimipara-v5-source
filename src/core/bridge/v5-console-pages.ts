@@ -245,7 +245,7 @@ export async function serveStatus(
     dataDir: ROOT,
     uiAssetVer: consoleAssetVer,
     consoleAssetVer,
-    pluginVersion: getLocalVersionInfo(CODE_ROOT),
+    pluginVersion: await getLocalVersionInfo(CODE_ROOT),
     activity: await readActivityTail(100),
   };
   sendJson(status);

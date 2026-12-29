@@ -39,7 +39,7 @@ import {
   findReparsePointInPath,
   isSafeGitBranchName,
   readResponseBytesWithIdleTimeout,
-  resolveRepoSlug,
+  resolveRepoSlugAsync,
 } from './self-updater.js';
 import { STICKER_PACKS_BRANCH, isValidStickerImageMagic } from './sticker-pack-store.js';
 import { resolveCrossPetArtFile } from '../sidecars/pet/lib/paths.mjs';
@@ -527,7 +527,7 @@ export async function installCrossPetArtPack({
     const err = new Error('本地状态目录未初始化，无法保存桌宠立绘资源包');
     throw Object.assign(err, { statusCode: 503 });
   }
-  const slug = resolveRepoSlug(codeRoot, repo || DEFAULT_GITHUB_REPO);
+  const slug = await resolveRepoSlugAsync(codeRoot, repo || DEFAULT_GITHUB_REPO);
   const safeBranch = isSafeGitBranchName(branch) ? branch : STICKER_PACKS_BRANCH;
   const archivePath = CROSSPET_ART_PACK_META.archivePath;
 

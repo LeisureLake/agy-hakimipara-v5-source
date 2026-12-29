@@ -48,7 +48,7 @@ export interface Context {
   getDefaultModel?(): string;
   priceTable: NonNullable<Estimate['priceTable']>;
   getConsoleAssetVer?(): string;
-  getLocalVersionInfo(root?: string): Version;
+  getLocalVersionInfo(root?: string): Version | Promise<Version>;
   getInstalledPluginDir(): string;
   checkPluginUpdate(opts: Fields): Promise<{ channel?: string }>;
   requireUpdateChannel?: typeof import('../self-updater.js').requireUpdateChannel;

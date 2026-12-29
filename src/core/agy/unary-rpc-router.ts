@@ -65,6 +65,7 @@ interface RpcClient {
   _fetch: typeof fetch;
   _err(code: string, message: string): Fault;
   _ok<T>(value: T): Structured<T>;
+  preparePromptTokens?(id:string): Promise<void>;
   _ensureSessionRecord(id: string, opts?: { workspaceId: string; cwd: string; agentPreset: string }): RpcSession;
   _closeWarmProcess(id: string): void;
   _closeStandbyWarmProcess(id: string): void;
@@ -290,6 +291,7 @@ export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { sl
         cwd: ws?.path || client.workspaceDir,
         agentPreset: payload?.agentPreset || 'qq-chat-v2',
       });
+      await client.preparePromptTokens?.(sessionId);
       return client._ok({
         sessionId: session.sessionId,
         session: {

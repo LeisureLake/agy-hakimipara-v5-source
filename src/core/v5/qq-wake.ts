@@ -179,7 +179,7 @@ function startRecall(base: Pick<DeliveryServices,
       : '';
   const slangContextQuery =
     wakeContextQuery || (typeof extractContextQueryV2 === 'function' ? extractContextQueryV2(wakeState) : '');
-  const recallSignal = watchWakeMessages(visionRows);
+  const recallSignal = watchWakeMessages(visionRows, snapshot.effectiveWakeTriggerSeq);
   const plan = inputPlan(key, wakeState, wakeContextQuery, opts.wakeReason, visionRows);
   const deferVision = !wakeSnapshot || plan.deferVision;
   const reuse =

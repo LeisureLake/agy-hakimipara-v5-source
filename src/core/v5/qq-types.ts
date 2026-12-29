@@ -265,6 +265,7 @@ export type Api = {
   prewarmExternalConnection?(): void;
   getEffectiveBackend?(): string;
   rotateSessionConversation?(id: string, reason: string): { rotated: boolean; queued?: boolean };
+  preparePromptTokens?(id:string): Promise<void>;
   getSessionContextStats?(id: string): Stats | null;
   checkAndRotateIfNeeded?(id: string): { rotated: boolean; reason: string; rotationCount: number };
   sessions: {

@@ -95,9 +95,9 @@ export function createMessageIntake({ convKey, extensionManager, loadMonitor }: 
       String(group ?? event.user_id),
       event._channel === 'wechat' ? 'wechat' : 'qq',
     );
-    if (event.notice_type === 'friend_recall') extensionManager?.interruptReplyDelivery?.(key);
     const id = String(event.message_id ?? event.msg_id ?? '');
     if (!id) return;
+    if (event.notice_type === 'friend_recall') extensionManager?.interruptReplyDelivery?.(key);
     for (const ticket of lanes.get(key)?.pending ?? []) {
       if (!ticket.dispatching && ticket.quotes?.delete(id) && ticket.resolvedQuotes?.has(id))
         ticket.staleQuote = true;
@@ -114,23 +114,34 @@ export function createMessageIntake({ convKey, extensionManager, loadMonitor }: 
   }
   return { reserve, recallIncoming, waitForTurn, isClear: (key: string) => !lanes.has(key) };
 }
-type Row = { isSelf?: boolean; recalled?: boolean; messageId?: unknown; userId?: unknown };
+type Row = { seq?: unknown; isSelf?: boolean; recalled?: boolean; messageId?: unknown; userId?: unknown };
 const controllers = new WeakMap<Row, AbortController>();
-export function watchWakeMessages(rows: readonly Row[]) {
+// A recall invalidates any prompt containing the row. A correction only
+// supersedes a turn answering that row, never another participant's question.
+const corrections = new WeakMap<Row, AbortController>();
+export function watchWakeMessages(rows: readonly Row[], triggerSeq = 0) {
+  let target: Row | undefined;
   const signals: AbortSignal[] = [];
   for (const row of rows) {
     if (!row || row.isSelf || row.recalled || row.messageId == null) continue;
     const control = controllers.get(row) ?? new AbortController();
     controllers.set(row, control);
     signals.push(control.signal);
+    if (!triggerSeq || row.seq === triggerSeq) target = row;
+  }
+  if (target) {
+    const fix = corrections.get(target) ?? new AbortController();
+    corrections.set(target, fix);
+    signals.push(fix.signal);
   }
   return signals.length ? AbortSignal.any(signals) : null;
 }
 export function cancelRecalledMessage(row: Row) {
+  corrections.delete(row);
   controllers.get(row)?.abort();
 }
 const correction =
-  /^(?:不对|等等|等一下|慢着|先别回|别回|撤回|当我没说|算了不用了|我说错了|刚才(?:那个|那句|说的)(?:不算|发错了|搞错了|说错了|作废))/;
+  /^(?:不对(?:我说错了)?|等等|等一下|慢着|(?:先)?别回(?:复)?|撤回|当我没说|算了不用了|我说错了|刚才(?:那个|那句|说的)(?:不算|发错了|搞错了|说错了|作废))(?=$|[\s，。！？、：,.!?:])/;
 export function isExplicitCorrectionCancelText(raw: unknown = '') {
   const s = String(raw ?? '').trim();
   return s.length <= 48 && correction.test(s);
@@ -139,14 +150,19 @@ export function cancelPendingRowsByCorrection(
   rows: readonly Row[] = [],
   senderId: unknown = '',
   incomingText: unknown = '',
+  incomingId?: unknown,
 ) {
   const uid = String(senderId ?? '').trim();
   if (!uid || !Array.isArray(rows) || !isExplicitCorrectionCancelText(incomingText)) return 0;
   let count = 0;
   for (const row of rows) {
     if (!row || row.isSelf || row.recalled || String(row.userId ?? '').trim() !== uid) continue;
-    if (controllers.has(row)) {
-      cancelRecalledMessage(row);
+    if (incomingId != null && String(row.messageId) === String(incomingId)) continue;
+    const fix = corrections.get(row);
+    if (fix) {
+      // Rotate before notifying listeners so a synchronous retry starts clean.
+      corrections.delete(row);
+      fix.abort();
       count++;
     }
   }

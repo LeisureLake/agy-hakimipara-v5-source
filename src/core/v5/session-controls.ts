@@ -60,6 +60,25 @@ export async function getContextGuard({
   return true;
 }
 
+async function prepareCompactTargets(
+  api: SessionsAndLiveRoutesInputs['api'], state: SessionsAndLiveRoutesInputs['state'], target: string,
+) {
+  const entries: [string,string][] = target ? [] : Object.entries(state.sessions);
+  if (target) {
+    const sid = state.sessions[target] || (target.startsWith('bili-') ? target : '');
+    if (!sid) return entries;
+    entries.push([target, sid]);
+    await api.preparePromptTokens?.(sid);
+  } else {
+    for (const ls of api.getLiveStatus?.()?.sessions ?? []) {
+      const sid = String(ls?.sessionId || '');
+      if (sid.startsWith('bili-')) entries.push([sid,sid]);
+    }
+    if (entries.length) await api.preparePromptTokens?.();
+  }
+  return entries.filter(([key,id]) => state.sessions[key] === id || (key === id && key.startsWith('bili-')));
+}
+
 export async function postContextGuardCompact({
   req,
   sendJson,
@@ -91,21 +110,7 @@ export async function postContextGuardCompact({
   const compacted = [];
   const skipped = [];
 
-  const candidates: [string, string][] = [];
-  if (!compactAll && targetKey) {
-    const sid = state.sessions[targetKey] || (targetKey.startsWith('bili-') ? targetKey : '');
-    if (sid) candidates.push([targetKey, sid]);
-  } else {
-    for (const [k, sid] of Object.entries(state.sessions)) {
-      candidates.push([k, sid]);
-    }
-    const liveSessions = api.getLiveStatus?.()?.sessions ?? [];
-    for (const ls of liveSessions) {
-      const sid = String(ls?.sessionId || '');
-      if (sid.startsWith('bili-')) candidates.push([sid, sid]);
-    }
-  }
-
+  const candidates = await prepareCompactTargets(api, state, compactAll ? '' : targetKey);
   for (const [k, sid] of candidates) {
     const stats = api.getSessionContextStats(sid);
     if (

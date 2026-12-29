@@ -18,12 +18,11 @@ import {
   inferUpdateChannel,
   DEFAULT_BRANCH,
   getInstalledPluginDir,
-  requireUpdateChannel,
-  getLocalVersionInfo,
-  resolveRepoSlug,
+  requireUpdateChannelAsync,
+  getLocalVersionInfoAsync, readGitHeadMetaAsync,
+  resolveRepoSlugAsync,
   requireStandaloneVersion,
-  readGitHeadMeta,
-  isStandalonePackage,
+  isStandalonePackageAsync,
   type Tracker,
   createRelativeSyncFilter,
   INSTALL_META_FILE,
@@ -67,11 +66,11 @@ export {
   formatDisplayVersion,
   compareVersions,
   REQUIRED_VERIFY_FILES,
-  resolveRepoSlug,
+  resolveRepoSlug, resolveRepoSlugAsync,
   readGitHeadMeta,
   getInstalledPluginDir,
   clearLocalVersionInfoCache,
-  getLocalVersionInfo,
+  getLocalVersionInfo, getLocalVersionInfoAsync,
   requireUpdateChannel,
   type UpdateOptions,
 } from './v5/update-base.js';
@@ -355,7 +354,7 @@ async function prepareUpdate(
     throw new Error(`非法的更新分支名称：${effectiveBranch}`);
   }
   const dstDir = targetPluginDir ? path.resolve(targetPluginDir) : getInstalledPluginDir();
-  const standalone = requireUpdateChannel(codeRoot, dstDir, repo);
+  const standalone = await requireUpdateChannelAsync(codeRoot, dstDir, repo);
 
   // 安全保护：若当前直接在带有 .git 的本地开发仓库运行且目标也是该开发仓库，检查是否有未提交改动
   if (path.resolve(codeRoot) === dstDir && await updatePathExists(path.join(dstDir, '.git'))) {
@@ -376,8 +375,8 @@ async function prepareUpdate(
     assertSufficientDiskSpace(os.tmpdir(), 150);
   }
 
-  const localBefore = getLocalVersionInfo(dstDir, { force: true });
-  const slug = resolveRepoSlug(codeRoot, repo || localBefore.repo);
+  const localBefore = await getLocalVersionInfoAsync(dstDir, { force: true });
+  const slug = await resolveRepoSlugAsync(codeRoot, repo || localBefore.repo);
 
   let tmpBase = '';
   try {
@@ -476,7 +475,7 @@ async function stageRelease(
       method === 'incremental-patch' ? '增量源码同步完成，准备校验…' : '源码下载完成，准备校验…',
       { speedBps: 0 },
     );
-    const gitHead = readGitHeadMeta(stagingDir);
+    const gitHead = await readGitHeadMetaAsync(stagingDir);
     if (gitHead?.commitSha) {
       remoteInfo.commitSha = gitHead.commitSha;
       remoteInfo.shortSha = gitHead.commitSha.slice(0, 7);
@@ -487,7 +486,7 @@ async function stageRelease(
 
   signal?.throwIfAborted();
   emit('verify', 68, '校验文件完整性…', { speedBps: 0 });
-  if (standalone && !isStandalonePackage(stagingDir)) {
+  if (standalone && !(await isStandalonePackageAsync(stagingDir))) {
     throw new Error('待安装包不是 5.0 独立版，已停止更新');
   }
   await verifyStagedFiles(stagingDir);
@@ -846,7 +845,7 @@ export async function performOnlineUpdate(options: UpdateOptions = {}) {
       depsReinstalled: !depsUnchanged,
       targetDir: dstDir,
       previous: localBefore,
-      current: getLocalVersionInfo(dstDir, { force: true }),
+      current: await getLocalVersionInfoAsync(dstDir, { force: true }),
       skippedProtected: [...tracker.skippedProtected],
     };
   } finally {

@@ -3,6 +3,27 @@ import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+const pending = new Map<string, Promise<unknown>>();
+export async function inOrder<T>(file: string, task: () => Promise<T>) {
+  file = path.resolve(file);
+  if (process.platform === 'win32') file = file.toLowerCase();
+  const prior = pending.get(file);
+  const current = prior ? prior.then(task, task) : task();
+  pending.set(file, current);
+  try {
+    return await current;
+  } finally {
+    if (pending.get(file) === current) pending.delete(file);
+  }
+}
+
+// The bridge supplies an async companion. Older embedders may provide only the sync writer.
+export function writeJsonAsync<T>(writer: ((file: string, data: T) => void) & {
+  async?: (file: string, data: T) => Promise<void>;
+}, file: string, data: T) {
+  return (writer.async ?? writer)(file, data);
+}
+
 type Log = (msg: string) => void;
 type Builder = object | (() => object);
 interface WriterOptions {
@@ -40,7 +61,25 @@ export function writeSync(file: string, data: object, trailingNewline = true) {
   }
 }
 
-export async function publishAtomicText(file: string, text: string, current: () => boolean = () => true, stage: { renaming?: string } = {}) {
+const transient = (error: unknown) => ['EACCES', 'EBUSY', 'EPERM'].includes((error as NodeJS.ErrnoException)?.code ?? '');
+const delayRetry = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+async function writeInPlace(file: string, text: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.promises.writeFile(file, text, { encoding: 'utf8', mode: 0o600 });
+      return;
+    } catch (error) {
+      if (attempt >= 3 || !transient(error)) throw error;
+      await delayRetry(35 * attempt);
+    }
+  }
+}
+
+export async function publishAtomicText(
+  file: string, text: string, current: () => boolean = () => true,
+  stage: { renaming?: string } = {}, bridge?: { allowInPlace: boolean },
+) {
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
   const tmp = temporaryPath(file);
   let cleanup = true;
@@ -58,9 +97,13 @@ export async function publishAtomicText(file: string, text: string, current: () 
         cleanup = false;
         return;
       } catch (error) {
-        const code = (error as NodeJS.ErrnoException)?.code;
-        if (attempt >= 2 || !['EACCES', 'EBUSY', 'EPERM'].includes(code ?? '')) throw error;
-        await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1)));
+        if (!transient(error)) throw error;
+        if (attempt >= (bridge ? 3 : 2)) {
+          if (!bridge?.allowInPlace || !current()) throw error;
+          await writeInPlace(file, text);
+          return;
+        }
+        await delayRetry((bridge ? 40 : 25) * (attempt + 1));
       }
     }
   } finally {

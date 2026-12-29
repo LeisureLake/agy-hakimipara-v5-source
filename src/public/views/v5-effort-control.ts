@@ -8,7 +8,8 @@
   }
 
   track.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || ev.isPrimary === false) return;
+    const original = msSelectedEffort;
     const allPills = getEffortTrackPills(track, true);
     const enabledPills = allPills.filter((p) => !p.disabled);
     if (!enabledPills.length) return;
@@ -25,6 +26,7 @@
 
     const updateDragAt = startEffortDrag(track, allPills, enabledPills);
     const onMove = (mv: PointerEvent) => {
+      if (mv.pointerId !== ev.pointerId || window.__catTouchCanceled?.(mv)) return;
       const nowTs = performance.now();
       const dt = Math.max(0.004, (nowTs - lastMoveTs) / 1000);
       gestureVx = gestureVx * 0.45 + ((mv.clientX - lastClientX) / dt) * 0.55;
@@ -50,15 +52,15 @@
     };
 
     const onUp = (upEv: PointerEvent) => {
+      if (upEv.pointerId !== ev.pointerId) return;
       window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', onUp, true);
       window.removeEventListener('pointercancel', onUp, true);
-      if (typeof window !== 'undefined') window.__lgEffortDragging = false;
-      if (typeof __lgSlider.pendingDragFn === 'function') {
-        const fn = __lgSlider.pendingDragFn;
-        __lgSlider.pendingDragFn = null;
-        fn();
-      }
+      window.__lgEffortDragging = false;
+      const canceled = upEv.type === 'pointercancel' || window.__catTouchCanceled?.(upEv);
+      const pending = __lgSlider.pendingDragFn;
+      __lgSlider.pendingDragFn = null;
+      if (!canceled) pending?.();
       __lgSlider.pressed = false;
       __lgSlider.overRatio = 0;
       track.classList.remove('is-pressing');
@@ -69,9 +71,15 @@
         }, 0);
         __lgSlider.dragging = false;
         track.classList.remove('is-dragging');
+        if (canceled) {
+          msSelectedEffort = original;
+          syncResolvedModelInputs();
+          renderModelStudioUI({ reason: 'effort-cancel' });
+          return;
+        }
         // Emil apple-design / gestures: 释放速度前向动量投射 + 速度无缝注入着陆弹簧
         const freshVx =
-          (!upEv || upEv.type !== 'pointercancel') && performance.now() - lastMoveTs < 90 ? gestureVx : 0;
+          performance.now() - lastMoveTs < 90 ? gestureVx : 0;
         if (Math.abs(freshVx) > 140) {
           updateDragAt(lastClientX + freshVx * 0.088, lastClientY);
           if (!__lgSlider.isBypassed() && !__lgSlider.isNoMagnetic()) {

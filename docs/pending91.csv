@@ -1,0 +1,49 @@
+id,group,current91,chain,round88,status91,validation,nextTest
+45,B,src/core/bot-credentials.ts:26:22,bot-credentials.ts→botConfigStore→save→fs.existsSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+46,B,src/core/bot-credentials.ts:53:17,bot-credentials.ts→botConfigStore→load→fs.existsSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+140,B,src/core/bridge/v5-companion-generic.ts:386:23,v5-companion-generic.ts→createChannelRuntime→loadQuota→fs.existsSync,未命中,合成实测 2 次,运行入口和故障分支,临时会话、媒体和日程目录，模拟冷启动和清理失败，核对会话及旧文件
+141,B,src/core/bridge/v5-companion-generic.ts:386:64,v5-companion-generic.ts→createChannelRuntime→loadQuota→fs.readFileSync,未命中,合成实测 2 次,运行入口和故障分支,临时会话、媒体和日程目录，模拟冷启动和清理失败，核对会话及旧文件
+163,B,src/core/bridge/v5-wake-media-hints.ts:254:29,v5-wake-media-hints.ts→buildWakeMediaHints→buildImageReferences→fs.existsSync,未命中,合成实测 2 次,运行入口和故障分支,临时会话、媒体和日程目录，模拟冷启动和清理失败，核对会话及旧文件
+201,B,src/core/client-ls/transcript-and-trajectory.ts:515:12,transcript-and-trajectory.ts→watchHandles→createFallbackProbe→probeNewTranscriptFiles→fs.existsSync,未命中,未命中,运行入口和故障分支,临时会话、媒体和日程目录，模拟冷启动和清理失败，核对会话及旧文件
+229,B,src/core/douyin/cdp-helpers-and-capture.ts:252:16,cdp-helpers-and-capture.ts→detectSystemBrowserBinary→isAllowedBrowserBinaryPath→fs.statSync,未命中,未命中,浏览器采集与缓存,专用浏览器、空白配置和合成静音文件，验证缓存淘汰与拒绝未授权路径
+230,B,src/core/douyin/cdp-helpers-and-capture.ts:835:20,cdp-helpers-and-capture.ts→saveCapturedAudio→pruneOldAudioCache→@833→fs.statSync,未命中,未命中,浏览器采集与缓存,专用浏览器、空白配置和合成静音文件，验证缓存淘汰与拒绝未授权路径
+231,B,src/core/douyin/cdp-helpers-and-capture.ts:841:9,cdp-helpers-and-capture.ts→saveCapturedAudio→pruneOldAudioCache→fs.unlinkSync,未命中,未命中,浏览器采集与缓存,专用浏览器、空白配置和合成静音文件，验证缓存淘汰与拒绝未授权路径
+232,B,src/core/douyin/cdp-helpers-and-capture.ts:862:3,cdp-helpers-and-capture.ts→saveCapturedAudio→fs.mkdirSync,未命中,未命中,浏览器采集与缓存,专用浏览器、空白配置和合成静音文件，验证缓存淘汰与拒绝未授权路径
+233,B,src/core/douyin/cdp-helpers-and-capture.ts:866:3,cdp-helpers-and-capture.ts→saveCapturedAudio→fs.writeFileSync,未命中,未命中,浏览器采集与缓存,专用浏览器、空白配置和合成静音文件，验证缓存淘汰与拒绝未授权路径
+257,B,src/core/external-chat-tools.ts:174:30,external-chat-tools.ts→createToolSession→resolveLocalBridgeBaseUrl→fs.readFileSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+258,B,src/core/external-chat-tools.ts:255:8,external-chat-tools.ts→executeToolCall→queryLocalCatMemoryReadOnly→fs.existsSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+280,B,src/core/image-dhash-decoder.ts:511:43,image-dhash-decoder.ts→tryDecodeWithSystemToolSync|tryDecodeWithSystemToolAsync→hasMacosSips→fs.existsSync,未命中,未命中,非 Windows 平台,在 macOS 或 Linux 沙箱验证本地解码工具及桌宠平台选择，核对临时文件清理
+281,B,src/core/image-dhash-decoder.ts:523:5,image-dhash-decoder.ts→tryDecodeWithSystemToolSync→fs.writeFileSync,未命中,未命中,非 Windows 平台,在 macOS 或 Linux 沙箱验证本地解码工具及桌宠平台选择，核对临时文件清理
+282,B,src/core/image-dhash-decoder.ts:529:36,image-dhash-decoder.ts→tryDecodeWithSystemToolSync→fs.readFileSync,未命中,未命中,非 Windows 平台,在 macOS 或 Linux 沙箱验证本地解码工具及桌宠平台选择，核对临时文件清理
+283,B,src/core/image-dhash-decoder.ts:535:7,image-dhash-decoder.ts→tryDecodeWithSystemToolSync→fs.rmSync,未命中,未命中,非 Windows 平台,在 macOS 或 Linux 沙箱验证本地解码工具及桌宠平台选择，核对临时文件清理
+299,B,src/core/mcp-console-app.ts:848:20,mcp-console-app.ts→module→createConsoleMcpServer→fs.readFileSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+300,B,src/core/mcp-host-server.ts:22:16,mcp-host-server.ts→gatewayInfo→loadConfig→fs.readFileSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+301,B,src/core/mcp-host-server.ts:39:12,mcp-host-server.ts→queryViaBridge→readConsoleToken→fs.readFileSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+302,B,src/core/mcp-onebot-safe.ts:354:30,mcp-onebot-safe.ts→module→detectDefaultNcmActive→fs.readFileSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+342,B,src/core/ncm-together.ts:460:11,ncm-together.ts→createNcmTogetherManager→createProcessQuery→resolveNcmTargetProcess→fs.existsSync,未命中,未命中,本地应用与盘符发现,受控测试机挂载临时卷，限制目录并模拟不存在和权限失败，禁止扫描生产安装
+343,B,src/core/ncm-together.ts:460:40,ncm-together.ts→createNcmTogetherManager→createProcessQuery→resolveNcmTargetProcess→fs.statSync,未命中,未命中,本地应用与盘符发现,受控测试机挂载临时卷，限制目录并模拟不存在和权限失败，禁止扫描生产安装
+344,B,src/core/ncm-together.ts:461:23,ncm-together.ts→createNcmTogetherManager→createProcessQuery→resolveNcmTargetProcess→fs.readdirSync,未命中,未命中,本地应用与盘符发现,受控测试机挂载临时卷，限制目录并模拟不存在和权限失败，禁止扫描生产安装
+346,B,src/core/onebot-mcp/runtime-config-and-http.ts:43:31,runtime-config-and-http.ts→detectDefaultBiliAuthActive→@43→fs.existsSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+354,B,src/core/onebot/presets-and-local-discovery.ts:632:31,presets-and-local-discovery.ts→inspectLocalOneBotConfigFile|discoverLocalOneBotConfig→collectCandidateConfigFiles→fs.readdirSync,未命中,未命中,本地应用与盘符发现,受控测试机挂载临时卷，限制目录并模拟不存在和权限失败，禁止扫描生产安装
+356,B,src/core/pet-art-store.ts:78:5,pet-art-store.ts→removeTreeSafeSync|uninstallCrossPetArtPack→removeTreeSafeSync→fs.unlinkSync,未命中,未命中,路径、发布与迁移,合成安装包及跨卷迁移，校验链接拒绝和断电回滚，早期安全守卫不可绕过
+426,B,src/core/routes/desktop-pet.ts:103:35,desktop-pet.ts→launchDesktopPetPopupWindow→findLocalChromiumAppBinary→@103→fs.existsSync,未命中,未命中,非 Windows 平台,在 macOS 或 Linux 沙箱验证本地解码工具及桌宠平台选择，核对临时文件清理
+429,B,src/core/routes/desktop-pet.ts:126:35,desktop-pet.ts→launchDesktopPetPopupWindow→findLocalChromiumAppBinary→@126→fs.existsSync,未命中,未命中,非 Windows 平台,在 macOS 或 Linux 沙箱验证本地解码工具及桌宠平台选择，核对临时文件清理
+519,B,src/core/state-acl.mts:109:15,state-acl.mts→isHardened→fs.statSync,未命中,未命中,文件权限,在独立 POSIX 临时树中验证初始权限、收紧和失败，禁止修改真实用户目录
+520,B,src/core/state-acl.mts:126:25,state-acl.mts→hardenDir→chmodTree→fs.readdirSync,未命中,未命中,文件权限,在独立 POSIX 临时树中验证初始权限、收紧和失败，禁止修改真实用户目录
+587,B,src/core/v5/agy-schedule-basics.ts:139:31,agy-schedule-basics.ts→defaultAtomicWriteJson→fs.unlinkSync,未命中,合成实测 1 次,运行入口和故障分支,临时会话、媒体和日程目录，模拟冷启动和清理失败，核对会话及旧文件
+678,B,src/core/v5/migration-files.ts:180:57,migration-files.ts→commitLocked→installStaged→@180→fs.renameSync,未命中,合成实测 3 次,路径、发布与迁移,合成安装包及跨卷迁移，校验链接拒绝和断电回滚，早期安全守卫不可绕过
+838,B,src/core/v5/voice-ffmpeg.ts:243:15,voice-ffmpeg.ts→discoverLocalFfmpegBinary→findWindowsBinary→fs.existsSync,未命中,未命中,本地应用与盘符发现,受控测试机挂载临时卷，限制目录并模拟不存在和权限失败，禁止扫描生产安装
+918,B,src/core/web-search.ts:125:18,web-search.ts→webSearch→loadSearchConfig→fs.readFileSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+919,B,src/core/web-search.ts:162:27,web-search.ts→resolveSearchApiKey→readDshCredential→fs.readFileSync,未命中,未命中,仅限独立宿主配置,模拟缺失、不可读与显式禁用，禁止读取真实授权或回传内容
+923,B,src/core/whale-bridge-launcher.ts:327:5,whale-bridge-launcher.ts→start→writeManagedBridgeFiles→fs.writeFileSync,未命中,未命中,微信侧车文件生成,独立测试机和临时部署目录，禁用网络及真实账号，验证冲突保护
+924,B,src/core/whale-bridge-launcher.ts:331:5,whale-bridge-launcher.ts→start→writeManagedBridgeFiles→fs.writeFileSync,未命中,未命中,微信侧车文件生成,独立测试机和临时部署目录，禁用网络及真实账号，验证冲突保护
+X024,B,src/core/extension-publisher.ts:323:11,extension-publisher.ts→loadPublishFiles→locateInstalledExtensionOnDisk→fs.lstatSync,未命中,合成实测 1 次,路径、发布与迁移,合成安装包及跨卷迁移，校验链接拒绝和断电回滚，早期安全守卫不可绕过
+X025,B,src/core/extension-publisher.ts:326:16,extension-publisher.ts→loadPublishFiles→locateInstalledExtensionOnDisk→fs.lstatSync,未命中,合成实测 1 次,路径、发布与迁移,合成安装包及跨卷迁移，校验链接拒绝和断电回滚，早期安全守卫不可绕过
+X036,B,src/core/image-dhash-decoder.ts:519:18,image-dhash-decoder.ts→tryDecodeWithSystemToolSync→fs.mkdtempSync,未命中,未命中,非 Windows 平台,在 macOS 或 Linux 沙箱验证本地解码工具及桌宠平台选择，核对临时文件清理
+X039,B,src/core/mcp-onebot-safe.ts:770:12,mcp-onebot-safe.ts→@765→fs.realpathSync,未命中,未命中,路径、发布与迁移,合成安装包及跨卷迁移，校验链接拒绝和断电回滚，早期安全守卫不可绕过
+X040,B,src/core/mcp-onebot-safe.ts:770:49,mcp-onebot-safe.ts→@765→fs.realpathSync,未命中,未命中,路径、发布与迁移,合成安装包及跨卷迁移，校验链接拒绝和断电回滚，早期安全守卫不可绕过
+X056,B,src/core/state-acl.mts:125:7,state-acl.mts→hardenDir→chmodTree→fs.chmodSync,未命中,未命中,文件权限,在独立 POSIX 临时树中验证初始权限、收紧和失败，禁止修改真实用户目录
+X057,B,src/core/state-acl.mts:130:14,state-acl.mts→hardenDir→chmodTree→fs.chmodSync,未命中,未命中,文件权限,在独立 POSIX 临时树中验证初始权限、收紧和失败，禁止修改真实用户目录
+X058,B,src/core/state-acl.mts:185:7,state-acl.mts→hardenFile→fs.chmodSync,未命中,未命中,文件权限,在独立 POSIX 临时树中验证初始权限、收紧和失败，禁止修改真实用户目录
+Z009,Z,src/core/douyin/cdp-helpers-and-capture.ts:830:21,cdp-helpers-and-capture.ts→saveCapturedAudio→pruneOldAudioCache→fs.readdirSync,未命中,未命中,浏览器采集与缓存,专用浏览器、空白配置和合成静音文件，验证缓存淘汰与拒绝未授权路径
+Z014,Z,src/core/onebot/presets-and-local-discovery.ts:543:21,presets-and-local-discovery.ts→inspectLocalOneBotConfigFile|discoverLocalOneBotConfig→collectCandidateConfigFiles→scanJsonPattern→fs.readdirSync,未命中,未命中,本地应用与盘符发现,受控测试机挂载临时卷，限制目录并模拟不存在和权限失败，禁止扫描生产安装

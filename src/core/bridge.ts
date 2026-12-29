@@ -405,6 +405,7 @@ function wireWake(ctx: WakeInputs) {
           const { ensureSession } = ctx.contacts;
           const sid = await ensureSession(targetKey);
           if (sid && typeof api.prewarmSessionForUpcomingTurn === 'function') {
+            await api.preparePromptTokens?.(sid);
             api.prewarmSessionForUpcomingTurn(sid, { reason: 'debounce_prewarm' });
           }
         } catch (cause) {

@@ -224,7 +224,11 @@ function bindLiteMode({ safeApi }: OpsServices) {
     else paint();
   };
   save.onclick = () => void run('save');
-  restart.onclick = () => void run('restart');
+  restart.onclick = async ev => {
+    const desired = field.checked;
+    if (window.__catTouchClicks?.has(ev) && !await uiConfirm('确认保存模式并重启桥接？正在进行的对话可能中断。')) return;
+    if (field.checked === desired && !restart.disabled) await run('restart');
+  };
   if (typeof window !== 'undefined') window.addEventListener?.('cat:sidebar-visibility-changed', () => {
     if (compact() && !reload.disabled && !field.disabled) paint();
   });

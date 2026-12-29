@@ -48,7 +48,7 @@ import {
   findReparsePointInPath,
   isSafeGitBranchName,
   readResponseBytesWithIdleTimeout,
-  resolveRepoSlug,
+  resolveRepoSlugAsync,
 } from './self-updater.js';
 
 export const STICKER_PACKS_BRANCH = 'sticker-packs';
@@ -309,7 +309,7 @@ async function resolveCatalogPacks({
   refreshRemote = false,
   fetchImpl = proxyAwareFetch,
 }: CatalogOptions = {}) {
-  const slug = resolveRepoSlug(codeRoot, repo || DEFAULT_GITHUB_REPO);
+  const slug = await resolveRepoSlugAsync(codeRoot, repo || DEFAULT_GITHUB_REPO);
   const safeBranch = isSafeGitBranchName(branch) ? branch : STICKER_PACKS_BRANCH;
   const builtinMap = new Map<string, Pack>();
   for (const item of OFFICIAL_STICKER_PACKS) {
@@ -492,13 +492,15 @@ async function validateExtractedStickerPackDir(stagePackDir: string) {
   return { validImages, hasPackMeta, bytesOnDisk, installedVersion };
 }
 
-// Keep the swap and rollback in a single turn. Validation and cleanup may yield.
-function publishStickerPack(root: string, target: string, stage: string, backup: string) {
+// Keep swap and rollback in a single turn. A null stage retires the current
+// generation for uninstall. Never yield between the final check and rename.
+function publishStickerPack(root: string, target: string, stage: string | null, backup: string) {
   if (findReparsePointInPath(root, target)) {
     throw new Error(`拒绝覆盖符号链接或重解析点目录: ${target}`);
   }
   const replaced = fs.existsSync(target);
   if (replaced) fs.renameSync(target, backup);
+  if (stage === null) return replaced;
   try {
     fs.renameSync(stage, target);
   } catch (error) {
@@ -638,7 +640,7 @@ export async function installOfficialStickerPack({
 /**
  * 从本机独立数据目录 `userStickersDir/<packId>` 安全卸载已安装的官方扩展表情包。
  */
-export function uninstallOfficialStickerPack({ packId = '', userStickersDir = '' } = {}) {
+function removalTarget({ packId = '', userStickersDir = '' } = {}) {
   const cleanId = String(packId || '')
     .trim()
     .toLowerCase();
@@ -672,16 +674,34 @@ export function uninstallOfficialStickerPack({ packId = '', userStickersDir = ''
   }
 
   const before = inspectInstalledPackOnDisk(rootAbs, cleanId);
-  if (fs.existsSync(dstPackDir)) {
-    fs.rmSync(dstPackDir, { recursive: true, force: true });
-  }
-  return {
+  const result = {
     ok: true,
     packId: cleanId,
     wasInstalled: before.installed,
     removedCount: before.installedCount,
     freedBytes: before.bytesOnDisk,
   };
+  return { rootAbs, dstPackDir, result };
+}
+
+export function uninstallOfficialStickerPack(options: Pick<PackOptions, 'packId' | 'userStickersDir'> = {}) {
+  const { dstPackDir, result } = removalTarget(options);
+  if (fs.existsSync(dstPackDir)) {
+    fs.rmSync(dstPackDir, { recursive: true, force: true });
+  }
+  return result;
+}
+
+export async function uninstallOfficialStickerPackAsync(options: Pick<PackOptions, 'packId' | 'userStickersDir'>) {
+  const { rootAbs, dstPackDir, result } = removalTarget(options);
+  // Detach this generation in the same turn as validation. Never recursively
+  // delete a public path that another installer can recreate during the await.
+  // The library scanner excludes this reservation while removal is in flight.
+  const retired = path.join(rootAbs, '.hakimi-install-retired-' + crypto.randomUUID());
+  if (publishStickerPack(rootAbs, dstPackDir, null, retired)) {
+    await fs.promises.rm(retired, { recursive: true, force: true, maxRetries: 2 });
+  }
+  return result;
 }
 
 async function downloadStickerArchive(

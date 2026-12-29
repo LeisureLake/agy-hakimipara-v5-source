@@ -27,6 +27,7 @@ type ToggleState = Omit<ToggleHost, 'viaLabelText'> & {
   lensEl: HTMLElement | null;
 };
 type ToggleDrag = {
+  pointerId: number;
   host: ToggleHost;
   st: ToggleState;
   snapRect: DOMRect | null;
@@ -385,7 +386,7 @@ interface Window {
     document.addEventListener(
       'pointerdown',
       function (ev) {
-        if (ev.button !== undefined && ev.button !== 0) return;
+        if (ev.isPrimary === false || (ev.button !== undefined && ev.button !== 0)) return;
         if (isToggleBypassed()) return;
         var host = resolveToggleTarget(ev.target, false);
         if (!host || host.input.__lgSaving) return;
@@ -401,6 +402,7 @@ interface Window {
         host.wrap.classList.add('lg-toggle-live', 'is-toggle-pressing');
         var nowTs = performance.now();
         activeDrag = {
+          pointerId: ev.pointerId,
           host: host,
           st: st,
           snapRect: host.wrap.getBoundingClientRect ? host.wrap.getBoundingClientRect() : null,
@@ -423,9 +425,9 @@ interface Window {
     window.addEventListener(
       'pointermove',
       function (ev) {
-        if (!activeDrag) return;
+        if (!activeDrag || activeDrag.pointerId !== ev.pointerId || window.__catTouchCanceled?.(ev)) return;
         var d = activeDrag;
-        if (d.host && d.host.viaLabelText) return;
+        if (d.host.viaLabelText) return;
         var st = d.st;
         if (!st.wrap.isConnected || st.input.disabled || st.input.__lgSaving || isToggleBypassed()) return;
         var nowTs = performance.now();
@@ -436,15 +438,15 @@ interface Window {
         d.lastTs = nowTs;
         var absDx = Math.abs(ev.clientX - d.startX);
         var absDy = Math.abs(ev.clientY - d.startY);
-        if (absDx > d.maxAbsDx) d.maxAbsDx = absDx;
-        if (absDy > d.maxAbsDy) d.maxAbsDy = absDy;
+        d.maxAbsDx = Math.max(d.maxAbsDx, absDx);
+        d.maxAbsDy = Math.max(d.maxAbsDy, absDy);
         if (!d.moved && absDx > 6.5 && absDx >= absDy * 0.72) {
           d.moved = true;
           st.dragging = true;
           st.wrap.classList.add('is-toggle-dragging');
         }
         if (!d.moved) return;
-        var r = d.snapRect || (st.wrap.getBoundingClientRect ? st.wrap.getBoundingClientRect() : null);
+        var r = d.snapRect || st.wrap.getBoundingClientRect?.();
         if (!r || r.width <= 8) return;
         var pad = Math.max(8, Math.min(13, r.width * 0.25));
         var span = Math.max(8, r.width - pad * 2);
@@ -472,6 +474,7 @@ interface Window {
   function releaseActiveToggle(ev: Event) {
     if (!activeDrag) return;
     var d = activeDrag;
+    if ('pointerId' in ev && ev.pointerId !== d.pointerId) return;
     activeDrag = null;
     window.__lgToggleDragging = false;
     var st = d.st;
@@ -483,9 +486,9 @@ interface Window {
     if (d.moved && st.dragging) {
       st.dragging = false;
       var nowTs = performance.now();
-      var canceled = Boolean(ev && ev.type === 'pointercancel');
+      var canceled = ev.type !== 'pointerup' || window.__catTouchCanceled?.(ev);
       var freshFlick = nowTs - d.lastTs < 90 ? d.vx : 0;
-      var normVel = freshFlick / Math.max(12, d.span || 18);
+      var normVel = freshFlick / Math.max(12, d.span);
       var projectedTp = st.tp + normVel * 0.095;
       var wantChecked = canceled ? Boolean(input.checked) : projectedTp >= 0.5;
       // 快速轻点伴随轻微手抖 (6.5px < dx < 48% 行程 且 < 260ms)：自动识别为点击切换而非拖拽取消，根除轻点吞 click 的无响应现象
@@ -493,7 +496,7 @@ interface Window {
         !canceled &&
         Boolean(input.checked) === wantChecked &&
         nowTs - d.downTs < 260 &&
-        d.maxAbsDx < Math.max(10.5, (d.span || 18) * 0.48)
+        d.maxAbsDx < Math.max(10.5, d.span * 0.48)
       ) {
         wantChecked = !Boolean(input.checked);
       }

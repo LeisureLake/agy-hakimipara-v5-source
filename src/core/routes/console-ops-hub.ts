@@ -25,6 +25,7 @@ const host = globalThis as typeof globalThis & {
 };
 interface Context extends GuardContext {
   ROOT: string;
+  invalidateRolePresetCache?: () => void;
   STATE_DIR?: string;
   cfg?: Config;
   loadConfig?(): Config;
@@ -378,17 +379,21 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     try {
       const configPath = mgr.configPath || path.join(ctx.ROOT, 'config.json');
       const res = await runMigrationRequest(
-        request => mgr.importMigrationBundle(body?.bundle, {
-          configPath,
-          applyConfig: body?.applyConfig !== false,
-          applyRoles: body?.applyRoles !== false,
-          applySlang: body?.applySlang !== false,
-          mergeSecretsFromCurrent: body?.mergeSecretsFromCurrent !== false,
-          recoverDamagedConfig: body?.recoverDamagedConfig === true,
-        }, request),
+        request => {
+          request.cancelled = () => req.aborted || req.socket?.destroyed === true;
+          return mgr.importMigrationBundle(body?.bundle, {
+            configPath,
+            applyConfig: body?.applyConfig !== false,
+            applyRoles: body?.applyRoles !== false,
+            applySlang: body?.applySlang !== false,
+            mergeSecretsFromCurrent: body?.mergeSecretsFromCurrent !== false,
+            recoverDamagedConfig: body?.recoverDamagedConfig === true,
+          }, request);
+        },
         result => {
           // Refresh before the first yield after publication, even if retired
           // directory cleanup overlaps a later import.
+          if (result.appliedRoles) ctx.invalidateRolePresetCache?.();
           if (result.appliedConfig) {
             const nextCfg = readJsonSafely(configPath);
             if (nextCfg) reloadCfgInPlace(ctx, nextCfg);

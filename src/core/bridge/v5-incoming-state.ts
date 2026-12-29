@@ -232,7 +232,9 @@ export function resolveTurnState(runtime: ResolveTurnStatePorts, input: Recorded
   const { key, plainContent, event, incomingChannel, cfg, receivedAt, selfUserId, kind } = input;
   const st = getSocialV2State(key);
   if (plainContent && event?.user_id != null && Array.isArray(st?.unread) && st.unread.length > 0) {
-    const cancelledByFix = cancelPendingRowsByCorrection(st.unread, event.user_id, plainContent);
+    const cancelledByFix = cancelPendingRowsByCorrection(
+      st.unread, event.user_id, plainContent, event.message_id ?? event.msg_id,
+    );
     if (cancelledByFix > 0) log(`[intake] 收到同发言人明确纠正口令，已取消 ${cancelledByFix} 条未发旧回合 (${key})`);
   }
 

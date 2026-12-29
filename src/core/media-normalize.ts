@@ -18,7 +18,7 @@ import type { ProcessResult } from './v5/image-tools.js';
 import {
   runFfmpeg,
   makeTempWorkspace,
-  cleanupWorkspace,
+  cleanupWorkspaceAsync,
   pickOutputExt,
   readIfExists,
 } from './v5/image-tools.js';
@@ -557,7 +557,7 @@ export async function normalizeImageForModel(
     const job = { ...image, info, maxBytes, maxLongEdge, ffmpeg, dir, inFile, errFile };
     return await (plan.action === 'animate' ? renderAnimation(job) : renderStatic(job));
   } finally {
-    cleanupWorkspace(dir);
+    await cleanupWorkspaceAsync(dir);
   }
 }
 
@@ -780,7 +780,7 @@ export async function compressImageForSticker(
       error: `图片 ${(bytes / 1024 / 1024).toFixed(2)}MB 压缩失败（${lastError || '仍超过上限'}）`,
     };
   } finally {
-    cleanupWorkspace(dir);
+    await cleanupWorkspaceAsync(dir);
   }
 }
 

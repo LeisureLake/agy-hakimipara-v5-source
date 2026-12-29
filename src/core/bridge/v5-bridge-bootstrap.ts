@@ -9,7 +9,7 @@ import { createBiliClient, normalizeBiliConfig, } from '../bili-client.js';
 import { createSharedMemoryStore, normalizeSharedMemoryConfig, } from '../shared-memory.js';
 import { createGroupWelcomeTracker, createRepeatChainTracker, } from '../group-enhancements.js';
 import { createMusicClient, } from '../music-client.js';
-import { getLocalVersionInfo, } from '../self-updater.js';
+import { getLocalVersionInfoAsync, } from '../self-updater.js';
 import { applySystemProxyToEnv, } from '../system-proxy.js';
 import { parsePlatformKey, isGroupSessionKey, } from '../platform-key.js';
 import { createMediaPipeline, } from './media-pipeline.js';
@@ -228,7 +228,7 @@ export async function wireBackend(ctx: BackendDependencies) {
     }
   }
 
-  const api = new AgyApiClient({
+  const client = new AgyApiClient({
     backendMode: cfg.agy?.backendMode || 'auto', performance: cfg.agy?.performance,
     recordPerformance: (...args: Parameters<typeof ctx.memory.runtimeMetrics.recordPerformance>) =>
       ctx.memory.runtimeMetrics.recordPerformance(...args),
@@ -243,7 +243,9 @@ export async function wireBackend(ctx: BackendDependencies) {
       getSocialV2State: (...a) => getSocialV2State(...a), biliRuntime, getBiliSessionToken: (...a) => ctx.contacts.getBiliSessionToken(...a),
       isGroupSessionKey, getCfg: () => cfg,
     }),
-  }) as BridgeApi;
+  });
+  await client.preparePromptTokens();
+  const api = client as BridgeApi;
   globalThis.__agyApiInstance = api;
 
   let extGroupReaders: {
@@ -294,7 +296,7 @@ export async function wireBackend(ctx: BackendDependencies) {
         cfg.extensions = {} as typeof cfg.extensions;
       cfg.extensions.market = nextMarketCfg;
     },
-    pluginVersion: getLocalVersionInfo()?.version || '3.5.0', log,
+    pluginVersion: (await getLocalVersionInfoAsync()).version || '3.5.0', log,
   });
   void api.refreshClientLsStatus({ force: true }).catch((cause) => fallbackChannel.publish('bridge:fallback:refreshClientLsStatus', cause));
 
