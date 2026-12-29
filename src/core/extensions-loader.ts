@@ -309,12 +309,11 @@ function createExtensionStorage({
   }
 
   function saveDisabledState() {
-    return stateWritable && writeStore(stateFile,{disabled:[...disabledIds].sort()});
+    return stateWritable && saveConfigStore(stateFile,{disabled:[...disabledIds].sort()});
   }
-  function saveConfigStore() {
-    return configWritable && writeStore(configFile,{configs:Object.fromEntries(configsById)});
-  }
-  function writeStore(file:string, data:object) {
+  // Both extension configuration files use the same atomic commit and cleanup.
+  function saveConfigStore(file=configFile, data:object={configs:Object.fromEntries(configsById)}) {
+    if (file===configFile && !configWritable) return false;
     if (!file) return true;
     const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     try {

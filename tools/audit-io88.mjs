@@ -23,6 +23,10 @@ const previous=csv(execFileSync('git',['show','e1276b3:'+file],{encoding:'utf8'}
 const prior=new Map(base.map(row=>[row.id,row]));
 const special=new Set(['369','370','371','720','721','722','723','724']);
 const retired=new Map(Object.entries({
+ 234:'启停记录读取直接区分 ENOENT 和损坏，去掉存在性探测',
+ 236:'与扩展配置共用目录初始化和原子发布',
+ 237:'启停记录取消直接覆盖，改用共享临时文件提交',
+ 238:'扩展配置读取直接区分 ENOENT 和损坏，去掉存在性探测',
  119:'缺失时直接独占复制，权限错误不覆盖',
  123:'备份直接复制，保留源文件不存在语义',
  214:'目录不存在由 readdir 错误码判定，移除重复探测',
@@ -35,6 +39,13 @@ const retired=new Map(Object.entries({
  720:'同卷异步独占创建后发布，EEXIST 不覆盖',
 }));
 const changes=new Map(Object.entries({
+ 235:'启停配置只忽略文件缺失，读取异常后拒绝覆盖',
+ 239:'扩展设置加载前验证完整性，读取异常后拒绝覆盖',
+ 240:'扩展启停及配置写入共用目录初始化',
+ 241:'扩展启停及配置统一先写同目录临时文件',
+ 242:'扩展启停及配置共用单次改名提交，失败回报调用方',
+ 243:'提交异常后仅检查当前进程创建的暂存文件',
+ 244:'扩展配置发布失败清理当前暂存文件',
  110:'控制台最多四并发只读文件句柄，旧的同步摘要只供兼容',
  111:'控制台最多四并发读取，旧的同步摘要只供兼容',
  112:'控制台异步核验头像，旧的同步摘要只供兼容',
@@ -71,6 +82,11 @@ function allocate(sites,old){
   const candidates=[...rest].filter(s=>s.file===r.source&&s.name===r.call);
   let match=candidates.find(s=>s.signature===r.signature);
   if(!match&&['X005','X092'].includes(r.id))match=candidates.find(s=>s.chain.at(-1)===r.function);
+  if(!old&&r.source==='src/core/extensions-loader.ts'&&Number(r.id)>=240&&Number(r.id)<=244){
+   const writers=candidates.filter(s=>s.chain.at(-1)==='saveConfigStore');
+   assert.equal(writers.length,1,'ambiguous shared writer '+r.id);
+   match=writers[0];
+  }
   if(old)assert.equal(match&&loc(match),r.current,'baseline '+r.id);
   assert.ok(match,'requires explicit review: '+r.id+' '+r.current);
   rest.delete(match);
