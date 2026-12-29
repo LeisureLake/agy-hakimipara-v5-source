@@ -292,6 +292,9 @@ async function handleFlush({
         const cr = await sqliteMemory.consolidateMemberAsync({
           groupId: p.groupId,
           userId: p.userId,
+          // Flush owns one page per member so the next scan sees the committed cursor.
+          drainAllBatches: true,
+          maxBatches: 1,
           requireLlmEvents: true,
           llmConsolidate: (args) =>
             semanticAux.consolidateMemberProfileWithLlm({
