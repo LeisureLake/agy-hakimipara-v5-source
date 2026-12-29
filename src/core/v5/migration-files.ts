@@ -399,7 +399,7 @@ async function stagePending(plan: StagingPlan, request: MigrationRequest) {
 function retryStagePublication(error: unknown, attempt: number) {
   if (attempt >= 2) return false;
   const code = (error as NodeJS.ErrnoException)?.code;
-  return code === 'EPERM' || code === 'EBUSY';
+  return code === 'EPERM';
 }
 
 function commitLocked({ root, config, entries, writes }: StagingPlan, stage: string, request?: MigrationRequest) {
