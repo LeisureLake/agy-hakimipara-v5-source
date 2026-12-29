@@ -50,6 +50,9 @@ jobs:
       - run: node tools/verify-browser78.mjs
       - run: node tools/verify-browser79.mjs
       - run: node --test "tools/audit-*79*.test.mjs"
+      - run: node --test "tools/audit-*80.test.mjs"
+      - run: node tools/check-maintenance80.mjs
+      - run: node tools/bench-manifest80.mjs
       - run: node --import ./dist/test-environment.js --test "dist/tests/*.test.js"
       - run: node --test "tools/audit-*71.test.mjs" "tools/audit-*72.test.mjs" "tools/audit-*74.test.mjs" "tools/audit-*75.test.mjs" "tools/audit-*76.test.mjs"
       - run: node tools/bench-delivery.mjs
