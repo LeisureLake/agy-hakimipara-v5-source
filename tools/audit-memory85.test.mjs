@@ -137,3 +137,24 @@ test('async mutations preserve the legacy qzone index and reset it after deletio
   assert.deepEqual(JSON.parse(fs.readFileSync(filePath+'.qzone-index.json','utf8')).fingerprints,[]);
   assert.deepEqual(visible(open()),['note']);
 });
+
+test('async edits re-tokenize only changed text and never reuse visibility decisions', async t=>{
+  const {store}=fixture(t);
+  const api=store.routeWrites;
+  const owner={canWriteOwner:true};
+  await api.upsert({...owner,content:'\u5c71\u9876 sunrise'});
+  const shared=await api.upsert({...owner,visibility:'public',content:'\u6d77\u8fb9 sunrise'});
+  const segment=Intl.Segmenter && t.mock.method(Intl.Segmenter.prototype,'segment');
+  const prompt=(word,privateChat=false)=>store.buildPromptInjection({
+    contextQuery:word,isGroupSession:!privateChat,isOwnerSession:privateChat,
+  });
+  assert.match(prompt('sunrise',true),/sunrise/);
+  if(segment) assert.equal(segment.mock.callCount(),2);
+  await api.updateById(shared.entry.id,{content:'\u6d77\u8fb9 sunset'},owner);
+  assert.match(prompt('sunset',true),/sunset/);
+  if(segment) assert.equal(segment.mock.callCount(),3);
+  await api.updateById(shared.entry.id,{visibility:'owner'},owner);
+  assert.equal(prompt('sunset'),'');
+  assert.match(prompt('sunset',true),/sunset/);
+  if(segment) assert.equal(segment.mock.callCount(),3);
+});

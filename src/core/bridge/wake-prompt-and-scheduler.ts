@@ -80,17 +80,9 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
   }
   const started = startWakeRuntime(parts, services, runtime);
   schedulerRuntime = started.schedulerRuntime;
+  const { buildWakePromptV2, prepareWakePromptV2 } = createWakePromptBuilder(services);
   const api = wakeApi(services, started, buildWakePromptV2, appendSocialV2Message, createPokeHandler(services));
   return { ...api, prepareWakePromptV2 };
-
-  async function prepareWakePromptV2(key: string, providerActive: boolean) {
-    const manager = services.lorebookManager;
-    if (providerActive || !manager?.preparePromptInjection) return buildWakePromptV2;
-    const role = services.resolveSessionRole(key);
-    const render = await manager.preparePromptInjection(role);
-    return (target: string, reason: string, options: PromptOptions = {}) =>
-      buildWakePromptV2(target, reason, options, target === key ? { role, render } : undefined);
-  }
 
   function buildV2TargetTokenHeader(
     key: string,
@@ -170,6 +162,19 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
         );
     }
     return sections.length ? `${sections.join('\n\n')}\n\n` : '';
+  }
+}
+
+function createWakePromptBuilder(services: WakeServices) {
+  return { buildWakePromptV2, prepareWakePromptV2 };
+
+  async function prepareWakePromptV2(key: string, providerActive: boolean) {
+    const manager = services.lorebookManager;
+    if (providerActive || !manager?.preparePromptInjection) return buildWakePromptV2;
+    const role = services.resolveSessionRole(key);
+    const render = await manager.preparePromptInjection(role);
+    return (target: string, reason: string, options: PromptOptions = {}) =>
+      buildWakePromptV2(target, reason, options, target === key ? { role, render } : undefined);
   }
 
   function buildWakePromptV2(

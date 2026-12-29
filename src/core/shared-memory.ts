@@ -164,6 +164,83 @@ function enqueue<T>(key: string, operation: () => Promise<T>) {
   });
 }
 
+function writeJson(target: string, data: unknown, expected?: string, staged?: string) {
+  const tmp = staged ?? temporaryPath(target);
+  try {
+    if (!staged) fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+    const current = revision(fs.lstatSync(target, { bigint: true, throwIfNoEntry: false }));
+    if (expected !== undefined && current !== expected) throw Error('共享记忆已变更，请刷新后重试');
+    fs.renameSync(tmp, target);
+  } catch (error) {
+    if (!staged && (error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      try {
+        fs.unlinkSync(tmp);
+      } catch (cause) {
+        fallbackChannel.publish('shared-memory:cleanup:writeJson.unlinkSync', cause);
+      }
+    }
+    throw error;
+  }
+}
+
+function indexFor(entries: Entry[]) {
+  const fingerprints = entries.filter((e) => e.category === 'qzone').map(sightingFingerprint);
+  return { version: 1, fingerprints };
+}
+
+async function legacyIndex(indexPath: string) {
+  try {
+    const stat = await fs.promises.lstat(indexPath);
+    if (!stat.isFile() || stat.size > 64 * 1024) return null;
+    const data: unknown = JSON.parse(await fs.promises.readFile(indexPath, 'utf8'));
+    if (isRecord(data) && data.version === 1 && Array.isArray(data.fingerprints))
+      return new Set<unknown>(data.fingerprints);
+  } catch (cause) {
+    fallbackChannel.publish('shared-memory:lookup:legacyIndex', cause);
+  }
+  return null;
+}
+
+async function stage(target: string, data: unknown) {
+  const tmp = temporaryPath(target);
+  try {
+    await fs.promises.writeFile(tmp, JSON.stringify(data, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+    return tmp;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') await fs.promises.rm(tmp, { force: true });
+    throw error;
+  }
+}
+
+function enforceCapacity(entries: Entry[], maxEntries: number) {
+  const cap = Math.max(20, Number(maxEntries) || 120);
+  // 配额隔离保护：群聊来源（group:*）最多只允许占用总容量的 40%（至少 8 条），
+  // 彻底防止活跃大群高频记录趣事把主人的未置顶 owner 私密记忆挤出账本！
+  const maxGroupPool = Math.max(8, Math.floor(cap * 0.4));
+  const isGroupSourced = (e: Entry) =>
+    !e.pinned && /^(?:(?:qq|wechat):)?group:/i.test(String(e.source || ''));
+  const groupItems = entries.filter(isGroupSourced).sort((a, b) => b.updatedAt - a.updatedAt);
+  const keptGroupIds = new Set(groupItems.slice(0, maxGroupPool).map((e) => e.id));
+  const poolFiltered = entries.filter((e) => !isGroupSourced(e) || keptGroupIds.has(e.id));
+
+  if (poolFiltered.length <= cap) {
+    return poolFiltered.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+  }
+  const pinned = poolFiltered.filter((e) => e.pinned);
+  const ownerUnpinned = poolFiltered
+    .filter((e) => !e.pinned && e.visibility === 'owner')
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const publicUnpinned = poolFiltered
+    .filter((e) => !e.pinned && e.visibility !== 'owner')
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  // 容量满时优先淘汰公开/群聊未置顶条目，最大限度保护主人私密记忆
+  const keepUnpinnedCount = Math.max(0, cap - pinned.length);
+  const mergedUnpinned = [...ownerUnpinned, ...publicUnpinned].slice(0, keepUnpinnedCount);
+  return [...pinned, ...mergedUnpinned]
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)
+    .slice(0, cap);
+}
+
 function createSharedStorage({
   filePath = '',
   getConfig = () => DEFAULT_SHARED_MEMORY_CONFIG,
@@ -226,30 +303,6 @@ function createSharedStorage({
     return cache;
   }
 
-  function writeJson(target: string, data: unknown, expected?: string, staged?: string) {
-    const tmp = staged ?? temporaryPath(target);
-    try {
-      if (!staged) fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
-      const current = revision(fs.lstatSync(target, { bigint: true, throwIfNoEntry: false }));
-      if (expected !== undefined && current !== expected) throw Error('共享记忆已变更，请刷新后重试');
-      fs.renameSync(tmp, target);
-    } catch (error) {
-      if (!staged && (error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        try {
-          fs.unlinkSync(tmp);
-        } catch (cause) {
-          fallbackChannel.publish('shared-memory:cleanup:writeJson.unlinkSync', cause);
-        }
-      }
-      throw error;
-    }
-  }
-
-  function indexFor(entries: Entry[]) {
-    const fingerprints = entries.filter((e) => e.category === 'qzone').map(sightingFingerprint);
-    return { version: 1, fingerprints };
-  }
-
   function saveAll(entries: Entry[]) {
     if (!loadedRevision) fs.mkdirSync(path.dirname(filePath), { recursive: true });
     writeJson(filePath, codec.encode(entries), loadedRevision);
@@ -264,19 +317,6 @@ function createSharedStorage({
     }
   }
 
-  async function legacyIndex() {
-    try {
-      const stat = await fs.promises.lstat(indexPath);
-      if (!stat.isFile() || stat.size > 64 * 1024) return null;
-      const data: unknown = JSON.parse(await fs.promises.readFile(indexPath, 'utf8'));
-      if (isRecord(data) && data.version === 1 && Array.isArray(data.fingerprints))
-        return new Set<unknown>(data.fingerprints);
-    } catch (cause) {
-      fallbackChannel.publish('shared-memory:lookup:legacyIndex', cause);
-    }
-    return null;
-  }
-
   async function prepare() {
     const st = await fs.promises.lstat(filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
@@ -286,20 +326,9 @@ function createSharedStorage({
     if (cache && loadedRevision === stamp) return { stamp, draft: codec, entries: cache };
     const draft = createLedgerCodec(normalizeEntry, sightingFingerprint);
     const raw = st ? parseLedger(await fs.promises.readFile(filePath, 'utf8')) : { entries: [], qzoneIndexVersion: 1 };
-    const index = !isRecord(raw) || raw.qzoneIndexVersion == null ? await legacyIndex() : null;
+    const index = !isRecord(raw) || raw.qzoneIndexVersion == null ? await legacyIndex(indexPath) : null;
     const entries = draft.decode(raw, () => index);
     return { stamp, draft, entries };
-  }
-
-  async function stage(target: string, data: unknown) {
-    const tmp = temporaryPath(target);
-    try {
-      await fs.promises.writeFile(tmp, JSON.stringify(data, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
-      return tmp;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') await fs.promises.rm(tmp, { force: true });
-      throw error;
-    }
   }
 
   async function publish(entries: Entry[], { stamp, draft }: Awaited<ReturnType<typeof prepare>>, buckets: Map<string, number[]>) {
@@ -336,34 +365,6 @@ function createSharedStorage({
     }
   }
 
-  function enforceCapacity(entries: Entry[], maxEntries: number) {
-    const cap = Math.max(20, Number(maxEntries) || 120);
-    // 配额隔离保护：群聊来源（group:*）最多只允许占用总容量的 40%（至少 8 条），
-    // 彻底防止活跃大群高频记录趣事把主人的未置顶 owner 私密记忆挤出账本！
-    const maxGroupPool = Math.max(8, Math.floor(cap * 0.4));
-    const isGroupSourced = (e: Entry) =>
-      !e.pinned && /^(?:(?:qq|wechat):)?group:/i.test(String(e.source || ''));
-    const groupItems = entries.filter(isGroupSourced).sort((a, b) => b.updatedAt - a.updatedAt);
-    const keptGroupIds = new Set(groupItems.slice(0, maxGroupPool).map((e) => e.id));
-    const poolFiltered = entries.filter((e) => !isGroupSourced(e) || keptGroupIds.has(e.id));
-
-    if (poolFiltered.length <= cap) {
-      return poolFiltered.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-    }
-    const pinned = poolFiltered.filter((e) => e.pinned);
-    const ownerUnpinned = poolFiltered
-      .filter((e) => !e.pinned && e.visibility === 'owner')
-      .sort((a, b) => b.updatedAt - a.updatedAt);
-    const publicUnpinned = poolFiltered
-      .filter((e) => !e.pinned && e.visibility !== 'owner')
-      .sort((a, b) => b.updatedAt - a.updatedAt);
-    // 容量满时优先淘汰公开/群聊未置顶条目，最大限度保护主人私密记忆
-    const keepUnpinnedCount = Math.max(0, cap - pinned.length);
-    const mergedUnpinned = [...ownerUnpinned, ...publicUnpinned].slice(0, keepUnpinnedCount);
-    return [...pinned, ...mergedUnpinned]
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)
-      .slice(0, cap);
-  }
   return {
     key, prepare, publish, loadAll,
     getConfig,
@@ -670,8 +671,26 @@ function createRouteWriter(store: ReturnType<typeof createSharedStorage>) {
   };
 }
 
+// Re-decoding a ledger creates fresh entry objects. Only tokenization depends
+// on the text alone. Keep anonymous keys for the current ledger, never entry
+// metadata, permissions or rankings (even if legacy IDs collide).
+function createTokenKeys() {
+  let previous: WeakRef<Entry[]> | undefined;
+  let keys = new Map<string, object>();
+  return (rows: Entry[]) => {
+    if (previous?.deref() !== rows) {
+      const next = new Map<string, object>();
+      for (const row of rows) next.set(row.content, keys.get(row.content) ?? {});
+      keys = next;
+      previous = new WeakRef(rows);
+    }
+    return (entry: Entry) => keys.get(entry.content);
+  };
+}
+
 export function createSharedMemoryStore(options: Options = {}) {
   const store = createSharedStorage(options);
+  const tokenKeys = createTokenKeys();
   const memoryQuery = createMemoryQuery(store);
   const memoryWriter = createMemoryWriter(store);
   const memoryEditor = createMemoryEditor(store);
@@ -696,7 +715,9 @@ export function createSharedMemoryStore(options: Options = {}) {
     if (isGroupSession && !cfg.injectGroupPublic) return '';
     if (!isOwnerSession && !isGroupSession) return '';
 
-    const visiblePool = loadAll().filter((item) => {
+    const rows = loadAll();
+    const getDocumentKey = tokenKeys(rows);
+    const visiblePool = rows.filter((item) => {
       if (!isOwnerSession && item.visibility !== 'public') return false;
       return true;
     });
@@ -708,8 +729,7 @@ export function createSharedMemoryStore(options: Options = {}) {
       queryText: cleanQuery,
       limit: cfg.promptInjectMax,
       getText: (it) => it.content,
-      // 未改动的条目保持对象身份，仅复用 BM25 分词统计，不缓存权限或召回结果。
-      getDocumentKey: (it) => it,
+      getDocumentKey,
       isPinned: onlyRelevant ? () => false : (it) => Boolean(it.pinned),
       getTime: (it) => Number(it.updatedAt) || 0,
       ...(cleanQuery

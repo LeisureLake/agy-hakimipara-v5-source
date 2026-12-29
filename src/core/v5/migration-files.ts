@@ -396,6 +396,12 @@ async function stagePending(plan: StagingPlan, request: MigrationRequest) {
   };
 }
 
+function retryStagePublication(error: unknown, attempt: number) {
+  if (attempt >= 2) return false;
+  const code = (error as NodeJS.ErrnoException)?.code;
+  return code === 'EPERM' || code === 'EBUSY';
+}
+
 function commitLocked({ root, config, entries, writes }: StagingPlan, stage: string, request?: MigrationRequest) {
   const journal = path.join(root, journalName);
   let published = false;
@@ -403,7 +409,16 @@ function commitLocked({ root, config, entries, writes }: StagingPlan, stage: str
     if (!request) {
       for (const item of writes) write(path.join(stage, item.name), 'source' in item ? fs.readFileSync(item.source) : item.bytes);
     }
-    fs.renameSync(stage, journal);
+    // Windows scanners can briefly hold a newly populated directory.
+    // Only the unpublished stage is safe to retry. Never replay a file swap.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        fs.renameSync(stage, journal);
+        break;
+      } catch (error) {
+        if (!retryStagePublication(error, attempt)) throw error;
+      }
+    }
     published = true;
     request?.cleanup.delete(stage);
     const directories = new Set<string>();

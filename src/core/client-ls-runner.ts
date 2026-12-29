@@ -345,7 +345,7 @@ async function sendExisting(input: Session) {
   }
 }
 async function waitNext(input: PollResult) {
-  const { thinkingStartByStep, output, needsFirstBubble, basePollMs, session, turnState } = input.turn;
+  const { thinkingStartByStep, output, needsFirstBubble, basePollMs, session } = input.turn;
   const {
     resolveFastProbeMs,
     inFirstBubbleSprint,
@@ -380,8 +380,21 @@ async function waitNext(input: PollResult) {
     : awaitingBubble && nextProbeMs > 0
       ? Math.min(effectivePollMs, nextProbeMs)
       : effectivePollMs;
+  if (!alignProbes) return transcriptWatcher.wait(sleepMs);
+  return waitForAlignedProbe(input, nextProbeAt, sleepMs);
+}
+
+async function waitForAlignedProbe(input: PollResult, nextProbeAt: number, sleepMs: number) {
+  const { transcriptWatcher, turn: { needsFirstBubble, turnState } } = input;
   let wakeKind = await transcriptWatcher.wait(sleepMs);
-  if (alignProbes && wakeKind === 'timeout' && !turnState?.aborted && Date.now() < nextProbeAt) {
+  // An attach or partial write can wake us before the next trajectory probe.
+  // Drain disk immediately without spending another status RPC on an unchanged turn.
+  while (wakeKind === 'fs_event' && Date.now() < nextProbeAt && input.turn.lifecycle.active()) {
+    await consumeWake(input.turn, wakeKind);
+    if (!needsFirstBubble() || !input.turn.lifecycle.active()) return 'consumed';
+    wakeKind = await transcriptWatcher.wait(Math.max(5, nextProbeAt - Date.now()));
+  }
+  if (wakeKind === 'timeout' && !turnState?.aborted && Date.now() < nextProbeAt) {
     wakeKind = await transcriptWatcher.wait(5);
   }
   return wakeKind;
@@ -447,7 +460,7 @@ async function runPollLoop(input: ActiveTurn) {
         throw timeoutErr;
       }
 
-      await consumeWake(input, wakeKind);
+      if (wakeKind !== 'consumed') await consumeWake(input, wakeKind);
       if (!input.lifecycle.active()) break;
 
       const cycle = { turn: input, probe, transcriptWatcher, pollLoopStartedAt, ...createCadence(input, pollLoopStartedAt, lastKnownRunState) };
