@@ -364,7 +364,8 @@
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createFeedback.observeIncomingSlangReactionV2	call	src/core/bridge/slang-runtime.ts#createSlangStore.saveSlangStore
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession	call	src/core/bridge/slang-runtime.ts#createSlangStore.invalidateSlangLearnerSession
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession	call	src/core/v5/atomic-json-writer.ts#inOrder
-1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.@inOrder[1]	call	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession
+1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession	call	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.acquire
+1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.acquire	call	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createSlangQuery.withSlangContext	call	src/core/meme-wiki-store.ts#createMemeWikiStore.lookupMemeWiki
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createSlangQuery.withSlangContext	call	src/core/v5/vector-index.ts#createVectorQueries.getSync
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createSlangQuery.withSlangContext	call	src/core/v5/vector-index.ts#createVectorQueries.query
@@ -1863,7 +1864,7 @@
 1	edge	potential-main	src/core/v5/agy-settings.ts#postAgyConfig	call	src/core/v5/agy-settings.ts#validateAgyPreferences
 1	edge	potential-main	src/core/v5/agy-settings.ts#validateAgyPreferences	call	src/core/agy/prompt-budget-and-preview.ts#validateSafeAgyBinaryPath
 1	edge	potential-main	src/core/v5/atomic-json-writer.ts#createAsyncAtomicJsonWriter.flushSync	call	src/core/v5/atomic-json-writer.ts#writeSync
-1	edge	potential-main	src/core/v5/atomic-json-writer.ts#inOrder	injection	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.@inOrder[1]
+1	edge	potential-main	src/core/v5/atomic-json-writer.ts#inOrder	injection	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.acquire
 1	edge	potential-main	src/core/v5/atomic-json-writer.ts#inOrder	injection	src/core/v5/admin-appearance.ts#handleUiPrefs.@inOrder[1]
 1	edge	potential-main	src/core/v5/backup-archive.ts#<module>	call	src/core/v5/backup-archive.ts#runArchive
 1	edge	potential-main	src/core/v5/backup-archive.ts#assemble	call	src/core/v5/backup-archive.ts#snapshot

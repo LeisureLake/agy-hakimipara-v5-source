@@ -415,10 +415,14 @@ function createLearner(
   return {
     ensureSlangLearnerSession: (scope = 'global') => {
       const requested = revision();
-      return inOrder(SLANG_SESSION_FILE, async () => {
+      const acquire = async () => {
         if (requested !== revision()) throw new Error('黑话学习会话已撤销');
         return ensureSlangLearnerSession(scope);
-      });
+      };
+      // Older in-memory adapters reuse a live session without a file to lock.
+      if (SLANG_SESSION_FILE) return inOrder(SLANG_SESSION_FILE, acquire);
+      if (!getSlangLearnerSessionId()) return Promise.reject(new Error('黑话学习缺少会话存储路径'));
+      return acquire();
     },
     waitLearnerTurn,
   };
