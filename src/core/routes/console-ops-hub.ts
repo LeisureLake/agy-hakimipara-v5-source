@@ -78,18 +78,24 @@ function getDecisionStore(ctx: Context) {
   return host.__hakimiDecisionTrace;
 }
 
+const localManagers = new WeakMap<Context, Snapshots>();
+
 function getSnapshotManager(ctx: Context) {
   if (ctx?.configSnapshots && typeof ctx.configSnapshots.listSnapshots === 'function')
     return ctx.configSnapshots;
-  if (!host.__hakimiConfigSnapshots && ctx?.ROOT) {
-    host.__hakimiConfigSnapshots = createConfigSnapshotManager({
-      dataDir: ctx.ROOT,
-      stateDir: ctx.STATE_DIR || path.join(ctx.ROOT, 'state'),
-      maxSnapshots: 5,
-      log: ctx.log || (() => {}),
-    });
+  const shared = host.__hakimiConfigSnapshots;
+  if (!ctx?.ROOT) return shared || null;
+  const stateDir = ctx.STATE_DIR || path.join(ctx.ROOT, 'state');
+  const snapDir = path.resolve(stateDir, 'config-snapshots');
+  const target = path.resolve(ctx.ROOT, 'config.json');
+  for (const manager of [localManagers.get(ctx), shared]) {
+    if (manager?.snapDir === snapDir && manager.configPath === target) return manager;
   }
-  return host.__hakimiConfigSnapshots || null;
+  const manager = createConfigSnapshotManager({
+    dataDir: ctx.ROOT, stateDir, maxSnapshots: 5, log: ctx.log || (() => {}),
+  });
+  localManagers.set(ctx, manager);
+  return manager;
 }
 
 function readJsonSafely(filePath: string): Fields | null {
@@ -313,7 +319,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const body = await readBody();
     const id = String(body?.id || '').trim();
     try {
-      const out = mgr.restoreSnapshot(id, path.join(ctx.ROOT, 'config.json'));
+      const out = mgr.restoreSnapshot(id, mgr.configPath || path.join(ctx.ROOT, 'config.json'));
       reloadCfgInPlace(ctx, out.config);
       ctx?.appendActivity?.(`[ops] 已回滚配置至快照 ${id}`);
       sendJson({ ok: true, id: out.id, summary: out.summary, damagedConfigBackup: out.damagedConfigBackup });
@@ -335,7 +341,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const pkg = readJsonSafely(path.join(CODE_ROOT, 'package.json'));
     try {
       const bundle = mgr.exportMigrationBundle({
-        configPath: path.join(ctx.ROOT, 'config.json'),
+        configPath: mgr.configPath || path.join(ctx.ROOT, 'config.json'),
         includeSecrets: body?.includeSecrets === true,
         includeRoles: body?.includeRoles !== false,
         includeSlang: body?.includeSlang !== false,
@@ -356,7 +362,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const body = await readBody({ maxBytes: maxBundleBytes + 1024 * 1024 });
     try {
       const res = mgr.importMigrationBundle(body?.bundle, {
-        configPath: path.join(ctx.ROOT, 'config.json'),
+        configPath: mgr.configPath || path.join(ctx.ROOT, 'config.json'),
         applyConfig: body?.applyConfig !== false,
         applyRoles: body?.applyRoles !== false,
         applySlang: body?.applySlang !== false,
@@ -364,7 +370,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
         recoverDamagedConfig: body?.recoverDamagedConfig === true,
       });
       if (res.appliedConfig) {
-        const nextCfg = readJsonSafely(path.join(ctx.ROOT, 'config.json'));
+        const nextCfg = readJsonSafely(mgr.configPath || path.join(ctx.ROOT, 'config.json'));
         if (nextCfg) reloadCfgInPlace(ctx, nextCfg);
       }
       ctx?.appendActivity?.(

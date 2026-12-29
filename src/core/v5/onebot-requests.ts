@@ -362,6 +362,15 @@ export async function request(
   throw new Error(`OneBot 尚未连接（${modeHint}），无法调用 ${action}`);
 }
 
+// Some HTTP adapters serialize the numeric v11 return code as a decimal string.
+// An explicit error must win over an optimistic status or a stale success code.
+function acceptedReply(response: Reply) {
+  if (!response || response.status === 'failed') return false;
+  const code: unknown = response.retcode;
+  if (code == null) return response.status === 'ok' || response.status === 'async';
+  return code === 0 || code === 1 || code === '0' || code === '1';
+}
+
 export async function call(
   this: ClientPort,
   action: string,
@@ -371,14 +380,7 @@ export async function call(
   const startedAtMs = Date.now();
   try {
     const response = await this.request(action, params, options);
-    const ok =
-      response?.status === 'ok' ||
-      response?.status === 'async' ||
-      response?.retcode === 0 ||
-      response?.retcode === 1;
-    if (!ok || (typeof response?.retcode === 'number' && response.retcode !== 0 && response.retcode !== 1)) {
-      throw new OneBotApiError(response, action);
-    }
+    if (!acceptedReply(response)) throw new OneBotApiError(response, action);
     const data = normalizeIncomingOneBotPayload(response.data);
     if (
       action === 'send_group_msg' &&

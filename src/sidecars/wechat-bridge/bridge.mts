@@ -26,7 +26,7 @@ const describe = (err: unknown) => (err instanceof Error ? err.message : String(
 import {
   type Chat,
   type Incoming,
-  type Driver,
+  type Driver, partialReceipt,
   type NativeOpts,
   type Log,
   NativeState,
@@ -325,7 +325,7 @@ export class OneBotReverseWsClient {
         this.sendJson({
           status: 'failed',
           retcode: 1400,
-          data: null,
+          data: partialReceipt(err),
           message: describe(err),
           wording: describe(err),
           echo,
@@ -372,6 +372,11 @@ class WeChatOneBotBridge {
   private msgSeq: number;
   private _pollTimer: NodeJS.Timeout | null = null;
   private pruning: NodeJS.Timeout | null = null;
+  // pollIncoming consumes a batch. Do not poll again until the socket has
+  // accepted every item from it. An explicit stop discards the previous session.
+  private readonly pending: Incoming[] = [];
+  private unsent: Fields | null = null;
+  private generation = 0;
   private flushing = false;
   get _tempPruneTimer() {
     return this.pruning;
@@ -693,8 +698,11 @@ class WeChatOneBotBridge {
       let res;
       try {
         res = await send();
+        if (isRecord(res) && (res.ok === false || res.partial === true)) {
+          throw Object.assign(new Error('微信驱动报告消息未完整发送'), partialReceipt(res));
+        }
       } catch (err) {
-        warn('发送失败');
+        warn(partialReceipt(err)?.textSent ? '已发出，驱动报告部分失败' : '发送失败');
         throw err;
       }
       warn('已提交给驱动');
@@ -705,103 +713,121 @@ class WeChatOneBotBridge {
   }
   async flushOnce() {
     if (this.flushing || !this.ws.connected) return;
+    const generation = this.generation;
     this.flushing = true;
     try {
-      await this.emitPending();
+      await this.emitPending(generation);
     } catch {
       this.log('[wechat-bridge] 事件处理失败');
     } finally {
-      this.flushing = false;
+      if (generation === this.generation) this.flushing = false;
     }
   }
-  private async emitPending() {
-    if (!this.ws.connected) return;
-    let list = [];
-    try {
-      list = await this.driver.pollIncoming();
-    } catch {
-      return;
+  private async emitPending(generation: number) {
+    if (!this.pending.length) {
+      const list = await this.driver.pollIncoming();
+      if (generation !== this.generation) return;
+      for (const message of list) this.pending.push(message);
     }
+    while (this.pending.length && this.ws.connected) {
+      let payload;
+      try {
+        payload = this.unsent ?? await this.incomingPayload(this.pending[0]!);
+      } catch {
+        if (generation !== this.generation) return;
+        this.log('[wechat-bridge] 无法转换单条入站消息，继续处理余下队列');
+        this.pending.shift();
+        continue;
+      }
+      if (generation !== this.generation) return;
+      // Legacy adapters return void on success. Keep the exact payload for
+      // retries when an adapter explicitly refuses a write or throws.
+      this.unsent = payload;
+      if (this.ws.sendJson(payload) === false || generation !== this.generation) return;
+      this.unsent = null;
+      this.pending.shift();
+    }
+  }
+
+  private async incomingPayload(m: Incoming) {
     const selfNum = /^\d+$/.test(this.selfId) ? Number(this.selfId) : 990000001;
-    for (const m of list) {
-      const chatNum = m.isGroup
-        ? this.idMap.toNumeric(m.chatKey, m.chatName, {
-            isGroup: true,
-            accountId: m.accountId || '',
-            windowId: m.windowId || '',
-          })
-        : 0;
-      const senderNum = this.idMap.toNumeric(m.senderId || m.senderName, m.senderName, {
-        isGroup: false,
-        accountId: m.accountId || '',
-        windowId: m.windowId || '',
-      });
+    const chatNum = m.isGroup
+      ? this.idMap.toNumeric(m.chatKey, m.chatName, {
+          isGroup: true,
+          accountId: m.accountId || '',
+          windowId: m.windowId || '',
+        })
+      : 0;
+    const senderNum = this.idMap.toNumeric(m.senderId || m.senderName, m.senderName, {
+      isGroup: false,
+      accountId: m.accountId || '',
+      windowId: m.windowId || '',
+    });
 
-      const segments = [];
-      let rawMsg = m.text;
-      const hasAtSelfName = Boolean(this.selfName && String(m.text || '').includes(`@${this.selfName}`));
-      if (m.isGroup && (m.isAtMe === true || hasAtSelfName)) {
-        segments.push({ type: 'at', data: { qq: String(selfNum) } });
-      }
-      const canResolveAttachment =
-        (m.isImageMessage === true &&
-          Boolean(String(m.attachmentAccountId || '').trim()) &&
-          Boolean(String(m.attachmentChatHash || '').trim())) ||
-        Boolean(m.isImageLike) ||
-        Boolean(m.isImageMessage);
-      if (canResolveAttachment) {
-        let imgRef = await this._resolveIncomingImageForMessage(m);
-        if (
-          !imgRef &&
-          this.driver instanceof WinUiaDriver &&
-          !this._testWeChatFilesRoots &&
-          !this.readMedia &&
-          !this.plainImageDir
-        ) {
-          await new Promise((r) => setTimeout(r, 250));
-          imgRef = await this._resolveIncomingImageForMessage(m);
-        }
-        const strippedText = String(m.text || '')
-          .replace(/\[图片\]/g, '')
-          .trim();
-        if (strippedText) segments.push({ type: 'text', data: { text: strippedText } });
-        if (imgRef) {
-          segments.push({ type: 'image', data: { file: imgRef, summary: '[图片]' } });
-          rawMsg = strippedText ? `${strippedText} [CQ:image,file=${imgRef}]` : `[CQ:image,file=${imgRef}]`;
-        } else if (!strippedText) {
-          segments.push({ type: 'text', data: { text: '[图片]' } });
-        }
-      } else {
-        segments.push({ type: 'text', data: { text: m.text } });
-      }
-      if (
-        m.isGroup &&
-        (m.isAtMe === true || hasAtSelfName) &&
-        !String(rawMsg || '').includes(`[CQ:at,qq=${selfNum}]`)
-      ) {
-        rawMsg = `[CQ:at,qq=${selfNum}] ${rawMsg}`.trim();
-      }
-
-      const payload = {
-        time: Number(m.ts) || Math.floor(Date.now() / 1000),
-        self_id: selfNum,
-        post_type: 'message',
-        message_type: m.isGroup ? 'group' : 'private',
-        sub_type: m.isGroup ? 'normal' : 'friend',
-        message_id: ++this.msgSeq,
-        user_id: senderNum,
-        message: segments,
-        raw_message: rawMsg,
-        font: 0,
-        sender: {
-          user_id: senderNum,
-          nickname: m.senderName,
-          card: m.isGroup ? m.senderName : '',
-        },
-        ...(m.isGroup ? { group_id: chatNum, group_name: m.chatName } : {}),
-      };
-      this.ws.sendJson(payload);
+    const segments = [];
+    let rawMsg = m.text;
+    const hasAtSelfName = Boolean(this.selfName && String(m.text || '').includes(`@${this.selfName}`));
+    if (m.isGroup && (m.isAtMe === true || hasAtSelfName)) {
+      segments.push({ type: 'at', data: { qq: String(selfNum) } });
     }
+    const canResolveAttachment =
+      (m.isImageMessage === true &&
+        Boolean(String(m.attachmentAccountId || '').trim()) &&
+        Boolean(String(m.attachmentChatHash || '').trim())) ||
+      Boolean(m.isImageLike) ||
+      Boolean(m.isImageMessage);
+    if (canResolveAttachment) {
+      let imgRef = await this._resolveIncomingImageForMessage(m);
+      if (
+        !imgRef &&
+        this.driver instanceof WinUiaDriver &&
+        !this._testWeChatFilesRoots &&
+        !this.readMedia &&
+        !this.plainImageDir
+      ) {
+        await new Promise((r) => setTimeout(r, 250));
+        imgRef = await this._resolveIncomingImageForMessage(m);
+      }
+      const strippedText = String(m.text || '')
+        .replace(/\[图片\]/g, '')
+        .trim();
+      if (strippedText) segments.push({ type: 'text', data: { text: strippedText } });
+      if (imgRef) {
+        segments.push({ type: 'image', data: { file: imgRef, summary: '[图片]' } });
+        rawMsg = strippedText ? `${strippedText} [CQ:image,file=${imgRef}]` : `[CQ:image,file=${imgRef}]`;
+      } else if (!strippedText) {
+        segments.push({ type: 'text', data: { text: '[图片]' } });
+      }
+    } else {
+      segments.push({ type: 'text', data: { text: m.text } });
+    }
+    if (
+      m.isGroup &&
+      (m.isAtMe === true || hasAtSelfName) &&
+      !String(rawMsg || '').includes(`[CQ:at,qq=${selfNum}]`)
+    ) {
+      rawMsg = `[CQ:at,qq=${selfNum}] ${rawMsg}`.trim();
+    }
+
+    const payload = {
+      time: Number(m.ts) || Math.floor(Date.now() / 1000),
+      self_id: selfNum,
+      post_type: 'message',
+      message_type: m.isGroup ? 'group' : 'private',
+      sub_type: m.isGroup ? 'normal' : 'friend',
+      message_id: ++this.msgSeq,
+      user_id: senderNum,
+      message: segments,
+      raw_message: rawMsg,
+      font: 0,
+      sender: {
+        user_id: senderNum,
+        nickname: m.senderName,
+        card: m.isGroup ? m.senderName : '',
+      },
+      ...(m.isGroup ? { group_id: chatNum, group_name: m.chatName } : {}),
+    };
+    return payload;
   }
 
   start() {
@@ -819,6 +845,10 @@ class WeChatOneBotBridge {
   }
 
   stop() {
+    this.generation++;
+    this.flushing = false;
+    this.pending.length = 0;
+    this.unsent = null;
     if (this._pollTimer) clearInterval(this._pollTimer);
     if (this.pruning) clearInterval(this.pruning);
     this.pruning = null;

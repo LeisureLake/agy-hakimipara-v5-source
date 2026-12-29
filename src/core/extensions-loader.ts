@@ -83,6 +83,7 @@ export function createExtensionManager(options: ManagerOptions = {}) {
   function close() {
     subscriptions.reset();
     lifecycle.closed = true;
+    registry.clear();
     for (const id of observers.keys()) discardObservations(id);
     stopWatch();
     return sandboxHost ? Promise.resolve(sandboxHost.close()) : Promise.resolve();

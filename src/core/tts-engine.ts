@@ -207,14 +207,15 @@ export async function renderEdgeVoice(
   cfg: Config,
   signal: Signal,
   provider: EdgeSpeechProvider | undefined,
+  timeoutMs = 15_000,
 ): Promise<Rendered> {
   const { voice, rate, pitch } = cfg;
   if (!provider) {
     if (signal?.aborted) throw createTtsAbortError(signal);
-    const options = { voice, rate, pitch, signal };
+    const options = { voice, rate, pitch, signal, timeoutMs };
     return synthesizeEdgeTts(text, options);
   }
-  const deadline = composeTtsSignal(signal);
+  const deadline = composeTtsSignal(signal, timeoutMs);
   const audio = await raceWithAbortSignal(provider({ text, voice, rate, pitch, signal: deadline }), deadline);
   if (!(audio instanceof Uint8Array) || audio.byteLength === 0 || audio.byteLength > MAX_TTS_RESPONSE_BYTES)
     throw new Error('语音服务返回的音频长度无效');
@@ -244,13 +245,13 @@ function createEngineRunner(
         log(
           `[tts] Edge-TTS 失败（${edgeErr instanceof Error ? edgeErr.message : String(edgeErr)}），回退系统语音兜底…`,
         );
-        r = await synthesizeSystemTts(cleanText, cacheDir, { signal: effSig });
+        r = await synthesizeSystemTts(cleanText, cacheDir, { signal: effSig, voice: cfg.voice, rate: cfg.rate, pitch: cfg.pitch });
         used = 'system';
       }
     } else if (cfg.engine === 'doubao') {
       r = await synthesizeDoubaoTts(cleanText, cfg, fetchImpl, { signal: effSig });
     } else if (cfg.engine === 'system') {
-      r = await synthesizeSystemTts(cleanText, cacheDir, { signal: effSig });
+      r = await synthesizeSystemTts(cleanText, cacheDir, { signal: effSig, voice: cfg.voice, rate: cfg.rate, pitch: cfg.pitch });
     } else if (cfg.engine === 'gemini') {
       r = await synthesizeGeminiTts(cleanText, cfg, fetchImpl, { signal: effSig });
     } else if (cfg.engine === 'googlecloud') {
@@ -285,22 +286,26 @@ function createEngineRunner(
 function engineSettings(cfg: Config) {
   switch (cfg.engine) {
     case 'doubao': return [cfg.doubaoVoice, cfg.doubaoSpeedRatio, cfg.doubaoResourceId];
-    case 'openai': return [cfg.openaiVoice, cfg.openaiModel, cfg.openaiPreserveMarkup];
-    case 'gemini': return [cfg.geminiVoice, cfg.geminiModel];
+    case 'openai': return [cfg.openaiBaseUrl, cfg.openaiVoice, cfg.openaiModel, cfg.openaiPreserveMarkup];
+    case 'gemini': return [cfg.geminiBaseUrl, cfg.geminiVoice, cfg.geminiModel];
     case 'googlecloud': return [
+      cfg.googlecloudBaseUrl,
       cfg.googlecloudVoice, cfg.googlecloudLanguageCode, cfg.googlecloudSpeakingRate, cfg.googlecloudPitch,
       cfg.googlecloudVolumeGainDb, cfg.googlecloudEffectsProfile,
     ];
     case 'breeze': return [
+      cfg.breezeBaseUrl,
       cfg.breezeVoiceId, cfg.breezeModelId, cfg.breezeOutputFormat, cfg.breezeInstructions,
       cfg.breezeGuidanceScale, cfg.breezeSpeakerBoost,
     ];
     case 'fish': return [cfg.fishVoiceId, cfg.fishInstructions];
     case 'dashscope': return [
+      cfg.dashscopeBaseUrl,
       cfg.dashscopeVoice, cfg.dashscopeModel, cfg.dashscopeInstruction, cfg.dashscopeFormat,
       cfg.dashscopeSampleRate, cfg.dashscopeRate, cfg.dashscopePitch, cfg.dashscopeVolume,
     ];
     case 'gptsovits': return [
+      cfg.gptsovitsUrl,
       cfg.gptsovitsRefAudio, cfg.gptsovitsPromptText, cfg.gptsovitsPromptLang,
       cfg.gptsovitsTextLang, cfg.gptsovitsSplitMethod,
     ];
@@ -328,6 +333,27 @@ export function speechCacheKey(
   });
 }
 
+function selectSpeechConfig(
+  config: Config,
+  instructions: string,
+  provider: EdgeSpeechProvider | undefined,
+  log: (message: string) => void,
+): Config {
+  const cfg = { ...config };
+  if (instructions) {
+    cfg.breezeInstructions = instructions;
+    cfg.fishInstructions = instructions;
+    cfg.dashscopeInstruction = instructions;
+  }
+  // Cache the configured local voice as system. A transient failure of a configured
+  // remote service still falls back per request and never poisons the provider cache.
+  if (cfg.engine === 'edge' && cfg.fallbackToSystem && edgeSpeechStatus(provider) === 'unconfigured') {
+    log('[tts] 未配置 Edge 语音服务，按回退设置使用本机系统音色。');
+    cfg.engine = 'system';
+  }
+  return cfg;
+}
+
 export async function synthesizeSpeech({
   edgeProvider = hostSpeech?.provider,
   text = '',
@@ -345,14 +371,7 @@ export async function synthesizeSpeech({
     throw new Error(resolvedRole.strictBlockReason);
   }
   const cleanInst = cleanStr(instructions, 300);
-  const cfg = cleanInst
-    ? {
-        ...resolvedRole.config,
-        breezeInstructions: cleanInst,
-        fishInstructions: cleanInst,
-        dashscopeInstruction: cleanInst,
-      }
-    : resolvedRole.config;
+  const cfg = selectSpeechConfig(resolvedRole.config, cleanInst, edgeProvider, log);
   const preserveMarkup =
     cfg.engine === 'fish' || (cfg.engine === 'openai' && cfg.openaiPreserveMarkup === true);
   const cleanText = cleanTextForTts(text, cfg.maxTextChars, preserveMarkup);
@@ -463,6 +482,7 @@ interface VoiceOptions {
   pitch?: string;
   signal?: AbortSignal | null;
   edgeProvider?: EdgeSpeechProvider;
+  timeoutMs?: number;
 }
 
 function xml(value: string) {
@@ -531,7 +551,7 @@ export function createAzureSpeechProvider({
 
 export async function synthesizeEdgeTts(
   text: string,
-  { voice, rate, pitch, signal = null, edgeProvider = hostSpeech?.provider }: VoiceOptions = {},
+  { voice, rate, pitch, signal = null, edgeProvider = hostSpeech?.provider, timeoutMs }: VoiceOptions = {},
 ) {
   signal?.throwIfAborted();
   const config = normalizeTtsConfig({ voice, rate, pitch });
@@ -541,7 +561,7 @@ export async function synthesizeEdgeTts(
       region: process.env.AZURE_SPEECH_REGION ?? '',
       key: process.env.AZURE_SPEECH_KEY ?? '',
     });
-  return renderEdgeVoice(text, config, signal, provider);
+  return renderEdgeVoice(text, config, signal, provider, timeoutMs);
 }
 
 const EDGE_TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';

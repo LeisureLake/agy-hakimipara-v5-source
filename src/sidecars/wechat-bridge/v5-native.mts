@@ -11,6 +11,19 @@ const MAC_AX_SCRIPT = path.join(__dirname, 'mac-ax.applescript');
 type Fields = Record<string, unknown>;
 const isRecord = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Array.isArray(v);
 const describe = (err: unknown) => (err instanceof Error ? err.message : String(err));
+// A native driver can report a partial send. Carry its receipt through the
+// failure envelope so a caller can distinguish it from a safe-to-retry error.
+export function partialReceipt(error: unknown) {
+  if (!isRecord(error) || error.partial !== true) return null;
+  const id = Number(error.message_id);
+  return {
+    partial: true,
+    textSent: error.textSent === true,
+    imageSent: error.imageSent === true,
+    ...(Number.isSafeInteger(id) && id > 0 ? { message_id: id } : {}),
+  };
+}
+
 export interface Chat {
   chatKey: string;
   chatName: string;
@@ -66,7 +79,7 @@ export interface Driver {
     text: string,
     images: string[],
     opts: SendTarget,
-  ): Promise<{ message_id?: number; channel?: string }>;
+  ): Promise<NativeAck>;
 }
 type Echo = {
   ts: number;

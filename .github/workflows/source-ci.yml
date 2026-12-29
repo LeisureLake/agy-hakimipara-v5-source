@@ -39,7 +39,7 @@ jobs:
       - run: npm run check:boundaries
       - run: node tools/check-complexity74.mjs
       - run: node --import ./dist/test-environment.js --test "dist/tests/*.test.js"
-      - run: node --test "tools/audit-*71.test.mjs" "tools/audit-*72.test.mjs" "tools/audit-*74.test.mjs"
+      - run: node --test "tools/audit-*71.test.mjs" "tools/audit-*72.test.mjs" "tools/audit-*74.test.mjs" "tools/audit-*75.test.mjs"
       - run: node tools/bench-delivery.mjs
       - run: npm --prefix .runtime-ts run perf:gate
       - run: npm --prefix .runtime-ts run perf:soak -- 20

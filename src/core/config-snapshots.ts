@@ -521,12 +521,16 @@ export function createConfigSnapshotManager(options: Options = {}) {
     return result;
   }
 
-  return {
+  const manager = {
     snapDir,
     captureBeforeWrite,
     listSnapshots,
     restoreSnapshot,
     exportMigrationBundle,
     importMigrationBundle,
+  };
+  // Route adapters need the actual target, but public JSON must not expose local paths.
+  return Object.defineProperty(manager, 'configPath', { value: defaultConfigPath }) as typeof manager & {
+    readonly configPath?: string;
   };
 }

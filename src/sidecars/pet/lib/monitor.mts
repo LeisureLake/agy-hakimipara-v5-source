@@ -586,6 +586,21 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
     };
   }
 
+  // Explicit host replacement must not reuse conversation IDs, snippets,
+  // cooldowns or running-task timestamps from the previous workspace.
+  resetHost() {
+    this.stop();
+    this.conversations = null;
+    this.starts.clear();
+    this.tails.clear();
+    this.ignored.clear();
+    this.bigContextWarned.clear();
+    this.stepErrorLogged = this.ignoring = this.ignoreEnding = false;
+    this.category = null;
+    this.categoryAt = 0;
+    this.lastActivityAt = this.now();
+  }
+
   start(intervalRunning = 2000, intervalIdle = 4000) {
     this.stop();
     this.stopped = false;

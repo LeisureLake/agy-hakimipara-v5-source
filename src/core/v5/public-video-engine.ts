@@ -118,7 +118,7 @@ export function parsePublicMediaHtml(html: string, base: string): MediaDescripto
   for (const tag of html.matchAll(/<(meta|video|source)\b([^<>]*)>/gi)) {
     const attrs = new Map<string, string>();
     for (const match of tag[2]!.matchAll(
-      /(?:^|\s)([a-z-]{1,64})\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))/g,
+      /(?:^|\s)([a-z-]{1,64})\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))/gi,
     )) {
       attrs.set(match[1]!.toLowerCase(), match[2] ?? match[3] ?? match[4] ?? '');
     }
@@ -747,6 +747,12 @@ async function publicTwitterVideo(url: URL, opts: PublicVideoOptions): Promise<M
   };
 }
 
+class MediaHttpError extends Error {
+  constructor(readonly status: number) {
+    super('视频流返回非视频内容 (HTTP ' + status + ')');
+  }
+}
+
 async function fetchMedia(
   url: URL,
   page: number,
@@ -758,7 +764,7 @@ async function fetchMedia(
   const download = async (target: string) => {
     const reply = await ssrfSafeRequest(target, { ...opts, maxBytes, timeoutMs: 60_000 });
     if (reply.statusCode < 200 || reply.statusCode >= 300)
-      throw new Error('视频流返回非视频内容 (HTTP ' + reply.statusCode + ')');
+      throw new MediaHttpError(reply.statusCode);
     return reply;
   };
   let descriptor = opts.resolver
@@ -769,6 +775,7 @@ async function fetchMedia(
       (await publicDouyinVideo(url, opts)) ??
       (await publicTwitterVideo(url, opts)));
   const seen = new Set<string>();
+  let publicPage: { html: string; page: string } | undefined;
   if (!descriptor) {
     const first = await download(url.href);
     if (sniffVideoContainer(first.buffer)) {
@@ -781,7 +788,8 @@ async function fetchMedia(
     seen.add(first.finalUrl);
     const html = first.buffer.toString('utf8', 0, Math.min(12 * 1024 * 1024, first.buffer.length));
     descriptor = parsePublicMediaHtml(html, first.finalUrl);
-    if (!descriptor && first.statusCode === 200 && !opts.resolver) {
+    if (first.statusCode === 200 && !opts.resolver) publicPage = { html, page: first.finalUrl };
+    if (!descriptor && publicPage) {
       const fallback = await publicVideoFallback(html, url.href, first.finalUrl, cacheDir, opts, maxBytes, maxSec);
       if (fallback) return fallback;
     }
@@ -802,11 +810,19 @@ async function fetchMedia(
     try {
       const media = await download(target);
       if (sniffVideoContainer(media.buffer)) return { buffer: media.buffer, metadata };
+      // Unexpected bodies can be private or authentication pages. Do not retry them via a tool.
+      publicPage = undefined;
       lastError = new Error('视频流返回非视频内容 (HTTP ' + media.statusCode + ')');
     } catch (error) {
       if (isSsrfBlockedError(error) || opts.signal?.aborted) throw error;
+      if (!(error instanceof MediaHttpError) || ![404, 410].includes(error.status)) publicPage = undefined;
       lastError = error;
     }
+  }
+  // A public HTML page may still be current while all linked media have expired.
+  if (publicPage && lastError) {
+    const fallback = await publicVideoFallback(publicPage.html, url.href, publicPage.page, cacheDir, opts, maxBytes, maxSec);
+    if (fallback) return { buffer: fallback.buffer, metadata };
   }
   throw lastError ?? new Error('未能从该链接提取到有效视频流');
 }

@@ -74,28 +74,21 @@ if (ls.status(false) === 'awaiting_host')
 if (ls.status(false) === 'invalid_host')
   console.warn('桌宠离线，宿主连接配置无效。');
 const models = new ModelResolver(ls);
-const stats = new SessionStats({ ls });
+let stats = new SessionStats({ ls });
 // Models resting after a failure, shared so a model that just failed a chat is not asked for a comment.
 const cooldowns = new Map<string, { kind: string; until: number }>();
 
 let appLanguage = 'en';
-let facts: Pick<Snapshot, 'running' | 'subagents' | 'category' | 'idleMs' | 'connected' | 'longestRunMs'> &
-  Partial<Snapshot> & { quietMs: number } = {
-  longestRunMs: 0,
-  running: 0,
-  subagents: 0,
-  category: null,
-  idleMs: 0,
-  quietMs: 0,
-  connected: false,
-};
+type PetFacts = Pick<Snapshot, 'running' | 'subagents' | 'category' | 'idleMs' | 'connected' | 'longestRunMs'> &
+  Partial<Snapshot> & { quietMs: number };
+const idleFacts = (): PetFacts => ({
+  running: 0, subagents: 0, category: null, idleMs: 0, quietMs: 0, longestRunMs: 0, connected: false,
+});
+let facts = idleFacts();
 let quota = summarize([], '');
 let allBuckets: ReturnType<typeof parseQuota> = [];
-let presence: { visible: boolean; focused: boolean; idleMs: number | null } = {
-  visible: true,
-  focused: true,
-  idleMs: 0,
-};
+let presence: { visible: boolean; focused: boolean; idleMs: number | null } =
+  { visible: true, focused: true, idleMs: 0 };
 let selectedModel: { id: string; label: string; family: string } | null = null;
 let chatStats: LiveStats | null = null,
   floatingWindows = 0;
@@ -422,9 +415,23 @@ monitor.onError = (error) => {
 // For an embedding host only. No endpoint or authorization material traverses the renderer.
 export function attachPetHost(host: PetClient | null) {
   if (stopping) return;
+  petPollScope.invalidate();
+  monitor.resetHost();
   ls.attach(host);
-  facts = { ...facts, connected: false };
-  if (!dormant) publishFacts(true);
+  monitor.longRunWarned = previousWaiting = false;
+  previousRunning = lastToolAt = compactingUntil = 0;
+  activeSince = selectedModel = chatStats = null;
+  models.configs = [];
+  cooldowns.clear();
+  stats = new SessionStats({ ls });
+  allBuckets = [];
+  quota = summarize([], '');
+  facts = idleFacts();
+  if (dormant) return;
+  publishFacts(true);
+  if (!host) return;
+  monitor.start();
+  void pollQuota();
 }
 
 async function pollQuota() {

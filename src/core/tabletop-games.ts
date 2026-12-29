@@ -168,6 +168,19 @@ function gameDisplayName(gameType: string) {
 import { createTabletopPacks, createTabletopDraws, createTabletopTimeout } from './v5/tabletop-storage.js';
 import { createTabletopElimination } from './v5/tabletop-undercover.js';
 import { processTableTurn } from './v5/tabletop-turns.js';
+function restoreVotes(entries: unknown) {
+  const votes = new Map<string, number>();
+  if (!Array.isArray(entries)) return votes;
+  for (const entry of entries) {
+    if (!Array.isArray(entry) || entry.length < 2) continue;
+    const [voter, seat] = entry;
+    if (typeof voter !== 'string' && typeof voter !== 'number') continue;
+    if (typeof seat !== 'string' && typeof seat !== 'number') continue;
+    if (String(voter) && Number.isFinite(Number(seat))) votes.set(String(voter), Number(seat));
+  }
+  return votes;
+}
+
 function restoreTables(
   activeSnapshotFile: string,
   tables: Map<string, Table>,
@@ -194,16 +207,16 @@ function restoreTables(
         if (p && p.userId) seatedMap.set(String(p.userId), { ...p, userId: String(p.userId) });
       }
       if (seatedMap.size === 0) continue;
-      const voteEntries = Array.isArray(raw.votes) ? raw.votes : [];
       const restored = {
         ...raw,
         seatedPlayers: seatedMap,
-        votes: new Map(voteEntries.map(([k, v]: [unknown, unknown]) => [String(k), Number(v) || 0])),
+        votes: restoreVotes(raw.votes),
         idleTimer: null,
       };
       tables.set(restored.sessionKey, restored);
-      armExpiryTimer(restored, expiresAt - now);
     }
+    // Only schedule the authoritative record if the snapshot contains duplicate keys.
+    for (const table of tables.values()) armExpiryTimer(table, Number(table.expiresAt) - now);
   } catch {
     return;
   }

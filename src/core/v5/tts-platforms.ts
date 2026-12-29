@@ -34,10 +34,28 @@ interface ServiceError {
 }
 const execFileAsync = promisify(execFile);
 
+interface SystemVoiceOptions {
+  timeoutMs?: number;
+  signal?: Signal;
+  voice?: string;
+  rate?: string;
+  pitch?: string;
+}
+
+function systemVoiceParameters(voice: string, rate: string, pitch: string) {
+  const locale = /^([a-z]{2,3}-[A-Z]{2})-/.exec(voice)?.[1] ?? 'zh-CN';
+  return {
+    HAKIMI_TTS_LOCALE: locale,
+    HAKIMI_TTS_VOICE: voice.slice(0, 100),
+    HAKIMI_TTS_RATE: /^[+-]?\d{1,3}%$/.test(rate) ? rate : '+0%',
+    HAKIMI_TTS_PITCH: /^[+-]?\d{1,2}Hz$/.test(pitch) ? pitch : '+0Hz',
+  };
+}
+
 export async function synthesizeSystemTts(
   text: string,
   outDir: string,
-  { timeoutMs = 25000, signal = null }: { timeoutMs?: number; signal?: Signal } = {},
+  { timeoutMs = 25000, signal = null, voice = '', rate = '', pitch = '' }: SystemVoiceOptions = {},
 ) {
   if (signal?.aborted) throw createTtsAbortError(signal);
   const id = `tts_sys_${crypto.randomBytes(6).toString('hex')}`;
@@ -47,18 +65,25 @@ export async function synthesizeSystemTts(
       'Add-Type -AssemblyName System.Speech;',
       '$t=$env:HAKIMI_TTS_TEXT;',
       '$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;',
-      "$zh=$s.GetInstalledVoices()|Where-Object{$_.VoiceInfo.Culture.Name -like 'zh*'}|Select-Object -First 1;",
-      'if($zh){$s.SelectVoice($zh.VoiceInfo.Name)};',
+      'try {',
+      '$voices=$s.GetInstalledVoices()|Where-Object{$_.Enabled}|ForEach-Object{$_.VoiceInfo};',
+      '$voice=$voices|Where-Object{$_.Name -eq $env:HAKIMI_TTS_VOICE}|Select-Object -First 1;',
+      'if(!$voice){$voice=$voices|Where-Object{$_.Culture.Name -eq $env:HAKIMI_TTS_LOCALE}|Select-Object -First 1};',
+      'if(!$voice){$voice=$voices|Where-Object{$_.Culture.Name.Split("-")[0] -eq $env:HAKIMI_TTS_LOCALE.Split("-")[0]}|Select-Object -First 1};',
+      'if($voice){$s.SelectVoice($voice.Name)};',
       '$s.SetOutputToWaveFile($env:HAKIMI_TTS_OUT);',
-      '$s.Speak($t);',
-      '$s.Dispose();',
+      'if($env:HAKIMI_TTS_RATE -eq "+0%" -and $env:HAKIMI_TTS_PITCH -eq "+0Hz"){$s.Speak($t)}else{',
+      '$body=[System.Security.SecurityElement]::Escape($t);',
+      `$ssml='<speak xmlns="http://www.w3.org/2001/10/synthesis" version="1.0" xml:lang="{0}"><prosody rate="{1}" pitch="{2}">{3}</prosody></speak>';`,
+      '$s.SpeakSsml(($ssml -f $s.Voice.Culture.Name,$env:HAKIMI_TTS_RATE,$env:HAKIMI_TTS_PITCH,$body))}',
+      '}finally{$s.Dispose()};',
     ].join('');
     try {
       await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
         timeout: timeoutMs,
         signal: signal || undefined,
         windowsHide: true,
-        env: { ...process.env, HAKIMI_TTS_TEXT: text, HAKIMI_TTS_OUT: outFile },
+        env: { ...process.env, ...systemVoiceParameters(voice, rate, pitch), HAKIMI_TTS_TEXT: text, HAKIMI_TTS_OUT: outFile },
       });
       if (signal?.aborted) throw createTtsAbortError(signal);
       if (!fs.existsSync(outFile) || fs.statSync(outFile).size < 512) {

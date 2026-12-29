@@ -84,6 +84,7 @@ export function createReloadQueue(runtime: ExtensionServices) {
           log,
         });
 
+    if (lifecycle.closed) return list();
     for (const [id, rec] of registry) {
       if (nextMap.get(id) === rec) continue;
       discardObservations(id);
@@ -103,10 +104,12 @@ export function createReloadQueue(runtime: ExtensionServices) {
 
   let initialized = false;
   async function reload({ changedEntry, warm = true, validate }: ReloadOptions = {}) {
+    if (lifecycle.closed) return list();
     subscriptions.reset();
     const scope = useSandbox && initialized && changedEntry ? hostForEntry(changedEntry) : null;
     const rolling = Boolean(scope && warm);
     const run = async () => {
+      if (lifecycle.closed) return list();
       const result = await doReload(scope, rolling, validate);
       initialized = true;
       return result;
