@@ -21,6 +21,10 @@ jobs:
     env:
       HAKIMI_STRICT_NO_SKIP: '1'
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
       - name: Isolate Windows temporary files outside the user profile
         if: runner.os == 'Windows'
         shell: pwsh
@@ -28,10 +32,6 @@ jobs:
           $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'hakimi-tests') -Force
           "TEMP=$($dir.FullName)" >> $env:GITHUB_ENV
           "TMP=$($dir.FullName)" >> $env:GITHUB_ENV
-      - uses: actions/checkout@v4
-        with:
-          path: source
-          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: LeisureLake/agy-hakimipara
