@@ -157,9 +157,11 @@ async function prepareDatabase(root: string, temp: string, candidate: string, na
   await copyFiles(root, temp, files);
   await snapshot(temp, candidate, 'create', true, name);
   const { DatabaseSync } = await import('node:sqlite');
-  const db = new DatabaseSync(path.join(candidate, name), { readOnly: true });
+  // A read-only connection can leave an empty WAL after the last close.
+  // Only open the isolated snapshot for SQLite cleanup, keeping SQL writes disabled.
+  const db = new DatabaseSync(path.join(candidate, name));
   try {
-    db.exec('PRAGMA trusted_schema=OFF');
+    db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');
     if (name === 'state/runtime.db' && db.prepare("SELECT 1 FROM sqlite_master WHERE name='task_queue'").get()) {
       requireOk(!db.prepare("SELECT 1 FROM task_queue WHERE status IN ('pending','running') LIMIT 1").get(), 'locked');
     }
