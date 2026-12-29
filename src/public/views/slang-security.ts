@@ -834,6 +834,7 @@ window.loadRemoteTaskPanel = loadRemoteTaskPanel;
 
 // Presentation layer: keep every existing control mounted so drafts and API contracts survive navigation.
 const consolePages: Record<string, string[]> = {
+  ownerControl: ['主人私聊总控','按群授权','仅在主人主动查询时读取已授权群聊。'],
   onboarding: ['机器人接入', '三步接入 OneBot，在反重力里开始养猫。', '配置 OneBot v11 连接方式与推理引擎。'],
   wechat: [
     '微信接入',

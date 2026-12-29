@@ -58,6 +58,7 @@ export type Snapshot = (
 export type Predicate = (key: string) => boolean;
 export type Scope = { scope: string; nowMs: number };
 export type Ports = {
+  manualGroupAccess?: boolean;
   rootDir: string;
   cfg: Config;
   socialV2: { paused: boolean; conversations: Map<string, Conversation> };
@@ -108,6 +109,7 @@ function logEntry(raw: unknown) {
 }
 
 export function normalizeOwnerPorts({
+  manualGroupAccess = false,
   rootDir,
   cfg,
   socialV2,
@@ -140,6 +142,7 @@ export function normalizeOwnerPorts({
   const checkWechatOnline = typeof isWechatOnline === 'function' ? isWechatOnline : () => false;
 
   return {
+    manualGroupAccess,
     rootDir,
     cfg,
     socialV2,
@@ -398,7 +401,7 @@ function createOwnerStore(
 }
 type OwnerStore = ReturnType<typeof createOwnerStore>;
 function createRecentContext(
-  { cfg, socialV2, getSocialV2State }: OwnerPorts,
+  { cfg, socialV2, getSocialV2State, manualGroupAccess }: OwnerPorts,
   { getOwnerCandidates }: Routing,
   { ensureOwnerProactiveState }: OwnerStore,
 ) {
@@ -421,7 +424,7 @@ function createRecentContext(
     }
     const historyTime = (m: NonNullable<Conversation['recentMessages']>[number]) => Number(m?.time || m?.at) || 0;
     // #281: 感知白名单群聊中近期与主人的互动，避免群里刚聊完私聊却误判失联/睡醒没
-    if (cfg?.socialV2?.context?.privateReadGroupMemory !== false && socialV2?.conversations instanceof Map) {
+    if (!manualGroupAccess && cfg?.socialV2?.context?.privateReadGroupMemory !== false && socialV2?.conversations instanceof Map) {
       const nowMs = Date.now();
       const recentGroupWindowMs = 6 * 3600_000;
       const snippetWindowMs = 2 * 3600_000;

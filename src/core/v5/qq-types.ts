@@ -67,6 +67,7 @@ export type OnSent = (id: Id) => void;
 export type SendOptions = {
   ai?: boolean;
   segments?: Segment[] | null;
+  ownerReplyId?: string;
   checkCurrentTarget?: (() => boolean) | null;
   forwardMode?: string;
   onSentMessageId?: OnSent | null;

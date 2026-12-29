@@ -447,6 +447,22 @@ function createPublicDirectory(
 
   return { listGroupMembersPublic, resolveGroupMemberNamePublic };
 }
+// A user may quote a transient owner view after its authorization expired.
+// Keep such material out of the general-purpose reply cache and model history.
+function ownerControlReceipt(message:Raw['message']) {
+  const text=typeof message==='string' ? message : message?.flatMap(s=>{
+    if(s.type!=='text' || !s.data || !('text' in s.data))return [];
+    return [String(s.data.text)];
+  }).join('');
+  return text?.trimStart().startsWith('【私聊总控】');
+}
+
+function staleReply(raw: Raw|null, id:Id, scope:Scope|null) {
+  if(!scope)return false;
+  if(!scope.active() || raw?.recalled || String(raw?.message_id ?? raw?.messageId ?? id)!==String(id))return true;
+  return raw?.sender?.user_id!=null && raw.user_id!=null && String(raw.sender.user_id)!==String(raw.user_id);
+}
+
 function createReplyReader(
   {
     replyInfoCache,
@@ -520,15 +536,9 @@ function createReplyReader(
               }),
             ]).finally(() => clearTimeout(timer));
           })();
-      if (
-        scope &&
-        (!scope.active() ||
-          raw?.recalled ||
-          String(raw?.message_id ?? raw?.messageId ?? messageId) !== String(messageId) ||
-          (raw?.sender?.user_id != null && raw.user_id != null && String(raw.sender.user_id) !== String(raw.user_id)))
-      )
-        return null;
+      if (staleReply(raw,messageId,scope)) return null;
       if (!raw) return scope ? null : remember(null);
+      if (ownerControlReceipt(raw.message)) return remember(null);
       const resolveReplyTarget = async () => {
         if (kind === 'group') {
           const rawGroup = raw.group_id ?? raw.groupId;

@@ -70,6 +70,7 @@ type Config = {
   };
 };
 type CrossMemory = {
+  legacyGroupContext?: boolean;
   key: string;
   cfg: Config;
   socialV2: { conversations: Map<string, Conversation> };
@@ -461,7 +462,14 @@ async function recordConfirmedPokeBack({
   }
 }
 
+function memoryCandidates(states:Map<string,Conversation>,legacy:boolean,linked:CrossMemory['activeOwnerInterop']) {
+  if (legacy) return states.entries();
+  if (!linked) return [];
+  return ['qq:private:' + linked.ownerQq, 'wechat:private:' + linked.ownerWechatId]
+    .map(k=>[k,states.get(k)] as const);
+}
 export function buildWakeCrossSessionMemoryBlock({
+  legacyGroupContext = false,
   key,
   cfg,
   socialV2,
@@ -492,7 +500,8 @@ export function buildWakeCrossSessionMemoryBlock({
       const isOwner = typeof isOwnerPrivateSessionKey === 'function' ? isOwnerPrivateSessionKey(candidate) : isOwnerQqSessionKey(candidate);
       return isOwner && (!currentPersonaSig || !resolveChannelPersona || resolveChannelPersona(candidate) === currentPersonaSig);
     };
-    for (const [gKey, gState] of socialV2.conversations.entries()) {
+    const candidates = memoryCandidates(socialV2.conversations, legacyGroupContext, activeOwnerInterop);
+    for (const [gKey, gState] of candidates) {
       if (!gState) continue;
       if (isGroupSessionKey(gKey)) {
         const gParsed = parsePlatformKey(gKey);

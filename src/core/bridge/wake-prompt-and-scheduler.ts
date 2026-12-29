@@ -36,11 +36,11 @@ export function createWakePromptAndScheduler(deps: Ports) {
     wakeIntake: deps,
     promptFormatting: deps,
     wakeDispatch: deps,
-  });
+  }, true);
   return api;
 }
 
-export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
+export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices, legacyGroupContext = false) {
   const ports = resolveWakePorts(parts);
   const { cfg, isCliProcessIdentityBound } = ports;
   let schedulerRuntime: Runtime;
@@ -171,7 +171,7 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
     // Only this request is enriched in place. Keep caller-owned options and the scheduler separate.
     const request = createWakeRequest(key, reason, options);
     const wakeIdentity = resolveWakeIdentity(services, request);
-    const wakeHistory = collectWakeHistory(services, wakeIdentity);
+    const wakeHistory = collectWakeHistory(services, wakeIdentity, legacyGroupContext);
     const wakeMemories = selectWakeMemories(services, wakeHistory);
     // A role switch while recall is pending invalidates the prepared snapshot.
     const render = prepared?.role === wakeMemories.activeRole ? prepared?.render : undefined;

@@ -65,6 +65,7 @@ export type Config = Parameters<ReturnType<typeof createIncomingExtensions>>[0][
   };
 export type DispatchTicket = Ticket & {
   liveOneBot: boolean;
+  controlRole?: string;
   replySource?: ReturnType<typeof liveReplyInput>;
 };
 type TimeoutNotice = { sessionKey: string; publicReply: string; reason?: string };

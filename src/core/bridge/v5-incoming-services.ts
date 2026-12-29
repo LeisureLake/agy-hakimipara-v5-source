@@ -1,3 +1,4 @@
+import { bindOwnerControl } from './v5-owner-control-host.js';
 import { createDirectReply } from './v5-incoming-reply.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { createIncomingExtensions } from './incoming-extensions.js';
@@ -412,6 +413,7 @@ export function createRuntime(sources: InboundSources) {
   });
   return {
     receiver: {
+      ownerControl: bindOwnerControl(sources),
       getBot: inboundRuntime.getBot,
       getSelfUserId: inboundRuntime.getSelfUserId,
       convKey: inboundMessages.convKey,

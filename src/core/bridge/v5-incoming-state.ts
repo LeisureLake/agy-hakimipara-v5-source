@@ -83,6 +83,11 @@ function isHabitEvidence(event: Message, plainContent: SocialTurn['plainContent'
       .trim() === String(plainContent || '').trim()
   );
 }
+function markGroupOrigin(row:unknown, role:string|undefined, bot:unknown, reply:unknown) {
+  if (row && role !== undefined) {
+    Object.assign(row, {controlRole:role,controlBot:String(bot),controlReply:String(reply??'')});
+  }
+}
 export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) {
   const {
     sanitizeDisplayName,
@@ -141,6 +146,7 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
     quotedMessageId,
     explicitAtSelfForBot ? { atSelf: true } : null,
   );
+  markGroupOrigin(incoming,ticket.controlRole,event.self_id,quotedMessageId);
   flushDeferredExtHistory();
   // QQ 的 @ 段与正文不一定有空格。仅给实时、明确点名后的纯文字保留断句提示；
   // 展示、权限、发给模型的原文及落盘快照均不改变。

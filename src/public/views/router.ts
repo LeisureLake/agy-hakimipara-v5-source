@@ -149,6 +149,7 @@ const pageBootHandlers: Record<string, () => void> = {
   'ncm': () => {
     if (typeof refreshNcmAdmin === 'function') void refreshNcmAdmin({ fillForm: true });
   },
+  'ownerControl': () => { void initOwnerControl(); },
   'sessions': () => {
     if (typeof refreshSessions === 'function') void refreshSessions();
     if (typeof loadSecurity === 'function') void loadSecurity();

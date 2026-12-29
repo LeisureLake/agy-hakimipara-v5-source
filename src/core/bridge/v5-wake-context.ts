@@ -109,7 +109,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
   | 'formatMemoryV2' | 'isOwnerPrivateSessionKey' | 'isOwnerQqSessionKey' | 'getOwnerInteropContext' | 'cfg'
   | 'socialV2' | 'allowed' | 'canonicalV2Key' | 'resolveLinkedPeer' | 'resolveSessionRole'
   | 'ownerContext' | 'sharedMemory'
->, turn: ResolveWakeIdentityResult) {
+>, turn: ResolveWakeIdentityResult, legacyGroupContext = false) {
   const {
     formatMemoryV2,
     isOwnerPrivateSessionKey,
@@ -184,6 +184,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
   const rawCrossGroupLine = providerActive
     ? ''
     : buildWakeCrossSessionMemoryBlock({
+        legacyGroupContext,
         key,
         cfg,
         socialV2,
