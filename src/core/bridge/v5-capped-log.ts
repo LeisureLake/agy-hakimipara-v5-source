@@ -1,5 +1,5 @@
 import io from 'node:fs/promises';
-import path, { dirname } from 'node:path';
+import path from 'node:path';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 
 const maxEntries = 4096;
@@ -47,7 +47,7 @@ class CappedFile {
   }
 
   private async initialize() {
-    await io.mkdir(dirname(this.file), { recursive: true });
+    await io.mkdir(path.dirname(this.file), { recursive: true });
     try {
       this.lines = (await io.readFile(this.file, 'utf8')).split('\n').filter(Boolean).length;
     } catch (cause) {
