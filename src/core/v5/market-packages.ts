@@ -1,3 +1,4 @@
+import { extensionStat, extensionTargets, assertExtensionUnchanged } from './extension-common.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,23 +124,38 @@ async function writeCandidate(stage: string, files: ReadonlyMap<string, Buffer>,
   }
 }
 
-function preserveHeartState(id: string, target: string, stage: string) {
+export async function installedSource(root: string, id: string): Promise<SourceMeta | null> {
+  const dir = path.join(root, id);
+  if (!(await extensionStat(dir))?.isDirectory()) return null;
+  const file = path.join(dir, SOURCE_FILE);
+  if (!(await extensionStat(file))?.isFile()) return null;
+  try {
+    const parsed = JSON.parse((await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
+    return isPlainObject(parsed) ? parsed : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+async function preserveHeartState(id: string, target: string, stage: string) {
   if (id !== 'hakimi-heart') return;
-  if (fs.lstatSync(target).isSymbolicLink()) throw new Error('心情插件目录不能是符号链接');
+  if (!(await extensionStat(target))?.isDirectory()) throw new Error('心情插件目录不能是符号链接');
   const cache = path.join(target, '.hakimi-cache');
-  const dir = fs.lstatSync(cache, { throwIfNoEntry: false });
+  const dir = await extensionStat(cache);
   if (!dir) return;
   if (!dir.isDirectory()) throw new Error('心情记录目录无效或为符号链接');
   const state = path.join(cache, 'heart-v1.json');
-  const info = fs.lstatSync(state, { throwIfNoEntry: false });
+  const info = await extensionStat(state);
   if (!info) return;
   if (!info.isFile() || info.size > 8 * 1024 * 1024) throw new Error('心情记录异常，请先备份再升级');
   const dest = path.join(stage, '.hakimi-cache');
-  fs.mkdirSync(dest, { recursive: true, mode: 0o700 });
-  fs.copyFileSync(state, path.join(dest, 'heart-v1.json'), fs.constants.COPYFILE_EXCL);
+  await fs.promises.mkdir(dest, { recursive: true, mode: 0o700 });
+  await fs.promises.copyFile(state, path.join(dest, 'heart-v1.json'), fs.constants.COPYFILE_EXCL);
+  await assertExtensionUnchanged(state, info);
 }
 
-export function createPackageInstaller(ctx: MarketContext, { readSource, hasAnyExtensionTarget }: Catalog) {
+export function createPackageInstaller(ctx: MarketContext, _catalog: Catalog) {
   const { extensionManager, pluginVersion, extDir, dirOf, log } = ctx;
   async function reloadAndVerify(id: string, expected: SourceMeta | null) {
     await extensionManager.reload({
@@ -210,12 +226,12 @@ export function createPackageInstaller(ctx: MarketContext, { readSource, hasAnyE
     try {
       await writeCandidate(stage, files, '安装包');
       await fs.promises.writeFile(path.join(stage, SOURCE_FILE), `${JSON.stringify(sourceMeta, null, 2)}\n`, 'utf8');
-      const previous = readSource(entry.id);
-      if ((previous?.version || '') !== entry.installed || (!previous && hasAnyExtensionTarget(entry.id))) {
+      const previous = await installedSource(rootDir, entry.id);
+      if ((previous?.version || '') !== entry.installed || (!previous && (await extensionTargets(rootDir, entry.id)).length)) {
         throw new Error('本地插件在下载期间发生变化，请刷新商店后重试');
       }
       if (previous) {
-        preserveHeartState(entry.id, target, stage);
+        await preserveHeartState(entry.id, target, stage);
         await renameWithWinRetry(target, old);
       }
       let swapped = false;
@@ -257,13 +273,18 @@ export function createPackageInstaller(ctx: MarketContext, { readSource, hasAnyE
 
   return placePackageAtomic;
 }
+async function prepareReplacement(root: string, id: string, target: string, stage: string, overwrite: boolean) {
+  const existing = await extensionTargets(root, id);
+  if (!overwrite && existing.length) throw new Error('本地扩展已变更，请重新确认覆盖');
+  for (const { file, stat } of existing) {
+    if (stat.isSymbolicLink()) throw new Error(`目标扩展包含符号链接，已拒绝覆盖：${path.basename(file)}`);
+    if (file === target) await preserveHeartState(id, target, stage);
+  }
+  return existing;
+}
+
 export function createLocalInstaller(ctx: MarketContext) {
   const { extensionManager, extDir, dirOf, log } = ctx;
-  function listExistingExtensionTargets(id: string) {
-    const candidates = [dirOf(id), path.join(extDir(), `${id}.mjs`), path.join(extDir(), `${id}.js`)];
-    return candidates.filter((p) => fs.existsSync(p));
-  }
-
   async function reloadAndVerifyLocal(id: string, shouldExist = true) {
     await extensionManager.reload({
       changedEntry: id,
@@ -288,7 +309,7 @@ export function createLocalInstaller(ctx: MarketContext) {
     }
   }
 
-  async function placeLocalPackageAtomic(normalized: Normalized) {
+  async function placeLocalPackageAtomic(normalized: Normalized, overwrite = true) {
     const rootDir = extDir();
     await fs.promises.mkdir(rootDir, { recursive: true });
     const work = await fs.promises.mkdtemp(path.join(rootDir, `.${normalized.id}.local-installing-`));
@@ -301,19 +322,13 @@ export function createLocalInstaller(ctx: MarketContext) {
     try {
       await fs.promises.mkdir(backupDir);
       await writeCandidate(stage, normalized.files, '本地安装包');
-      const existingPaths = listExistingExtensionTargets(normalized.id);
-      if (existingPaths.includes(target)) preserveHeartState(normalized.id, target, stage);
-      for (const origPath of existingPaths) {
-        if (fs.lstatSync(origPath).isSymbolicLink()) {
-          throw new Error(`目标扩展包含符号链接，已拒绝覆盖：${path.basename(origPath)}`);
-        }
-      }
+      const existing = await prepareReplacement(rootDir, normalized.id, target, stage, overwrite);
 
       let swapped = false;
       try {
-        for (const origPath of existingPaths) {
+        for (const { file: origPath, stat } of existing) {
           const bakPath = path.join(backupDir, path.basename(origPath));
-          await renameWithWinRetry(origPath, bakPath);
+          await renameWithWinRetry(origPath, bakPath, () => assertExtensionUnchanged(origPath, stat));
           movedBackups.push({ origPath, bakPath });
         }
         await renameWithWinRetry(stage, target);
@@ -365,5 +380,5 @@ export function createLocalInstaller(ctx: MarketContext) {
     }
   }
 
-  return { placeLocalPackageAtomic, listExistingExtensionTargets };
+  return { placeLocalPackageAtomic };
 }

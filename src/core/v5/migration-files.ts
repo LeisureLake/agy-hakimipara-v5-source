@@ -80,8 +80,11 @@ export function validateRole(name: string, value: unknown): asserts value is str
     throw Error('角色卡必须是 UTF-8 文本且不超过 8 MiB：' + name);
 }
 
-function assertDirectory(dir: string) {
+function assertDirectory(dir: string, allowRootAlias = false) {
   const st = fs.lstatSync(dir, { throwIfNoEntry: false });
+  // Preserve the historic mkdir validation of a user-selected root alias.
+  // Nested role and journal directories must always be ordinary directories.
+  if (allowRootAlias && st?.isSymbolicLink()) return undefined;
   if (st && !st.isDirectory()) throw Error('迁移路径必须是普通目录：' + dir);
   return st;
 }
@@ -112,19 +115,26 @@ export function exportRoles(root: string) {
   return result;
 }
 
-function filePath(root: string, name: string, config: string) {
+function roleDirectory(root: string) {
+  const dir = path.join(root, 'roles');
+  assertDirectory(dir);
+  return dir;
+}
+
+function filePath(root: string, name: string, config: string, checkedDir?: string) {
   if (name === 'config') return path.resolve(config);
   if (name === 'slang') return path.join(root, 'slang.json');
   validateRole(name, '');
-  const dir = path.join(root, 'roles');
-  assertDirectory(dir);
-  return path.join(dir, name);
+  return path.join(checkedDir ?? roleDirectory(root), name);
 }
 
 function resolveTargets(root: string, config: string, names: string[], journal?: string) {
   const seen = new Set<string>();
+  // This synchronous validation pass never yields. Each publish and rollback
+  // still revalidates its parent, including after asynchronous staging.
+  const dir = names.some(name => name !== 'config' && name !== 'slang') ? roleDirectory(root) : undefined;
   return names.map(name => {
-    const target = filePath(root, name, config);
+    const target = filePath(root, name, config, dir);
     const id = target.normalize('NFC').toLowerCase();
     if (seen.has(id)) throw Error(journal ? '迁移记录包含重复目标，请保留备份：' + journal : '迁移文件重名：' + name);
     seen.add(id);
@@ -303,7 +313,7 @@ function recoverPending(root: string, expected?: string, request?: MigrationRequ
 
 /** Recovery, read/merge, snapshot and publication share a single writer lock. */
 export function migrationTransaction<T>(root: string, config: string, operation: (publish: (files: PendingFile[]) => void) => T, request?: MigrationRequest) {
-  fs.mkdirSync(root, { recursive: true });
+  if (!assertDirectory(root, true)) fs.mkdirSync(root, { recursive: true });
   return withMigrationLock(root, () => {
     recoverPending(root, config, request);
     return operation(files => {

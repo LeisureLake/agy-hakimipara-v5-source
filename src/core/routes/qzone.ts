@@ -44,8 +44,7 @@ interface Context extends ConfigFiles<Fields> {
  * - POST /api/qzone/clear-pause  : 解除风控熔断暂停
  */
 import { createHash } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
+import { updateConfigSection } from '../v5/atomic-json-writer.js';
 import { refreshClientLsOnebotMcp } from '../client-ls-runner.js';
 import { maskQzoneConfig, normalizeQzoneConfig } from '../qzone-client.js';
 import { safeFetchBuffer, looksLikeImageBuffer } from '../safe-fetch.js';
@@ -123,7 +122,6 @@ export function createQzoneRoutes(ctx: Context) {
       sendJson,
       qCfg,
       qzoneClient,
-      liveCfg,
       receipts,
       publicResult,
     };
@@ -220,7 +218,6 @@ type RouteInput = Pick<Tools, 'readBody' | 'sendJson'> & {
   req: Request;
   qCfg: ReturnType<typeof normalizeQzoneConfig>;
   qzoneClient: Client;
-  liveCfg: Fields;
   receipts: Map<string, Receipt>;
   publicResult: (action: string, out: Result) => Result;
 };
@@ -348,24 +345,12 @@ async function postQzoneAgentAction({
   return true;
 }
 
-async function postQzoneConfig({ readBody, liveCfg, ctx, qzoneClient, sendJson }: RouteInput) {
+async function postQzoneConfig({ readBody, ctx, qzoneClient, sendJson }: RouteInput) {
   const body = await readBody();
   const incoming = body && typeof body.config === 'object' && body.config ? body.config : body;
-  const prev = normalizeQzoneConfig(liveCfg?.qzone);
-  const next = normalizeQzoneConfig(incoming, prev);
-
-  if (typeof ctx.readConfigObject === 'function' && typeof ctx.atomicWriteJson === 'function' && ctx.ROOT) {
-    const configFile = path.join(ctx.ROOT, 'config.json');
-    const fileObj =
-      (ctx.readConfigObject.length >= 1 && !fs.existsSync(configFile)
-        ? {}
-        : ctx.readConfigObject(configFile)) || {};
-    fileObj.qzone = next;
-    ctx.atomicWriteJson(configFile, fileObj);
-  }
-  if (liveCfg && typeof liveCfg === 'object') {
-    liveCfg.qzone = next;
-  }
+  const { previous: prev, next } = updateConfigSection(
+    ctx, 'qzone', normalizeQzoneConfig, base => normalizeQzoneConfig(incoming, normalizeQzoneConfig(base)),
+  );
   if (prev.cookieMode !== next.cookieMode || prev.manualCookie !== next.manualCookie) {
     qzoneClient.invalidateCookieCache();
   }

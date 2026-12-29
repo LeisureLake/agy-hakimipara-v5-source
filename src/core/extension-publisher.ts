@@ -1,3 +1,4 @@
+import { mutateExtensionRoot } from './v5/extension-common.js';
 import {
   createPublishSettings,
   probeGhCliToken,
@@ -174,10 +175,6 @@ function buildPrSummaryMarkdown({
 /**
  * 创建插件本地准备、ZIP 导出与 GitHub MOD 仓库发布控制器。
  */
-// Separate publisher instances may share an extension root. Queue the whole
-// read-modify-write so a second patch reads the first patch's committed bytes.
-const localInspections = new Map<string, Promise<unknown>>();
-
 export function createExtensionPublisher({
   extensionManager,
   stateDir = '',
@@ -207,13 +204,7 @@ export function createExtensionPublisher({
   function inspectForPublish(id: string, options: Inspect = {}) {
     const inspect = () => inspectPackage(inspection, id, options);
     if (!extensionManager || hasPackageInput(options.rawInput)) return inspect();
-    const root = path.resolve(extensionManager.extensionsDir);
-    const previous = localInspections.get(root);
-    const job = previous ? previous.then(inspect, inspect) : inspect();
-    localInspections.set(root, job);
-    return job.finally(() => {
-      if (localInspections.get(root) === job) localInspections.delete(root);
-    });
+    return mutateExtensionRoot(extensionManager.extensionsDir, inspect);
   }
   const publishToGithub = publishPackage.bind(null, {
     ghRequest,

@@ -93,7 +93,7 @@ export function readJsonSafe<T = unknown>(file: string, fallback: T, required = 
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     return JSON.parse(text);
   } catch (error) {
-    if (required) throw new Error(`配置文件读取/解析失败：${file}（${error instanceof Error ? error.message : error}）`);
+    if (required) throw new Error(`配置文件读取/解析失败：${file}（${error instanceof Error ? error.message : error}）`, { cause: error });
     return fallback;
   }
 }

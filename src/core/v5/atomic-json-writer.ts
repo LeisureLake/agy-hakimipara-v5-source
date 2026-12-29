@@ -1,3 +1,4 @@
+import type { ConfigFiles } from '../contracts/http.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -176,4 +177,48 @@ export function createAsyncAtomicJsonWriter(
   }
 
   return { schedule, flushSync, flushAsync, isPending: () => Boolean(dirty || timer || inFlight) };
+}
+
+type JsonFields = Record<string, unknown>;
+type ConfigStore = Partial<ConfigFiles<JsonFields>> & { getCfg?(): JsonFields };
+
+function configSection(value: unknown): JsonFields {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as JsonFields : {};
+}
+
+function readConfigForUpdate(read: (file: string) => JsonFields, file: string): JsonFields {
+  try {
+    const current = read(file);
+    if (!current || typeof current !== 'object' || Array.isArray(current)) throw new Error('配置必须为对象');
+    return current;
+  } catch (error) {
+    // The bridge wraps filesystem failures. Only the requested file being
+    // absent permits a first write, never a parser failure or permission error.
+    const cause = (error instanceof Error ? error.cause ?? error : error) as NodeJS.ErrnoException;
+    if (cause?.code === 'ENOENT' && cause.path === file) return {};
+    throw error;
+  }
+}
+
+// The injected read and atomic publish are synchronous. Re-read both views
+// after the request body arrives, with no yield between the read and commit.
+// Never pass unknown disk-only fields through to public response objects.
+export function updateConfigSection<T extends object>(
+  store: ConfigStore,
+  section: string,
+  normalize: (base: JsonFields) => T,
+  apply: (base: JsonFields) => T,
+) {
+  const live = store.getCfg?.() ?? store.cfg ?? {};
+  const current = configSection(live[section]);
+  const previous = normalize(current);
+  const file = store.ROOT && path.join(store.ROOT, 'config.json');
+  const write = store.atomicWriteJson?.bind(store);
+  const disk = file && store.readConfigObject && write
+    ? readConfigForUpdate(store.readConfigObject.bind(store), file) : undefined;
+  const persisted = configSection(disk?.[section]);
+  const next = apply({ ...current, ...persisted });
+  if (disk && file && write) write(file, { ...disk, [section]: { ...persisted, ...next } });
+  live[section] = { ...current, ...next };
+  return { previous, next };
 }

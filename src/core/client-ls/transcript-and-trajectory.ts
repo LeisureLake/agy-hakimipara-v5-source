@@ -618,7 +618,10 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
         if (events.closed || watched.get(target) !== w) return;
         if (filter && filename && !filter(String(filename))) return;
         if (eventType === 'rename' && !filter) drop(target, w);
-        if (filter || eventType === 'rename') tryAttachWatchers();
+        // Paired file and directory watchers both report appends. Revisit
+        // sibling paths only on rotation or when a new child first appears.
+        const newChild = filter && !watched.has(path.join(target, String(filename)));
+        if (newChild || eventType === 'rename') tryAttachWatchers();
         events.notifyChange();
       });
       w.on('error', (err) => {
@@ -657,7 +660,7 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
   let missingDirBackoff = 40;
   const tryAttachWatchers = (fromTimer = false) => {
     if (events.closed || !cid || (fromTimer && Date.now() < nextAttachAt)) return;
-    const wasDetached = !watched.size;
+    const previous = new Set(watched.keys());
     for (const dir of logDirs) {
       if (watched.has(dir) || fs.existsSync(dir)) {
         watchTarget(dir, transcriptName, true, true);
@@ -677,7 +680,7 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
       missingDirBackoff = 40;
       // The first write can precede attachment when the conversation tree
       // is created between polls. Read once without waiting for another event.
-      if (fromTimer && wasDetached && [...watched.keys()].some((file) => transcriptName(path.basename(file)))) {
+      if (fromTimer && [...watched.keys()].some((file) => !previous.has(file) && transcriptName(path.basename(file)))) {
         events.notifyChange();
       }
     } else {

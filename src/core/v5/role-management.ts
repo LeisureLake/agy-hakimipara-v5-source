@@ -122,11 +122,11 @@ export async function getRolesContent({
     sendJson({ ok: false, error: error.message }, 400);
     return true;
   }
-  if (!fs.existsSync(ctx.roleFilePath(name))) {
+  const content = await readRoleRevision(ctx, name);
+  if (content === null) {
     sendJson({ ok: false, error: `人格「${name}」不存在` }, 404);
     return true;
   }
-  const content = ctx.readRoleContent(name, { fresh: true });
   const meta = extractRoleMetadata(content, name);
   const stateDir = ctx.STATE_DIR || (ctx.ROLE_SNAPSHOTS_DIR ? path.dirname(ctx.ROLE_SNAPSHOTS_DIR) : '');
   const hasAvatar = Boolean(
@@ -222,7 +222,16 @@ function rejectConflict(sendJson: Reply, currentSha256: string) {
   }, 409);
 }
 
-async function backupRole(ctx: RoleContext, sendJson: Reply, name: string, content: string, reason: string) {
+export async function readRoleRevision(ctx: RoleContext, name: string) {
+  try {
+    return await ctx.readRoleContent(name, { fresh: true, async: true });
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw cause;
+  }
+}
+
+export async function backupRole(ctx: RoleContext, sendJson: Reply, name: string, content: string, reason: string) {
   try {
     await saveRoleSnapshotAsync(ctx.ROLE_SNAPSHOTS_DIR, name, content, reason);
     return true;
@@ -235,7 +244,7 @@ async function backupRole(ctx: RoleContext, sendJson: Reply, name: string, conte
 
 // Check exact bytes after every awaited backup, immediately before the synchronous
 // commit. A force request may only replace the revision that it actually backed up.
-function roleUnchanged(ctx: RoleContext, sendJson: Reply, name: string, previous: string | null) {
+export function roleUnchanged(ctx: RoleContext, sendJson: Reply, name: string, previous: string | null) {
   let latest: string | null;
   try {
     latest = ctx.readRoleContent(name, { fresh: true });
@@ -273,13 +282,13 @@ export async function postRolesUpdate({
     sendJson({ ok: false, error: error.message }, 400);
     return true;
   }
-  const existsOnDisk = fs.existsSync(ctx.roleFilePath(name));
+  const prevContent = await readRoleRevision(ctx, name);
+  const existsOnDisk = prevContent !== null;
   if (!existsOnDisk && url.pathname === '/api/roles/update') {
     sendJson({ ok: false, error: `人格「${name}」不存在` }, 404);
     return true;
   }
   if (existsOnDisk) {
-    const prevContent = ctx.readRoleContent(name, { fresh: true });
     const currentSha256 = computeRoleContentSha256(prevContent);
     const expectedSha256 = String(body.expectedSha256 || '')
       .trim()
@@ -292,9 +301,9 @@ export async function postRolesUpdate({
     if (prevContent !== content) {
       const reason = conflict ? 'before_force_overwrite' : String(body.reason || 'before_update');
       if (!await backupRole(ctx, sendJson, name, prevContent, reason)) return true;
-      if (!roleUnchanged(ctx, sendJson, name, prevContent)) return true;
     }
   }
+  if (!roleUnchanged(ctx, sendJson, name, prevContent)) return true;
   ctx.writeRoleContent(name, content);
   const nextSha256 = computeRoleContentSha256(content);
   log(`控制台：${existsOnDisk ? '更新' : '导入创建'}人格「${name}」（${content.length} 字符）`);
@@ -339,6 +348,8 @@ export async function postRolesRename({
     return true;
   }
   fs.renameSync(ctx.roleFilePath(from), ctx.roleFilePath(to));
+  ctx.invalidateRolePresetCache?.(from);
+  ctx.invalidateRolePresetCache?.(to);
   const rs = ctx.readRoleState();
   const switched = rs.role === from;
   const nextOverrides = { ...(rs.overrides || {}) };
@@ -370,14 +381,15 @@ export async function postRolesDelete({
     sendJson({ ok: false, error: error.message }, 400);
     return true;
   }
-  if (!fs.existsSync(ctx.roleFilePath(name))) {
+  const previous = await readRoleRevision(ctx, name);
+  if (previous === null) {
     sendJson({ ok: false, error: `人格「${name}」不存在` }, 404);
     return true;
   }
-  const previous = ctx.readRoleContent(name, { fresh: true });
   if (!await backupRole(ctx, sendJson, name, previous, 'before_delete')) return true;
   if (!roleUnchanged(ctx, sendJson, name, previous)) return true;
   fs.rmSync(ctx.roleFilePath(name));
+  ctx.invalidateRolePresetCache?.(name);
   const rs = ctx.readRoleState();
   const cleared = rs.role === name;
   const nextOverrides = { ...(rs.overrides || {}) };
@@ -460,7 +472,7 @@ export async function postRolesRollback({
     return true;
   }
   const snapshotId = String(body.snapshotId ?? '').trim();
-  const curr = fs.existsSync(ctx.roleFilePath(name)) ? ctx.readRoleContent(name, { fresh: true }) : null;
+  const curr = await readRoleRevision(ctx, name);
   const snap = await readRoleSnapshotAsync(ctx.ROLE_SNAPSHOTS_DIR, name, snapshotId);
   if (!snap) {
     sendJson({ ok: false, error: '找不到指定的人设历史快照' }, 404);

@@ -118,6 +118,8 @@ export interface Context extends Resolver {
   ROLE_SNAPSHOTS_DIR: string;
   setSessionRoleOverride(k: string, role: unknown): { key: string; role?: string };
   validateRoleName(raw: unknown): string;
+  invalidateRolePresetCache?(roleName?: string): void;
+  readRoleContent(n: string, options: { fresh: true; async: true }): string | Promise<string>;
   readRoleContent(n: string, options?: { fresh?: boolean }): string;
   roleWarnings(v: string): unknown[];
   applyRoleInjectLimit(v: unknown): number;

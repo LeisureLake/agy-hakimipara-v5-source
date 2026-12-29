@@ -3,7 +3,7 @@ import { createSoulMarketManager } from '../soul-market.js';
 import { parseRoleFrontmatter, ROLE_FRONTMATTER_FIELD_ORDER, serializeRoleFrontmatter } from '../role-card.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { saveRoleSnapshot } from '../role-card.js';
+import { backupRole, readRoleRevision, roleUnchanged } from './role-management.js';
 import {
   convertCardToRoleMarkdown,
   createLorebookManager,
@@ -56,20 +56,15 @@ export async function postRolesImportCard({
       sendJson({ ok: false, error: error.message }, 400);
       return true;
     }
-    const exists = fs.existsSync(ctx.roleFilePath(roleName));
-    if (exists && body?.overwrite !== true) {
-      sendJson({ ok: false, exists: true, error: `人格「${roleName}」已存在，如需覆盖请传 overwrite=true` }, 409);
-      return true;
-    }
-    if (exists) {
-      try {
-        saveRoleSnapshot(ctx.ROLE_SNAPSHOTS_DIR, roleName, ctx.readRoleContent(roleName), {
-          reason: 'before_import_card',
-        });
-      } catch (cause) {
-        fallbackChannel.publish('routes.console-admin:write:handleConsoleAdminRoutes.saveRoleSnapshot', cause);
+    const previous = await readRoleRevision(ctx, roleName);
+    if (previous !== null) {
+      if (body?.overwrite !== true) {
+        sendJson({ ok: false, exists: true, error: `人格「${roleName}」已存在，如需覆盖请传 overwrite=true` }, 409);
+        return true;
       }
+      if (!await backupRole(ctx, sendJson, roleName, previous, 'before_import_card')) return true;
     }
+    if (!roleUnchanged(ctx, sendJson, roleName, previous)) return true;
     // 若导入源为 SillyTavern PNG 图片角色卡，自动提取 PNG 原图存入角色头像库，并支持一键同步至 ⭐本人参考图
     let importedAvatarFile = '';
     let selfRefSynced = null;

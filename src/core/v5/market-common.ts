@@ -191,8 +191,10 @@ export async function withRetry<T>(fn: () => Promise<T>, retryMs = RETRY_MS) {
 }
 
 // The market queue serializes updates. Never sleep the bridge thread for a file lock.
-export async function renameWithWinRetry(src: string, dst: string) {
+export async function renameWithWinRetry(src: string, dst: string, validate?: () => Promise<void>) {
   for (let attempt = 0; ; attempt++) {
+    // A sharing violation leaves time for another writer to replace the source or destination.
+    if (validate) await validate();
     try {
       await fs.promises.rename(src, dst);
       return;

@@ -217,10 +217,13 @@ function createRoleEditor(
     const name = roleFileStem(candidate);
     if (!name) throw new Error('人格名无效，请检查名称及文件路径字符');
     if (ROLE_RESERVED_NAMES.has(name)) throw new Error(`「${name}」是保留名称`);
+    // A legacy file may predate the current naming rules. Only these
+    // exceptional names require a disk lookup during validation.
+    const supported = sanitizeRoleName(raw) === name;
+    if (supported && name.length <= ROLE_NAME_MAX) return name;
     if (fs.existsSync(roleFilePath(name))) return name;
-    if (sanitizeRoleName(raw) !== name) throw new Error('人格名含有不支持的字符');
-    if (name.length > ROLE_NAME_MAX) throw new Error(`人格名过长（最多 ${ROLE_NAME_MAX} 字）`);
-    return name;
+    if (!supported) throw new Error('人格名含有不支持的字符');
+    throw new Error(`人格名过长（最多 ${ROLE_NAME_MAX} 字）`);
   }
 
   function validateRoleContent(raw: unknown) {
@@ -235,8 +238,16 @@ function createRoleEditor(
     return content;
   }
 
-  function readRoleContent(name: string, { fresh = false } = {}) {
+  function readRoleContent(name: string, options: { fresh: true; async: true }): Promise<string>;
+  function readRoleContent(name: string, options?: { fresh?: boolean }): string;
+  function readRoleContent(name: string, { fresh = false, async = false }: { fresh?: boolean; async?: boolean } = {}) {
     const fp = roleFilePath(name);
+    if (async) {
+      // Do not publish an asynchronous read into a cache that a concurrent
+      // successful write may already have refreshed.
+      roleFileHotCache.delete(fp);
+      return fs.promises.readFile(fp, 'utf8');
+    }
     const now = Date.now();
     const hit = fresh ? undefined : roleFileHotCache.get(fp);
     if (hit && now - hit.checkedAt < ROLE_PRESET_STAT_TTL_MS) {

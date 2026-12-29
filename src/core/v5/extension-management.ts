@@ -22,7 +22,7 @@ import {
   withTimeout,
 } from '../extensions/loader-helpers.js';
 import { hostForEntry } from '../plugin-hosts.js';
-import { HOOK_TIMEOUT_MS, codeOf, fallbackChannel, reason } from './extension-common.js';
+import { HOOK_TIMEOUT_MS, codeOf, fallbackChannel, reason, extensionTargets, mutateExtensionRoot } from './extension-common.js';
 
 export function createReloadQueue(runtime: ExtensionServices) {
   const {
@@ -416,7 +416,7 @@ export function createExtensionAdmin<Stats>(
     const cleanId = String(id || '').trim();
     if (!EXT_ID_RE.test(cleanId)) {
       return {
-        ok: false,
+        ok: false as const,
         status: 400,
         error: '插件 ID 必须以小写字母开头，仅含小写字母、数字和短横线（2~40 字符）',
       };
@@ -459,35 +459,34 @@ export function createExtensionAdmin<Stats>(
       ));
       const failure = writes.find(result => result.status === 'rejected');
       if (failure) throw failure.reason;
-      // Check both legacy entry formats and the directory immediately before
-      // publishing. A concurrent request must never overwrite the winner.
-      if (
-        fs.existsSync(targetDir) ||
-        fs.existsSync(path.join(extDir, `${cleanId}.mjs`)) ||
-        fs.existsSync(path.join(extDir, `${cleanId}.js`))
-      ) {
-        return { ok: false, status: 409, error: `扩展 ${cleanId} 已存在，请更换 ID` };
-      }
-      pauseWatch(cleanId);
-      try {
-        fs.renameSync(stage, targetDir);
-        committed = true;
-      } finally {
-        resumeWatch();
-      }
+      return await mutateExtensionRoot(extDir, async () => {
+        const conflict = { ok: false as const, status: 409, error: `扩展 ${cleanId} 已存在，请更换 ID` };
+        if ((await extensionTargets(extDir, cleanId)).length) return conflict;
+        pauseWatch(cleanId);
+        try {
+          await fs.promises.rename(stage, targetDir);
+          committed = true;
+        } catch (cause) {
+          // A concurrent process can publish between the probe and rename.
+          if ((await extensionTargets(extDir, cleanId)).length) return conflict;
+          throw cause;
+        } finally {
+          resumeWatch();
+        }
+        const nextList = await reload({ changedEntry: cleanId });
+        return {
+          ok: true as const,
+          id: cleanId,
+          dir: targetDir,
+          module: modNorm.module,
+          moduleLabel: modNorm.moduleLabel,
+          extensions: nextList,
+          stats: getStats(),
+        };
+      });
     } finally {
       if (!committed) await fs.promises.rm(stage, { recursive: true, force: true });
     }
-    const nextList = await reload({ changedEntry: cleanId });
-    return {
-      ok: true,
-      id: cleanId,
-      dir: targetDir,
-      module: modNorm.module,
-      moduleLabel: modNorm.moduleLabel,
-      extensions: nextList,
-      stats: getStats(),
-    };
   }
 
   function setEnabled(id: string, enabled: boolean) {
