@@ -314,7 +314,7 @@ type OutboundDependencies = {
   notices: Pick<BridgeAssembly['notices'], 'buildContextBlock' | 'buildWakeSnapshotV2' | 'isDirectedAtAi' |
     'markGroupMuted' | 'noteModelMessagesV2' | 'preCacheWakeSnapshotImages' | 'saveSocialV2State' | 'socialV1Engine' |
     'wakeReasonSeq'>;
-  wake: Pick<BridgeAssembly['wake'], 'buildWakePromptV2' | 'proactiveTargetEnabled'>;
+  wake: Pick<BridgeAssembly['wake'], 'buildWakePromptV2' | 'prepareWakePromptV2' | 'proactiveTargetEnabled'>;
   social: Pick<BridgeAssembly['social'], 'convertExampleSpacesToComma' | 'currentRoleHint' | 'extractContextQueryV2' |
     'resolveRoleAnchorText' | 'roleCardSignature' | 'roleHintForMode' | 'roleInjectStore' | 'saveRoleInjectStore' |
     'withSlangContext'>;
@@ -360,6 +360,7 @@ export function wireOutbound(ctx: OutboundDependencies) {
   } satisfies SendChainAndPromptQueueInputs;
   const wakeContext = {
     getSocialV2State: (k) => getSocialV2State(k), extractContextQueryV2: (st, ...a) => ctx.social.extractContextQueryV2(live(st), ...a),
+    prepareWakePromptV2: (...a) => ctx.wake.prepareWakePromptV2(...a),
     buildWakePromptV2: (...a) => ctx.wake.buildWakePromptV2(...a), buildWakeSnapshotV2: (...a) => ctx.notices.buildWakeSnapshotV2(...a),
     preCacheWakeSnapshotImages: (...a) => ctx.notices.preCacheWakeSnapshotImages(...a), wakeReasonSeq: (...a) => ctx.notices.wakeReasonSeq(...a) ?? 0,
     currentRoleHint: (...a) => ctx.social.currentRoleHint(...a), buildContextBlock: (...a) => ctx.notices.buildContextBlock(...a),

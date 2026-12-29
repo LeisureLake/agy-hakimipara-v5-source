@@ -161,7 +161,7 @@ export type Bundle = Delivery & {
   computedAt: number;
   sqliteMemText: string | null;
   stickerCtxText: string;
-  loreText: string;
+  loreText: string | undefined;
 };
 export type Source = {
   state: WeakRef<Conversation>;

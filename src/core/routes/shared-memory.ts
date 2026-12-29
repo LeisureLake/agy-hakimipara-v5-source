@@ -83,6 +83,7 @@ function resolveSharedPorts(ctx: Context) {
     readConfigObject,
     atomicWriteJson,
     sharedMemory,
+    writes: sharedMemory?.routeWrites ?? sharedMemory,
     normalizeSharedMemoryConfig,
     normalizeGenericChannelConfig,
     genericAdapter,
@@ -122,6 +123,7 @@ async function handleSharedAdmin({
   url,
   qzoneOnly,
   sharedMemory,
+  writes,
   normalizeSharedMemoryConfig,
   cfg,
   readBody,
@@ -161,7 +163,7 @@ async function handleSharedAdmin({
   if (req.method === 'POST' && memoryPath === '/api/shared-memory/admin/upsert') {
     try {
       const body = (await readBody()) as MemoryInput;
-      const r = sharedMemory.upsert({
+      const r = await writes.upsert({
         content: body?.content,
         visibility: body?.visibility || 'owner',
         category: qzoneOnly ? 'qzone' : body?.category || 'note',
@@ -183,7 +185,7 @@ async function handleSharedAdmin({
   if (req.method === 'POST' && url.pathname === '/api/shared-memory/admin/update') {
     try {
       const body = (await readBody()) as MemoryInput;
-      const r = sharedMemory.updateById(body?.id, body || {}, { canWriteOwner: true });
+      const r = await writes.updateById(body?.id, body || {}, { canWriteOwner: true });
       sendJson(r);
     } catch (err) {
       sendMemoryError(sendJson, err);
@@ -192,7 +194,7 @@ async function handleSharedAdmin({
   }
   if (req.method === 'POST' && url.pathname === '/api/shared-memory/admin/delete') {
     const body = (await readBody()) as MemoryInput;
-    const r = sharedMemory.removeById(body?.id, { canWriteOwner: true });
+    const r = await writes.removeById(body?.id, { canWriteOwner: true });
     sendJson(r, r.ok ? 200 : 404, { safeError: true });
     return true;
   }
@@ -207,7 +209,7 @@ async function handleSharedAdmin({
       sendJson({ ok: false, error: '清空范围与空间见闻不符' }, 400, { safeError: true });
       return true;
     }
-    const r = sharedMemory.clear({ visibility: vis, category: cat, canWriteOwner: true });
+    const r = await writes.clear({ visibility: vis, category: cat, canWriteOwner: true });
     if (!r.ok) {
       sendJson(r, 400, { safeError: true });
       return true;
@@ -227,6 +229,7 @@ async function handleSharedDesktop({
   url,
   qzoneOnly,
   sharedMemory,
+  writes,
   readBody,
   log,
   appendActivity,
@@ -255,7 +258,7 @@ async function handleSharedDesktop({
   if (req.method === 'POST' && memoryPath === '/api/shared-memory/desktop/add') {
     try {
       const body = (await readBody()) as MemoryInput;
-      const r = sharedMemory.upsert({
+      const r = await writes.upsert({
         content: body?.content,
         visibility: body?.visibility || 'owner',
         category: qzoneOnly ? 'qzone' : body?.category || 'note',
@@ -277,7 +280,7 @@ async function handleSharedDesktop({
   }
   if (req.method === 'POST' && url.pathname === '/api/shared-memory/desktop/delete') {
     const body = (await readBody()) as MemoryInput;
-    const r = sharedMemory.removeById(body?.id, { canWriteOwner: true });
+    const r = await writes.removeById(body?.id, { canWriteOwner: true });
     sendJson(r, r.ok ? 200 : 404, { safeError: true });
     return true;
   }
@@ -341,7 +344,7 @@ function createSessionCheck({
   return verifySharedMemSession;
 }
 async function handleSessionMemory(input: SharedRequest) {
-  const { req, url, sendJson, ownerContext, sharedMemory, readBody, log, appendActivity } = input;
+  const { req, url, sendJson, ownerContext, sharedMemory, writes, readBody, log, appendActivity } = input;
   const verifySharedMemSession = createSessionCheck(input);
   if (req.method === 'GET' && url.pathname === '/api/socialV2/shared-memory') {
     const auth = verifySharedMemSession(url.searchParams.get('key'));
@@ -390,7 +393,7 @@ async function handleSessionMemory(input: SharedRequest) {
         sendJson({ ok: false, error: '普通聊天会话不能写入空间见闻' }, 403);
         return true;
       }
-      const r = sharedMemory.upsert({
+      const r = await writes.upsert({
         content: body?.content,
         visibility: auth.isOwner ? body?.visibility || 'owner' : 'public',
         category: body?.category || (auth.isOwner ? 'note' : 'group_fun'),

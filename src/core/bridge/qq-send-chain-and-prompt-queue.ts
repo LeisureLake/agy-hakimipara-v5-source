@@ -192,7 +192,8 @@ function createTurnDispatcher(parts: {
       tasks = startRecall(parts.recall, turn, opts, snapshot);
       const { recallTask, preCacheTask, recallSignal } = tasks;
       const { wakeState, wakeToken } = snapshot;
-      const values = await waitForWakeInputs(recallTask, preCacheTask, recallSignal ?? undefined);
+      const prompt = parts.recall.prepareWakePromptV2?.(key, Boolean(providerActive));
+      const values = await waitForWakeInputs(recallTask, preCacheTask, recallSignal ?? undefined, prompt);
       if (opts.ownsLease?.() === false || !ownsWake(wakeState, wakeToken, getSocialV2State(key))) return skipWake();
       if (opts.queueSignal?.aborted || recallSignal?.aborted) {
         if (providerActive && !opts.isProviderContinuation) ownerContext?.clearActiveTurn?.(key);
@@ -201,7 +202,7 @@ function createTurnDispatcher(parts: {
 
       const recalled = finishRecall(parts.recall, turn, tasks, values);
       const guidance = buildGuidance(parts.recall, turn, opts, snapshot, tasks, recalled);
-      promptText = buildWakeText(parts.recall, turn, opts, snapshot, tasks, recalled, guidance);
+      promptText = buildWakeText(parts.recall, turn, opts, snapshot, tasks, recalled, guidance, values[2]);
       livePromptPreview = previewWake(parts.recall, turn, opts, wakeState, promptText);
       slangContextQuery = tasks.slangContextQuery;
     } else {
@@ -450,6 +451,7 @@ export function assembleSendChainAndPromptQueue(parts: QueueAssembly) {
       inputPlan: inputs.inputPlan, recallWakeFacts: inputs.recallWakeFacts,
       preCacheWakeSnapshotImages: base.preCacheWakeSnapshotImages, cacheWakeImages: inputs.cacheWakeImages,
       accessKey: inputs.accessKey, wakeAccess: inputs.wakeAccess, api: base.api,
+      prepareWakePromptV2: base.prepareWakePromptV2,
       getSelfUserId: base.getSelfUserId, buildWakePromptV2: base.buildWakePromptV2,
     },
     prompt: {

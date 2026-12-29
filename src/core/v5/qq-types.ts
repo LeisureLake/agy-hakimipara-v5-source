@@ -395,6 +395,7 @@ export type Ports = {
   enqueueForRetry(key: string, text: string, opts: Options): void;
   getSocialV2State(key: string): Conversation;
   extractContextQueryV2(st: Conversation): string;
+  prepareWakePromptV2?(key: string, providerActive: boolean): Promise<Ports['buildWakePromptV2']>;
   buildWakePromptV2(
     key: string,
     reason: string,

@@ -3,7 +3,7 @@ import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { buildFirstTurnSystemEnvelope } from './client-models.js';
 import type { TranscriptEntry } from '../client-ls/transcript-and-trajectory.js';
 import type { Endpoint } from '../client-ls/model-catalog-and-bootstrap.js';
-import { registerCatClientConversation, unregisterCatClientConversation } from '../client-ls/conversation-registry.js';
+import { updateClientConversationRegistration } from '../client-ls/conversation-registry.js';
 import { lookupCachedTrajectoryBaseline, rememberTrajectoryBaseline, readTranscriptState, resolveGeminiRootDirs } from '../client-ls/transcript-and-trajectory.js';
 import { resolveFirstOutputStallTimeoutMs } from '../client-ls/first-output-stall.js';
 import type { Archive, TurnOptions } from './client-ls-runner-services.js';
@@ -152,8 +152,7 @@ export async function readBaseline(input: Session) {
     callClientLsRpc,
     fetchImpl,
   } = input;
-  if (shouldRegisterSandbox) registerCatClientConversation(stateDir, session.convId);
-  else unregisterCatClientConversation(stateDir, session.convId);
+  if (stateDir) await updateClientConversationRegistration(stateDir, session.convId, shouldRegisterSandbox, input.lifecycle.active);
   if (turnState?.aborted) {
     return { conversationId: session.convId, model: session.effectiveModel, aborted: true as const };
   }
@@ -281,8 +280,11 @@ export async function createFresh(input: Session) {
   if (session.convId) {
     bindClientLsCancelHook(session.endpoint, session.convId);
     reportConversationIdOnce(session.convId);
-    if (shouldRegisterSandbox) registerCatClientConversation(stateDir, session.convId);
-    else unregisterCatClientConversation(stateDir, session.convId);
+    if (stateDir) await updateClientConversationRegistration(stateDir, session.convId, shouldRegisterSandbox, input.lifecycle.active);
+    if (!input.lifecycle.active()) {
+      await rearchiveDeferredAfterStop();
+      return { conversationId: '', tempConversationId: session.convId, model: session.effectiveModel, aborted: true as const };
+    }
   }
 
   if (!session.deferMidTurnArchive) {

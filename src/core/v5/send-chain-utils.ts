@@ -153,12 +153,15 @@ export function selectWakeWindow<T extends Row>(
   };
 }
 
-export async function waitForWakeInputs<A, B>(
+export async function waitForWakeInputs<A, B, C = unknown>(
   recallTask: Task<A>,
   imageTask: Task<B>,
   signal?: AbortSignal,
+  prompt?: Promise<C>,
 ) {
-  const inputs = Promise.all([recallTask?.task, imageTask?.task]);
+  const inputs = prompt
+    ? Promise.all([recallTask?.task, imageTask?.task, prompt])
+    : Promise.all([recallTask?.task, imageTask?.task]);
   if (!signal) return inputs;
   if (signal.aborted) {
     inputs.catch((cause) => fallbackChannel.publish('bridge.send-chain-utils:fallback:waitForWakeInputs', cause));

@@ -233,15 +233,16 @@ export type Recalled = ReturnType<typeof finishRecall>;
 export type Guidance = { guidedWake: boolean; snapBlock: string };
 
 function buildWakeText(
-  base: Pick<DeliveryServices, 'cfg' | 'sqliteMemory' | 'buildWakePromptV2' | 'getSelfUserId' | 'isAgyBackend'>,
+  base: Pick<DeliveryServices, 'cfg' | 'sqliteMemory' | 'buildWakePromptV2' | 'prepareWakePromptV2' | 'getSelfUserId' | 'isAgyBackend'>,
   turn: Turn,
   opts: WakeOptions,
   snapshot: WakeSnapshot,
   tasks: Recall,
   recalled: Recalled,
   guidance: Guidance,
+  buildWakePromptV2 = base.buildWakePromptV2,
 ) {
-  const { cfg, sqliteMemory, buildWakePromptV2, getSelfUserId, isAgyBackend } = base;
+  const { cfg, sqliteMemory, getSelfUserId, isAgyBackend } = base;
 
   const { key, providerActive, rotatedReason, dietMeta, activeSessionStats, promptCharBudget } = turn;
   const { wakeState, wakeSnapshot, dietEligible, dietCursor, auditSections, fast, privateBudget } = snapshot;

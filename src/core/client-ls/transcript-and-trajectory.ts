@@ -264,12 +264,7 @@ async function locateTurnLog(id: string, home: string, cancelled: Cancel) {
   const hit = await findInRoots(source.roots, id, key, cancelled);
   if (hit || cancelled() || !source.usersDir) return hit;
   const start = source.roots.length;
-  try {
-    addProfiles(source, await fs.promises.readdir(source.usersDir, { withFileTypes: true }));
-  } catch (cause) {
-    noteProfileFailure(cause);
-    return;
-  }
+  await loadProfiles(source);
   if (!cancelled()) return findInRoots(source.roots.slice(start), id, key, cancelled);
 }
 
@@ -457,56 +452,27 @@ export function readTranscriptEntries(conversationId: string, homeDir = os.homed
  * 将磁盘 transcript_full.jsonl 的增量捕获延迟从固定 130ms 轮询压至 5ms 以内。
  */
 function createTranscriptEvents() {
-  let closed = false;
-  let dirty = false;
-  let wakeResolver: ((reason: string) => void) | null = null;
-  let errors = 0;
-
-  const notifyChange = () => {
-    if (closed) return;
-    if (wakeResolver) {
-      const fn = wakeResolver;
-      wakeResolver = null;
-      fn('fs_event');
-    } else {
-      dirty = true;
-    }
-  };
-
-  return {
-    notifyChange,
-    get closed() {
-      return closed;
-    },
-    shutdown() {
-      closed = true;
-    },
-    get dirty() {
-      return dirty;
-    },
-    clear() {
-      dirty = false;
-    },
-    get wakeResolver() {
-      return wakeResolver;
-    },
-    set wakeResolver(fn: typeof wakeResolver) {
-      wakeResolver = fn;
-    },
-    get errors() {
-      return errors;
-    },
-    noteError() {
-      errors++;
+  const state = {
+    closed: false, dirty: false, errors: 0,
+    wakeResolver: null as ((reason: string) => void) | null,
+    notifyChange() {
+      if (state.closed) return;
+      const wake = state.wakeResolver;
+      state.wakeResolver = null;
+      if (wake) wake('fs_event');
+      else state.dirty = true;
     },
   };
+  return state;
 }
+
 function createFallbackProbe(
   events: ReturnType<typeof createTranscriptEvents>,
   cid: string,
   logDirs: string[],
   watched: Map<string, fs.FSWatcher>,
   watchTarget: (target: string, filter: ((name: string) => boolean) | null, isDir: boolean) => boolean,
+  refresh?: () => void,
 ) {
   let darwinDirWatchUnavailable = false;
   let probeTimer: NodeJS.Timeout | null = null;
@@ -521,6 +487,7 @@ function createFallbackProbe(
       stopFallbackProbe();
       return false;
     }
+    if (refresh) { refresh(); return false; }
     let newlyAttached = false;
     for (const dir of logDirs) {
       if (!fs.existsSync(dir)) continue;
@@ -572,7 +539,7 @@ function waitForTranscript(
   if (events.closed) return Promise.resolve('closed');
   tryAttachWatchers(true);
   if (events.dirty) {
-    events.clear();
+    events.dirty = false;
     return Promise.resolve('fs_event');
   }
   return new Promise<string>((resolve) => {
@@ -592,15 +559,39 @@ function waitForTranscript(
     timer = setTimeout(() => done('timeout'), ms);
   });
 }
-export function createTranscriptFileWatcher(conversationId: string, homeDir = os.homedir()) {
-  const cid = String(conversationId || '').trim();
-  const watched = new Map<string, fs.FSWatcher>();
-  const events = createTranscriptEvents();
-  const logDirs = resolveGeminiRootDirs(homeDir).flatMap((geminiRoot) =>
-    DAEMON_PRODUCT_DIRS.map((prod) => path.join(geminiRoot, prod, 'brain', cid, '.system_generated', 'logs')),
-  );
-  const transcriptName = (name: string) => /^(?:transcript_full|transcript)\.jsonl$/i.test(name);
+// Share only in-flight directory listings. Each turn resolves its own ordered
+// roots and transcript paths. A completed lookup never hides a later profile.
+const profileReads = new Map<string, Promise<fs.Dirent[]>>();
+async function loadProfiles(source: ReturnType<typeof primaryRoots>) {
+  const dir = source.usersDir;
+  if (!dir) return;
+  const listing = profileReads.get(dir) ?? fs.promises.readdir(dir, { withFileTypes: true });
+  profileReads.set(dir, listing);
+  try {
+    addProfiles(source, await listing);
+  } catch (cause) {
+    noteProfileFailure(cause);
+  } finally {
+    if (profileReads.get(dir) === listing) profileReads.delete(dir);
+  }
+}
 
+export async function transcriptWatchDirs(cid: string, home: string) {
+  const source = primaryRoots(home);
+  await loadProfiles(source);
+  return logDirectories(source.roots, cid);
+}
+
+function logDirectories(roots: string[], cid: string) {
+  return roots.flatMap(root => DAEMON_PRODUCT_DIRS.map(prod =>
+    path.join(root, prod, 'brain', cid, '.system_generated', 'logs')));
+}
+
+type WatchEvents = ReturnType<typeof createTranscriptEvents>;
+const transcriptName = (name: string) => /^(?:transcript_full|transcript)\.jsonl$/i.test(name);
+
+function watchHandles(events: WatchEvents, cid: string, logDirs: string[], refresh: () => void, deferred: boolean) {
+  const watched = new Map<string, fs.FSWatcher>();
   const drop = (target: string, w: fs.FSWatcher) => {
     if (watched.get(target) !== w) return;
     watched.delete(target);
@@ -621,7 +612,7 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
         // Paired file and directory watchers both report appends. Revisit
         // sibling paths only on rotation or when a new child first appears.
         const newChild = filter && !watched.has(path.join(target, String(filename)));
-        if (newChild || eventType === 'rename') tryAttachWatchers();
+        if (newChild || eventType === 'rename') refresh();
         events.notifyChange();
       });
       w.on('error', (err) => {
@@ -633,7 +624,7 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
           ensureFallbackProbe();
           return;
         }
-        events.noteError();
+        events.errors++;
         // On Windows the OS can invalidate a directory handle. Clear the entry so
         // the next bounded attach pass can watch the new directory at the same path.
         drop(target, w);
@@ -650,29 +641,54 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
         ensureFallbackProbe();
         return false;
       }
-      events.noteError();
+      events.errors++;
       return false;
     }
   };
-  const probe = createFallbackProbe(events, cid, logDirs, watched, watchTarget);
-  const { ensureFallbackProbe, stopFallbackProbe } = probe;
+  const probe = createFallbackProbe(events, cid, logDirs, watched, watchTarget, deferred ? refresh : undefined);
+  const { ensureFallbackProbe } = probe;
+  return { watched, watchTarget, probe, drop };
+}
+
+type Discovery = (closed: Cancel) => Promise<{ dirs: string[]; present: Set<string> }>;
+export function createTranscriptFileWatcher(conversationId: string, homeDir = os.homedir(), discover?: Discovery) {
+  const cid = String(conversationId || '').trim();
+  const events = createTranscriptEvents();
+  const logDirs = discover ? [] : logDirectories(resolveGeminiRootDirs(homeDir), cid);
+  const { watched, watchTarget, probe, drop } = watchHandles(events, cid, logDirs, scheduleAttachment, !!discover);
+  const { stopFallbackProbe } = probe;
   let nextAttachAt = 0;
   let missingDirBackoff = 40;
-  const tryAttachWatchers = (fromTimer = false) => {
-    if (events.closed || !cid || (fromTimer && Date.now() < nextAttachAt)) return;
+  let scanning = false;
+
+  function scheduleAttachment(fromTimer = false) {
+    if (events.closed || !cid || scanning || (fromTimer && Date.now() < nextAttachAt)) return;
+    if (!discover) return tryAttachWatchers(logDirs, fromTimer);
+    scanning = true;
+    void discover(() => events.closed).then(({ dirs, present }) => {
+      if (!events.closed) tryAttachWatchers(dirs, true, present);
+    }).catch(cause => {
+      events.errors++;
+      noteProfileFailure(cause);
+    }).finally(() => { scanning = false; });
+  }
+
+  function tryAttachWatchers(dirs: string[], signal: boolean, present?: Set<string>) {
+    const observe = (target: string, filter: ((name: string) => boolean) | null, isDir: boolean) =>
+      present && !present.has(target) ? false : watchTarget(target, filter, isDir, !!present);
     const previous = new Set(watched.keys());
-    for (const dir of logDirs) {
-      if (watched.has(dir) || fs.existsSync(dir)) {
+    for (const dir of dirs) {
+      if (watched.has(dir) || (present ? present.has(dir) : fs.existsSync(dir))) {
         watchTarget(dir, transcriptName, true, true);
-        for (const name of ['transcript_full.jsonl', 'transcript.jsonl']) watchTarget(path.join(dir, name), null, false);
+        for (const name of ['transcript_full.jsonl', 'transcript.jsonl']) observe(path.join(dir, name), null, false);
         continue;
       }
       // During the first reply the log directory may not exist yet. Watch only
       // this conversation's own parent and only its expected next component.
       // Do not monitor the brain directory or another conversation.
       const generated = path.dirname(dir);
-      if (!watchTarget(generated, (name) => /^logs$/i.test(name), true)) {
-        watchTarget(path.dirname(generated), (name) => /^\.system_generated$/i.test(name), true);
+      if (!observe(generated, (name) => /^logs$/i.test(name), true)) {
+        observe(path.dirname(generated), (name) => /^\.system_generated$/i.test(name), true);
       }
     }
     if (watched.size) {
@@ -680,16 +696,16 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
       missingDirBackoff = 40;
       // The first write can precede attachment when the conversation tree
       // is created between polls. Read once without waiting for another event.
-      if (fromTimer && [...watched.keys()].some((file) => !previous.has(file) && transcriptName(path.basename(file)))) {
+      if (signal && [...watched.keys()].some((file) => !previous.has(file) && transcriptName(path.basename(file)))) {
         events.notifyChange();
       }
     } else {
       nextAttachAt = Date.now() + missingDirBackoff;
       missingDirBackoff = Math.min(500, missingDirBackoff * 2);
     }
-  };
+  }
 
-  tryAttachWatchers();
+  scheduleAttachment();
 
   return {
     // RPC 完成时仅打断当前等待，不污染下一拍文件变更标记。
@@ -700,11 +716,11 @@ export function createTranscriptFileWatcher(conversationId: string, homeDir = os
       return events.errors;
     },
     wait(timeoutMs = 55) {
-      return waitForTranscript(events, probe, tryAttachWatchers, timeoutMs);
+      return waitForTranscript(events, probe, scheduleAttachment, timeoutMs);
     },
     close() {
       if (events.closed) return;
-      events.shutdown();
+      events.closed = true;
       stopFallbackProbe();
       if (events.wakeResolver) {
         const fn = events.wakeResolver;

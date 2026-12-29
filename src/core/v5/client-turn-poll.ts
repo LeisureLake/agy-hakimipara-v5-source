@@ -1,15 +1,54 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { TrajectoryStep } from '../client-ls/transcript-and-trajectory.js';
 import {
   UNSUPPORTED_CONV_SERVICE_ADDRS,
   forgetTrajectoryBaseline,
   createTranscriptFileWatcher,
+  transcriptWatchDirs,
   createTrajectoryReader,
   mapCascadeRunStatus,
   detectCascadeWaitingApproval,
 } from '../client-ls/transcript-and-trajectory.js';
 import type { TurnFailure } from './client-ls-runner-services.js';
 import type { ActiveTurn } from './client-turn-transcript.js';
+
+async function presentTarget(target: string, present: Set<string>) {
+  try {
+    await fs.promises.access(target);
+    present.add(target);
+    return true;
+  } catch (cause) {
+    const code = (cause as NodeJS.ErrnoException).code;
+    if (code !== 'ENOENT' && code !== 'ENOTDIR')
+      fallbackChannel.publish('client-turn-poll:lookup:presentTarget', cause);
+    return false;
+  }
+}
+
+async function locateWatchTargets(dir: string, present: Set<string>) {
+  if (await presentTarget(dir, present)) {
+    await Promise.all(['transcript_full.jsonl', 'transcript.jsonl'].map(name => presentTarget(path.join(dir, name), present)));
+  } else {
+    const parent = path.dirname(dir);
+    if (!await presentTarget(parent, present)) await presentTarget(path.dirname(parent), present);
+  }
+}
+
+// Never wait for filesystem discovery before starting the status RPC. Multiple
+// timer wakes share the pending scan, and a closed turn drops its result.
+export function createTurnWatcher(cid: string, home: string) {
+  return createTranscriptFileWatcher(cid, home, async closed => {
+    const dirs = await transcriptWatchDirs(cid, home);
+    const present = new Set<string>();
+    for (let i = 0; i < dirs.length && !closed(); i += 8) {
+      await Promise.all(dirs.slice(i, i + 8).map(dir => locateWatchTargets(dir, present)));
+    }
+    return { dirs, present };
+  });
+}
+
 export function createCadence(input: ActiveTurn, pollLoopStartedAt: number, lastKnownRunState: string) {
   const {
     liveThinkingProbeIntervalMs,

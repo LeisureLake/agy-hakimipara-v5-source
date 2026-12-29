@@ -78,7 +78,18 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
   }
   const started = startWakeRuntime(parts, services, runtime);
   schedulerRuntime = started.schedulerRuntime;
-  return wakeApi(services, started, buildWakePromptV2, appendSocialV2Message, createPokeHandler(services));
+  const api = wakeApi(services, started, buildWakePromptV2, appendSocialV2Message, createPokeHandler(services));
+  return { ...api, prepareWakePromptV2 };
+
+  async function prepareWakePromptV2(key: string, providerActive: boolean) {
+    const manager = services.lorebookManager;
+    if (providerActive || !manager?.preparePromptInjection) return buildWakePromptV2;
+    const role = services.resolveSessionRole(key);
+    const render = await manager.preparePromptInjection(role);
+    return (target: string, reason: string, options: PromptOptions = {}) =>
+      buildWakePromptV2(target, reason, options, target === key ? { role, render } : undefined);
+  }
+
   function buildV2TargetTokenHeader(
     key: string,
     agentToken: string,
@@ -159,13 +170,18 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
     return sections.length ? `${sections.join('\n\n')}\n\n` : '';
   }
 
-  function buildWakePromptV2(key: string, reason: string, options: PromptOptions = {}) {
+  function buildWakePromptV2(
+    key: string, reason: string, options: PromptOptions = {},
+    prepared?: { role: string; render: NonNullable<WakeServices['lorebookManager']>['buildPromptInjection'] },
+  ) {
     // Only this request is enriched in place. Keep caller-owned options and the scheduler separate.
     const request = createWakeRequest(key, reason, options);
     const wakeIdentity = resolveWakeIdentity(services, request);
     const wakeHistory = collectWakeHistory(services, wakeIdentity);
     const wakeMemories = selectWakeMemories(services, wakeHistory);
-    const wakeHints = composeWakeHints(services, wakeMemories);
+    // A role switch while recall is pending invalidates the prepared snapshot.
+    const render = prepared?.role === wakeMemories.activeRole ? prepared?.render : undefined;
+    const wakeHints = composeWakeHints(services, wakeMemories, render);
     const mediaHints = composeMediaHints(services, wakeHints);
     const replyPolicy = resolveReplyPolicy(services, mediaHints);
     const sleepGuidance = composeSleepGuidance(replyPolicy);
@@ -181,7 +197,7 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices) {
 function composeWakeHints(services: Pick<WakeServices,
   | 'lorebookManager' | 'checkOwnerChat' | 'cfg' | 'resolveSessionPromptHintsV2'
   | 'formatParticipationV2' | 'buildWakeMediaHints'
->, turn: SelectWakeMemoriesResult) {
+>, turn: SelectWakeMemoriesResult, render?: NonNullable<WakeServices['lorebookManager']>['buildPromptInjection']) {
   const {
     lorebookManager,
     checkOwnerChat,
@@ -210,7 +226,7 @@ function composeWakeHints(services: Pick<WakeServices,
     !providerActive && lorebookManager
       ? specBundle && typeof specBundle.loreText === 'string'
         ? specBundle.loreText
-        : lorebookManager.buildPromptInjection({
+        : (render ?? lorebookManager.buildPromptInjection.bind(lorebookManager))({
             roleName: activeRole,
             sessionState: st,
             query: contextQuery,

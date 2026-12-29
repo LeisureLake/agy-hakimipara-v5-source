@@ -149,7 +149,8 @@ export function createMergePreparation(
     }
     if (typeof prewarmWakeInputs === 'function') prewarmWakeInputs(key, reason, st, ticket);
     try {
-      prebuildWakePromptBundleV2(key, reason, st);
+      // Delay lore matching until this wake owns its lease.
+      prebuildWakePromptBundleV2(key, reason, st, true);
     } catch (cause) {
       fallbackChannel.publish('bridge.wake-scheduler-runtime:fallback:prepareDuringMerge.prebuildWakePromptBundleV2', cause);
     }

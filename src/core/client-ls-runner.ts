@@ -19,7 +19,7 @@ export type {
 } from './v5/client-ls-runner-services.js';
 import { createTurnTiming, openSession, createFresh, readBaseline, type Session } from './v5/client-turn-session.js';
 import { createOutput, createThinking, createTranscript, type ActiveTurn } from './v5/client-turn-transcript.js';
-import { createCadence, readCycle, type PollResult } from './v5/client-turn-poll.js';
+import { createCadence, createTurnWatcher, readCycle, type PollResult } from './v5/client-turn-poll.js';
 import { checkGuards, updateRunning, checkFinal } from './v5/client-turn-guards.js';
 import { finalizeTurn } from './v5/client-turn-result.js';
 import { fallbackChannel } from './runtime-error-telemetry.js';
@@ -290,7 +290,7 @@ async function sendExisting(input: Session) {
             prompt: sendPayload.items[0]!.text,
             timeline,
             read: () => readTranscriptEntries(session.convId, homeDir),
-            watch: () => createTranscriptFileWatcher(session.convId, homeDir),
+            watch: () => createTurnWatcher(session.convId, homeDir),
             cancelled: () => turnState?.aborted || !archive.current(),
           })
         : null;
@@ -433,7 +433,7 @@ async function runPollLoop(input: ActiveTurn) {
     basePollMs,
   } = input;
   const probe = createTrajectoryProbe(session.endpoint, session.convId, fetchImpl, perf.reuseTrajectory);
-  const transcriptWatcher = createTranscriptFileWatcher(session.convId, homeDir);
+  const transcriptWatcher = createTurnWatcher(session.convId, homeDir);
   const pollLoopStartedAt = Date.now();
   let lastKnownRunState = '';
   let wakeKind = 'initial';

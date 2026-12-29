@@ -404,7 +404,7 @@ function wireWake(ctx: WakeInputs) {
   } satisfies Partial<WakePromptAndSchedulerOptions>;
   const {
     appendSocialV2Message, appendSocialV2Poke, evaluateWakeTriggerV2, buildV2TargetTokenHeader,
-    compressPrivateSessionSummaryV2, buildWakePromptV2, buildWakeReminderPromptV2, sendWakePromptV2,
+    compressPrivateSessionSummaryV2, prepareWakePromptV2, buildWakePromptV2, buildWakeReminderPromptV2, sendWakePromptV2,
     cancelReplyCheckV2, scheduleReplyCheckV2, isConversationBusyV2, isDirectedWakeReason, isTimerWakeReason,
     extendPendingMessageMergeV2, scheduleWakeV2, replayPendingWakeReasonsV2, setupSleepTimerV2,
     cancelProactiveCheckV2, proactiveTargetEnabled, syncProactiveTimersV2, scheduleProactiveCheckV2,
@@ -419,7 +419,7 @@ function wireWake(ctx: WakeInputs) {
   }) as Provider<typeof createWakePromptAndScheduler, 'appendSocialV2Message' | 'scheduleWakeV2'>;
   return {
     compressPrivateSessionSummaryV2, sendWakePromptV2, clearSocialV2Timers, setupSleepTimerV2, syncProactiveTimersV2,
-    clearAllSocialV2Timers, proactiveTargetEnabled, buildWakePromptV2, cancelProactiveCheckV2, cancelReplyCheckV2,
+    clearAllSocialV2Timers, proactiveTargetEnabled, prepareWakePromptV2, buildWakePromptV2, cancelProactiveCheckV2, cancelReplyCheckV2,
     scheduleReplyCheckV2, scheduleProactiveCheckV2, isConversationBusyV2, appendSocialV2Message, scheduleWakeV2,
     buildV2TargetTokenHeader, stickerVectorIndex, appendFeedbackEntry, readFeedbackEntries, readToolLog,
     runFriendProactiveCheckNowV2, evaluateWakeTriggerV2, isDirectedWakeReason, extendPendingMessageMergeV2,

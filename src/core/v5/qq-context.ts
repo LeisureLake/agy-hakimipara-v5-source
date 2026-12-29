@@ -25,7 +25,7 @@ export type QueueAssembly = {
     | 'ensureSession' | 'enqueueForRetry'
   >;
   wakeContext: Pick<Ports,
-    | 'getSocialV2State' | 'extractContextQueryV2' | 'wakeReasonSeq' | 'buildWakePromptV2'
+    | 'getSocialV2State' | 'extractContextQueryV2' | 'wakeReasonSeq' | 'buildWakePromptV2' | 'prepareWakePromptV2'
     | 'buildWakeSnapshotV2' | 'preCacheWakeSnapshotImages' | 'currentRoleHint'
     | 'buildContextBlock' | 'withSlangContext' | 'resolveMediaList'
   >;
@@ -101,6 +101,7 @@ export function createQueueBase(parts: QueueAssembly) {
     enqueueForRetry: parts.conversationFlow.enqueueForRetry,
     getSocialV2State: parts.wakeContext.getSocialV2State,
     extractContextQueryV2: parts.wakeContext.extractContextQueryV2,
+    prepareWakePromptV2: parts.wakeContext.prepareWakePromptV2,
     buildWakePromptV2: parts.wakeContext.buildWakePromptV2,
     buildWakeSnapshotV2: parts.wakeContext.buildWakeSnapshotV2,
     preCacheWakeSnapshotImages: parts.wakeContext.preCacheWakeSnapshotImages,
