@@ -61,6 +61,7 @@ jobs:
       - run: node --test "tools/audit-*86*.test.mjs"
       - run: node --test "tools/audit-*87*.test.mjs"
       - run: node --test "tools/audit-*88*.test.mjs"
+      - run: node --test "tools/audit-*89*.test.mjs"
       - run: node tools/check-runtime81.mjs
       - run: node tools/bench-manifest80.mjs
       - run: node tools/bench-poll81.mjs

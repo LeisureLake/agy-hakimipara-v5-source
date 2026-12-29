@@ -10,12 +10,16 @@ import { setTimeout as pause } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
+const soak=Number(process.env.HAKIMI_SOAK89_SECONDS||0);
+const interval=Number(process.env.HAKIMI_SOAK89_INTERVAL||60);
+assert.ok(Number.isInteger(soak)&&soak>=0&&soak<=259200);
+assert.ok(Number.isInteger(interval)&&interval>=1&&interval<=3600);
 const root=path.resolve(import.meta.dirname,'../.runtime-ts');
 const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'cat-lite86-'));
 const meter=path.join(scratch,'meter.mjs');
 const token=randomUUID(), owner=900001;
 const samples=Number(process.env.LITE86_SAMPLES || 12);
-const rounds=Number(process.env.LITE86_ROUNDS || 3);
+const rounds=Number(process.env.LITE86_ROUNDS || (soak?1:3));
 const idle=Number(process.env.LITE86_IDLE || 2500);
 const server=net.createServer();
 server.listen(0,'127.0.0.1');
@@ -28,6 +32,8 @@ const configs={consolePort:port,consoleToken:token,ownerQQ:owner,allow:{private:
   onebot:{mode:'ws-reverse',reversePath:'/onebot/v11/ws',accessToken:token,launcher:{enabled:false}},
   sendDelayMs:0,backend:'agy-cli',agy:{backendMode:'cli'},wechat:{enabled:false},
   extensions:{scheduler:{enabled:true,allowedExtensions:[]}}, workspaceTitle:'synthetic'};
+if(soak)assert.ok(rounds===1&&Number.isInteger(samples)&&samples>=1&&samples<=100);
+const probe=new URL('./slow-io89.mjs',import.meta.url).href;
 const monitor=`
 import net from 'node:net';
 import {monitorEventLoopDelay} from 'node:perf_hooks';
@@ -41,6 +47,8 @@ net.Socket.prototype.connect=function(...args){
  return original.apply(this,args);
 };
 if (isMainThread) {
+ const slow=${soak?('((await import('+JSON.stringify(probe)+')).installSlowMonitor(5))'):'null'};
+ if(slow) process.once('disconnect',()=>process.emit('SIGINT'));
  const timers=new Set(),workers=new Set(),hosts=new Set(),workerStarts=[];
  createHook({init(id,type){
    if(type==='Timeout')timers.add(id);
@@ -48,12 +56,13 @@ if (isMainThread) {
      const owner=new Error().stack.split('\\n').find(s=>s.includes('/src/'))?.split('/src/')[1]||'other';
      if(type==='WORKER') workers.add(id);
      if(type==='PROCESSWRAP'&&owner.includes('plugin-host')) hosts.add(id);
-     workerStarts.push(owner);
+     if(!slow||workerStarts.length<256)workerStarts.push(owner);
    }
  },destroy(id){timers.delete(id);workers.delete(id);hosts.delete(id)}}).enable();
  const lag=monitorEventLoopDelay({resolution:5});
  let start, cpu;
  process.on('message',key=>{
+   if(key==='io89')return process.send(slow.snapshot());
    if(key==='stop')return process.emit('SIGINT');
    if(key==='reset'){
      start=performance.now();cpu=process.cpuUsage();lag.enable();lag.reset();
@@ -118,6 +127,29 @@ async function consoleScenario() {
  await request('/api/roles/rename',{from:name,to:renamed});
  await request('/api/roles/delete',{name:renamed});
 }
+async function observe(child) {
+ const start=performance.now();
+ let previous=start,seq=0;
+ const write=record=>console.log(JSON.stringify({at:new Date().toISOString(),...record}));
+ write({event:'start',seconds:soak,interval,samples,io:await ask(child,'io89')});
+ do {
+   await ask(child,'reset');
+   const began=performance.now();
+   const [replyP95ms,status]=await Promise.all([qqProbe(++seq),request()]);
+   assert.equal(status.active,false);
+   const remaining=Math.min(interval*1000-(performance.now()-began),soak*1000-(performance.now()-start));
+   if(remaining>0)await pause(remaining);
+   const {rssMiB,cpuPct,handles,workers,pluginHosts,timers,lagP95ms,lagP99ms,lagMaxMs}=await ask(child,'measure');
+   const io=await ask(child,'io89');
+   const now=performance.now();
+   write({event:'sample',seq,elapsedMs:now-start,windowMs:now-previous,replyP95ms,rssMiB,cpuPct,
+     handles,workers,pluginHosts,timers,lagP95ms,lagP99ms,lagMaxMs,io});
+   previous=now;
+   if(process.env.HAKIMI_SOAK89_STOP && await fs.stat(process.env.HAKIMI_SOAK89_STOP)
+     .then(()=>true,e=>{if(e.code==='ENOENT')return false;throw e}))throw Error('stopped by operator');
+ }while(performance.now()-start<soak*1000);
+ return {samples:seq,elapsedMs:performance.now()-start};
+}
 async function measure(dir,active,id,next) {
  const t0=performance.now();
  const capture=process.env.HAKIMI_IO_PROFILE;
@@ -135,6 +167,7 @@ async function measure(dir,active,id,next) {
    const bootMs=performance.now()-t0;
    assert.equal(mode.active,active);assert.equal(mode.pending,false);
    await pause(750);
+   if(soak)return await observe(child);
    await ask(child,'reset');
    await pause(idle);
    const {resources,workerStarts,...rest}=await ask(child,'measure');
@@ -153,7 +186,7 @@ async function measure(dir,active,id,next) {
    const disk=JSON.parse(await fs.readFile(path.join(dir,'config.json'),'utf8'));
    assert.equal(disk.consolePort,port);assert.equal(disk.extensions.scheduler.enabled,true);
    return {mode:active?'lite':'full',bootMs,...rest,lagP99ms,lagP95ms,lagMaxMs,replyP95ms};
- }catch(error){console.error(log.replaceAll(token,'[fixture]'));throw error}
+ }catch(error){if(!soak)console.error(log.replaceAll(token,'[fixture]'));throw error}
  finally{
    if(child.connected&&!restarting)child.send('stop');
    const timer=setTimeout(()=>child.kill(),6000);
@@ -172,6 +205,11 @@ try{
    await fs.mkdir(ext,{recursive:true});
    await fs.writeFile(path.join(ext,'extension.json'),JSON.stringify({id:'lite-fixture',name:'Synthetic',version:'1.0.0',main:'index.mjs'}));
    await fs.writeFile(path.join(ext,'index.mjs'),"export default {id:'lite-fixture',name:'Synthetic',commands:{}};");
+   if(soak){
+     const result=await measure(dir,false,1,null);
+     console.log(JSON.stringify({event:'complete',...result}));
+     break;
+   }
    // Precondition the per-round profile so first-use migrations are excluded in both modes.
    await measure(dir,false,1000+round,false);
    for(const [active,next] of [[false,true],[true,false],[false,null]]){
@@ -179,10 +217,12 @@ try{
      rows.push(row); console.error(JSON.stringify(row));
    }
  }
+ if(!soak){
  const averages={};
  for(const mode of ['full','lite']){
    const group=rows.filter(r=>r.mode===mode);
    averages[mode]=Object.fromEntries(Object.keys(group[0]).filter(k=>k!=='mode').map(k=>[k,group.reduce((n,r)=>n+r[k],0)/group.length]));
  }
  console.log(JSON.stringify({runtime:process.version,platform:process.platform,rounds,idle,samples,rows,averages},null,2));
+ }
 }finally{await fs.rm(scratch,{recursive:true,force:true,maxRetries:5})}
