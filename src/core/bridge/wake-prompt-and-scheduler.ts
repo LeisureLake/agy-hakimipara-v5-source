@@ -65,6 +65,8 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices, lega
     const interactionText = incoming.plainContent || incoming.textContent;
     return recordWakeMessage(services, runtime, recordPassive, interactionText, incoming);
   }
+  // Only this inbox consumes the asynchronous write barrier. Legacy receivers expect null metadata.
+  appendSocialV2Message.supportsMemoryBarrier = true;
   function recordPassive(key: string, plainContent: string, textContent: string, nowMs: number) {
     const { companionState } = services;
     try {

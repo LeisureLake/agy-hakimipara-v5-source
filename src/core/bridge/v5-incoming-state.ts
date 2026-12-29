@@ -145,7 +145,9 @@ export async function recordIncoming(runtime: RecordIncomingPorts, input: Social
     receivedAt,
     habitEvidence,
     quotedMessageId,
-    { atSelf: Boolean(explicitAtSelfForBot), waitForMemory: write => { pending = write; } },
+    'supportsMemoryBarrier' in appendSocialV2Message && appendSocialV2Message.supportsMemoryBarrier === true
+      ? { atSelf: Boolean(explicitAtSelfForBot), waitForMemory: write => { pending = write; } }
+      : explicitAtSelfForBot ? { atSelf: true } : null,
   );
   markGroupOrigin(incoming,ticket.controlRole,event.self_id,quotedMessageId);
   if (pending) await pending;

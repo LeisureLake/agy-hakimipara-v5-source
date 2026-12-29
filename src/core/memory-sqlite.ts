@@ -132,7 +132,7 @@ function createMemoryServices(settings: Settings) {
 
 export function createSqliteMemoryEngine(settings: Settings = {}) {
   const { runtime, identity, tracking, history, diary, profiles, writes, search, maintenance, reports, lifecycle } = createMemoryServices(settings);
-  return registerGroupMemory({
+  const engine = registerGroupMemory({
     dbPath: runtime.dbPath,
     getSqlitePragmaSnapshot: lifecycle.getSqlitePragmaSnapshot,
     setQuerySlangFn: runtime.setQuerySlangFn,
@@ -263,4 +263,7 @@ export function createSqliteMemoryEngine(settings: Settings = {}) {
     getOverview: reports.getOverview,
     close: lifecycle.close,
   }, runtime);
+  // Internal inbox capability. Keep the enumerable v4 plugin API stable.
+  Object.defineProperty(engine, 'recordEventAsync', { enumerable: false });
+  return engine;
 }
