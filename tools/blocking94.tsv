@@ -4802,9 +4802,9 @@
 1	site	potential-main	src/core/v5/update-tar.ts#extractTarEntriesSync	fs.mkdirSync	loop	if	264a87af96ea4e5b534fe47a
 1	site	potential-main	src/core/v5/update-tar.ts#extractTarEntriesSync	fs.mkdirSync	once	plain	837708484f1f73d438e23c7d
 1	site	potential-main	src/core/v5/update-tar.ts#extractTarEntriesSync	fs.writeFileSync	loop	if	2fefb4888953dd516d41e5c9
-1	site	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	sqlite.DatabaseSync	once	plain	c81287658f7589fe430a4654
+1	site	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	sqlite.DatabaseSync	once	plain	104be0924d85f89ad9abd312
 1	site	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	sqlite.close	once	finally	4a3b76947ae5f44081f5e507
-1	site	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	sqlite.exec	once	plain	87405ea9378e7c817c94a50e
+1	site	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	sqlite.exec	once	plain	787a4e84f4208829fb850666
 1	site	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	sqlite.get	once	&&	1b2e3802e6a1a0cf12f0b5b4
 1	site	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	sqlite.get	once	if	45247746d255447b3b821e25
 1	site	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	sqlite.prepare	once	&&	994ac8bca5b9a218071483f7
