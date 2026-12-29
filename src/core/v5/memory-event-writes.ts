@@ -217,7 +217,7 @@ function recordPromisesAndDates(ports: Ports, event: RecordedEvent) {
     if (peerUidForSelf || isDesktopPet) {
       applyRoleBondTagsForSession(sc, cleanText, { userId: peerUidForSelf, nowMs: now });
     }
-    recordSelfFactsFromReply(cleanText, { scope: 'global', nowMs: now });
+    recordSelfFactsFromReply(cleanText, { scope: sc, fromEvent: true, nowMs: now });
     if (hasPromiseCompletionCue(cleanText)) {
       const botOpenList = listPromises({
         scope: sc,

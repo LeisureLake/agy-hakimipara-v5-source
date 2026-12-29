@@ -81,6 +81,7 @@ export type Settings = Pick<PromptPorts, 'resolveWechatUid' | 'lookupFriendRemar
   getGrowthMood?: (() => { valence: number } | null) | null;
   getRoleText?: ((scope: string) => string) | null;
   getRoleName?: ((scope: string) => string) | null;
+  getSelfAccount?: ((scope: string) => string) | null;
   querySlangFn?: QuerySlang;
   log?: (text: string) => void;
 };
@@ -132,6 +133,7 @@ export function openMemoryDatabase(filename: string, {
   getGrowthMood = null,
   getRoleText = null,
   getRoleName = null,
+  getSelfAccount = null,
   querySlangFn = null,
   log = () => {},
 }: Settings = {}) {
@@ -180,6 +182,7 @@ export function openMemoryDatabase(filename: string, {
     getRoleText,
     getGrowthMood,
     getRoleName,
+    getSelfAccount,
     getMoodState,
     resolveWechatUid,
     lookupFriendRemark,

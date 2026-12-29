@@ -336,7 +336,7 @@ export function createQzonePosting(
     const safeFacts = filterPublicSafeMemoriesForQzone([...rawShared, ...rawOverviewFacts], {
       hasKnownTokenFragment,
     }).slice(0, 6);
-    const roleName = String(readRoleState()?.role || getSelfDisplayName() || '哈基米').trim() || '哈基米';
+    const roleName = String(readRoleState()?.role || getSelfDisplayName() || '当前角色').trim() || '当前角色';
     const roleCard = String(currentRoleHintV2() || '').slice(0, 900);
     const semanticAux = getSemanticAux();
     const sc = getCfg().semanticAux || {};

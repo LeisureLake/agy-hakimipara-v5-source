@@ -26,7 +26,7 @@ import type { MemoryRuntime, MemoryIdentity } from './memory-sqlite-services.js'
 import type { prepareMemoryJournal, createRecallTracking } from './memory-storage.js';
 
 export function createConversationHistory(
-  { getRoleText, db, state }: MemoryRuntime,
+  { getRoleText, getRoleName, getSelfAccount, db, state }: MemoryRuntime,
   { resolveOwnerQq, resolveOwnerWechatId, findIdentityLink }: MemoryIdentity,
 ) {
   const wordGraphCache = new Map<string, WordGraph | null>();
@@ -55,6 +55,8 @@ export function createConversationHistory(
     db,
     isClosed: () => state.closed,
     getRoleText,
+    getRoleName,
+    getSelfAccount,
     wordGraphCache,
     isPrivateMemoryScope: (...a) => isPrivateMemoryScope(...a),
     buildOwnerInteropPlan: (...a) => buildOwnerInteropPlan(...a),

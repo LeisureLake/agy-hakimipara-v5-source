@@ -188,12 +188,12 @@ function wireFiles() {
 
 type MemoryInputs = {
   files: Pick<BridgeServices['files'], 'STATE_DIR' | 'resolveSessionRole' | 'log' | 'state' | 'closeMemoryRuntime'>;
-  stores: SessionStores & Pick<BridgeServices['stores'], 'cfg' | 'memContactsCache'>;
+  stores: SessionStores & Pick<BridgeServices['stores'], 'cfg' | 'memContactsCache' | 'wechatHealth' | 'selfUserId'>;
   identity: Pick<BridgeServices['identity'], 'resolveOwnerWechatUid' | 'getResolvedIdentityLinks' | 'resolveWechatUid'>;
   backend: Pick<BridgeServices['backend'], 'api'>;
   // Providers registered later are optional until their startup phase has finished.
   companion?: Pick<BridgeServices['companion'], 'companionState'>;
-  social?: Pick<BridgeServices['social'], 'roleHintForMode'>;
+  social?: Pick<BridgeServices['social'], 'currentRoleHint'>;
 };
 
 function wireMemory(ctx: MemoryInputs) {
@@ -264,7 +264,8 @@ function wireMemory(ctx: MemoryInputs) {
     getIdentityLinks: () => getResolvedIdentityLinks({ includeUnresolved: false }), resolveWechatUid: (raw) => resolveWechatUid(raw),
     lookupFriendRemark: lookupCachedFriendRemark, lookupGroupCard: lookupCachedGroupCard,
     getMoodState: () => ctx.companion?.companionState?.getState?.() ?? null,
-    getRoleText: (sc) => ctx.social?.roleHintForMode(sc) ?? '', getRoleName: (sc) => resolveSessionRole(sc) || '', log,
+    getSelfAccount: (sc) => String(sc.startsWith('wechat:') ? ctx.stores.wechatHealth.selfId ?? '' : ctx.stores.selfUserId ?? ''),
+    getRoleText: (sc) => ctx.social?.currentRoleHint(sc) ?? '', getRoleName: (sc) => resolveSessionRole(sc) || '', log,
   }) as ReturnType<typeof createSqliteMemoryEngine> & Resource<'sqliteMemory'>;
   const botLoopGuard = createBotLoopGuard();
   const stability = createBridgeStability({ sqliteMemory, log });

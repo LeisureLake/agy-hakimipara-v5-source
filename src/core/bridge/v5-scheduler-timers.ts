@@ -8,24 +8,29 @@ import { type Row, type Direct, type Timer, type Conversation, type Ports } from
 
 declare const currentMode: string;
 import type { Busy, Prompts } from './v5-scheduler-prebuild.js';
+function privateDialogue(st: Conversation, label:string) {
+    const unreadSeqs = new Set((Array.isArray(st.unread) ? st.unread : []).map((u) => u?.seq).filter(Boolean));
+    const readHistory = (Array.isArray(st.recentMessages) ? st.recentMessages : []).filter((m) => m && !unreadSeqs.has(m.seq)).slice(-36);
+    if (readHistory.length < 4) return [];
+    return readHistory
+      .map((m) => {
+        const who = m.isSelf ? label : m.isOwner ? '管理员' : sanitizeUntrustedText(m.sender || '对方');
+        const txt = truncateText(sanitizeUntrustedText(String(m.plain || m.text || '')), 180);
+        return txt ? `${who}: ${txt}` : '';
+      })
+      .filter(Boolean);
+}
 export function createReplyTimers(ports: Pick<Ports,
-  | 'cfg' | 'semanticAux' | 'socialV2' | 'resolveSessionWakeOverrideV2' | 'getCurrentMode'
+  | 'resolveSessionRole' | 'cfg' | 'semanticAux' | 'socialV2' | 'resolveSessionWakeOverrideV2' | 'getCurrentMode'
   | 'getSocialV2State' | 'sendWakePromptV2' | 'log'
 >) {
   const { cfg, semanticAux, socialV2, resolveSessionWakeOverrideV2, getCurrentMode, getSocialV2State, sendWakePromptV2, log } = ports;
   async function compressPrivateSessionSummaryV2(key: string, st: Conversation, effCg: { isPrivateOverride?: boolean; compressMode?: string }) {
     if (!st || !effCg?.isPrivateOverride || effCg.compressMode === 'zero_token') return '';
     if (!cfg.semanticAux?.enabled || typeof semanticAux?.chatJson !== 'function') return '';
-    const unreadSeqs = new Set((Array.isArray(st.unread) ? st.unread : []).map((u) => u?.seq).filter(Boolean));
-    const readHistory = (Array.isArray(st.recentMessages) ? st.recentMessages : []).filter((m) => m && !unreadSeqs.has(m.seq)).slice(-36);
-    if (readHistory.length < 4) return '';
-    const dialogLines = readHistory
-      .map((m) => {
-        const who = m.isSelf ? '猫猫' : m.isOwner ? '管理员' : sanitizeUntrustedText(m.sender || '对方');
-        const txt = truncateText(sanitizeUntrustedText(String(m.plain || m.text || '')), 180);
-        return txt ? `${who}: ${txt}` : '';
-      })
-      .filter(Boolean);
+    const role = ports.resolveSessionRole?.(key);
+    const label = sanitizeUntrustedText(role || '当前角色');
+    const dialogLines = privateDialogue(st,label);
     if (dialogLines.length < 4) return '';
     try {
       const res = await semanticAux.chatJson({
@@ -34,6 +39,7 @@ export function createReplyTimers(ports: Pick<Ports,
         userPrompt: `会话: ${key}\n对话片段:\n${dialogLines.join('\n')}`,
         timeoutMs: 4000,
       });
+      if (ports.resolveSessionRole?.(key) !== role) return '';
       const summary = String(res?.summary || '').trim();
       return summary ? truncateText(summary, 600) : '';
     } catch {

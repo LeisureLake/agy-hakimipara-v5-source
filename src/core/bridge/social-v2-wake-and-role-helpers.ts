@@ -758,7 +758,7 @@ function createRoleHints(
 
   function resolveRoleMacroVars(sessionKey: string | null = null, targetRole = '', rawContent = '') {
     const meta = extractRoleMetadata(rawContent, targetRole);
-    const charName = meta.name || targetRole || '猫猫';
+    const charName = meta.name || targetRole || '当前角色';
     const cfgObj = typeof getCfg === 'function' ? getCfg() : {};
     const explicitUser = String(cfgObj?.role?.userName || '').trim();
     if (explicitUser) return { charName, userName: explicitUser, meta };

@@ -433,7 +433,7 @@ function appendPersonalContext(
 ) {
   const qTrim = String(query || '').trim();
   if (qTrim) {
-    const selfRows = listSelfFacts({ scope: sc || 'global', limit: 24 });
+    const selfRows = listSelfFacts({ scope: sc || 'global', limit: 24, forPrompt: true });
     if (selfRows.length > 0) {
       const askingSelf = isAskingAboutCatSelf(qTrim);
       const qLow = qTrim.toLowerCase();

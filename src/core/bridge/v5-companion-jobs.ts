@@ -1,3 +1,4 @@
+import { memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
 import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { runtimeResources } from './v5-resource-scope.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
@@ -25,7 +26,7 @@ import {
 } from './v5-companion-contracts.js';
 
 export function createMemoryTasks(ports: Pick<Ports, 'getCfg' | 'getSemanticAux' | 'sqliteMemory' | 'resolveSessionRole' | 'getSelfDisplayName' | 'slowWorkerPool'>) {
-  const { getCfg, getSemanticAux, sqliteMemory, resolveSessionRole, getSelfDisplayName, slowWorkerPool } =
+  const { getCfg, getSemanticAux, sqliteMemory, slowWorkerPool } =
     ports;
   function currentEmbeddingModelLabel() {
     const sc = getCfg().semanticAux || {};
@@ -62,32 +63,13 @@ export function createMemoryTasks(ports: Pick<Ports, 'getCfg' | 'getSemanticAux'
     if (!sc.enabled || !semanticAux) {
       return sqliteMemory.runSleepConsolidation();
     }
-    const resolveActiveRoleName = (scopeKey = '') => {
-      try {
-        const rn = typeof resolveSessionRole === 'function' ? resolveSessionRole(scopeKey) : '';
-        if (rn && String(rn).trim()) return String(rn).trim();
-      } catch (cause) {
-        fallbackChannel.publish(
-          'bridge.companion-and-slow-runtime:fallback:resolveActiveRoleName.resolveSessionRole', cause,
-        );
-      }
-      try {
-        const dn = typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '';
-        if (dn && String(dn).trim()) return String(dn).trim();
-      } catch (cause) {
-        fallbackChannel.publish(
-          'bridge.companion-and-slow-runtime:fallback:resolveActiveRoleName.getSelfDisplayName', cause,
-        );
-      }
-      return '当前角色';
-    };
     return sqliteMemory.runSleepConsolidationAsync({
       llmConsolidate: sc.sleepLlmEnabled
         ? ({ scope, events }) =>
             semanticAux.consolidateEventsWithLlm({
               scope,
               events,
-              roleName: resolveActiveRoleName(scope),
+              roleName: memoryRoleName(ports, scope),
             })
         : null,
       embedFn: sc.embeddingEnabled ? (txt) => semanticAux.embedText(txt) : null,
@@ -161,8 +143,6 @@ function createDrain(ports: Pick<Ports,
     getSemanticAux,
     getFetchMediaData,
     sqliteMemory,
-    resolveSessionRole,
-    getSelfDisplayName,
     slowWorkerPool,
     log,
   } = ports;
@@ -188,12 +168,6 @@ function createDrain(ports: Pick<Ports,
             const sc = cfg.semanticAux || {};
             const canUseBuiltinMemberLlm =
               sc.backend !== 'openai-compatible' || Boolean(String(sc.openaiBaseUrl || '').trim());
-            const activeRoleFor = (scopeKey = '') =>
-              String(
-                (typeof resolveSessionRole === 'function' ? resolveSessionRole(scopeKey) : '') ||
-                  (typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '') ||
-                  '当前角色',
-              ).trim();
             out = await sqliteMemory.replayAllPendingDlq({
               llmConsolidate:
                 (sc.enabled || canUseBuiltinMemberLlm) &&
@@ -204,9 +178,9 @@ function createDrain(ports: Pick<Ports,
                           ? {
                               scope: args.scope,
                               events: args.events ?? [],
-                              roleName: activeRoleFor(args.scope),
+                              roleName: memoryRoleName(ports, args.scope),
                             }
-                          : { roleName: activeRoleFor() },
+                          : { roleName: memoryRoleName(ports) },
                       )
                   : null,
               llmMemberConsolidate:
@@ -215,19 +189,13 @@ function createDrain(ports: Pick<Ports,
                   ? (args) =>
                       semanticAux.consolidateMemberProfileWithLlm({
                         ...args,
-                        roleName: activeRoleFor('groupId' in args ? args.groupId : ''),
+                        roleName: memoryRoleName(ports, memberRoleScope(args)),
                       })
                   : null,
             });
           } else if (task.taskType === 'member_consolidate') {
             const taskPayload = record(task.payload) ? task.payload : {};
             const sc = cfg.semanticAux || {};
-            const activeRoleFor = (scopeKey = '') =>
-              String(
-                (typeof resolveSessionRole === 'function' ? resolveSessionRole(scopeKey) : '') ||
-                  (typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '') ||
-                  '当前角色',
-              ).trim();
             out = await sqliteMemory.consolidateMemberAsync({
               groupId: String(taskPayload.groupId || '').trim(),
               userId: String(taskPayload.userId || '').trim(),
@@ -236,7 +204,7 @@ function createDrain(ports: Pick<Ports,
                   ? (args) =>
                       semanticAux.consolidateMemberProfileWithLlm({
                         ...args,
-                        roleName: activeRoleFor(args?.groupId || String(taskPayload.groupId || '')),
+                        roleName: memoryRoleName(ports, memberRoleScope(args, taskPayload.groupId, taskPayload.userId)),
                       })
                   : null,
               offThreadSanitizeFn: (evs) => slowWorkerPool.sanitizeEventsOffThread(evs),
@@ -311,8 +279,6 @@ export function startWatchdog(ports: Pick<Ports,
     sqliteMemory,
     getCfg,
     getSemanticAux,
-    resolveSessionRole,
-    getSelfDisplayName,
     appendActivity,
     log,
   } = ports;
@@ -332,12 +298,6 @@ export function startWatchdog(ports: Pick<Ports,
       const semanticAux = getSemanticAux();
       const canUseBuiltinMemberLlm =
         sc.backend !== 'openai-compatible' || Boolean(String(sc.openaiBaseUrl || '').trim());
-      const activeRoleFor = (scopeKey = '') =>
-        String(
-          (typeof resolveSessionRole === 'function' ? resolveSessionRole(scopeKey) : '') ||
-            (typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '') ||
-            '当前角色',
-        ).trim();
       return sqliteMemory.replayAllPendingDlq({
         llmConsolidate:
           (sc.enabled || canUseBuiltinMemberLlm) &&
@@ -348,9 +308,9 @@ export function startWatchdog(ports: Pick<Ports,
                     ? {
                         scope: args.scope,
                         events: args.events ?? [],
-                        roleName: activeRoleFor(args.scope),
+                        roleName: memoryRoleName(ports, args.scope),
                       }
-                    : { roleName: activeRoleFor() },
+                    : { roleName: memoryRoleName(ports) },
                 )
             : null,
         llmMemberConsolidate:
@@ -359,7 +319,7 @@ export function startWatchdog(ports: Pick<Ports,
             ? (args) =>
                 semanticAux.consolidateMemberProfileWithLlm({
                   ...args,
-                  roleName: activeRoleFor('groupId' in args ? args.groupId : ''),
+                  roleName: memoryRoleName(ports, memberRoleScope(args)),
                 })
             : null,
       });

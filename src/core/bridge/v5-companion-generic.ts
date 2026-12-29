@@ -50,6 +50,7 @@ function prepareOwnerHeart(
           }
         : null;
     const bhRes = builtIn.onBeforeWake({
+      modelFacing: true,
       sessionKey: scope,
       isOwnerSession: true,
       reason: payload.proactive ? 'proactive' : 'private',

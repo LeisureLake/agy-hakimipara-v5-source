@@ -80,7 +80,7 @@ export function createCompanionSources(ports: Pick<Ports,
     getConfig: () => getCfg().companion ?? {},
     getRoleName: () => {
       const r = readRoleState();
-      return String(r?.role || '哈基米').trim() || '哈基米';
+      return String(r?.role || '').trim() || getSelfDisplayName()?.trim() || '当前角色';
     },
     log,
   });
@@ -102,7 +102,7 @@ export function createCompanionSources(ports: Pick<Ports,
     },
     getRoleName: () => {
       const r = readRoleState();
-      return String(r?.role || getSelfDisplayName() || '猫猫').trim() || '猫猫';
+      return String(r?.role || getSelfDisplayName() || '当前角色').trim() || '当前角色';
     },
     getStudioItems: () => refImageStore.list(),
     chatJsonFn: ({ systemPrompt, userPrompt, timeoutMs }) => {
@@ -173,7 +173,7 @@ function createIncomingChat(ports: Pick<Ports,
           ? `抖音群聊「${item.recipientName}」（群友「${speakerLabel}」@ 了你）`
           : `抖音私信「${item.recipientName}」`;
       const sys = [
-        `你是「${roleName || '哈基米'}」，正在${sceneLabel}里自然聊天（仅返回严格 JSON，绝不调用任何工具）。`,
+        `你是「${roleName || '当前角色'}」，正在${sceneLabel}里自然聊天（仅返回严格 JSON，绝不调用任何工具）。`,
         roleCard ? `人设参考：\n${roleCard}` : '',
         '请基于对话上下文（若对方分享了视频请结合你刚看完的视频内容）写一句简短自然、口语化的中文回复（1~2句话，<=100字，不要自己手写 @ 前缀，系统在群聊会自动挂载真 @；不值得回就返回空字符串）。',
         '严格返回 JSON：{"reply":"..."}',
@@ -243,7 +243,7 @@ export function createDouyinSources(
     hasKnownTokenFragment,
     getRoleName: () => {
       const r = readRoleState();
-      return String(r?.role || '哈基米').trim() || '哈基米';
+      return String(r?.role || '当前角色').trim() || '当前角色';
     },
     decideFn: async ({ roleName, topTopics, state: dyState }) => {
       const sc = getCfg().semanticAux || {};

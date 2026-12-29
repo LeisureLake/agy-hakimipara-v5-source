@@ -22,6 +22,7 @@ export interface ProfileTask extends ProfileContext {
   existingFacts?: { category?: string; content: string }[];
   stats?: { msgCount?: number; interactionCount?: number };
   currentProfile?: {
+    scope?: string;
     relation?: string;
     aliases?: string[];
     tags?: string[];
@@ -381,7 +382,7 @@ export function createAffectionTask(chatJson: ChatApi['chatJson']) {
    * 结合近期聊天上下文、角色设定与当前六级好感关系，动态评估本轮互动的好感度加减值（MaiBot 风格）。
    */
   async function evaluateAffectionWithLlm({
-    roleName = '哈基米',
+    roleName: rawRole = '',
     nickname = '',
     userId = '',
     currentScore = 0,
@@ -390,6 +391,7 @@ export function createAffectionTask(chatJson: ChatApi['chatJson']) {
     currentStage = '正常',
     dialogueEvents = [],
   }: AffectionTask = {}) {
+    const roleName = String(rawRole ?? '').trim() || '当前角色';
     const recent = Array.isArray(dialogueEvents) ? dialogueEvents.slice(-24) : [];
     if (!recent.length) {
       return {

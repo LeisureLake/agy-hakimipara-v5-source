@@ -227,6 +227,8 @@ export type HttpPorts = Pick<Ports,
   | 'getCurrentMode'
   | 'getClosedAgentPreset'
   | 'getSelfUserId'
+  | 'getSelfDisplayName'
+  | 'resolveSessionRole'
   | 'getStickerStoreWritable'
   | 'getSlangStoreWritable'
   | 'socialV2'

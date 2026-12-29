@@ -1,3 +1,4 @@
+import { memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { IncomingMessage } from 'node:http';
 type ReplayArgs = { scope?: string; groupId?: string; [key: string]: unknown };
@@ -31,10 +32,10 @@ interface Options {
   autoHealWatchdog?: { getStatus?(): object };
   semanticAux?: { consolidateEventsWithLlm?: Consolidate; consolidateMemberProfileWithLlm?: Consolidate };
   drainSlowRuntimeQueue(): Promise<number>;
+  resolveSessionRole?(scope: string): string | null;
+  getSelfDisplayName?(): string;
+  selfDisplayName?: string;
 }
-// Optional host callbacks used by legacy deployments during dead-letter replay.
-declare const resolveSessionRole: ((scope: string) => string) | undefined;
-declare const getSelfDisplayName: (() => string) | undefined;
 
 /**
  * 控制台登录壳层与一键体检/自愈路由处理器 (src/bridge/console-shell.js)
@@ -273,22 +274,18 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
       const pendingCnt = Number(sqliteMemory?.getDlqStats?.()?.pending) || 0;
       if (pendingCnt > 0 || replayRequested) {
         const sc = cfg.semanticAux || {};
-        const activeRole = (sc = '') =>
-          (typeof resolveSessionRole === 'function' ? resolveSessionRole(sc) : '') ||
-          (typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '') ||
-          '';
         const rep = await sqliteMemory.replayAllPendingDlq({
           llmConsolidate:
             sc.enabled && typeof semanticAux?.consolidateEventsWithLlm === 'function'
               ? (args) =>
-                  semanticAux.consolidateEventsWithLlm!({ ...args, roleName: activeRole(args?.scope) })
+                  semanticAux.consolidateEventsWithLlm!({ ...args, roleName: memoryRoleName(options, args.scope) })
               : null,
           llmMemberConsolidate:
             sc.enabled && typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
               ? (args) =>
                   semanticAux.consolidateMemberProfileWithLlm!({
                     ...args,
-                    roleName: activeRole(args?.groupId),
+                    roleName: memoryRoleName(options, memberRoleScope(args)),
                   })
               : null,
         });

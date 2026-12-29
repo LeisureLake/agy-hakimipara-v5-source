@@ -135,7 +135,8 @@ export interface Context extends Omit<ConfigFiles<Config>, 'cfg'> {
   bot?: { selfInfo?: Fields };
   wechatBot?: { selfInfo?: Fields };
   resolveOwnerWechatUid?(): string;
-  resolveSessionRole?(scope: string): string;
+  resolveSessionRole?(scope: string): string | null;
+  selfDisplayName?: string;
   getResolvedIdentityLinks?(opts?: {
     includeUnresolved: boolean;
   }): Array<{ wechat: string; qq: string; label?: string; isOwner?: boolean }>;

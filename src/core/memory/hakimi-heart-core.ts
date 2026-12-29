@@ -18,7 +18,12 @@ interface HeartCommand {
   growth?: unknown;
   nowMs?: number;
 }
+// The public hook identifies the feature by name. Model instructions must not rename the speaker.
+function formatHeartHint(prompt = '', modelFacing:boolean) {
+  return modelFacing ? prompt.replace(/^【哈基米之心 · /, '【情绪状态 · ') : prompt;
+}
 interface BeforeWake extends WakeContext {
+  modelFacing?: boolean;
   sessionKey?: string;
   isOwnerSession?: boolean;
   heartSnapshot?: HostProfile | null;
@@ -360,6 +365,7 @@ function createConversationHooks({
   }
 
   function onBeforeWake({
+    modelFacing = false,
     sessionKey = '',
     isOwnerSession = false,
     reason = '',
@@ -427,7 +433,7 @@ function createConversationHooks({
       nowMs,
     );
     scheduleSave();
-    return { active: true, extraPrompt: res?.extraPrompt || '' };
+    return { active: true, extraPrompt: formatHeartHint(res?.extraPrompt, modelFacing) };
   }
 
   function onAfterReply({
@@ -672,6 +678,7 @@ export function mergeBuiltinHeartExtraPrompts({
     try {
       const builtinHeart = getOrCreateBuiltinHakimiHeart({ stateDir, log });
       const bhRes = builtinHeart.onBeforeWake({
+        modelFacing: true,
         sessionKey: key,
         isOwnerSession: true,
         reason,

@@ -17,6 +17,7 @@ function memoryContext({
   silenceJudge,
   sqliteMemory,
   semanticAux,
+  getSelfDisplayName,
   resolveSessionRole,
   readRoleState,
   genericAdapter,
@@ -67,9 +68,10 @@ function memoryContext({
     dismissFriendProfile: deps.dismissFriendProfile,
     undismissFriendProfile: deps.undismissFriendProfile,
     sanitizeDisplayName: deps.sanitizeDisplayName,
+    getSelfDisplayName,
     getRoleName: (sessionKey?: string) => {
       const r = sessionKey ? resolveSessionRole(sessionKey) : readRoleState()?.role;
-      return String(r || '哈基米').trim() || '哈基米';
+      return r?.trim() || getSelfDisplayName?.()?.trim() || '当前角色';
     },
     sharedMemory: deps.sharedMemory,
     normalizeSharedMemoryConfig: deps.normalizeSharedMemoryConfig,

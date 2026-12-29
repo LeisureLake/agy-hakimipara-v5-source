@@ -14,7 +14,7 @@ export type {
   ReplayTask,
   MemoryV2RoutesInputs,
 } from './memory-v2-contracts.js';
-import { normalizeProfileGroupId } from '../memory/text-and-member-heuristics.js';
+import { normalizeProfileGroupId, memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
 import {
   postMemoryV2Fact,
   postMemoryV2FactUpdate,
@@ -296,12 +296,7 @@ async function handleFlush({
           llmConsolidate: (args) =>
             semanticAux.consolidateMemberProfileWithLlm({
               ...args,
-              roleName:
-                (typeof ctx.resolveSessionRole === 'function'
-                  ? ctx.resolveSessionRole(groupRoleKey(p.groupId))
-                  : '') ||
-                (typeof ctx.getSelfDisplayName === 'function' ? ctx.getSelfDisplayName() : '') ||
-                '',
+              roleName: memoryRoleName(ctx, memberRoleScope(args, p.groupId, p.userId)),
             }),
         });
         if (cr?.insufficientEvents) {
@@ -373,7 +368,7 @@ function resolveRoutePorts(ctx: Context) {
     dismissFriendProfile = () => false,
     undismissFriendProfile = () => false,
     sanitizeDisplayName,
-    getRoleName = () => '哈基米',
+    getRoleName = (key?: string) => memoryRoleName(ctx, key),
     log = () => {},
   } = ctx;
 
@@ -882,9 +877,4 @@ async function handleHakimiHeart({
     return true;
   }
   return false;
-}
-
-function groupRoleKey(id: unknown) {
-  const raw = String(id ?? '').trim();
-  return /^\d+$/.test(raw) ? 'qq:group:' + raw : raw;
 }
