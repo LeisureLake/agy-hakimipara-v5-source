@@ -100,6 +100,8 @@ jobs:
       - run: node tools/audit-io86.mjs --check
       - run: node tools/check-deltas77.mjs
       - run: npm run check:quality
+      - run: node tools/check-evolution92.mjs
+      - run: node --test "tools/audit-*92.test.mjs"
       - run: node tools/verify-browser78.mjs
       - run: node tools/verify-browser79.mjs
       - run: node --test "tools/audit-*79*.test.mjs"
