@@ -68,6 +68,10 @@ type MediaOptions = {
   mediaCacheDir: () => string;
   resolveShortUrlIfNeeded: (rawInput: unknown) => Promise<string>;
 };
+function mediaDeadline(timeoutMs: number, parent?: AbortSignal) {
+  const timeout = AbortSignal.timeout(Math.max(10_000, Number(timeoutMs) || 25_000));
+  return parent ? AbortSignal.any([timeout, parent]) : timeout;
+}
 function createByteReader(options: MediaOptions) {
   const { throttle, fetchImpl } = options;
   // ── 安全下载受限体积媒体流 & FFmpeg 3×3 九宫格雪碧图提取 ─────────────────
@@ -78,7 +82,9 @@ function createByteReader(options: MediaOptions) {
       maxBytes = 20 * 1024 * 1024,
       rangeBytes = 0,
       timeoutMs = 25_000,
-    } = {},
+      signal,
+    }: { referer?: string | undefined; maxBytes?: number | undefined; rangeBytes?: number | undefined;
+      timeoutMs?: number | undefined; signal?: AbortSignal | undefined } = {},
   ) {
     const targetUrl = String(rawUrl || '').startsWith('//') ? `https:${rawUrl}` : String(rawUrl || '');
     const u = new URL(targetUrl);
@@ -107,7 +113,7 @@ function createByteReader(options: MediaOptions) {
       res = await fetchImpl(currentUrl.href, {
         headers,
         redirect: 'manual',
-        signal: AbortSignal.timeout(Math.max(10_000, Number(timeoutMs) || 25_000)),
+        signal: mediaDeadline(timeoutMs, signal),
       });
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers?.get?.('location') || '';
@@ -574,6 +580,7 @@ function createWatchNoteWriter(
 function createPlayRequest(options: MediaOptions) {
   const { now, apiGetJson } = options;
   async function requestPlayUrl({
+    signal,
     bvid,
     aid,
     cid,
@@ -590,7 +597,7 @@ function createPlayRequest(options: MediaOptions) {
     const urlStr = wbiImg
       ? `${API_ORIGIN}/x/player/wbi/playurl?${signWbi(base, wbiImg, now())}`
       : `${API_ORIGIN}/x/player/playurl?${new URLSearchParams(base).toString()}`;
-    return apiGetJson(urlStr, { cred, referer });
+    return apiGetJson(urlStr, { cred, referer, signal });
   }
   return requestPlayUrl;
 }

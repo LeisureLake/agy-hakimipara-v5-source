@@ -773,12 +773,12 @@ export function detectFfmpegBinary(
   return probed.available ? probed.path : '';
 }
 
-function runFfmpegArgs(ffmpegBin: string, args: string[], timeoutMs = 25_000): Promise<void> {
+function runFfmpegArgs(ffmpegBin: string, args: string[], timeoutMs = 25_000, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile(
       ffmpegBin,
       args,
-      { windowsHide: true, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 },
+      { windowsHide: true, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, signal, killSignal: 'SIGKILL' },
       (err, _stdout, stderr) => {
         if (err) {
           reject(new Error(String(stderr || err.message || 'ffmpeg execution failed').slice(0, 300)));

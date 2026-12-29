@@ -76,7 +76,7 @@ interface Backfill {
  */
 
 const DIRECT_IMAGE_QUESTION_RE =
-  /看(?:看|一下|下)?(?:这|那|上面)?(?:张|个|幅)?(?:图|照片|截图|表情|画面|视频)|图(?:里|上|中|片里)|这(?:张|个)?图|拍得怎么样|帮我看|识别一下|写的什么|报错|图片|照片|截图|看下这|看看这|表情|画的|上面写/i;
+  /看(?:看|一下|下)?(?:这|那|上面)?(?:张|个|幅)?(?:图|照片|截图|表情|画面|视频)|图(?:里|上|中|片里)|这(?:张|个)?图|拍得怎么样|帮我看|看得见吗|识别一下|写的什么|报错|图片|照片|截图|看下这|看看这|表情|画的|上面写/i;
 
 // Classify the rendered message once for both prewarming and dispatch. Media
 // markers come from the segment parser and are not requests to inspect an image.
@@ -109,11 +109,12 @@ export function classifyWakeVision({
   const pokeAfterImage =
     /^poke(?:[:@]|$)/i.test(reason) && /\[拍一拍\]/u.test(plain(last)) && hasImage(recent.at(-2));
   const directNamedImage = /^nameMention(?:[:@]|$)/i.test(reason) && hasImage(last);
-  const explicit = Boolean(explicitText || soleImage || pokeAfterImage || directNamedImage);
+  const imageQuestion = explicitText && recent.some(hasImage);
+  const explicit = Boolean(imageQuestion || soleImage || pokeAfterImage || directNamedImage);
   // Active mode often classifies a direct image question as anyMessage. Keep
   // that trigger's other behavior unchanged, and never prefetch unrelated bare images.
   const activeImageQuestion =
-    /^anyMessage(?:[:@]|$)/i.test(reason) && explicitText && recent.some(hasImage);
+    /^anyMessage(?:[:@]|$)/i.test(reason) && imageQuestion;
   return { explicit, defer: isGroup && !(activeImageQuestion || (direct && explicit)) };
 }
 

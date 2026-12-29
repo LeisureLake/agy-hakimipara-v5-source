@@ -332,7 +332,7 @@ function isRealQzoneFeedImageUrl(urlStr = '') {
     .toLowerCase();
   if (!/^https?:\/\//.test(lower)) return false;
   if (/qlogo\d*\.(?:store\.qq\.com|cn)|pgdt\.gtimg\.cn|gdtimg\.com/i.test(lower)) return false;
-  if (/qzonestyle\.gtimg\.cn\/(?:qzone|ac|aoi|v6|qz-act)\//i.test(lower)) return false;
+  if (/qzonestyle\.gtimg\.cn\/(?:qzone_v6|qzone|ac|aoi|v6|qz-act)\//i.test(lower)) return false;
   return true;
 }
 

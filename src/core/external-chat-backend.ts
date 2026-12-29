@@ -193,6 +193,12 @@ function initializeTurn({
     startedAt,
   };
 }
+function turnImages(options: TurnOptions, vision: boolean, input: ReturnType<typeof initializeTurn>) {
+  if (!vision) return [];
+  const { stateDir, workspaceDir, promptText } = input;
+  return options.botImages ?? extractPreCachedImagesFromPrompt(promptText, { stateDir, workspaceDir });
+}
+
 function prepareTurn(options: TurnOptions) {
   const input = initializeTurn(options);
   const {
@@ -265,14 +271,16 @@ function prepareTurn(options: TurnOptions) {
     staticPrefix: useStaticSystemPrefix,
   });
   const effectiveUserPrompt = useStaticSystemPrefix ? `${promptText}${buildExternalTurnDynamicAnchor(promptText)}` : promptText;
-  const images =
-    normCfg.visionEnabled && (!reasoning || reasoning.vision) ? extractPreCachedImagesFromPrompt(promptText, { stateDir, workspaceDir }) : [];
+  const canSeeImages = normCfg.visionEnabled && (!reasoning || reasoning.vision);
+  const images = turnImages(options, canSeeImages, input);
 
   return {
     ...input,
     systemInstruction,
     historyMessages,
     effectiveUserPrompt,
+    canSeeImages,
+    fromBot: options.botImages !== undefined,
     images,
     activeTools,
     activeExecutor,
@@ -282,6 +290,10 @@ function prepareTurn(options: TurnOptions) {
   };
 }
 type TurnContext = ReturnType<typeof prepareTurn>;
+function retryTurnImages(ctx: TurnContext) {
+  if (ctx.fromBot || !ctx.canSeeImages || ctx.images.length) return ctx.images;
+  return extractPreCachedImagesFromPrompt(ctx.promptText, { stateDir: ctx.stateDir, workspaceDir: ctx.workspaceDir });
+}
 async function continueTurn(ctx: TurnContext, runner: typeof runGeminiNativeRequest, rawResult: Completion, firstDeltaRecorded: boolean) {
   const {
     promptText,
@@ -365,7 +377,7 @@ async function continueTurn(ctx: TurnContext, runner: typeof runGeminiNativeRequ
           systemInstruction,
           historyMessages: hop2History,
           promptText: hop2UserPrompt,
-          images: [],
+          images: retryTurnImages(ctx),
           tools: activeTools,
           executeToolCall: activeExecutor,
           maxToolRounds,

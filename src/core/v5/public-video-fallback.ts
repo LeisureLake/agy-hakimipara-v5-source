@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { sniffVideoContainer } from './social-video-format.js';
+import { isSsrfBlockedError, sniffVideoContainer } from './social-video-format.js';
 import { ssrfSafeRequest, videoTooLarge, type RequestHooks } from './public-video-request.js';
 
 export type YtDlpFallback = (
@@ -12,12 +12,13 @@ export type YtDlpFallback = (
 
 export interface FallbackOptions extends RequestHooks {
   signal?: AbortSignal;
+  ffmpegPath?: string;
   ytDlpFallbackFn?: YtDlpFallback | null;
   allowYtDlpFallback?: boolean;
 }
 
-type Video = { url?: string; has_drm?: boolean; availability?: string; protocol?: string; is_live?: boolean };
-type Listing = Video & { formats?: Video[]; entries?: Listing[] };
+type Video = { url?: string; vcodec?: string; acodec?: string; has_drm?: boolean; availability?: string; protocol?: string; is_live?: boolean };
+type Listing = Video & { requested_formats?: Video[]; formats?: Video[]; entries?: Listing[] };
 
 function isPublic(video: Video) {
   return !video.has_drm && !video.is_live && (!video.availability || video.availability === 'public');
@@ -33,9 +34,22 @@ function selectVideo(json: string, snapshot: string, page: string) {
   if (!result || !isPublic(result)) return null;
   const item = result.entries?.[0] ?? result;
   if (!isPublic(item)) return null;
+  if (item.requested_formats?.length === 2) return publicPair(item.requested_formats);
+  return singleFileFormat(item, snapshot, page);
+}
+
+function publicPair(formats: Video[]) {
+  const [video, audio] = formats;
+  if (!video || !audio || !isPublic(video) || !isPublic(audio)) return null;
+  if (!video.url || !audio.url || video.acodec !== 'none' || audio.vcodec !== 'none') return null;
+  return { video: [video.url], audio: [audio.url] };
+}
+
+function singleFileFormat(item: Listing, snapshot: string, page: string) {
   const formats = Array.isArray(item.formats) ? [...item.formats].reverse() : [];
   for (const media of [item, ...formats]) {
     if (!media?.url || !isPublic(media) || !URL.canParse(media.url)) continue;
+    if (media.acodec === 'none' || media.vcodec === 'none') continue;
     if (media.protocol && !['http', 'https'].includes(media.protocol)) continue;
     const url = new URL(media.url);
     if (!['http:', 'https:'].includes(url.protocol)) continue;
@@ -51,6 +65,7 @@ function parseWithLocalTool(snapshot: string, relay: string, cwd: string, signal
   const args = [
     '--ignore-config', '--no-plugin-dirs', '--no-cache-dir', '--no-exec', '--no-playlist',
     '--skip-download', '--flat-playlist', '--no-warnings', '--dump-single-json',
+    '-f', 'bv[ext=mp4]+ba[ext=m4a]/b',
     '--use-extractors', 'generic', '--force-generic-extractor', '--proxy', relay,
     '--socket-timeout', '3', '--retries', '0', '--', snapshot,
   ];
@@ -104,6 +119,111 @@ async function readProvidedVideo(file: string, limit: number) {
   return fs.readFile(file);
 }
 
+type DashTrack = {
+  url?: string; baseUrl?: string; base_url?: string; backupUrl?: string[]; backup_url?: string[];
+  size?: number; bandwidth?: number; has_drm?: boolean; is_drm?: boolean;
+};
+export type PublicStream = {
+  is_drm?: boolean; is_preview?: boolean; is_pay?: boolean; durl?: DashTrack[];
+  dash?: { video?: DashTrack[]; audio?: DashTrack[] };
+};
+
+function streamCandidates(track: DashTrack) {
+  const backups = track.backup_url ?? track.backupUrl;
+  return [track.url ?? track.baseUrl ?? track.base_url, ...(Array.isArray(backups) ? backups : [])]
+    .filter((url): url is string => typeof url === 'string' && /^https?:\/\//i.test(url)).slice(0, 3);
+}
+
+function selectTrack(tracks: DashTrack[] = []) {
+  const track = tracks.filter(t => !t.is_drm && !t.has_drm && streamCandidates(t).length)
+    .sort((a,b) => Number(a.bandwidth) - Number(b.bandwidth))[0];
+  return track ? streamCandidates(track) : [];
+}
+
+function wholeTrack(reply: Awaited<ReturnType<typeof ssrfSafeRequest>>, expected: number) {
+  const length = Number(reply.headers['content-length'] ?? reply.headers['Content-Length']);
+  if (reply.statusCode !== 200 || !sniffVideoContainer(reply.buffer)) return false;
+  if (expected > 0 && reply.buffer.length !== expected) return false;
+  return !length || Boolean(reply.headers['content-encoding']) || length === reply.buffer.length;
+}
+
+async function publicTrack(urls: string[], limit: number, opts: FallbackOptions, expected = 0) {
+  if (limit < 1 || expected > limit) throw videoTooLarge(limit);
+  for (const url of urls) {
+    opts.signal?.throwIfAborted();
+    const reply = await ssrfSafeRequest(url, { ...opts, maxBytes: limit, timeoutMs: 25_000 }).catch(error => {
+      if (opts.signal?.aborted || isSsrfBlockedError(error) || error.code === 'VIDEO_TOO_LARGE') throw error;
+      return null;
+    });
+    if (!reply) continue;
+    if ([401, 403, 451].includes(reply.statusCode)) throw new Error('公开媒体访问受限');
+    if (wholeTrack(reply, expected)) return reply.buffer;
+  }
+  return null;
+}
+
+async function muxPublicTracks(
+  tracks: { video: string[]; audio: string[] }, cacheDir: string, limit: number, opts: FallbackOptions,
+) {
+  if (!tracks.video.length || !tracks.audio.length) return null;
+  const { resolveFfmpeg } = await import('../voice-core.js');
+  const bin = resolveFfmpeg({ ffmpegPath: opts.ffmpegPath || process.env.FFMPEG_PATH || null });
+  if (!bin) return null;
+  const video = await publicTrack(tracks.video, limit, opts);
+  if (!video) return null;
+  const audio = await publicTrack(tracks.audio, limit - video.length, opts);
+  if (!audio) return null;
+  const dir = await fs.mkdtemp(path.join(cacheDir, 'dash-'));
+  try {
+    await fs.writeFile(path.join(dir, 'video.mp4'), video);
+    await fs.writeFile(path.join(dir, 'audio.m4a'), audio);
+    const input = (file: string) => ['-protocol_whitelist', 'file', '-f', 'mov', '-i', file];
+    const args = ['-nostdin', '-loglevel', 'error', ...input('video.mp4'), ...input('audio.m4a'),
+      '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-movflags', '+faststart', 'output.mp4'];
+    await new Promise<void>((resolve, reject) => {
+      execFile(bin, args, { cwd: dir, signal: opts.signal, timeout: 25_000, windowsHide: true, killSignal: 'SIGKILL' },
+        error => error ? reject(Error('公开 DASH 音视频合并失败')) : resolve());
+    });
+    opts.signal?.throwIfAborted();
+    return await readProvidedVideo(path.join(dir, 'output.mp4'), limit);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+function singleStream(stream: PublicStream) {
+  const media = stream.durl?.length === 1 ? stream.durl[0] : undefined;
+  if (media?.has_drm || media?.is_drm) throw new Error('未提供可用的公开媒体');
+  return media;
+}
+
+// Anonymous playback only. Retry once at a lower progressive quality and then
+// request separate public DASH tracks. Never pass a remote URL to FFmpeg.
+export async function publicPlayback(
+  read: (params: string) => Promise<PublicStream | undefined>, cacheDir: string, limit: number, opts: FallbackOptions,
+) {
+  const seen = new Set<string>();
+  for (const params of ['', '&qn=16&fnval=1&platform=html5', '&qn=32&fnval=16']) {
+    opts.signal?.throwIfAborted();
+    const stream = await read(params);
+    if (!stream || stream.is_drm || stream.is_preview || stream.is_pay) throw new Error('该视频未提供可用的公开媒体');
+    const media = singleStream(stream);
+    if (media) {
+      const urls = streamCandidates(media).filter(url => !seen.has(url));
+      urls.forEach(url => seen.add(url));
+      const buffer = await publicTrack(urls, limit, opts, Number(media.size));
+      if (buffer) return buffer;
+    }
+    if (stream.dash) {
+      const tracks = { video: selectTrack(stream.dash.video), audio: selectTrack(stream.dash.audio) };
+      const merged = await muxPublicTracks(tracks, cacheDir, limit, opts);
+      if (merged) return merged;
+      break;
+    }
+  }
+  throw new Error('未能拉取完整公开媒体流');
+}
+
 function eligible(html: string, page: string) {
   if (!html.trim() || !/<(?:html|head|body|title|video|script|div|meta|!doctype)\b/i.test(html)) return false;
   if (/(?:^|[./])(?:login|accounts?|passport|signin)(?:[./?]|$)/i.test(page)) return false;
@@ -128,9 +248,9 @@ export async function publicVideoFallback(
     } else {
       const target = await parseLocalVideoMetadata(html, page, dir, opts.signal);
       if (!target) return null;
-      const reply = await ssrfSafeRequest(target, { ...opts, maxBytes: limit, timeoutMs: 60_000 });
-      if (reply.statusCode !== 200) throw new Error('视频流返回非视频内容 (HTTP ' + reply.statusCode + ')');
-      buffer = reply.buffer;
+      buffer = typeof target === 'string'
+        ? await publicTrack([target], limit, opts)
+        : await muxPublicTracks(target, cacheDir, limit, opts);
     }
     if (!buffer || !sniffVideoContainer(buffer)) return null;
     return { buffer, metadata: { platform: 'yt-dlp', title: '', author: '', durationSec: 0 } };

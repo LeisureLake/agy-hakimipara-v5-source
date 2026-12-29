@@ -29,7 +29,7 @@ type Receive = (data: Inbound, send: Sender) => void;
 type Status = (text: string) => void;
 type Cursor = { offset?: number };
 type Entity = { offset: number; length: number; type: string };
-export interface TelegramMessage {
+export interface TelegramMessage extends TelegramMedia {
   message_id: number;
   chat: { type: string; id: number; title?: string };
   from?: { id: number; is_bot: boolean; first_name: string };
@@ -38,7 +38,6 @@ export interface TelegramMessage {
   reply_to_message?: { from?: { id: number } };
   text?: string;
   sender_chat?: unknown;
-  photo?: { file_id: string; file_size?: number }[];
   voice?: { file_id: string; duration: number; file_size: number };
   caption?: string;
   caption_entities?: Entity[];
@@ -137,11 +136,12 @@ interface Live {
   ): () => void;
 }
 
+import { allowsBackground } from './v5/lite-runtime-mode.js';
 import { fallbackChannel } from './runtime-error-telemetry.js';
 import { botConversation, channelMessage } from './channel-message.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { proxyAwareFetch } from './system-proxy.js';
-import { botDownload, botImage, telegramImage } from './bot-images.js';
+import { botDownload, botImage, telegramImage, telegramPhoto, telegramAlbums, type TelegramMedia } from './bot-images.js';
 
 export const platforms: Platform[] = ['discord', 'telegram'];
 
@@ -244,16 +244,21 @@ export async function probe(platform: Platform, config: Config) {
   return (await r.json()).username;
 }
 
+function telegramContent(m: TelegramMessage | undefined, images: boolean, voice: boolean) {
+  const audio = voice ? m?.voice : undefined;
+  if (m && audio && audio.duration <= 120 && !(audio.file_size > 8388608)) m = { ...m, text: '[语音]' };
+  const photo = images && m ? telegramPhoto(m) : undefined;
+  if (images && m && (photo || (m.caption && (m.photo || m.sticker || m.document)))) m = { ...m, text: m.caption || '', entities: m.caption_entities };
+  return { m, audio, photo };
+}
+
 export function telegramMessage(
-  m: TelegramMessage | undefined,
+  message: TelegramMessage | undefined,
   bot: { id: Id; username: string },
   images = false,
   voice = false,
 ): Inbound | undefined {
-  const audio = voice ? m?.voice : undefined;
-  if (m && audio && audio.duration <= 120 && !(audio.file_size > 8388608)) m = { ...m, text: '[语音]' };
-  const photo = images ? m?.photo?.filter((p) => !p.file_size || p.file_size <= 4194304).at(-1) : undefined;
-  if (m && photo) m = { ...m, text: m.caption || '', entities: m.caption_entities };
+  const { m, audio, photo } = telegramContent(message, images, voice);
   if (
     !m ||
     (!m.text && !photo) ||
@@ -298,45 +303,51 @@ async function telegram(
     return;
   }
   status('已认证 · 等待首轮轮询');
-  while (!signal.aborted) {
-    const updates = await api.getUpdates(
-      { offset: cursor.offset, timeout: 20, allowed_updates: ['message'] },
-      signal,
-    );
-    status('在线 · @' + bot.username);
-    for (const update of updates) {
-      const m = telegramMessage(update.message, bot, config.images, config.voice);
-      if (m?.audio)
-        m.loadVoice = async (abort) => {
-          const file = await api.getFile(m.audio!, abort);
-          if (!file.file_path || file.file_size > 8388608) throw Error('语音不可用');
-          return botDownload(
-            'https://api.telegram.org/file/bot' + config.token + '/' + file.file_path,
-            config,
-            abort,
-            8388608,
-          );
-        };
-      if (m?.photo) m.loadImage = (abort) => telegramImage(api, config, abort, m.photo!);
-      if (m)
-        m.avatar = async (id, abort) => {
-          const photos = await api.getUserProfilePhotos(Number(id), { limit: 1 }, abort);
-          const file = photos.photos[0]?.[0];
-          return file ? telegramImage(api, config, abort, file.file_id, true) : '';
-        };
-      if (m)
-        receive(m, async (text, quote, media) => {
-          const opts: Fields = { message_thread_id: m.thread };
-          if (quote) opts.reply_parameters = { message_id: m.id, allow_sending_without_reply: true };
-          if (!media) return api.sendMessage(m.chat, text, opts, signal);
-          const { InputFile } = await import('grammy');
-          const file = new InputFile(media.buffer, media.name);
-          return api[
-            media.method as 'sendVoice' | 'sendSticker' | 'sendPhoto' | 'sendAnimation' | 'sendDocument'
-          ](m.chat, file, opts, signal);
-        });
-      cursor.offset = update.update_id + 1;
+  const albums = telegramAlbums(signal, receive);
+  try {
+    while (!signal.aborted) {
+      const updates = await api.getUpdates(
+        { offset: cursor.offset, timeout: 20, allowed_updates: ['message'] },
+        signal,
+      );
+      status('在线 · @' + bot.username);
+      for (const update of updates) {
+        const m = telegramMessage(update.message, bot, config.images, config.voice);
+        if (m?.audio)
+          m.loadVoice = async (abort) => {
+            const file = await api.getFile(m.audio!, abort);
+            if (!file.file_path || file.file_size > 8388608) throw Error('语音不可用');
+            return botDownload(
+              'https://api.telegram.org/file/bot' + config.token + '/' + file.file_path,
+              config,
+              abort,
+              8388608,
+            );
+          };
+        if (m?.photo) m.loadImage = (abort) => telegramImage(api, config, abort, m.photo!);
+        if (m)
+          m.avatar = async (id, abort) => {
+            const photos = await api.getUserProfilePhotos(Number(id), { limit: 1 }, abort);
+            const file = photos.photos[0]?.[0];
+            return file ? telegramImage(api, config, abort, file.file_id, true) : '';
+          };
+        if (m)
+          albums.collect(m, async (text, quote, media) => {
+            const opts: Fields = { message_thread_id: m.thread };
+            if (quote) opts.reply_parameters = { message_id: m.id, allow_sending_without_reply: true };
+            if (!media) return api.sendMessage(m.chat, text, opts, signal);
+            const { InputFile } = await import('grammy');
+            const file = new InputFile(media.buffer, media.name);
+            return api[
+              media.method as 'sendVoice' | 'sendSticker' | 'sendPhoto' | 'sendAnimation' | 'sendDocument'
+            ](m.chat, file, opts, signal);
+          }, update.message?.media_group_id);
+        cursor.offset = update.update_id + 1;
+      }
     }
+  } finally {
+    albums.drain();
+    albums.close();
   }
 }
 
@@ -896,6 +907,7 @@ export function createChatBots(options: Options) {
   const services = createBotServices(options);
   const { running, archive, stop, history, stickers } = services;
   function apply(key: Platform, config: Config) {
+    if (!allowsBackground()) return stop(key);
     const current = running.get(key);
     if (current && !current.finished) {
       const { images, quote, preview, persist, voice, speak } = config;

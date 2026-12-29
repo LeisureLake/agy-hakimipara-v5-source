@@ -102,6 +102,7 @@ async function getBiliAgentDynamics({
 }
 
 async function getBiliAgentVideo({
+  req,
   rejectIfReadOnlyBiliToolDisabledOrInvalid,
   url,
   biliClient,
@@ -110,6 +111,9 @@ async function getBiliAgentVideo({
 }: AgentRequest) {
   const caller = rejectIfReadOnlyBiliToolDisabledOrInvalid('biliReadVideo');
   if (!caller) return true;
+  const controller = new AbortController();
+  const disconnect = () => controller.abort();
+  req.socket?.once?.('close', disconnect);
   try {
     const target = String(
       url.searchParams.get('target') || url.searchParams.get('bvid') || url.searchParams.get('url') || '',
@@ -123,6 +127,7 @@ async function getBiliAgentVideo({
     const maxSubtitleLines = Number(url.searchParams.get('maxSubLines')) || 120;
     const maxComments = Number(url.searchParams.get('maxComments')) || 10;
     const resVideo = await biliClient.readVideo(target, {
+      signal: controller.signal,
       page,
       visual,
       forceRewatch,
@@ -140,6 +145,8 @@ async function getBiliAgentVideo({
   } catch (caught) {
     const err = caught as RouteFailure;
     sendJson({ ok: false, error: err?.message ?? String(err) }, 400, { safeError: true });
+  } finally {
+    req.socket?.off?.('close', disconnect);
   }
   return true;
 }

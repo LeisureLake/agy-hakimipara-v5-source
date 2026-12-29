@@ -1,3 +1,4 @@
+import { withBotImages } from '../v5/bot-turn-images.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { AgSession, AgJob } from './client-ls-and-external-turns.js';
 import { isExternalChatBackendMode } from '../external-chat-backend.js';
@@ -49,11 +50,15 @@ export async function executeCliTurnWithSlot(this: CliHost, session: AgSession, 
     const isQuotaFallback = !isExternalChatBackendMode(this.backendMode);
     return this._runTurnViaExternalApi(session, job, chosenBackend, { isQuotaFallback });
   }
-  if (chosenBackend === 'client-ls') {
-    return this._runTurnViaClientLs(session, job);
-  }
-
-  return runSelectedCli.call(this, session, job, isRetryWithoutConversation);
+  return withBotImages(job.botImages, async guide => {
+    if (guide && session.activeTurn?.aborted) {
+      session.activeTurn.finished = true;
+      return;
+    }
+    const localJob = guide ? Object.assign({}, job, { botImageGuide: guide }) : job;
+    if (chosenBackend === 'client-ls') return this._runTurnViaClientLs(session, localJob);
+    return runSelectedCli.call(this, session, localJob, isRetryWithoutConversation);
+  });
 }
 
 async function runSelectedCli(this: CliHost, session: AgSession, job: AgJob, isRetryWithoutConversation: boolean) {

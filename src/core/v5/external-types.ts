@@ -53,6 +53,7 @@ export type TurnOptions = Hooks &
     requestedModel?: string;
     isQuotaFallback?: boolean;
     promptText?: string;
+    botImages?: { mimeType: string; base64: string; messageId: string }[] | undefined;
     tools?: ToolDefinition[] | null;
     executeToolCall?: Executor | null;
     enableBuiltinTools?: 'auto' | boolean;

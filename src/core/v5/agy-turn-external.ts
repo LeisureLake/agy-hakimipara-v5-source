@@ -384,6 +384,7 @@ export function buildExternalOptions(this: TurnHost, ctx: ExternalContext) {
     sessionKey,
     boundToken,
     incomingBiliDmReply: job.incomingBiliDmReply,
+    botImages: job.botImages,
     requestedModel,
     isQuotaFallback,
     promptText: boundToken ? promptForExternal.replaceAll(boundToken, '[会话令牌由工具自动绑定]') : promptForExternal,

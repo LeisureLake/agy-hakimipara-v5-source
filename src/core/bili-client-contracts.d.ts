@@ -122,6 +122,7 @@ export type BiliServices = {
       maxBytes?: number | undefined;
       rangeBytes?: number | undefined;
       timeoutMs?: number | undefined;
+      signal?: AbortSignal | undefined;
     },
   ) => Promise<{ buffer: Buffer<ArrayBuffer>; contentType: string }>;
   buildVideoVisual: ({

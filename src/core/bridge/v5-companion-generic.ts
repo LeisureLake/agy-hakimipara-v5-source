@@ -127,6 +127,7 @@ function formatChannelReply(
 ) {
   const { isSilentMarker, hasKnownTokenFragment, log, redactKnownTokensOnly, appendActivity } = ports;
   const plain = mdToPlain(String(rawReply || '')).trim();
+  if (payload.loadImage && /agy-bot-[\w-]+[\\/]/i.test(plain)) return { ok: true, silent: true };
   if (!plain || isSilentMarker(plain)) {
     return { ok: true, replyText: '', segments: [], silent: true };
   }
@@ -148,6 +149,22 @@ type ChannelServices = Pick<Ports,
   | 'convKey' | 'sharedMemory' | 'redactKnownTokensOnly' | 'appendActivity' | 'hasKnownTokenFragment'
   | 'isSilentMarker'
 >;
+
+async function channelContent(payload: Input, fullPrompt: string, safeText: string) {
+  const first = { type: 'text', text: fullPrompt };
+  const content: unknown[] = [first];
+  if (payload.loadImage) {
+    try {
+      const images = await payload.loadImage();
+      content.push(...(Array.isArray(images) ? images.slice(0, 4) : [images]));
+    } catch {
+      if (payload.row) payload.row.text = payload.row.text.replace('[图片]', '[图片加载失败]');
+      if (!safeText.replaceAll('[图片]', '').trim()) return;
+      first.text += '\n图片不可用，仅回复文字，不猜测图片内容。';
+    }
+  }
+  return content;
+}
 
 function createChannelHandler(ports: ChannelServices, getCompanion: () => Companion) {
   const {
@@ -224,17 +241,8 @@ function createChannelHandler(ports: ChannelServices, getCompanion: () => Compan
         heartHint,
       );
       const timeoutMs = payload.timeoutMs || gCfg.replyTimeoutMs || 120000;
-      const first = { type: 'text', text: fullPrompt };
-      const content: unknown[] = [first];
-      if (payload.loadImage) {
-        try {
-          content.push(await payload.loadImage());
-        } catch {
-          if (payload.row) payload.row.text = payload.row.text.replace('[图片]', '[图片加载失败]');
-          if (!safeText.replace('[图片]', '').trim()) return { ok: true, silent: true };
-          first.text += '\n图片不可用，仅回复文字，不猜测图片内容。';
-        }
-      }
+      const content = await channelContent(payload, fullPrompt, safeText);
+      if (!content) return { ok: true, silent: true };
       learnerCollectors.delete(sessionId);
       const waitP = waitLearnerTurn(sessionId, timeoutMs);
       let needStopTurn = true;

@@ -35,11 +35,13 @@ export function createCliTurn(
 
   const isPrivateKey = /(?:^|:)private:/i.test(String(session.sessionKey || this.resolveKey?.(sessionId) || ''));
   const MAX_CLI_PROMPT_CHARS = isPrivateKey ? 36000 : 24000;
-  const promptForCli =
+  const textForCli =
     job.promptText.length > MAX_CLI_PROMPT_CHARS
       ? `${job.promptText.slice(0, MAX_CLI_PROMPT_CHARS)}\n\n[提示：上下文过长已截断，未读消息请调用 qq_get_unread_messages 读取]`
       : job.promptText;
 
+  const { botImageGuide = '' } = job;
+  const promptForCli = textForCli + botImageGuide;
   const cliArgs = ['--output-format', 'stream-json', '--model', turnModel];
   // 模型 ID 已携带强度后缀（如 -low/-medium/-high/-xhigh/-max）时不重复传 --effort，避免 agy.exe 冲突报错
   if (!MODEL_HAS_EFFORT_SUFFIX_RE.test(turnModel) && turnEffort && AGY_ACCEPTED_EFFORT_OPTIONS.includes(turnEffort)) {

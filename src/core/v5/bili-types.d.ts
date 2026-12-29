@@ -100,6 +100,7 @@ export type Roam = {
   lastBvid?: string;
 };
 export type Play = {
+  signal?: AbortSignal | undefined;
   bvid: string;
   cid: string;
   cred: Cred | null;
@@ -114,6 +115,7 @@ export type ClipLimits = {
   ownerHeadTailSec?: number;
 };
 export type ReadOptions = ClipLimits & {
+  signal?: AbortSignal | undefined;
   page?: number;
   includeSubtitles?: boolean;
   includeComments?: boolean;

@@ -589,6 +589,7 @@ async function readNative(
   details: Details,
   cache: Cache,
   downloadBiliNativeVideo: Download,
+  signal: AbortSignal,
 ) {
   const {
     bvid,
@@ -608,6 +609,7 @@ async function readNative(
   const { cacheKey, requestedClipMode } = cache;
   const { buildVideoVisual } = services;
   const dl = await downloadBiliNativeVideo({
+    signal,
     bvid,
     aid,
     cid,
@@ -622,6 +624,7 @@ async function readNative(
     groupHeadTailSec,
     ownerHeadTailSec,
   });
+  signal.throwIfAborted();
   if (dl.ok) {
     addDownloadedVideo(services, details, cache, dl);
   } else {
@@ -646,15 +649,20 @@ async function readNative(
 export function createVideoReader(services: BiliServices) {
   const downloadBiliNativeVideo = createNativeDownloader(services);
   return async function readVideo(rawInput: unknown, options: ReadOptions = {}) {
+    const budget = AbortSignal.timeout(150_000);
+    const signal = options.signal ? AbortSignal.any([budget, options.signal]) : budget;
+    signal.throwIfAborted();
     const details = await readMetadata(services, rawInput, options);
+    signal.throwIfAborted();
     await readExtras(services, details);
+    signal.throwIfAborted();
     const cache = readCache(services, details);
     const { normVisual } = cache;
     const { summary, bvid, cid, coverUrl, cred, wbiImg, referer } = details;
     const { buildVideoVisual } = services;
     if (normVisual === 'native') {
       if (!useCachedVideo(services, details, cache))
-        await readNative(services, details, cache, downloadBiliNativeVideo);
+        await readNative(services, details, cache, downloadBiliNativeVideo, signal);
     } else if (normVisual === 'grid' || (normVisual === 'auto' && !summary.subtitle)) {
       summary.visual = await buildVideoVisual({
         bvid,

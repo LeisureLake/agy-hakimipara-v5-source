@@ -1,6 +1,6 @@
 import { resolvePublicWeiboStatus } from './public-weibo.js';
 export { collectWeiboStatusDescriptor } from './public-weibo.js';
-import { publicVideoFallback, type FallbackOptions } from './public-video-fallback.js';
+import { publicPlayback, publicVideoFallback, type PublicStream, type FallbackOptions } from './public-video-fallback.js';
 import { channel } from 'node:diagnostics_channel';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -409,17 +409,9 @@ type PublicItem = PublicPage & {
   pages?: PublicPage[];
   rights?: { pay?: number; is_cooperation?: number; no_reprint?: number };
 };
-type PublicStream = {
-  is_drm?: boolean;
-  durl?: { url?: string; backup_url?: string[] }[];
-};
-
-/** Only use metadata and single-file streams published for anonymous playback. */
 async function publicBiliVideo(
-  url: URL,
-  page: number,
-  opts: PublicVideoOptions,
-): Promise<MediaDescriptor | null> {
+  url: URL, page: number, opts: PublicVideoOptions, maxBytes: number, maxSec: number, cacheDir: string,
+) {
   if (!/(?:^|\.)(?:bilibili\.com|b23\.tv|bili2233\.cn)$/i.test(url.hostname)) return null;
   let workingUrl = url;
   if (/(?:^|\.)(?:b23\.tv|bili2233\.cn)$/i.test(url.hostname)) {
@@ -452,14 +444,17 @@ async function publicBiliVideo(
     author: String(info.owner?.name || '').trim(),
     durationSec: Number(part?.duration) || Number(info.duration) || 0,
   };
-  const playback = await read<PublicStream>('player/playurl?' + query + '&cid=' + encodeURIComponent(cid));
-  if (playback?.is_drm) throw new Error('该视频未提供可用的公开媒体');
-  const media = playback?.durl?.[0] ?? null;
-  const streams = [media?.url, ...(Array.isArray(media?.backup_url) ? media.backup_url : [])];
-  const urls = streams.filter(
-    (value): value is string => typeof value === 'string' && /^https?:\/\//i.test(value),
-  );
-  return { ...metadata, urls };
+  const base = 'player/playurl?' + query + '&cid=' + encodeURIComponent(cid);
+  const budget = AbortSignal.timeout(100_000);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, budget]) : budget;
+  // Resolve the exact page CID before deciding whether to fetch its media.
+  const resolvePlayback = async (params: string) => {
+    const stream = await read<PublicStream>(base + params);
+    checkDuration(metadata, maxSec);
+    return stream;
+  };
+  const buffer = await publicPlayback(resolvePlayback, cacheDir, maxBytes, { ...opts, signal });
+  return { buffer, metadata };
 }
 
 function extractWeiboPostIds(rawUrl: string): { fid: string; statusId: string } {
@@ -806,6 +801,15 @@ class MediaHttpError extends Error {
   }
 }
 
+function normalizeMetadata(descriptor: MediaDescriptor): Metadata {
+  return {
+    platform: descriptor.platform || 'web',
+    title: descriptor.title || '',
+    author: descriptor.author || '',
+    durationSec: Number(descriptor.durationSec) || 0,
+  };
+}
+
 async function fetchMedia(
   url: URL,
   page: number,
@@ -822,10 +826,13 @@ async function fetchMedia(
       throw new MediaHttpError(reply.statusCode);
     return reply;
   };
+  if (!opts.resolver) {
+    const bili = await publicBiliVideo(url, page, opts, maxBytes, maxSec, cacheDir);
+    if (bili) return bili;
+  }
   let descriptor = opts.resolver
     ? await opts.resolver(new URL(url), page)
     : ((await publicWeiboVideo(url, opts)) ??
-      (await publicBiliVideo(url, page, opts)) ??
       (await publicXiaohongshuVideo(url, opts)) ??
       (await publicDouyinVideo(url, opts)) ??
       (await publicTwitterVideo(url, opts)));
@@ -850,12 +857,7 @@ async function fetchMedia(
     }
   }
   if (!descriptor) throw new Error('未能从该链接提取到有效视频流（站点可能需要登录或不含公开 MP4 视频）');
-  const metadata: Metadata = {
-    platform: descriptor.platform || 'web',
-    title: descriptor.title || '',
-    author: descriptor.author || '',
-    durationSec: Number(descriptor.durationSec) || 0,
-  };
+  const metadata = normalizeMetadata(descriptor);
   checkDuration(metadata, maxSec);
   let lastError: unknown;
   for (const candidate of descriptor.urls) {

@@ -11,6 +11,8 @@ export type QueueEntry = {
   requestId: string;
   promptText: string;
   promptPreview: string;
+  botImages?: BotTurnImage[];
+  botImageGuide?: string;
   silent: boolean;
   lookupContinuation: boolean;
   priority: string;
@@ -78,6 +80,7 @@ type WithFacades = RpcClient & ReturnType<typeof createAgyRpcFacades>;
  * AgyApiClient DSH 兼容 RPC 路由与工作区/会话/预设门面构建器 (src/agy/unary-rpc-router.js)
  */
 import path from 'node:path';
+import { botPrompt, type BotTurnImage } from '../v5/bot-turn-images.js';
 import { randomUUID } from 'node:crypto';
 import { archiveClientConversationQuietly } from '../client-ls-runner.js';
 import { AGY_ACCEPTED_EFFORT_OPTIONS, EFFORT_LABELS, normalizeEffortValue, promptContentToText } from './prompt-budget-and-preview.js';
@@ -252,6 +255,11 @@ function createWorkspaceRpc(client: RpcClient) {
 
   return { agentPresets, settings, workspace };
 }
+function queuePrompt(sessionId: string, payload: RpcPayload) {
+  const content = payload.content ?? payload.text ?? '';
+  return botPrompt(sessionId, content) ?? { promptText: promptContentToText(content) };
+}
+
 export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { slotHeadStartMs: ReadonlyMap<string, number> }) {
   const { agentPresets, settings, workspace } = createWorkspaceRpc(client);
   const sessions = {
@@ -339,8 +347,8 @@ export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { sl
     prompt: async (payload: RpcPayload = {}) => {
       const sessionId = String(payload?.sessionId || '');
       if (!sessionId) return client._err('session/invalid', 'sessionId is required');
-      const promptText = promptContentToText(payload?.content ?? payload?.text ?? '');
-      if (!promptText) return client._err('session/empty-prompt', 'prompt content is empty');
+      const prompt = queuePrompt(sessionId, payload);
+      if (!prompt.promptText) return client._err('session/empty-prompt', 'prompt content is empty');
       const promptPreview = typeof payload?.promptPreview === 'string' ? payload.promptPreview.trim() : '';
       const requestId = typeof payload?.requestId === 'string' && payload.requestId ? payload.requestId : randomUUID();
       const lookupContinuation = payload.lookupContinuation === true && slotHeadStartMs.has(payload.priority ?? '');
@@ -348,7 +356,7 @@ export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { sl
       const session = client._ensureSessionRecord(sessionId);
       session.queue.push({
         requestId,
-        promptText,
+        ...prompt,
         promptPreview,
         silent: Boolean(payload?.silent),
         lookupContinuation,
