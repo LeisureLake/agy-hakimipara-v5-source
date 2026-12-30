@@ -332,6 +332,13 @@ function isRealQzoneFeedImageUrl(urlStr = '') {
   return /^https?:\/\//i.test(urlStr.trim()) && !staticImage.test(urlStr);
 }
 
+function pictureVariants(pic: string | Data | null) {
+  const variants = typeof pic === 'string' ? [pic] : [pic?.url2, pic?.url3, pic?.smallurl, pic?.url];
+  const urls = variants.filter((url): url is string => typeof url === 'string' && !!url.trim());
+  // Keep metadata-only pictures. Reject an asset only if all resolutions are placeholders.
+  return urls.length && urls.every(url => staticImage.test(url)) ? null : urls;
+}
+
 export function feedImages(raw: RawFeed, htmlChunk = '') {
   const pictures =
     Array.isArray(raw.pics) && raw.pics.length ? raw.pics : Array.isArray(raw.pic) ? raw.pic : [];
@@ -344,10 +351,8 @@ export function feedImages(raw: RawFeed, htmlChunk = '') {
   }
   let pictureCount = 0;
   for (const pic of pictures) {
-    const variants = typeof pic === 'string' ? [pic] : [pic?.url2, pic?.url3, pic?.smallurl, pic?.url];
-    const candidates = variants.filter((url): url is string => typeof url === 'string' && !!url.trim());
-    // Preserve metadata-only pictures and count a picture once across resolutions.
-    if (candidates.length && candidates.every(url => staticImage.test(url))) continue;
+    const candidates = pictureVariants(pic);
+    if (!candidates) continue;
     pictureCount++;
     if (urls.size < 9) candidates.some(add);
   }
