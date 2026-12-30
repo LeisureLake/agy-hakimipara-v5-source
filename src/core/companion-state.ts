@@ -214,7 +214,7 @@ export function classifyMood(valence = 12, arousal = 48) {
       label: '犯困打盹',
       icon: '😪',
       color: '#6366f1',
-      toneHint: '有些困，精力偏低',
+      toneHint: '有点犯困懒散，字数简短、语气慢半拍',
     };
   }
   if (v >= 42 && a >= 58) {
@@ -223,7 +223,7 @@ export function classifyMood(valence = 12, arousal = 48) {
       label: '兴高采烈',
       icon: '🤩',
       color: '#f59e0b',
-      toneHint: '心情很好，活力充沛',
+      toneHint: '心情超好元气满满，说话轻快爱接梗抛梗',
     };
   }
   if (v >= 18 && a < 58) {
@@ -232,7 +232,7 @@ export function classifyMood(valence = 12, arousal = 48) {
       label: '惬意舒心',
       icon: '😊',
       color: '#10b981',
-      toneHint: '心情舒畅放松',
+      toneHint: '心情舒坦松弛，语气柔和随性不端着',
     };
   }
   if (v >= -10 && a >= 68) {
@@ -241,7 +241,7 @@ export function classifyMood(valence = 12, arousal = 48) {
       label: '精神亢奋',
       icon: '⚡',
       color: '#06b6d4',
-      toneHint: '精力充沛，好奇心强',
+      toneHint: '精力充沛好奇心旺，爱凑热闹追问玩梗',
     };
   }
   if (v < -18 && a >= 56) {
@@ -250,7 +250,7 @@ export function classifyMood(valence = 12, arousal = 48) {
       label: '有点烦躁',
       icon: '😤',
       color: '#ef4444',
-      toneHint: '略感烦躁',
+      toneHint: '略带烦躁小脾气，字句简短不愿当客服',
     };
   }
   if (v <= -30 && a < 56) {
@@ -259,7 +259,7 @@ export function classifyMood(valence = 12, arousal = 48) {
       label: '低落委屈',
       icon: '🥺',
       color: '#8b5cf6',
-      toneHint: '有些委屈，情绪低落',
+      toneHint: '有点委屈低落，话少偏软或等人顺毛哄哄',
     };
   }
   if (v < -12 && a < 56) {
@@ -268,7 +268,7 @@ export function classifyMood(valence = 12, arousal = 48) {
       label: '小郁闷',
       icon: '😒',
       color: '#64748b',
-      toneHint: '有些提不起劲',
+      toneHint: '略微提不起劲或小别扭，反应平淡简短',
     };
   }
   return {
@@ -276,7 +276,7 @@ export function classifyMood(valence = 12, arousal = 48) {
     label: '平静自然',
     icon: '😌',
     color: '#0ea5e9',
-    toneHint: '心态平稳自在',
+    toneHint: '心态平稳自在，按普通群友节奏自然搭话',
   };
 }
 
@@ -346,8 +346,8 @@ export function resolveCircadianPhase(
       drowsiness: 1,
       wakeProgress: 0,
       arousalOffset: -22,
-      shortHint: '睡梦中被叫醒',
-      promptHint: '睡眠中断，尚未完全清醒',
+      shortHint: '睡梦中被叫醒，揉眼软糯简短',
+      promptHint: '正缩在被窝睡梦中被叫醒，迷迷糊糊揉着眼睛、语气软糯简短，不写长段分析',
       source: 'explicit_sleep',
     };
   }
@@ -365,10 +365,10 @@ export function resolveCircadianPhase(
       drowsiness,
       wakeProgress,
       arousalOffset: Math.round(-18 * drowsiness),
-      shortHint: isEarly ? '刚醒，注意力尚未集中' : '起床后逐渐清醒',
+      shortHint: isEarly ? '刚醒脑子懵，软糯慢半拍' : '起床醒神中，语气慵懒松弛',
       promptHint: isEarly
-        ? '刚睡醒，仍有睡意'
-        : '起床不久，精力逐渐恢复',
+        ? '刚睡醒脑子还有点懵，字句软糯慢半拍、带点揉眼睛赖床感'
+        : '刚起床正慢慢缓过劲来，语气慵懒松弛、自然舒展',
       source: 'explicit_wakeup',
     };
   }
@@ -392,8 +392,8 @@ export function resolveCircadianPhase(
       drowsiness: 1,
       wakeProgress: 0,
       arousalOffset: -22,
-      shortHint: '睡梦中被叫醒',
-      promptHint: '处于休息时段，刚被叫醒',
+      shortHint: '睡梦中被叫醒，揉眼软糯简短',
+      promptHint: '处于休息熟睡时段被叫醒，迷迷糊糊揉着眼睛、语气软糯简短',
       source: clockSource,
     };
   }
@@ -410,10 +410,10 @@ export function resolveCircadianPhase(
       drowsiness,
       wakeProgress,
       arousalOffset: Math.round(-18 * drowsiness),
-      shortHint: isEarly ? '刚醒，注意力尚未集中' : '起床后逐渐清醒',
+      shortHint: isEarly ? '刚醒脑子懵，软糯慢半拍' : '起床醒神中，语气慵懒松弛',
       promptHint: isEarly
-        ? '刚到起床时间，仍有睡意'
-        : '起床后逐渐清醒',
+        ? '刚到起床点脑子还有点懵，字句软糯慢半拍、带点赖床感'
+        : '起床后正慢慢醒神，语气慵懒松弛',
       source: clockSource,
     };
   }
@@ -430,10 +430,10 @@ export function resolveCircadianPhase(
       drowsiness,
       wakeProgress,
       arousalOffset: Math.round(-18 * drowsiness),
-      shortHint: isHeavy ? '困意明显' : '夜深微困',
+      shortHint: isHeavy ? '困得眼皮打架，回复短促软糯' : '夜深有点微困，说话轻软松弛',
       promptHint: isHeavy
-        ? '临近入睡时间，困意明显'
-        : '夜深开始泛起困意，精力回落',
+        ? '临近入睡困得眼皮打架想钻被窝，打着哈欠回复短促软糯、不展开长文'
+        : '夜深开始泛起困意，精力回落、说话轻软慢悠悠',
       source: clockSource,
     };
   }
@@ -456,8 +456,8 @@ export function resolveCircadianPhase(
       drowsiness,
       wakeProgress: Math.round((1 - drowsiness) * 1000) / 1000,
       arousalOffset: Math.round(-14 * drowsiness),
-      shortHint: '深夜熬夜微困',
-      promptHint: '已是深夜，有些困倦',
+      shortHint: '深夜熬夜微困，语气松弛轻软',
+      promptHint: '已是深夜熬夜时段，带着一点慵懒微困感，说话轻软不端着',
       source: 'custom_schedule',
     };
   }
