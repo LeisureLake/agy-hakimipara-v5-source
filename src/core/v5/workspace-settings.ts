@@ -382,8 +382,15 @@ export async function handleAgySchedule({
   }
   if (req.method === 'POST' && url.pathname === '/api/agy-schedule/config') {
     const body = await readBody();
-    const incoming = body && typeof body.config === 'object' && body.config ? body.config : body;
-    const next = sch.updateConfig(incoming || {});
+    const incoming = typeof body?.config === 'object' && body.config ? body.config : body;
+    let next;
+    try {
+      next = sch.updateConfig(incoming || {});
+    } catch (cause) {
+      fallbackChannel.publish('workspace-settings:schedule-update-failed', cause);
+      sendJson({ ok: false, error: '日程配置未保存，请检查原文件和写入权限后重试。' }, 409, { safeError: true });
+      return true;
+    }
     log?.(
       `控制台：已更新 AGY 每日日程配置 (enabled=${next.enabled}, linkImageStudio=${next.linkImageStudio}, generateHour=${next.generateHour})`,
     );

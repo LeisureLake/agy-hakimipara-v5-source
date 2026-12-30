@@ -64,28 +64,33 @@
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot	call	src/core/agy-daily-schedule.ts#createDayStore.getDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync	call	src/core/agy-daily-schedule.ts#createDayBuilder.pickDayType
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync	call	src/core/agy-daily-schedule.ts#createDayStore.getDay
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync	call	src/core/agy-daily-schedule.ts#createDayStore.readDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync	call	src/core/agy-daily-schedule.ts#createDayStore.saveDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayBuilder.pickDayType	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayBuilder.pickDayType
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.getDay
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.daySignature
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.readDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.saveDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.getDay	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.daySignature	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.getDay	call	src/core/agy-daily-schedule.ts#createDayStore.readDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays	repeat	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays.@map[0]
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays.@map[0]	call	src/core/agy-daily-schedule.ts#createDayStore.getDay
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.readDay	call	src/core/agy-daily-schedule.ts#createDayStore.dayDocument
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.readDay	call	src/core/agy-daily-schedule.ts#createDayStore.daySignature
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	call	src/core/agy-daily-schedule.ts#createDayStore.dayDocument
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	call	src/core/agy-daily-schedule.ts#createDayStore.daySignature
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	call	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.configDocument	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.isSessionEnabled	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.configDocument
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.setSessionEnabled	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.setSessionEnabled	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.setSessionEnabled	call	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.configDocument
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig	call	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleHint.buildPromptInjection	call	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleHint.buildPromptInjection	call	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync
@@ -3511,11 +3516,11 @@
 1	site	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#loadRegisteredCatConversationMap	fs.readFileSync	loop	plain	54ccf498cfd88820ff32ccbe
 1	site	potential-main	src/core/agy-client.ts#AgyApiClient.AgyApiClient	fs.existsSync	once	&&	98e3530698e93e74b2811a82
 1	site	potential-main	src/core/agy-client.ts#AgyApiClient._binaryExists	fs.statSync	once	plain	02b43240d4a55d4e1fc04b43
-1	site	potential-main	src/core/agy-daily-schedule.ts#createDayStore.getDay	fs.readFileSync	once	plain	dfceaacb95e15cea0ea4b268
+1	site	potential-main	src/core/agy-daily-schedule.ts#createDayStore.dayDocument	fs.readFileSync	once	plain	dd9658ca03514ded3494766e
 1	site	potential-main	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays	fs.readdirSync	once	plain	e944830c48aad7d3d39d4251
-1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig	fs.statSync	once	plain	1bf79df7223040f9cb315b06
-1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig	fs.readFileSync	once	plain	98121236a923105ffbf8dbd2
-1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides	fs.readFileSync	once	plain	a5ca4722f1874a0301e11d4a
+1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.configDocument	fs.readFileSync	once	plain	68a09797ac1e733268d41aeb
+1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig	fs.statSync	once	plain	9079e658f857ce17880f1d24
+1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides	fs.readFileSync	once	plain	be510ae06aa78a41bd5e9b32
 1	site	potential-main	src/core/agy/bot-home-isolation.ts#atomicCopyBufferRestricted	fs.mkdirSync	once	plain	931ee0ed80d63f93c0435cf3
 1	site	potential-main	src/core/agy/bot-home-isolation.ts#atomicCopyBufferRestricted	fs.renameSync	once	catch	23a7d1e888f9ffca612c6537
 1	site	potential-main	src/core/agy/bot-home-isolation.ts#atomicCopyBufferRestricted	fs.renameSync	once	plain	23a7d1e888f9ffca612c6537
