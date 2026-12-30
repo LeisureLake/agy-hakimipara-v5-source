@@ -291,7 +291,7 @@ function includeViewModules(page: string): string {
   'sticker-manager': ['v5-sticker-cards', 'sticker-manager'],
   'models': ['v5-model-engine','models','v5-effort-control','v5-model-scopes'],
   'sessions': ['sessions','v5-session-list','v5-session-details','v5-session-editors','v5-session-actions'],
-  'market': ['market-developer','market','v5-extension-capsule','v5-market-browser','v5-market-library'],
+  'market': ['market-developer','v5-extension-capsule','v5-market-browser','v5-market-library','market'],
   'social-v2-proactive-and-groups': ['v5-proactive-groups','v5-owner-status','v5-owner-settings','social-v2-proactive-and-groups','v5-reply-speed'],
   'onboarding-presets-and-doctor': ['onboarding-presets-and-doctor','v5-wake-presets','v5-wake-cards','v5-console-doctor'],
   'persona': ['persona','v5-role-editor','v5-role-composition','v5-role-sharing'],
