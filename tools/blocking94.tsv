@@ -2341,7 +2341,7 @@
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createLike.likeFeed	call	src/core/v5/qzone-ledger.ts#createPostLedger.pushLedgerRecord
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createLike.likeFeed	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.ensureLedgerToday
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-actions.ts#checkPostLimits
-1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-actions.ts#createPublisher.readPublishReceipt
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-actions.ts#createReceiptReader.readPublishReceipt
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-actions.ts#preparePost
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createPostLedger.pushLedgerRecord
@@ -2349,9 +2349,9 @@
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.ensureLedgerToday
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	repeat	src/core/v5/qzone-client-services.ts#createGatewayRequest.uploadSingleImageToQzone
-1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.readPublishReceipt	call	src/core/v5/qzone-actions.ts#createPublisher.rejectPublication
-1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.rejectPublication	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
-1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.rejectPublication	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createReceiptReader.readPublishReceipt	call	src/core/v5/qzone-actions.ts#createReceiptReader.rejectPublication
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createReceiptReader.rejectPublication	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createReceiptReader.rejectPublication	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createRemoval.removeFeed	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createRemoval.removeFeed	call	src/core/v5/qzone-ledger.ts#createPostLedger.pushLedgerRecord
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createRemoval.removeFeed	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.ensureLedgerToday
@@ -4904,7 +4904,6 @@
 1	site	potential-main	src/core/v5/quota-brake.ts#readCachedQuotaSnapshot	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/v5/quota-brake.ts#readCachedQuotaSnapshot	fs.statSync	once	plain	8e3e392b7fc62c64d093f8ae
 1	site	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
-1	site	potential-main	src/core/v5/qzone-actions.ts#createPublisher.rejectPublication	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
 1	site	potential-main	src/core/v5/qzone-actions.ts#createRemoval.removeFeed	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
 1	site	potential-main	src/core/v5/qzone-content.ts#isAllowedQzoneImagePath	fs.realpathSync	once	plain	a12e623ebd8a58ef77ee2969
 1	site	potential-main	src/core/v5/qzone-content.ts#isAllowedQzoneImagePath	fs.statSync	once	plain	164202b97c13a206e11ed243

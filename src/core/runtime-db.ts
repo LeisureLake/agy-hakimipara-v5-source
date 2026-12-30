@@ -351,6 +351,34 @@ function createBillQueue(store: ReturnType<typeof openRuntimeStorage>) {
   return { submit, attempt, drain: () => draining, clear: () => { pending.length = 0; } };
 }
 
+function summarizeDailyBill(byDay: readonly Record<string, unknown>[]) {
+  let totalTurns = 0;
+  let totalInput = 0;
+  let totalCacheRead = 0;
+  let totalOutput = 0;
+  let totalCost = 0;
+  for (const r of byDay) {
+    totalTurns += Number(r.turns) || 0;
+    totalInput += Number(r.inputTokens) || 0;
+    totalCacheRead += Number(r.cacheReadTokens) || 0;
+    totalOutput += Number(r.outputTokens) || 0;
+    totalCost += Number(r.estimatedCost) || 0;
+  }
+  const cacheHitRate =
+    totalInput + totalCacheRead > 0
+      ? Math.round((totalCacheRead / (totalInput + totalCacheRead)) * 1000) / 10
+      : 0;
+
+  return {
+    turns: totalTurns,
+    inputTokens: totalInput,
+    cacheReadTokens: totalCacheRead,
+    outputTokens: totalOutput,
+    cacheHitRatePct: cacheHitRate,
+    estimatedCost: Math.round(totalCost * 1e6) / 1e6,
+  };
+}
+
 function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
   const { stmtUpsertTokenRollup, db } = store;
 
@@ -394,7 +422,10 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
   }
 
   function queryDailyBill({ days = 14, sessionKey = '' } = {}) {
-    if (store.closed) return { days: [], bySession: [], totals: {} };
+    if (store.closed) {
+      const totals: Partial<ReturnType<typeof summarizeDailyBill>> = {};
+      return { days: [], bySession: [], totals };
+    }
     const safeDays = Math.min(365, Math.max(1, Math.round(Number(days) || 14)));
     const cutoffMs = Date.now() - (safeDays - 1) * 86_400_000;
     const minDay = toBeijingDateStr(cutoffMs);
@@ -457,35 +488,11 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
       )
       .all(minDay);
 
-    let totalTurns = 0;
-    let totalInput = 0;
-    let totalCacheRead = 0;
-    let totalOutput = 0;
-    let totalCost = 0;
-    for (const r of byDay) {
-      totalTurns += Number(r.turns) || 0;
-      totalInput += Number(r.inputTokens) || 0;
-      totalCacheRead += Number(r.cacheReadTokens) || 0;
-      totalOutput += Number(r.outputTokens) || 0;
-      totalCost += Number(r.estimatedCost) || 0;
-    }
-    const cacheHitRate =
-      totalInput + totalCacheRead > 0
-        ? Math.round((totalCacheRead / (totalInput + totalCacheRead)) * 1000) / 10
-        : 0;
-
     return {
       minDay,
       days: byDay,
       bySession,
-      totals: {
-        turns: totalTurns,
-        inputTokens: totalInput,
-        cacheReadTokens: totalCacheRead,
-        outputTokens: totalOutput,
-        cacheHitRatePct: cacheHitRate,
-        estimatedCost: Math.round(totalCost * 1e6) / 1e6,
-      },
+      totals: summarizeDailyBill(byDay),
     };
   }
 

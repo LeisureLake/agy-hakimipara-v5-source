@@ -78,23 +78,9 @@ function preparePost(services: QzoneServices, content: string, imagePaths: strin
   }
   return { textCheck, cleanImages };
 }
-function createPublisher(services: QzoneServices) {
-  const {
-    normalizeQzoneConfig,
-    getConfig,
-    ensureLedgerToday,
-    getLedgerSummary,
-    resolveCredentials,
-    callWebhookGateway,
-    uploadSingleImageToQzone,
-    fetchImpl,
-    buildQzoneHeaders,
-    invalidateCookieCache,
-    saveState,
-    trackFeedForReplies,
-    pushLedgerRecord,
-    log,
-  } = services;
+function createReceiptReader({
+  invalidateCookieCache, saveState, getLedgerSummary,
+}: Pick<QzoneServices, 'invalidateCookieCache' | 'saveState' | 'getLedgerSummary'>) {
   function rejectPublication(code: number, message: unknown, ledger: Ledger, nowMs: number) {
     if (code === -3000) invalidateCookieCache();
     if (code === -10001 || /验证|频繁|安全/.test(String(message || ''))) {
@@ -119,7 +105,7 @@ function createPublisher(services: QzoneServices) {
     return resp.ok && !tid && !Number.isFinite(Number(rawCode ?? NaN));
   }
 
-  async function readPublishReceipt(resp: Response, ledger: Ledger, nowMs: number, scheduled: boolean) {
+  return async function readPublishReceipt(resp: Response, ledger: Ledger, nowMs: number, scheduled: boolean) {
     const parsed = parseQzoneJsonp(await resp.text());
     const rawCode = parsed?.code ?? parsed?.subcode;
     const code = Number(rawCode ?? -1);
@@ -131,8 +117,26 @@ function createPublisher(services: QzoneServices) {
       return rejectPublication(code, parsed?.message, ledger, nowMs);
     }
     return {ok:true as const, tid};
-  }
+  };
+}
 
+function createPublisher(services: QzoneServices) {
+  const {
+    normalizeQzoneConfig,
+    getConfig,
+    ensureLedgerToday,
+    getLedgerSummary,
+    resolveCredentials,
+    callWebhookGateway,
+    uploadSingleImageToQzone,
+    fetchImpl,
+    buildQzoneHeaders,
+    saveState,
+    trackFeedForReplies,
+    pushLedgerRecord,
+    log,
+  } = services;
+  const readPublishReceipt = createReceiptReader(services);
   async function publishEmotion(
     { content = '', imagePaths = [], isAutonomous = false, markAutoDate = false }: Action = {},
     nowMs = Date.now(),
