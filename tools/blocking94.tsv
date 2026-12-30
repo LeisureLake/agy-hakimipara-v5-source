@@ -1657,12 +1657,15 @@
 1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.@attempt[0]	call	src/core/v5/bill-projection.ts#createBillReceipts.@ArrowFunction
 1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups	call	src/core/runtime-db.ts#withoutLockWait
 1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]	injection	src/core/token-ledger.ts#createTokenLedger.reset
+1	edge	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	call	src/core/runtime-db.ts#pollQueueWrite
 1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb	call	src/core/runtime-db.ts#createBillingQueries
 1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb	call	src/core/runtime-db.ts#openRuntimeStorage
 1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb.close	call	src/core/runtime-db.ts#createRuntimeDb.closeConnection
 1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb.close	callback	src/core/runtime-db.ts#createRuntimeDb.closeConnection
+1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks	call	src/core/runtime-db.ts#pollQueueWrite
 1	edge	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	call	src/core/runtime-db.ts#withoutLockWait
 1	edge	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	repeat	src/core/runtime-db.ts#createSessionQueries.upsertSessionState
+1	edge	potential-main	src/core/runtime-db.ts#pollQueueWrite	call	src/core/runtime-db.ts#withoutLockWait
 1	edge	potential-main	src/core/runtime-metrics.ts#createMetricReport.getSnapshot	call	src/core/runtime-metrics.ts#readSqliteTotalKb
 1	edge	potential-main	src/core/runtime-paths.ts#createRuntimeConfig.agentApiBase	call	src/core/runtime-paths.ts#createRuntimeConfig.getConfig
 1	edge	potential-main	src/core/runtime-paths.ts#createRuntimeConfig.getAccess	call	src/core/runtime-paths.ts#createRuntimeConfig.getConfig
@@ -4302,11 +4305,11 @@
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	if	d145f98a0633ba08d941421a
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	plain	d145f98a0633ba08d941421a
-1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.get	once	plain	f10e9e7646712c9bbb2dab86
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.prepare	once	plain	9eb01d5336dde907f06da72a
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.prepare	once	plain	b566a87f2adc4b910c69a1bb
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.run	once	plain	99c3eb2597689fb8a2ae591b
+1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask.@pollQueueWrite[1]	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.enqueueTask	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.enqueueTask	sqlite.exec	once	if→if	d145f98a0633ba08d941421a
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.enqueueTask	sqlite.exec	once	plain	d145f98a0633ba08d941421a
@@ -4323,7 +4326,7 @@
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.prepare	once	plain	a013b91fc99b17f34c71f6db
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.prepare	once	plain	cc4ceef179dd93c55ebb9fc3
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks	sqlite.prepare	once	plain	fefc58e20cae9bfdc71a88fb
-1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks	sqlite.run	once	plain	f683ecf22bfde61ce16652db
+1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks.@pollQueueWrite[1]	sqlite.run	once	plain	a74d2e33f00d1e906f7c9fa7
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.clearAllSessionStates	sqlite.exec	once	plain	317c8f6570de3e03d22b369d
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.deleteSessionState	sqlite.prepare	once	plain	924111540e840b54ec8c7001
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.deleteSessionState	sqlite.run	once	plain	c1ad0186a89414bc37af2210

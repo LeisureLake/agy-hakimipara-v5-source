@@ -57,3 +57,9 @@ Windows 固定标签黑话窗口在无存档路径、有活动会话时 1/5，�
 仅限主线程可能触达的 usage-and-system.ts 中 handleUpdate。原异步路径直接注册 then，成功后调用 schedulePostApply。现在等待异步快照发布，再由 setImmediate 在主线程注册同一 then。人工删除旧 callback 和 call 两行，增加 timer、callback、call 三行。直接同步操作增量为零。同步更新、已有的后处理定时器和重启路径均不变。没有豁免动态调用或改变线程分类。
 
 audit-handoff107 与 audit-recovery100 实测复制期间和远端执行期间均拒绝重复请求，最多四路复制，磁盘满不进入应用阶段。performOnlineUpdate 和 refreshMcp 为注入调用，合成用例不证明生产网络或重启耗时。若改成交接前释放忙锁、快照未完成即应用、增加同步等待或变更重启路径，须撤销并重审上述三条关系。Windows 本地严格验收入口先执行调用图检查，避免仅跑原测时遗漏。
+
+## 第109轮 账单写锁与后台轮询
+
+人工核对 runtime-db.ts 的两处主线程写操作。领取任务的 BEGIN IMMEDIATE 和回收过期任务的单条 UPDATE 各移入 pollQueueWrite 回调，新增这两个调用方和 pollQueueWrite 到 withoutLockWait 的三条调用边。同步站点总量不变，保留 potential-main。只有未进入事务且遇 SQLITE_BUSY 才延后到下一次轮询，恢复原超时后再做领取事务。若扩大豁免错误、延后已开始事务或取消后续重试，须撤销并重审。
+
+audit-queue109 双连接实测，空队列、待办、过期任务三种场景的账本落盘由 3327、3336、3323 ms 降至 4.04、1.08、1.30 ms。保留 2500 ms 限时。audit-billing109 检查跨进程恢复与分批回放再次遇锁。
