@@ -1052,9 +1052,11 @@
 1	edge	potential-main	src/core/media-normalize.ts#normalizeImageForModel	call	src/core/v5/image-decode.ts#decodeGifFirstFrameToPng
 1	edge	potential-main	src/core/media-normalize.ts#normalizeImageForModel	call	src/core/v5/image-tools.ts#makeTempWorkspace
 1	edge	potential-main	src/core/media-normalize.ts#normalizeImageForModel	call	src/core/v5/voice-ffmpeg.ts#resolveFfmpeg
+1	edge	potential-main	src/core/media-normalize.ts#renderAnimation	call	src/core/media-normalize.ts#renderAnimationVideo
 1	edge	potential-main	src/core/media-normalize.ts#renderAnimation	call	src/core/v5/image-decode.ts#decodeGifFirstFrameToPng
 1	edge	potential-main	src/core/media-normalize.ts#renderAnimation	repeat	src/core/v5/image-tools.ts#readIfExists
 1	edge	potential-main	src/core/media-normalize.ts#renderAnimation	repeat	src/core/v5/image-tools.ts#runFfmpeg
+1	edge	potential-main	src/core/media-normalize.ts#renderAnimationVideo	call	src/core/v5/image-tools.ts#runFfmpeg
 1	edge	potential-main	src/core/media-normalize.ts#renderFallback	call	src/core/v5/image-decode.ts#decodeGifFirstFrameToPng
 1	edge	potential-main	src/core/media-normalize.ts#renderFallback	call	src/core/v5/image-decode.ts#shrinkPngInPureNode
 1	edge	potential-main	src/core/media-normalize.ts#renderFallback	repeat	src/core/v5/image-tools.ts#readIfExists
