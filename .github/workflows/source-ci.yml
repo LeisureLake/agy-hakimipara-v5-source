@@ -104,6 +104,7 @@ jobs:
       - run: node tools/check-evolution92.mjs
       - run: node --test --test-concurrency=1 "tools/audit-*101.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*102.test.mjs"
+      - run: node --test --test-concurrency=1 "tools/audit-*103.test.mjs"
       - run: node tools/check-blocking94.mjs
       - run: node --test "tools/audit-*92.test.mjs"
       - run: node tools/verify-browser78.mjs

@@ -1,0 +1,67 @@
+name: Native synchronous I/O evidence
+on:
+  push:
+    branches: [beta]
+  pull_request:
+    branches: [beta]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # audit-io88 reads two historical ledger revisions for continuity.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run baseline
+      - run: npm run build:standalone
+      - name: Collect and verify native synthetic traces
+        id: sample
+        run: node tools/platform-evidence103.mjs
+      - name: Preserve traces including failed evidence checks
+        if: always() && steps.sample.outputs.artifact != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: native103-${{ matrix.os }}-${{ github.run_attempt }}
+          path: ${{ steps.sample.outputs.artifact }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+  collect:
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run baseline
+      - run: npm run build:standalone
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native103-*
+          path: evidence
+      - run: node tools/platform-evidence103.mjs --collect evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined103-${{ github.run_attempt }}
+          path: evidence/combined.json
+          if-no-files-found: error
+          retention-days: 14
