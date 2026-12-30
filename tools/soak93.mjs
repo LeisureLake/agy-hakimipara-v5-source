@@ -206,8 +206,22 @@ async function lockWindow({state,seq,model,send,replies,key}){
   const replayMs=performance.now()-start;
   await until(()=>follow.received,'no followup');
   bills.exec('BEGIN IMMEDIATE');
+  const lockedAt=performance.now();
   follow.reply();
-  await until(async()=>await landed()>prior,'no journal entry under lock',2500);
+  let journalRows=prior;
+  try {
+   await until(async()=>{
+    journalRows=await landed();
+    return journalRows>prior;
+   },'no journal entry under lock',2500);
+  } catch (error) {
+   // Counts only. Do not log event content, session keys or machine paths.
+   console.error('billing-lock '+JSON.stringify({seq,prior,journalRows,before,
+    lockedMs:Math.round(performance.now()-lockedAt),received:follow.received,
+    cancelled:!!follow.cancelled,replies:replies.length}));
+   throw error;
+  }
+  const journalMs=performance.now()-lockedAt;
   await pause(250);
   assert.equal(bill.get().n,before);
   bills.exec('ROLLBACK');
@@ -223,7 +237,7 @@ async function lockWindow({state,seq,model,send,replies,key}){
   assert.equal(await landed(),prior+1);
   assert.equal(replies.length,1);
   assert.ok(replies[0].includes(follow.answer));
-  return {replayMs,roundTripMs:performance.now()-start,billTurns:n,inputs,outputs};
+  return {replayMs,journalMs,roundTripMs:performance.now()-start,billTurns:n,inputs,outputs};
  }finally{
   memory.close();bills?.close();
  }

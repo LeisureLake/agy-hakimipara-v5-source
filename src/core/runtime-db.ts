@@ -514,6 +514,18 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
   return { recordTokenTurn, queryDailyBill, resetTokenRollups, drain: queue.drain };
 }
 
+// Background polls share the bridge event loop with the primary billing journal.
+// Only defer a single atomic statement that failed before acquiring a write lock.
+function pollQueueWrite<T>(db: DatabaseSync, statement: () => T): T | null {
+  try {
+    return withoutLockWait(db, statement);
+  } catch (error) {
+    const code = (error as { errcode?: number })?.errcode;
+    if (code !== undefined && (code & 0xff) === 5 && !db.isTransaction) return null;
+    throw error;
+  }
+}
+
 function createQueueIntake(store: ReturnType<typeof openRuntimeStorage>) {
   const { db } = store;
 
@@ -590,7 +602,7 @@ function createQueueIntake(store: ReturnType<typeof openRuntimeStorage>) {
   function claimNextTask({ lane = 'slow', nowMs = Date.now() } = {}) {
     if (store.closed) return null;
     const cleanLane = lane === 'fast' ? 'fast' : 'slow';
-    db.exec('BEGIN IMMEDIATE');
+    if (pollQueueWrite(db, () => db.exec('BEGIN IMMEDIATE')) === null) return null;
     try {
       const row = db
         .prepare(
@@ -741,16 +753,13 @@ export function createRuntimeDb(
   function recoverStaleRunningTasks({ staleAfterMs = 120_000, nowMs = Date.now() } = {}) {
     if (store.closed) return 0;
     const cutoff = nowMs - Math.max(1000, Number(staleAfterMs) || 120_000);
-    const res = db
-      .prepare(
-        `
+    const recover = db.prepare(`
       UPDATE task_queue
       SET status = 'pending', next_run_at = ?, updated_at = ?
       WHERE status = 'running' AND updated_at < ?
-    `,
-      )
-      .run(nowMs, nowMs, cutoff);
-    return Number(res.changes) || 0;
+    `);
+    const res = pollQueueWrite(db, () => recover.run(nowMs, nowMs, cutoff));
+    return Number(res?.changes) || 0;
   }
 
   function getQueueStats() {
