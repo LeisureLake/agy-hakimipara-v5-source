@@ -74,6 +74,7 @@ jobs:
         run: node --import ./tools/windows-clock107/timer.mjs tools/clock107.mjs
       # Run latency budgets before other suites have started subprocesses.
       - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 "tools/audit-*91*.test.mjs"
+      - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 "tools/audit-*93.test.mjs"
       - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 "tools/audit-*94.test.mjs"
       - name: Record idle timer gaps after latency checks
         if: success() || failure()
@@ -113,7 +114,6 @@ jobs:
       - run: node --test "tools/audit-*88*.test.mjs"
       - run: node --test "tools/audit-*89*.test.mjs"
       - run: node --test "tools/audit-*90*.test.mjs"
-      - run: node --test --test-concurrency=1 "tools/audit-*93.test.mjs"
       - run: node tools/check-runtime81.mjs
       - run: node tools/bench-manifest80.mjs
       - run: node tools/bench-poll81.mjs
