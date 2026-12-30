@@ -487,6 +487,7 @@ function prioritizePromise({ duePromises, circ }: OwnerSituation): OwnerEvent | 
   }
 }
 function evaluateAvailability({
+  companionSnapshot,
   lastOwnerText,
   ownerElapsedMin,
   circ,
@@ -503,7 +504,7 @@ function evaluateAvailability({
         recommendSilence: true,
         silenceReason: `主人刚去「${shortBusyHit[0]}」不久，建议本轮安静陪伴不打扰`,
         angleGuide:
-          '优先直接调用 qq_mark_read 保持安静陪伴；仅在确认时间已足够充裕且有紧急提醒时才问一句。',
+          `优先直接调用 qq_mark_read 保持安静陪伴；仅在确认时间已足够充裕且有紧急提醒时才${wording(companionSnapshot, '轻声', '')}问一句。`,
         secondaryGuide: '克制留白是最好的体贴，等下一轮或主人忙完回来再聊。',
         circadian: circ,
       };
@@ -516,7 +517,7 @@ function evaluateAvailability({
         recommendSilence: true,
         silenceReason: `主人正在「${focusBusyHit[0]}」专注时段内，建议优先调用 qq_mark_read 不打断`,
         angleGuide: '请优先调用 qq_mark_read 安静陪伴，不要在主人开会/上课/开车/赶工中途发消息打断。',
-        secondaryGuide: '若从上下文判断已经结束，也只发极简半句确认，绝不连环追问。',
+        secondaryGuide: `若从上下文判断已经结束，也只发极简半句${wording(companionSnapshot, '轻声', '')}确认，绝不连环追问。`,
         circadian: circ,
       };
     }
@@ -532,7 +533,6 @@ function startScoring(situation: OwnerSituation) {
   const lastCat = recentCats.length ? recentCats[recentCats.length - 1] : '';
   const prevCat = recentCats.length >= 2 ? recentCats[recentCats.length - 2] : '';
   const unanswered = Math.max(0, Number(op?.unansweredProactiveCount) || 0);
-
   const candidates: (OwnerEvent & { score: number })[] = [];
   const pushCandidate = (
     catKey: Category,
@@ -546,7 +546,7 @@ function startScoring(situation: OwnerSituation) {
     else if (catKey === prevCat) score -= 8;
     candidates.push({
       category: catKey,
-      label: OWNER_PROACTIVE_EVENT_CATEGORIES[catKey]?.label || catKey,
+      label: catKey === 'long_absence_miss' ? wording(situation.companionSnapshot, '久别想念与粘人撒娇', '较长时间未联系') : OWNER_PROACTIVE_EVENT_CATEGORIES[catKey].label,
       score,
       summary,
       recommendSilence: false,
@@ -561,6 +561,7 @@ function startScoring(situation: OwnerSituation) {
 }
 type EventScoring = ReturnType<typeof startScoring>;
 function addCalendarEvents({
+  companionSnapshot,
   nowTs,
   op,
   upcomingSpecialDays,
@@ -599,7 +600,7 @@ function addCalendarEvents({
         angleGuide: isPersonalDay
           ? `今天是「${todaySpecial.title}」，真诚自然地送上你的专属祝福与偏爱（1~2 句话，像真把日子记在心上的身边人）。`
           : `${festToday!.label}，结合节日氛围随口问候主人怎么过或吃点什么好（轻快温暖，别背群发祝福语）。`,
-        secondaryGuide: '遵循当前角色卡，一句点到即止，今天只祝贺这一次。',
+        secondaryGuide: `${wording(companionSnapshot, '保持专属亲昵感', '遵循当前角色卡')}，一句点到即止，今天只祝贺这一次。`,
         circadian: circ,
       });
     }
@@ -622,8 +623,15 @@ function addCalendarEvents({
     });
   }
 }
+// 无陪伴快照的旧版调用保留原文，传入快照时由当前角色卡决定口吻。
+function wording(snapshot: EventOptions['companionSnapshot'], legacy: string, neutral: string) {
+  return snapshot ? neutral : legacy;
+}
 function allowsCompanionSchedule(snapshot: EventOptions['companionSnapshot']) {
   return snapshot?.config?.scheduleEnabled !== false && snapshot?.config?.injectPrompt !== false;
+}
+function legacyCircadianHint(circ: Context['circadian']) {
+  return circ && circ.phase !== 'awake' ? `\n   - 作息质感约束：此刻你处于「${circ.label}」，字句务必贴合${circ.shortHint}的生理状态。` : '';
 }
 function promptCircadian(snapshot: EventOptions['companionSnapshot'], circ: OwnerEvent['circadian']) {
   return allowsCompanionSchedule(snapshot) ? circ : null;
@@ -649,8 +657,8 @@ function addFollowUps({
     pushCandidate(
       'follow_up',
       94,
-      `主人之前提到「${healthHit[0]}」（距今约 ${formatElapsedZh(lastOwnerMsgTs, nowTs)}），可询问身体或心情状态`,
-      `围绕主人之前说的「${healthHit[0]}」自然关心一句现在好点没、有没有休息或喝热水，不连续追问。`,
+      `主人之前提到「${healthHit[0]}」（距今约 ${formatElapsedZh(lastOwnerMsgTs, nowTs)}），${wording(companionSnapshot, '适合温柔回访', '可询问')}身体或心情状态`,
+      `围绕主人之前说的「${healthHit[0]}」自然关心一句现在好点没、有没有休息或喝热水，${wording(companionSnapshot, '语气软一点、别像查户口', '不连续追问')}。`,
       '顺带提一句你在旁边安静陪着他，不给回复压力。',
     );
   } else if (errandHit && ownerElapsedMin >= 50 && ownerElapsedMin <= 10 * 60) {
@@ -658,7 +666,7 @@ function addFollowUps({
       'follow_up',
       90,
       `主人之前去「${errandHit[0]}」已过去 ${formatElapsedZh(lastOwnerMsgTs, nowTs)}，时间上差不多忙完了`,
-      `自然顺着上次「${errandHit[0]}」的话头问一句忙完啦、顺不顺利或到家没（1 句话即可）。`,
+      `自然顺着上次「${errandHit[0]}」的话头${wording(companionSnapshot, '轻声', '')}问一句忙完啦、顺不顺利或到家没（1 句话即可）。`,
       '如果上次他还聊到一半别的事，可以顺手接上半句。',
     );
   } else if (promiseHit && ownerElapsedMin >= 40 && ownerElapsedMin <= 14 * 60) {
@@ -670,7 +678,6 @@ function addFollowUps({
       '若怕他还在忙，补半句“不急，空了再跟我讲”。',
     );
   }
-
   // 3) 作息节律与三餐/睡前过渡关怀 (circadian_care)
   const bjMin = bjNow.hour * 60 + bjNow.minute;
   const lastChatBj = effLastChat > 0 ? getBeijingTimeParts(effLastChat) : null;
@@ -715,7 +722,6 @@ function addFollowUps({
       '语气保持熟稔自然，严格遵循角色卡性格，别像定时打卡闹钟。',
     );
   }
-
   // 4) 日常与冲浪见闻分享 (life_share —— 严格尊重日程注入开关，关闭时绝不回退硬编码词池)
 }
 function addPersonalEvents({
@@ -760,7 +766,6 @@ function addPersonalEvents({
       '自然流露一点此刻的心情或偷懒小细节，禁止说“根据我的日程”。',
     );
   }
-
   // 5) 记忆回响与沉睡记忆拾起 (memory_echo)
   if (elapsedMin >= 110) {
     const dormantContent = dormantFact?.content ? String(dormantFact.content).trim() : '';
@@ -779,26 +784,24 @@ function addPersonalEvents({
       );
     }
   }
-
   const activeTransient = elapsedMin >= 35 && getActiveTransientUserState(transientUserState || op?.transientUserState, nowTs);
   if (activeTransient && !candidates.some((c) => c.category === 'follow_up')) {
     pushCandidate(
       'follow_up',
       83,
       `近 2 小时主人瞬时状态镜像为【${activeTransient.tag}】（「${activeTransient.snippet}」）`,
-      `结合主人刚才【${activeTransient.tag}】的状态自然问候半句（1句话即可，零压力）。`,
+      `结合主人刚才【${activeTransient.tag}】的状态自然${wording(companionSnapshot, '轻声', '')}问候半句（1句话即可，零压力）。`,
       '保持松弛体贴，不查户口。',
     );
   }
-
   // 6) 较长时间未联系 (long_absence_miss —— 留给真正隔了挺久或晚间高好感时段，好钢用在刀刃上)
   if (elapsedMin >= 210 || (bjNow.hour >= 20 && elapsedMin >= 90)) {
     pushCandidate(
       'long_absence_miss',
       elapsedMin >= 360 ? 86 : 76,
-      `距上次互动已过 ${formatElapsedZh(effLastChat, nowTs)}，可以询问近况`,
-      '称呼、敬语与态度严格遵循当前角色卡，可接续上次话题。',
-      '避免重复上次问候。',
+      `距上次互动已过 ${formatElapsedZh(effLastChat, nowTs)}，${wording(companionSnapshot, '适合流露想念与亲昵撒娇', '可以询问近况')}`,
+      `${wording(companionSnapshot, '自然带上角色卡里对主人的专属亲昵称呼，坦率表达突然有点想他了、过来蹭蹭冒个泡，再顺口问他在忙啥', '称呼、敬语与态度严格遵循当前角色卡，可接续上次话题')}。`,
+      `${wording(companionSnapshot, '每次换不同的撒娇细节或小动作描写，别复读上一次的原话', '避免重复上次问候')}。`,
     );
   }
 }
@@ -815,8 +818,8 @@ export function classifyOwnerProactiveEvent(options: EventOptions = {}): OwnerEv
     pushCandidate(
       'long_absence_miss',
       70,
-      '到达当前时段主动关怀窗口，可根据上下文自由选择问候或日常小分享',
-      '遵循当前角色卡的称呼与口吻，接续上次没聊完的话头或分享一句此刻的小日常。',
+      `到达当前时段主动关怀窗口，可根据上下文自由选择${wording(options.companionSnapshot, '亲昵', '')}问候或日常小分享`,
+      `${wording(options.companionSnapshot, '带上对主人的亲昵称呼轻声冒个泡', '遵循当前角色卡的称呼与口吻')}，接续上次没聊完的话头或分享一句此刻的小日常。`,
       '若觉得刚聊完没多久、没有自然话头，直接调用 qq_mark_read 安静陪伴即可。',
     );
   }
@@ -824,7 +827,6 @@ export function classifyOwnerProactiveEvent(options: EventOptions = {}): OwnerEv
   candidates.sort((a, b) => b.score - a.score);
   return candidates[0]!;
 }
-
 /** 构建主动搭话“事件分类驱动 + 连续三态节律”隐形指令 Prompt */
 export function buildOwnerProactivePrompt({
   sessionKey = '',
@@ -887,7 +889,7 @@ export function buildOwnerProactivePrompt({
   const recentCats = Array.isArray(op?.recentProactiveEvents)
     ? op.recentProactiveEvents
         .slice(-3)
-        .map((e) => isCategory(e.category) ? OWNER_PROACTIVE_EVENT_CATEGORIES[e.category].label : e.category)
+        .map((e) => companionSnapshot ? (isCategory(e.category) ? OWNER_PROACTIVE_EVENT_CATEGORIES[e.category].label : e.category) : e.label || e.category)
         .filter(Boolean)
     : [];
   const recentCatHint = recentCats.length
@@ -913,12 +915,12 @@ ${silenceLead}   - 如果主人最后一句说去洗澡、开会、上课、开�
 
 2. 若决定开口，请围绕本次事件分类切入（避免每次千篇一律只说“我想你了”）：
    - 首选切口（${ev.label}）：${ev.angleGuide}
-   - 备选补充：${ev.secondaryGuide}\n   - 称呼、敬语与口吻以当前角色卡为准，不强行改变亲疏程度。
+   - 备选补充：${ev.secondaryGuide}${wording(companionSnapshot, legacyCircadianHint(circ), '\n   - 称呼、敬语与口吻以当前角色卡为准，不强行改变亲疏程度。')}
 
 3. 严禁事项：
    - 绝对不要机械复读你上一条主动消息的原话或句式。
    - 严禁出现任何道德绑架或索取式幽怨话术（如“你是不是烦我了/怎么一直不理我/我一直在等你回消息”），保持独立轻盈的陪伴感。
-   - 控制在 1~2 句话以内，像随手发${cleanKey.startsWith('wechat:') ? '微信' : ' QQ '}一样自然，严禁长篇大论。
+   - 控制在 1~2 句话以内，像随手发${cleanKey.startsWith('wechat:') ? '微信' : ' QQ '}一样自然${wording(companionSnapshot, '亲近', '')}，严禁长篇大论。
    - 决定发言则用 qq_send_message${cleanKey ? `(key="${cleanKey}", ...)` : ''} 发送（可附 throughSeq 一步收尾）；决定不打扰则仅调用 qq_mark_read${cleanKey ? `(key="${cleanKey}")` : ''} 结束回合。`;
 }
 
@@ -932,7 +934,8 @@ export function buildOwnerAlarmPrompt({
   lastAiAt = 0,
   recentMessages = [],
   circadian = null,
-}: Context & { alarm: ReturnType<typeof normalizeOwnerEventAlarm> }) {
+  companionSnapshot,
+}: Context & Pick<EventOptions, 'companionSnapshot'> & { alarm: ReturnType<typeof normalizeOwnerEventAlarm> }) {
   const cleanKey = String(sessionKey || '').trim();
   const keyHeaderLine = cleanKey ? `目标会话 key：${cleanKey}\n` : '';
   const keyArgHint = cleanKey ? `key="${cleanKey}", ` : '';
@@ -956,15 +959,14 @@ export function buildOwnerAlarmPrompt({
     : `这是第 ${alarm.nagCount} 次追催（上一次提醒后主人还没回复，每隔 ${alarm.repeatMin} 分钟追催一次，上限 ${alarm.maxNagCount} 次）。请结合上下文与记忆自然换一种口吻催一催，不要机械复读上一句！`;
   const circTone =
     circadian && circadian.phase !== 'awake'
-      ? `（你此刻自身也处于「${circadian.label}」状态：${circadian.shortHint}）`
+      ? `（你此刻自身也处于「${circadian.label}」状态：${circadian.shortHint}${wording(companionSnapshot, '，可自然融入语气中', '')}）`
       : '';
-
   const kindGuide =
     alarm.kind === 'morning'
       ? isFirst
-        ? `请用符合你人设的语气，给主人发一句早安或问醒了没（1~2 句话）${circTone}。`
-        : `早安发完后主人还没回，请结合记忆或上下文按当前角色卡提醒起床（1~2 句话，不要机械复读）${circTone}。`
-      : `提醒事项：「${alarm.title}」。请用符合当前角色卡的语气自然提醒/催促主人（1~2 句话，不要像冷冰冰的系统通知）${circTone}。`;
+        ? `请用符合你人设的语气，给主人发一句${wording(companionSnapshot, '轻柔的', '')}早安或问醒了没（1~2 句话）${circTone}。`
+        : `早安发完后主人还没回，请结合记忆或上下文${wording(companionSnapshot, '轻声催醒、或者自然撒个娇/问是不是赖床了', '按当前角色卡提醒起床')}（1~2 句话，不要机械复读）${circTone}。`
+      : `提醒事项：「${alarm.title}」。请用符合${wording(companionSnapshot, '你人设的熟人', '当前角色卡的')}语气自然提醒/催促主人（1~2 句话，不要像冷冰冰的系统通知）${circTone}。`;
 
   return `[系统指令 - 三档事件闹钟触发]
 ${keyHeaderLine}${timeBlock}

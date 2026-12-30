@@ -648,7 +648,8 @@ function buildScheduledAlarm(
   const lastChatTime = Math.max(Number(op.lastChatTime) || 0, effLastOwnerAt, effLastAiAt);
   const effRecentMsgs =
     Array.isArray(combinedCtx?.recentMessages) && combinedCtx.recentMessages.length ? combinedCtx.recentMessages : st.recentMessages;
-  const config = companionState?.getSnapshot?.(nowTs, null)?.config;
+  const companionSnapshot = companionState?.getSnapshot?.(nowTs, null);
+  const config = companionSnapshot?.config;
   const alarmCirc = config?.injectPrompt === false || config?.scheduleEnabled === false ? null : resolveCircadianPhase(nowTs, {
     sleepWindow: deriveOwnerSleepWindow(sched),
     isSleeping: Boolean(op?.isSleeping && targetAlarm.kind !== 'morning'),
@@ -663,6 +664,7 @@ function buildScheduledAlarm(
     lastAiAt: effLastAiAt,
     recentMessages: effRecentMsgs,
     circadian: alarmCirc,
+    companionSnapshot,
   });
   return `${effBase}${alarmDirective}`;
 }

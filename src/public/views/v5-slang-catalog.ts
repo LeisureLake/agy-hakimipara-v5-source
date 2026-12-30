@@ -316,10 +316,9 @@ slangNode('slangEnableFullAutoBtn')?.addEventListener('click', async (ev) => {
       autoResearch: true,
       autoConfirm: true,
       onlineLookup: true,
-      inferenceThresholds: [1, 3, 6],
     });
     setSlangMsg(
-      r?.ok ? '已开启全自动学梗免审批 + 遇陌生梗自动联网秒查模式' : '开启失败：' + (r?.error || '未知错误'),
+      r?.ok ? '已开启自动学梗和联网查询，保留原有研究阈值' : '开启失败：' + (r?.error || '未知错误'),
       Boolean(r?.ok),
     );
     if (r?.ok) loadSlangConfig();
