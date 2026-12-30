@@ -669,6 +669,19 @@ async function handleUpdate(input: SystemRequest) {
         updatedAt: Date.now(),
       };
     };
+    const recordFailure = (caught: unknown) => {
+      const err = caught as RouteFailure;
+      const error = err?.message ?? String(err);
+      log('[updater] 在线更新失败:', error);
+      setProgress({
+        running: false,
+        stage: 'error',
+        detail: '更新失败',
+        ok: false,
+        error,
+      });
+      return error;
+    };
     try {
       const plan = await prepareUpdate(input, setProgress);
       if (!plan) return true;
@@ -700,14 +713,7 @@ async function handleUpdate(input: SystemRequest) {
               schedulePostApply();
             })
             .catch((err) => {
-              log('[updater] 在线更新失败:', err?.message ?? err);
-              setProgress({
-                running: false,
-                stage: 'error',
-                detail: '更新失败',
-                ok: false,
-                error: err?.message ?? String(err),
-              });
+              recordFailure(err);
               host.__qqCatUpdateBusy = false;
             });
         });
@@ -730,16 +736,8 @@ async function handleUpdate(input: SystemRequest) {
       });
       schedulePostApply();
     } catch (caught) {
-      const err = caught as RouteFailure;
-      log('[updater] 在线更新失败:', err?.message ?? err);
-      setProgress({
-        running: false,
-        stage: 'error',
-        detail: '更新失败',
-        ok: false,
-        error: err?.message ?? String(err),
-      });
-      if (!accepted) sendJson({ ok: false, error: err?.message ?? String(err) }, 500, { safeError: true });
+      const error = recordFailure(caught);
+      if (!accepted) sendJson({ ok: false, error }, 500, { safeError: true });
       handoffToBackground = false;
     } finally {
       if (!handoffToBackground) {
