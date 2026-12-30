@@ -64,13 +64,21 @@ export function normalizeSilenceJudgeConfig(raw: Settings = {}) {
     typeof src.llmCustomHint === 'string'
       ? src.llmCustomHint.replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 200)
       : DEFAULT_SILENCE_JUDGE_CONFIG.llmCustomHint;
-  return {
+  const config = {
     mode: pickOption(src.mode, MODE_SET, DEFAULT_SILENCE_JUDGE_CONFIG.mode),
     threshold,
     judgeDriver: pickOption(src.judgeDriver, DRIVER_SET, DEFAULT_SILENCE_JUDGE_CONFIG.judgeDriver),
     llmStrictness: pickOption(src.llmStrictness, STRICTNESS_SET, DEFAULT_SILENCE_JUDGE_CONFIG.llmStrictness),
     llmCustomHint,
   };
+  // The judge reads effective defaults. JSON, snapshots and partial updates must
+  // only carry options actually supplied by the caller, even after re-normalizing.
+  for (const key of ['llmStrictness', 'llmCustomHint'] as const) {
+    if (!Object.prototype.propertyIsEnumerable.call(src, key)) {
+      Object.defineProperty(config, key, { enumerable: false });
+    }
+  }
+  return config;
 }
 
 const NOISE_ONLY_RE =
@@ -130,7 +138,7 @@ function hasEngagingTopic(text: string) {
   });
 }
 
-function createSilenceState(initialConfig: Settings = DEFAULT_SILENCE_JUDGE_CONFIG) {
+function createSilenceState(initialConfig: Settings) {
   let config = normalizeSilenceJudgeConfig(initialConfig);
   const stats = {
     totalEvaluated: 0,
@@ -151,7 +159,7 @@ function createSilenceState(initialConfig: Settings = DEFAULT_SILENCE_JUDGE_CONF
   }
 
   function getConfig() {
-    return { ...config };
+    return normalizeSilenceJudgeConfig(config);
   }
 
   function updateConfig(next: Settings = {}) {
@@ -432,7 +440,7 @@ function createSilenceReview(
   return { evaluateAsync };
 }
 
-export function createSilenceJudge(initialConfig: Settings = DEFAULT_SILENCE_JUDGE_CONFIG) {
+export function createSilenceJudge(initialConfig: Settings = {}) {
   const store = createSilenceState(initialConfig);
   const silenceEvaluation = createSilenceEvaluation(store);
   const silenceReview = createSilenceReview(store, silenceEvaluation);
@@ -443,11 +451,7 @@ export function createSilenceJudge(initialConfig: Settings = DEFAULT_SILENCE_JUD
   function getStats() {
     const evalCnt = stats.totalEvaluated || 0;
     return {
-      mode: store.config.mode,
-      threshold: store.config.threshold,
-      judgeDriver: store.config.judgeDriver,
-      llmStrictness: store.config.llmStrictness,
-      llmCustomHint: store.config.llmCustomHint,
+      ...store.config,
       totalEvaluated: evalCnt,
       directBypassed: stats.directBypassed,
       wouldSkip: stats.wouldSkip,

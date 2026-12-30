@@ -1,10 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-const RUNTIME = 'D:/codex/wt-beta-375-376/.runtime-ts';
-const mod = (rel) => pathToFileURL(path.join(RUNTIME, rel)).href;
+const mod = (rel) => new URL('../.runtime-ts/' + rel, import.meta.url).href;
 
 const { telegramPhoto } = await import(mod('src/bot-images.js'));
 const { telegramMessage } = await import(mod('src/chat-bots.js'));
