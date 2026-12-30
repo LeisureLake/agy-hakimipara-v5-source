@@ -121,9 +121,21 @@ document.querySelector<SegmentTrack>('.skip-link')!.addEventListener('click', (e
   }
 });
 
+// Reading .labels on every control repeatedly walks the full console DOM.
+// Match native label order, including implicit labels and duplicate for= links.
+function indexConsoleLabels() {
+  const first = new WeakMap<Element, HTMLLabelElement>();
+  document.querySelectorAll<HTMLLabelElement>('label').forEach(label => {
+    const control = label.control;
+    if (control && !first.has(control)) first.set(control, label);
+  });
+  return first;
+}
+
+const initialControlLabels = indexConsoleLabels();
 // Attach real accessible names to the original form controls, including paired min/max inputs.
 document.querySelectorAll<HTMLInputElement>('input,select,textarea').forEach((input) => {
-  if (input.labels?.length || input.hasAttribute('aria-label')) return;
+  if (initialControlLabels.has(input) || input.hasAttribute('aria-label')) return;
   let label = input.previousElementSibling;
   while (label && label.tagName !== 'LABEL') label = label.previousElementSibling;
   if (label) {

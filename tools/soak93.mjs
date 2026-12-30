@@ -3,6 +3,38 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+// The synthetic child reports fixed phase names only. Never use its request/reply
+// IPC channel for unsolicited events: token and measurement calls share it.
+export async function traceImportPhases(){
+ const {default:disk}=await import('node:fs');
+ const {subscribe}=await import('node:diagnostics_channel');
+ const mark=phase=>process.stderr.write('\n[phase107] '+phase+'\n');
+ const endpoint='/api/ops/migration/import';
+ subscribe('http.server.request.start',({request})=>{
+   if(request.url===endpoint)mark('request');
+ });
+ subscribe('http.server.response.finish',({request})=>{
+   if(request.url===endpoint)mark('complete');
+ });
+ const create=fs.mkdtemp;
+ fs.mkdtemp=function(prefix,...args){
+   if(typeof prefix==='string'&&prefix.endsWith('.hakimi-import-stage-'))mark('staging');
+   return create.call(this,prefix,...args);
+ };
+ const rename=disk.renameSync;
+ disk.renameSync=function(from,to){
+   const publish=typeof to==='string'&&to.endsWith('.hakimi-import-pending');
+   const retire=typeof from==='string'&&from.endsWith('.hakimi-import-pending');
+   if(publish)mark('publish');
+   if(retire)mark('retire');
+   const result=rename.call(this,from,to);
+   if(publish)mark('switch');
+   if(retire)mark('cleanup');
+   return result;
+ };
+ process.prependListener('message',key=>{if(key==='stop')mark('stop')});
+}
+
 const cardCount=seq=>seq%5===1?64:16;
 const cid='soak93-fallback';
 const expected=seq=>4096+seq;

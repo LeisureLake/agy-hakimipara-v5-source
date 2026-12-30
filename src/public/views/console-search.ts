@@ -82,6 +82,7 @@ if (typeof window !== 'undefined') {
 }
 
 const featureIndex: SearchEntry[] = [];
+const searchControlLabels = indexConsoleLabels();
 document.querySelectorAll<HTMLElement>('section[data-page]').forEach((section) => {
   if (section.style.display === 'none') return;
   const page = section.dataset.page!;
@@ -108,7 +109,7 @@ document.querySelectorAll<HTMLElement>('section[data-page]').forEach((section) =
       const label =
         el.tagName === 'SUMMARY'
           ? el.textContent
-          : el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.placeholder;
+          : el.getAttribute('aria-label') || searchControlLabels.get(el)?.textContent || el.placeholder;
       if (!label) return;
       const cleanLabel = label.trim();
       const rawGroup = el.tagName !== 'SUMMARY' ? det?.querySelector(':scope > summary')?.textContent : '';

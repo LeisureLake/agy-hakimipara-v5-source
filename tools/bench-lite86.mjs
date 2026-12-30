@@ -1,5 +1,6 @@
 // Synthetic OneBot and real bridge processes only. Never pass a user profile or live config.
 import { fork } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import net from 'node:net';
@@ -54,6 +55,7 @@ if (isMainThread) {
  const slow=${soak?('((await import('+JSON.stringify(probe)+')).installSlowMonitor(5,{errors:true}))'):'null'};
  if(slow) process.once('disconnect',()=>process.emit('SIGINT'));
  const fallback=${mixed?'(await import('+JSON.stringify(new URL('./soak93.mjs',import.meta.url).href)+')).readFallback':'null'};
+ ${mixed?"await (await import("+JSON.stringify(new URL('./soak93.mjs',import.meta.url).href)+")).traceImportPhases();":""}
  const timers=new Set(),workers=new Set(),hosts=new Set(),workerStarts=[];
  createHook({init(id,type){
    if(type==='Timeout')timers.add(id);
@@ -188,7 +190,22 @@ async function measure(dir,active,id,next) {
        SystemRoot:process.env.SystemRoot,HOME:dir,USERPROFILE:dir,APPDATA:dir,LOCALAPPDATA:dir,TEMP:dir,TMP:dir,PATH:dir,
      QQ_CAT_DATA_DIR:dir,QQ_CAT_SUPERVISED:'1',NO_COLOR:'1'}});
  const exit=once(child,'exit');
- let restarting=false;
+ let lastTick=performance.now(),parentLagMs=0;
+ const heartbeat=mixed&&setInterval(()=>{
+   const now=performance.now();
+   parentLagMs=Math.max(parentLagMs,Math.round(now-lastTick-250));lastTick=now;
+ },250);
+ heartbeat?.unref?.();
+ let watchdogFired=false;
+ let restarting=false,primary,stage='unknown',stopReceived=false;
+ if(mixed)createInterface({input:child.stderr}).on('line',line=>{
+   const match=/^\[phase107\] (request|staging|publish|switch|retire|cleanup|complete|stop)$/.exec(line);
+   if(match?.[1]==='stop')stopReceived=true;
+   else if(match){
+     stage=match[1];
+     if(stage==='request'){parentLagMs=0;lastTick=performance.now()}
+   }
+ });
  let log='';
  for(const stream of [child.stdout,child.stderr])stream.on('data',s=>{log=(log+s).slice(-1800)});
  try{
@@ -215,13 +232,23 @@ async function measure(dir,active,id,next) {
    const disk=JSON.parse(await fs.readFile(path.join(dir,'config.json'),'utf8'));
    assert.equal(disk.consolePort,port);assert.equal(disk.extensions.scheduler.enabled,true);
    return {mode:active?'lite':'full',bootMs,...rest,lagP99ms,lagP95ms,lagMaxMs,replyP95ms};
- }catch(error){if(!soak)console.error(log.replaceAll(token,'[fixture]'));throw error}
+ }catch(error){primary=error;if(!soak)console.error(log.replaceAll(token,'[fixture]'));throw error}
  finally{
+   const atFailure=stage,started=performance.now();
    if(child.connected&&!restarting)child.send('stop');
-   const timer=setTimeout(()=>child.kill(),6000);
-   const [code,signal]=await exit;clearTimeout(timer);
-   assert.equal(signal,null,'no forced termination');
-   assert.equal(code,0,'bridge must release the port cleanly');
+   const timer=setTimeout(()=>{watchdogFired=true;child.kill()},6000);
+   const [code,signal]=await exit;clearTimeout(timer);if(heartbeat)clearInterval(heartbeat);
+   if(soak&&(primary||watchdogFired||signal||code!==0))console.error('soak-failure '+JSON.stringify({
+     stage:atFailure,lastStage:stage,stopReceived,signal,code,watchdogFired,parentLagMs,exitMs:Math.round(performance.now()-started)
+   }));
+   try{
+     assert.equal(watchdogFired,false,'no forced termination');
+     assert.equal(signal,null,'no forced termination');
+     assert.equal(code,0,'bridge must release the port cleanly');
+   }catch(shutdown){
+     if(primary)throw new AggregateError([primary,shutdown],'probe failed and bridge shutdown failed',{cause:primary});
+     throw shutdown;
+   }
  }
 }
 const rows=[];

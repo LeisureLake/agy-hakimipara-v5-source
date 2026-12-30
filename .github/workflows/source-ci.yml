@@ -83,6 +83,7 @@ jobs:
       - run: node --test --test-concurrency=1 "tools/audit-*103.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*104.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*106.test.mjs"
+      - run: node --test tools/audit-timeout107.test.mjs
       - run: node tools/check-blocking94.mjs
       - run: node --test "tools/audit-*92.test.mjs"
       - run: node tools/verify-browser78.mjs
@@ -202,6 +203,8 @@ jobs:
           python -X utf8 tools/verify-appearance90.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-sidebar-glass90.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-route107.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-journey94.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
