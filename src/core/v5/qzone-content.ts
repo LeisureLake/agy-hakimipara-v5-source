@@ -326,14 +326,10 @@ export function extractFeeds3JsItems(rawText = '') {
   return [];
 }
 
+const staticImage = /qlogo\d*\.(?:store\.qq\.com|cn)|pgdt\.gtimg\.cn|gdtimg\.com|qzonestyle\.gtimg\.cn\/(?:qzone(?:_v\d+)?|ac|aoi|v6|qz-act)\//i;
+
 function isRealQzoneFeedImageUrl(urlStr = '') {
-  const lower = String(urlStr || '')
-    .trim()
-    .toLowerCase();
-  if (!/^https?:\/\//.test(lower)) return false;
-  if (/qlogo\d*\.(?:store\.qq\.com|cn)|pgdt\.gtimg\.cn|gdtimg\.com/i.test(lower)) return false;
-  if (/qzonestyle\.gtimg\.cn\/(?:qzone_v6|qzone|ac|aoi|v6|qz-act)\//i.test(lower)) return false;
-  return true;
+  return /^https?:\/\//i.test(urlStr.trim()) && !staticImage.test(urlStr);
 }
 
 export function feedImages(raw: RawFeed, htmlChunk = '') {
@@ -346,10 +342,14 @@ export function feedImages(raw: RawFeed, htmlChunk = '') {
     if (url) urls.add(url);
     return Boolean(url);
   }
+  let pictureCount = 0;
   for (const pic of pictures) {
-    if (urls.size >= 9) break;
-    if (typeof pic === 'string') add(pic);
-    else [pic?.url2, pic?.url3, pic?.smallurl, pic?.url].some(add);
+    const variants = typeof pic === 'string' ? [pic] : [pic?.url2, pic?.url3, pic?.smallurl, pic?.url];
+    const candidates = variants.filter((url): url is string => typeof url === 'string' && !!url.trim());
+    // Preserve metadata-only pictures and count a picture once across resolutions.
+    if (candidates.length && candidates.every(url => staticImage.test(url))) continue;
+    pictureCount++;
+    if (urls.size < 9) candidates.some(add);
   }
   const useHtml = !urls.size;
   const inHtml = new Set();
@@ -365,7 +365,7 @@ export function feedImages(raw: RawFeed, htmlChunk = '') {
       if (useHtml) add(candidate);
     }
   }
-  return { imageCount: pictures.length || inHtml.size, imageUrls: [...urls] };
+  return { imageCount: pictureCount || inHtml.size, imageUrls: [...urls] };
 }
 
 export function parseQzoneFriendFeedsPayload(rawOrParsed: unknown, selfUin = ''): Feed[] {

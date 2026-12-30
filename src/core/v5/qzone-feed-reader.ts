@@ -296,13 +296,14 @@ async function readFriendStream(
   }
   return presentFriendFeeds(services, feeds, source, cfg, creds.uin, safeCount, applyFilter, nowMs);
 }
-function parseCommentResponse(text: string, httpOk: boolean, invalidate: () => void) {
+function parseCommentResponse(text: string, response: Pick<Response, 'ok' | 'status'>, invalidate: () => void) {
   const parsed = parseQzoneJsonp(text);
   const primary = Number(parsed?.code ?? 0);
   const code = primary === 0 ? Number(parsed?.subcode ?? 0) : primary;
   if (code === -3000) invalidate();
-  if (!parsed || httpOk === false || code !== 0) {
-    return { ok: false as const, statusCode: 502, reason: code === -3000 ? 'cookie_expired' : 'qzone_api_error',
+  if (!parsed || response.ok === false || code !== 0) {
+    const statusCode = response.ok === false ? response.status || 502 : parsed && Number.isFinite(code) ? 400 : 502;
+    return { ok: false as const, statusCode, reason: code === -3000 ? 'cookie_expired' : 'qzone_api_error',
       error: '空间评论接口返回异常，请检查登录状态后重试', comments: [] };
   }
   return { ok: true as const, comments: Array.isArray(parsed.commentlist) ? parsed.commentlist : [] };
@@ -374,7 +375,7 @@ function createFeedComments({
         headers: buildQzoneHeaders(creds),
         signal: AbortSignal.timeout(12_000),
       });
-      const result = parseCommentResponse(await resp.text(), resp.ok, invalidateCookieCache);
+      const result = parseCommentResponse(await resp.text(), resp, invalidateCookieCache);
       if (!result.ok) return result;
       const rawComments = result.comments;
       const comments = [];
