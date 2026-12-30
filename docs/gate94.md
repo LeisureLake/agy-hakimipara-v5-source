@@ -51,3 +51,9 @@ node tools/check-blocking94.mjs --pending
 ## 旧版内存学习会话兼容复核
 
 Windows 固定标签黑话窗口在无存档路径、有活动会话时 1/5，因路径解析失败而未提交请求。当前会话获取共用具名 acquire，文件路径仍经过 inOrder，内存分支要求会话已存在，缺少两者时拒绝。主线程复核两条匿名回调边改名为 acquire，新增仅一条从 ensureSlangLearnerSession 到 acquire 的内存直连。未增加同步操作、线程豁免或全局阈值。合计 5,901 个键。固定标签该组复验 5/5，写入专项 10/10。128 号文件撤销点重新采样两次，136 和 143 微秒。若内存适配器开始持久化，或释放时可发生磁盘等待，必须撤销直连许可，按实际存储重新串行化。
+
+## 第 107 轮在线更新交接复核
+
+仅限主线程可能触达的 usage-and-system.ts 中 handleUpdate。原异步路径直接注册 then，成功后调用 schedulePostApply。现在等待异步快照发布，再由 setImmediate 在主线程注册同一 then。人工删除旧 callback 和 call 两行，增加 timer、callback、call 三行。直接同步操作增量为零。同步更新、已有的后处理定时器和重启路径均不变。没有豁免动态调用或改变线程分类。
+
+audit-handoff107 与 audit-recovery100 实测复制期间和远端执行期间均拒绝重复请求，最多四路复制，磁盘满不进入应用阶段。performOnlineUpdate 和 refreshMcp 为注入调用，合成用例不证明生产网络或重启耗时。若改成交接前释放忙锁、快照未完成即应用、增加同步等待或变更重启路径，须撤销并重审上述三条关系。Windows 本地严格验收入口先执行调用图检查，避免仅跑原测时遗漏。

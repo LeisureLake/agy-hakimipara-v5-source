@@ -1626,8 +1626,9 @@
 1	edge	potential-main	src/core/routes/usage-and-system.ts#createUsageAndSystemRoutes.handleUsageAndSystemRoutes	call	src/core/v5/usage-diagnostics.ts#handleUsage
 1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate	call	src/core/routes/usage-and-system.ts#createPostApply.schedulePostApply
 1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate	call	src/core/routes/usage-and-system.ts#prepareUpdate
-1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate	callback	src/core/routes/usage-and-system.ts#handleUpdate.@then[0]
-1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate.@then[0]	call	src/core/routes/usage-and-system.ts#createPostApply.schedulePostApply
+1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate	timer	src/core/routes/usage-and-system.ts#handleUpdate.@setImmediate[0]
+1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate.@setImmediate[0]	callback	src/core/routes/usage-and-system.ts#handleUpdate.@setImmediate[0].@then[0]
+1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate.@setImmediate[0].@then[0]	call	src/core/routes/usage-and-system.ts#createPostApply.schedulePostApply
 1	edge	potential-main	src/core/routes/usage-and-system.ts#handleVersion	call	src/core/bridge-lifecycle.ts#computeBridgeCodeFingerprint
 1	edge	potential-main	src/core/routes/usage-and-system.ts#prepareUpdate	call	src/core/v5/update-base.ts#requireUpdateChannel
 1	edge	potential-main	src/core/routes/wallpaper-routes.ts#applyWallpaper	call	src/core/v5/routes-wallpaper-routes-services.ts#createWallpaperStore.buildStatusPayload
