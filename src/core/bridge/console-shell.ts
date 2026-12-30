@@ -288,13 +288,13 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
 
   if (replayRequested || autoHeal) {
     try {
-      const pendingCnt = Number(sqliteMemory?.getDlqStats?.()?.pending) || 0;
+      const hasPending = Number(sqliteMemory?.getDlqStats?.()?.pending) > 0;
       const ready = semanticAux && memoryReady({ ...cfg.semanticAux });
       if (!ready && replayRequested) {
         sendJson({ ok: false, error: '请先启用辅助模型或配置记忆专用模型，待重放记录已保留' }, 400);
         return true;
       }
-      if (ready && (pendingCnt > 0 || replayRequested)) {
+      if (ready && (hasPending || replayRequested)) {
         const rep = await sqliteMemory.replayAllPendingDlq({
           llmConsolidate:
             typeof semanticAux.consolidateEventsWithLlm === 'function'
