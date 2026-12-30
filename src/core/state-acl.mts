@@ -166,30 +166,34 @@ export function hardenDir(dir: string) {
   }
   const user = process.env.USERNAME;
   if (!user) return { ok: false, detail: '无法确定当前用户名（%USERNAME% 为空）' };
-  const steps = [
-    [dir, '/T', '/L', '/Q', '/grant', `${user}:F`, '/grant', '*S-1-5-18:F', '/grant', '*S-1-5-32-544:F'],
-    [
-      dir,
-      '/inheritance:r',
-      '/L',
-      '/Q',
-      '/grant',
-      `${user}:(OI)(CI)F`,
-      '/grant',
-      '*S-1-5-18:(OI)(CI)F',
-      '/grant',
-      '*S-1-5-32-544:(OI)(CI)F',
-    ],
-    [dir, '/remove:g', ...PERMISSIVE_SIDS, '/T', '/L', '/Q'],
-  ];
-  const native = windowsApiRequired() ? windowsAcl(dir,'dir') : null;
-  if (native && !native.ok) return native;
-  if (!native) for (const [index, args] of steps.entries()) {
-    const res = icacls(args);
-    const failure = icaclsFailure(res);
-    if (failure) return { ok: false, detail: failure };
-    const verified = verifyAcl(dir, { hardened: index === steps.length - 1 });
-    if (!verified.ok) return verified;
+  let result = { ok: true, detail: 'icacls' };
+  if (windowsApiRequired()) {
+    result = windowsAcl(dir, 'dir');
+    if (!result.ok) return result;
+  } else {
+    const steps = [
+      [dir, '/T', '/L', '/Q', '/grant', `${user}:F`, '/grant', '*S-1-5-18:F', '/grant', '*S-1-5-32-544:F'],
+      [
+        dir,
+        '/inheritance:r',
+        '/L',
+        '/Q',
+        '/grant',
+        `${user}:(OI)(CI)F`,
+        '/grant',
+        '*S-1-5-18:(OI)(CI)F',
+        '/grant',
+        '*S-1-5-32-544:(OI)(CI)F',
+      ],
+      [dir, '/remove:g', ...PERMISSIVE_SIDS, '/T', '/L', '/Q'],
+    ];
+    for (const [index, args] of steps.entries()) {
+      const res = icacls(args);
+      const failure = icaclsFailure(res);
+      if (failure) return { ok: false, detail: failure };
+      const verified = verifyAcl(dir, { hardened: index === steps.length - 1 });
+      if (!verified.ok) return verified;
+    }
   }
   // 自检：属主必须仍能读到目录内容（防止把 DACL 清空这种"成功"的破坏）。
   try {
@@ -200,7 +204,7 @@ export function hardenDir(dir: string) {
       detail: `收紧后目录已不可读，请检查 ACL（${(error as Error)?.message ?? error}）`,
     };
   }
-  return native ?? { ok: true, detail: 'icacls' };
+  return result;
 }
 
 /**
