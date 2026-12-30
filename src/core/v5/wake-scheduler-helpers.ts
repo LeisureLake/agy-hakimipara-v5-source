@@ -648,7 +648,7 @@ function buildScheduledAlarm(
   const lastChatTime = Math.max(Number(op.lastChatTime) || 0, effLastOwnerAt, effLastAiAt);
   const effRecentMsgs =
     Array.isArray(combinedCtx?.recentMessages) && combinedCtx.recentMessages.length ? combinedCtx.recentMessages : st.recentMessages;
-  const companionSnapshot = companionState?.getSnapshot?.(nowTs, null);
+  const companionSnapshot = companionState?.getSnapshot?.(nowTs, null) ?? null;
   const config = companionSnapshot?.config;
   const alarmCirc = config?.injectPrompt === false || config?.scheduleEnabled === false ? null : resolveCircadianPhase(nowTs, {
     sleepWindow: deriveOwnerSleepWindow(sched),
