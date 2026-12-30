@@ -1,4 +1,5 @@
-import { createBillProjection, type ProjectionPort } from './v5/bill-projection.js';
+import { randomUUID } from 'node:crypto';
+import { createBillProjection, type DailyBill, type ProjectionPort } from './v5/bill-projection.js';
 import { fallbackChannel } from './runtime-error-telemetry.js';
 import type { Base, Axis, Eviction } from './v5/ledger-types.js';
 import { createReports } from './v5/ledger-reports.js';
@@ -19,7 +20,8 @@ type Event = {
     usage?: Usage;
   };
 };
-type Journal = {
+type UnindexedBill = { k: 'bill'; id: string; row: DailyBill };
+type Journal = UnindexedBill | {
   k: string;
   sid: string;
   b: Usage;
@@ -200,6 +202,7 @@ function createLedgerState({
 }
 type LedgerState = ReturnType<typeof createLedgerState>;
 function loadLedger({
+  projection,
   sessionKeys,
   evicted,
   sessionSeen,
@@ -213,6 +216,18 @@ function loadLedger({
   // ── 载入 ────────────────────────────────────────────────────────────────
   function applyRecord(record: Journal) {
     if (!record || typeof record !== 'object') return false;
+    if ('row' in record) {
+      const { id, row } = record;
+      if (record.k !== 'bill' || !/^bill:[0-9a-f-]{36}$/.test(id) ||
+          !row || typeof row.sessionKey !== 'string' || typeof row.model !== 'string' || row.turns !== 1 ||
+          ![row.at,row.inputTokens,row.cacheReadTokens,row.cacheWriteTokens,row.outputTokens,
+            row.reasoningTokens,row.estimatedCost].every(n => Number.isFinite(n) && n >= 0)) {
+        throw Error('Invalid bill journal entry');
+      }
+      projection.unindexed.set(id, row);
+      return true;
+    }
+    if (record.k === 'bill') throw Error('Missing bill journal entry');
     const sid = record.sid;
     if (typeof sid !== 'string' || !sid) return false;
     if (record.key) sessionKeys.set(sid, record.key);
@@ -331,7 +346,7 @@ function loadLedger({
 
   load();
 }
-function createJournal({ file, log, progress, baselines, samples, evicted, sessionSeen, now }: LedgerState) {
+function createJournal({ projection, file, log, progress, baselines, samples, evicted, sessionSeen, now }: LedgerState) {
   // ── 落盘 ────────────────────────────────────────────────────────────────
   function appendLine(record: Journal) {
     if (progress.readBlocked) return false;
@@ -354,6 +369,7 @@ function createJournal({ file, log, progress, baselines, samples, evicted, sessi
   function compact() {
     if (progress.readBlocked || progress.droppedLines) return false;
     const out = [];
+    for (const [id,row] of projection.unindexed) out.push({ k: 'bill', id, row });
     for (const base of baselines.values()) {
       out.push({
         k: 'base',
@@ -721,6 +737,23 @@ export function createTokenLedger(options: Options = {}) {
   const writer = { appendLine, maybeCompact: createCompactionPolicy(state, compact) };
   const { ingestEvent, ingestSnapshotRecords } = createEventWriter(state, writer);
   const ingestBaseline = createBaselineWriter(state, writer);
+  // A local acceptance ID survives journal replay. It is not a turn axis and
+  // must never enter session totals or be generated during snapshot playback.
+  function recordLiveBill(row: DailyBill) {
+    const { projection } = state;
+    if (!projection.enabled) return false;
+    if (projection.pending.size >= maxLines) {
+      log('Token 日汇总待写已达上限，本次未受理，请检查数据库');
+      return false;
+    }
+    const id = 'bill:' + randomUUID();
+    if (!appendLine({ k: 'bill', id, row })) return false;
+    projection.unindexed.set(id,row);
+    projection.enqueue(id);
+    writer.maybeCompact();
+    return true;
+  }
+
   function stats() {
     return {
       file,
@@ -772,6 +805,7 @@ export function createTokenLedger(options: Options = {}) {
 
   return {
     ingestEvent,
+    recordLiveBill,
     ingestBaseline,
     ingestSnapshotRecords,
     ...createReports({

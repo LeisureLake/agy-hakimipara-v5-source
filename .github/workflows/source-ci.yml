@@ -104,7 +104,7 @@ jobs:
       - run: node --test --test-concurrency=1 "tools/audit-*104.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*106.test.mjs"
       - run: node --test --test-concurrency=1 tools/audit-timeout107.test.mjs tools/audit-handoff107.test.mjs tools/audit-issues375-376.test.mjs tools/audit-silence108.test.mjs tools/audit-first-event108.test.mjs tools/audit-market108.test.mjs
-      - run: node --test --test-concurrency=1 tools/audit-queue109.test.mjs tools/audit-billing109.test.mjs
+      - run: node --test --test-concurrency=1 tools/audit-queue109.test.mjs tools/audit-billing109.test.mjs tools/audit-legacy110.test.mjs
       - run: node tools/check-blocking94.mjs
       - run: node --test "tools/audit-*92.test.mjs"
       - run: node tools/verify-browser78.mjs

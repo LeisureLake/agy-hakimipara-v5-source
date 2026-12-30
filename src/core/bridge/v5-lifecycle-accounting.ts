@@ -71,8 +71,7 @@ export function createAccounting(
   >,
   { rememberModel, sessionModels, tokenLedger, nominalModel, priceTable }: ReturnType<typeof createUsageLedger>,
 ) {
-  // Legacy frames without a turn/step cannot be replayed from a stable
-  // identity. Preserve the original live-only path for these frames.
+  // Only live arrivals receive a local receipt. Snapshots cannot identify these frames.
   function recordUnindexedUsage(sessionId: string, event: UsageEvent, effectiveModel: string | undefined) {
     if (Number.isFinite(Number(event.data?.turn)) && Number.isFinite(Number(event.data?.step))) return;
     if (event.type !== 'assistant/message' || !event.data?.usage || !runtimeDb) return;
@@ -89,7 +88,7 @@ export function createAccounting(
       const modLabel = String(effectiveModel || nominalModel() || 'unknown');
       const nowAt = Number(event.time) || Date.now();
       const priced = priceUsage(buckets, { model: modLabel, at: nowAt, table: priceTable });
-      runtimeDb.recordTokenTurn({
+      tokenLedger.recordLiveBill({
         sessionKey: resolvedKey,
         model: modLabel,
         turns: 1,
@@ -100,7 +99,7 @@ export function createAccounting(
         reasoningTokens: buckets.reasoning,
         estimatedCost: Number(priced?.cost?.total) || 0,
         at: nowAt,
-      }, true);
+      });
     }
   }
 

@@ -36,6 +36,7 @@ function toBill(sample: Sample, table: PriceTable): DailyBill {
 export function createBillProjection(
   samples: Map<string, Sample>, table: PriceTable, port: ProjectionPort | undefined, log: (msg: string) => void,
 ) {
+  const unindexed = new Map<string, DailyBill>();
   const pending = new Set<string>();
   let timer: NodeJS.Timeout | undefined;
   let backoff = 40;
@@ -43,9 +44,15 @@ export function createBillProjection(
 
   function apply(id: string) {
     const sample = samples.get(id);
-    if (!sample || !port) return true;
+    const row = unindexed.get(id);
+    if (!port || (!sample && !row)) return true;
     try {
-      if (!port.apply(toBill(sample,table), {id,seq:sample.seq,legacy:sample.billCost === undefined})) return false;
+      if (row) {
+        if (!port.apply(row, {id,seq:0,legacy:false})) return false;
+        unindexed.delete(id);
+      } else if (sample && !port.apply(toBill(sample,table), {id,seq:sample.seq,legacy:sample.billCost === undefined})) {
+        return false;
+      }
       reported = false;
       return true;
     } catch {
@@ -87,14 +94,16 @@ export function createBillProjection(
   function replay() {
     if (!port) return;
     for (const id of samples.keys()) pending.add(id);
+    for (const id of unindexed.keys()) pending.add(id);
     drain();
   }
   function clear() {
     pending.clear();
+    unindexed.clear();
     clearTimeout(timer);
     timer = undefined;
   }
-  return { enabled: Boolean(port), pending, enqueue, replay, clear };
+  return { enabled: Boolean(port), unindexed, pending, enqueue, replay, clear };
 }
 
 type Values = [string,string,string,number,number,number,number,number,number,number,number];
