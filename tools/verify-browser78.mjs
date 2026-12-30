@@ -85,11 +85,13 @@ async function exercise() {
 function pipe(child){
   let next=0,buffer='';
   const pending=new Map();
-  const fail=err=>{for(const req of pending.values()) req.reject(err); pending.clear();};
+  let terminal;
+  const fail=err=>{terminal ??= err;for(const req of pending.values()) req.reject(err); pending.clear();};
   child.on('error',fail);
   child.on('exit',()=>fail(new Error('Chrome closed')));
   child.stdio[3].on('error',fail);
   child.stdio[4].on('error',fail);
+  child.stdio[4].on('end',()=>fail(new Error('Chrome pipe ended')));
   child.stdio[4].setEncoding('utf8').on('data',data=>{
     buffer+=data;
     for(let i;(i=buffer.indexOf('\0'))!==-1;){
@@ -103,6 +105,7 @@ function pipe(child){
     }
   });
   return (method,params={},sessionId)=>new Promise((resolve,reject)=>{
+    if(terminal)return reject(terminal);
     const id=++next;
     pending.set(id,{resolve,reject});
     child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0');
@@ -113,12 +116,18 @@ async function run(width){
   const dir=mkdtempSync(join(tmpdir(),'hakimi-offline78-'));
   const file=join(dir,'offline.html');
   writeFileSync(file,html);
-  const chrome=spawn(browser,['--headless=new','--no-first-run','--disable-background-networking',
+  const chrome=spawn(browser,['--headless=new','--no-first-run','--no-default-browser-check','--disable-component-update','--disable-sync','--disable-background-networking',
     '--disable-extensions','--disable-gpu','--remote-debugging-pipe','--user-data-dir='+join(dir,'profile'),'about:blank'],
     {windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
   const closed=once(chrome,'close').catch(()=>{});
-  const send=pipe(chrome);
-  const timer=setTimeout(()=>chrome.kill(),45000);
+  const request=pipe(chrome);
+  let stage='start',expired=false;
+  const send=(method,...args)=>{stage=method;return request(method,...args)};
+  const timer=setTimeout(()=>{
+    expired=true;
+    console.error('Chrome deadline',width,stage);
+    chrome.kill();
+  },45000);
   try {
     const {targetId}=await send('Target.createTarget',{url:'about:blank'});
     const {sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
@@ -154,10 +163,12 @@ async function run(width){
     }
     console.log(JSON.stringify({...checks,scripts:scripts.size,executed,observed:functions.length,called}));
   } finally {
-    if(chrome.pid && chrome.exitCode===null) await send('Browser.close').catch(()=>{});
+    if(!expired && chrome.pid && !chrome.killed && chrome.exitCode===null && !chrome.signalCode)
+      await send('Browser.close').catch(()=>{if(chrome.exitCode===null && !chrome.signalCode)chrome.kill()});
     await closed;
     clearTimeout(timer);
     rmSync(dir,{recursive:true,force:true,maxRetries:6,retryDelay:160});
+    assert.ok(!expired,'Chrome exceeded 45000ms');
   }
 }
 for(const width of [390,1440]) await run(width);
