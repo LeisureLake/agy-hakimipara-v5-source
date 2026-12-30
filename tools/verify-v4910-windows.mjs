@@ -157,6 +157,14 @@ async function run(file, group) {
   console.log("tag", group.length, file, code, JSON.stringify(counts));
   if (code !== 0 || timedOut || counts.skipped || counts.fail || counts.cancelled || counts.todo) {
     console.error("Failed suite", JSON.stringify(group.at(-1)));
+    // Locate top-level assertions too, without printing absolute paths or fixture values.
+    const suiteName = path.basename(file);
+    for (const line of out.split(/\r?\n/)) {
+      const pos = line.indexOf(suiteName + ':');
+      if (pos < 0) continue;
+      const coords = line.slice(pos + suiteName.length).match(/^:\d+(?::\d+)?/);
+      if (coords) console.error("Suite location", file + coords[0]);
+    }
     // Only synthetic runner output, bounded to the assertion and its location.
     const lines = out.split(/\r?\n/).filter(line =>
       /^(?:✖|not ok|\s*(?:AssertionError|Error:|at TestContext|code:|# fail|# skipped))/.test(line)
@@ -265,9 +273,20 @@ with tempfile.TemporaryDirectory() as d:
   console.log(
     String(execFileSync("python3", ["-c", probe, singer], { cwd: app, env })),
   );
+  // Keep short wall-clock assertions out of contention with an unrelated Node
+  // process. The tag files, clocks, child deadlines and exact suite set stay intact.
+  const timing = new Set([
+    "scripts/test-beta86-speed-and-stability.mjs",
+    "scripts/test-beta86-full-optimizations.mjs",
+  ]);
+  for (const file of timing) {
+    assert(suites.includes(file));
+    await run(file, results);
+  }
+  const parallel = suites.filter(file => !timing.has(file));
   let index = 0;
   async function worker() {
-    while (index < suites.length) await run(suites[index++], results);
+    while (index < parallel.length) await run(parallel[index++], results);
   }
   await Promise.all([worker(), worker()]);
   for (const [f, b] of blobs)
