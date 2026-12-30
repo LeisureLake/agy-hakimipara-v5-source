@@ -1755,12 +1755,21 @@
 1	edge	potential-main	src/core/soul-market.ts#snapshotBeforeAdoption	call	src/core/role-card.ts#saveRoleSnapshot
 1	edge	potential-main	src/core/state-acl.mts#createProtectedStage	call	src/core/state-acl.mts#secureEmptyStage
 1	edge	potential-main	src/core/state-acl.mts#hardenDir	call	src/core/state-acl.mts#hardenDir.chmodTree
+1	edge	potential-main	src/core/state-acl.mts#hardenDir	call	src/core/state-acl.mts#windowsAcl
+1	edge	potential-main	src/core/state-acl.mts#hardenDir	call	src/core/state-acl.mts#windowsApiRequired
 1	edge	potential-main	src/core/state-acl.mts#hardenDir	repeat	src/core/state-acl.mts#icacls
 1	edge	potential-main	src/core/state-acl.mts#hardenDir	repeat	src/core/state-acl.mts#verifyAcl
+1	edge	potential-main	src/core/state-acl.mts#hardenFile	call	src/core/state-acl.mts#windowsAcl
+1	edge	potential-main	src/core/state-acl.mts#hardenFile	call	src/core/state-acl.mts#windowsApiRequired
 1	edge	potential-main	src/core/state-acl.mts#hardenFile	repeat	src/core/state-acl.mts#icacls
 1	edge	potential-main	src/core/state-acl.mts#hardenFile	repeat	src/core/state-acl.mts#verifyAcl
+1	edge	potential-main	src/core/state-acl.mts#icacls	call	src/core/state-acl.mts#runAcl
 1	edge	potential-main	src/core/state-acl.mts#isHardened	call	src/core/state-acl.mts#verifyAcl
+1	edge	potential-main	src/core/state-acl.mts#isHardened	call	src/core/state-acl.mts#windowsAcl
+1	edge	potential-main	src/core/state-acl.mts#isHardened	call	src/core/state-acl.mts#windowsApiRequired
 1	edge	potential-main	src/core/state-acl.mts#verifyAcl	call	src/core/state-acl.mts#icacls
+1	edge	potential-main	src/core/state-acl.mts#windowsAcl	call	src/core/state-acl.mts#runAcl
+1	edge	potential-main	src/core/state-acl.mts#windowsApiRequired	call	src/core/state-acl.mts#icacls
 1	edge	potential-main	src/core/sticker-ops.ts#computeImageDHash	call	src/core/sticker-ops.ts#computeImageDHashDetailed
 1	edge	potential-main	src/core/sticker-ops.ts#computeImageDHashAsync	call	src/core/sticker-ops.ts#computeImageDHashDetailedAsync
 1	edge	potential-main	src/core/sticker-ops.ts#computeImageDHashDetailed	call	src/core/image-dhash-decoder.ts#tryDecodePngTo9x8Gray
@@ -4462,8 +4471,8 @@
 1	site	potential-main	src/core/state-acl.mts#hardenDir.chmodTree	fs.chmodSync	once	plain	f160572a3b22fff9c76a00fc
 1	site	potential-main	src/core/state-acl.mts#hardenDir.chmodTree	fs.readdirSync	loop	plain	a24e74ea1a896aead4459558
 1	site	potential-main	src/core/state-acl.mts#hardenFile	fs.chmodSync	once	if	abda4836e4165fda4a319f55
-1	site	potential-main	src/core/state-acl.mts#icacls	child_process.spawnSync	once	plain	7d288cc9f7ea646053113b49
 1	site	potential-main	src/core/state-acl.mts#isHardened	fs.statSync	once	if	9f831e3c3a77c04f0b199dbf
+1	site	potential-main	src/core/state-acl.mts#runAcl	child_process.spawnSync	once	plain	ed7b9e90c2a42e8abb9e9a15
 1	site	potential-main	src/core/sticker-ops.ts#importStickerBatch	fs.existsSync	loop	plain	7f9aedf6b909516a76144a42
 1	site	potential-main	src/core/sticker-ops.ts#importStickerBatch	fs.mkdirSync	once	plain	3430be4c8ca2a6130d3cdce2
 1	site	potential-main	src/core/sticker-ops.ts#importStickerBatch	fs.writeFileSync	loop	plain	bb9394e464208558c903959e

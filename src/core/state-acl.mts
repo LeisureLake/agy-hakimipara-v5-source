@@ -32,7 +32,33 @@ const PERMISSIVE_SIDS = ['*S-1-5-11', '*S-1-5-32-545', '*S-1-1-0'];
 
 /** icacls 的可执行封装（统一超时与隐藏窗口）。 */
 export function icacls(args: string[], timeout = 30000) {
-  return spawnSync('icacls', args, { encoding: 'utf8', timeout, windowsHide: true });
+  const windows = process.env.SystemRoot;
+  const tool = windows && path.isAbsolute(windows) ? path.join(windows,'System32','icacls.exe') : 'icacls';
+  return runAcl(tool, args, timeout);
+}
+
+function runAcl(tool:string, args:string[], timeout:number, env?:NodeJS.ProcessEnv) {
+  return spawnSync(tool, args, { encoding: 'utf8', timeout, windowsHide: true, env });
+}
+
+// Probe only once, before any mutation. A real ACL error never triggers a second backend.
+let useWindowsApi:boolean|undefined;
+function windowsApiRequired() {
+  if (useWindowsApi !== undefined) return useWindowsApi;
+  const probe=icacls(['/?'],10000);
+  return useWindowsApi=(probe.error as NodeJS.ErrnoException | undefined)?.code==='ENOENT' ||
+    (!probe.error && !probe.signal && (probe.status===4294967295 || probe.status===-1) && probe.stdout==='' && probe.stderr==='');
+}
+
+function windowsAcl(target:string,mode:'read'|'dir'|'file') {
+  const windows=process.env.SystemRoot;
+  if(!windows || !path.isAbsolute(windows) || !target.trim()) return {ok:false,detail:'Windows ACL unavailable'};
+  const executable=path.join(windows,'System32','WindowsPowerShell','v1.0','powershell.exe');
+  const result=runAcl(executable,['-NoProfile','-NonInteractive','-Command',windowsAclScript],30000,{
+    SystemRoot:windows,windir:windows,HAKIMI_ARCHIVE_STAGE:path.resolve(target),HAKIMI_ACL_MODE:mode,
+  });
+  const ok=result.status===0 && !result.error && result.stdout==='verified' && !result.stderr;
+  return {ok,detail:ok?'Windows .NET ACL':'Windows .NET ACL verification failed'};
 }
 
 /**
@@ -112,7 +138,7 @@ export function isHardened(target: string) {
       return false;
     }
   }
-  return verifyAcl(target, { hardened: true }).ok;
+  return windowsApiRequired() ? windowsAcl(target,'read').ok : verifyAcl(target, { hardened: true }).ok;
 }
 
 /**
@@ -156,7 +182,9 @@ export function hardenDir(dir: string) {
     ],
     [dir, '/remove:g', ...PERMISSIVE_SIDS, '/T', '/L', '/Q'],
   ];
-  for (const [index, args] of steps.entries()) {
+  const native = windowsApiRequired() ? windowsAcl(dir,'dir') : null;
+  if (native && !native.ok) return native;
+  if (!native) for (const [index, args] of steps.entries()) {
     const res = icacls(args);
     const failure = icaclsFailure(res);
     if (failure) return { ok: false, detail: failure };
@@ -172,7 +200,7 @@ export function hardenDir(dir: string) {
       detail: `收紧后目录已不可读，请检查 ACL（${(error as Error)?.message ?? error}）`,
     };
   }
-  return { ok: true, detail: 'icacls' };
+  return native ?? { ok: true, detail: 'icacls' };
 }
 
 /**
@@ -191,6 +219,7 @@ export function hardenFile(file: string) {
   }
   const user = process.env.USERNAME;
   if (!user) return { ok: false, detail: '无法确定当前用户名（%USERNAME% 为空）' };
+  if (windowsApiRequired()) return windowsAcl(file,'file');
   const grants = ['/grant:r', `${user}:F`, '/grant:r', '*S-1-5-18:F', '/grant:r', '*S-1-5-32-544:F'];
   const steps = [
     [file, ...grants, '/Q'],
@@ -221,34 +250,76 @@ export function manualDirCommand(dir: string) {
   ].join('\n             ');
 }
 
-// Portable archives and offline upgrades are created in fresh, empty sibling
-// directories. The alternative Windows path must never edit an existing tree.
-const protectEmptyWindowsStage = `
+// Stage mode still requires a fresh empty directory, both before and after writing.
+// For existing state, reject links, untrusted owners or conflicting explicit rules.
+// Only replace the root DACL. Windows propagates inheritable grants to children.
+const windowsAclScript = `
 $ErrorActionPreference='Stop'
-$dir = [IO.DirectoryInfo]::new($env:HAKIMI_ARCHIVE_STAGE)
-function Check-Stage {
+$mode = $env:HAKIMI_ACL_MODE
+$path = $env:HAKIMI_ARCHIVE_STAGE
+$stage = !$mode
+$file = $mode -eq 'file' -or ($mode -eq 'read' -and [IO.File]::Exists($path))
+if ($file) { $target=[IO.FileInfo]::new($path); $dir=$target.Directory }
+else { $target=[IO.DirectoryInfo]::new($path); $dir=$target }
+$current = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$owners = @($current, 'S-1-5-18', 'S-1-5-32-544') | Select-Object -Unique
+$full = [Security.AccessControl.FileSystemRights]::FullControl
+$inherit = [Security.AccessControl.InheritanceFlags]'ObjectInherit,ContainerInherit'
+if ($file) { $inherit = [Security.AccessControl.InheritanceFlags]::None }
+function Check-Path {
   for ($p=$dir; $null -ne $p; $p=$p.Parent) {
     $p.Refresh()
     if (!$p.Exists -or ($p.Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw 'unsafe path'}
   }
-  if ($dir.GetFileSystemInfos().Length) {throw 'not empty'}
+  if (!$dir.Parent) {throw 'root directory'}
+  if ($stage -and $dir.GetFileSystemInfos().Length) {throw 'not empty'}
 }
-Check-Stage
-$current = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$owners = @($current, 'S-1-5-18', 'S-1-5-32-544') | Select-Object -Unique
-$owner = [IO.Directory]::GetAccessControl($dir.FullName).GetOwner([Security.Principal.SecurityIdentifier])
-if ($owners -notcontains $owner.Value) {throw 'unexpected owner'}
-$security = [Security.AccessControl.DirectorySecurity]::new()
-$security.SetAccessRuleProtection($true,$false)
-$full = [Security.AccessControl.FileSystemRights]::FullControl
-$inherit = [Security.AccessControl.InheritanceFlags]'ObjectInherit,ContainerInherit'
-foreach($value in $owners) {
-  $sid = [Security.Principal.SecurityIdentifier]::new($value)
-  $security.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,$full,$inherit,'None','Allow'))
+function Read-Safe($item) {
+  $item.Refresh()
+  if (!$item.Exists -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw 'unsafe target'}
+  $acl = $item.GetAccessControl()
+  if ($owners -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) {throw 'unexpected owner'}
+  return $acl
 }
-[IO.Directory]::SetAccessControl($dir.FullName,$security)
-Check-Stage
-$saved = [IO.Directory]::GetAccessControl($dir.FullName)
+function Check-Tree($item,$after) {
+  foreach($child in $item.EnumerateFileSystemInfos()){
+    $acl=Read-Safe $child
+    $rules=$acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
+    foreach($rule in $rules){
+      if ($rule.AccessControlType -ne 'Allow') {throw 'deny'}
+      if (($after -or !$rule.IsInherited) -and $owners -notcontains $rule.IdentityReference.Value) {throw 'unexpected access'}
+    }
+    if ($after -or $acl.AreAccessRulesProtected) {
+      foreach($value in $owners) {
+        if (!($rules | Where-Object {$_.IdentityReference.Value -eq $value -and $_.FileSystemRights -eq $full -and !($_.PropagationFlags -band 2)})) {throw 'missing access'}
+      }
+    }
+    if ($child -is [IO.DirectoryInfo]) {Check-Tree $child $after}
+  }
+}
+Check-Path
+$existing=Read-Safe $target
+if ($mode -ne 'read') {
+  if (!$stage) {
+    foreach($rule in $existing.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
+      if ($rule.AccessControlType -ne 'Allow') {throw 'deny'}
+      if (!$rule.IsInherited -and $owners -notcontains $rule.IdentityReference.Value -and @('S-1-5-11','S-1-5-32-545','S-1-1-0') -notcontains $rule.IdentityReference.Value) {throw 'unexpected grant'}
+    }
+    if (!$file) {Check-Tree $target $false}
+  }
+  if ($file) {$security = [Security.AccessControl.FileSecurity]::new()}
+  else {$security = [Security.AccessControl.DirectorySecurity]::new()}
+  $security.SetAccessRuleProtection($true,$false)
+  foreach($value in $owners) {
+    $sid = [Security.Principal.SecurityIdentifier]::new($value)
+    $security.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,$full,$inherit,'None','Allow'))
+  }
+  Check-Path
+  $null=Read-Safe $target
+  $target.SetAccessControl($security)
+  Check-Path
+}
+$saved = Read-Safe $target
 $rules = $saved.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
 if (!$saved.AreAccessRulesProtected -or $rules.Count -ne $owners.Count) {throw 'unexpected dacl'}
 foreach($value in $owners) {
@@ -257,6 +328,7 @@ foreach($value in $owners) {
   $rule = $match[0]
   if ($rule.IsInherited -or $rule.AccessControlType -ne 'Allow' -or $rule.FileSystemRights -ne $full -or $rule.InheritanceFlags -ne $inherit -or $rule.PropagationFlags -ne 'None') {throw 'invalid rights'}
 }
+if ($mode -eq 'dir') {Check-Tree $target $true}
 [Console]::Write('verified')
 `;
 
@@ -282,7 +354,7 @@ async function secureEmptyStage(dir:string) {
   const system=path.join(windows,'System32');
   if (!await icaclsUnavailable(system)) return hardenDir(dir).ok;
   const executable=path.join(system,'WindowsPowerShell','v1.0','powershell.exe');
-  const result=await execute(executable,['-NoProfile','-NonInteractive','-Command',protectEmptyWindowsStage],{
+  const result=await execute(executable,['-NoProfile','-NonInteractive','-Command',windowsAclScript],{
     windowsHide:true, timeout:20000,
     env:{SystemRoot:windows,windir:windows,HAKIMI_ARCHIVE_STAGE:dir},
   });

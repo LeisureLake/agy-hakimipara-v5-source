@@ -512,14 +512,22 @@ async function stagePending(plan: StagingPlan, request: MigrationRequest) {
   const stage = await fs.promises.mkdtemp(path.join(plan.root, '.hakimi-import-stage-'));
   request.cleanup.add(stage);
   const swap = await prepareRoleDirectory(plan, stage);
-  // Bound open files and wait for all in-flight writes before cleanup, even
-  // when one disk operation failed and others still have open handles.
-  for (let i = 0; i < plan.writes.length; i += 4) {
-    ensureActive(request);
-    const batch = plan.writes.slice(i, i + 4);
-    const settled = await Promise.allSettled(batch.map(item => writePending(stage, item)));
-    for (const item of settled) if (item.status === 'rejected') throw item.reason;
+  // Keep at most four writes in flight. A slow fsync must not stall the other
+  // slots. On failure stop claiming work and drain open handles before cleanup.
+  let cursor = 0;
+  async function drain() {
+    try {
+      while (cursor < plan.writes.length) {
+        ensureActive(request);
+        await writePending(stage, plan.writes[cursor++]!);
+      }
+    } catch (cause) {
+      cursor = plan.writes.length;
+      throw cause;
+    }
   }
+  const settled = await Promise.allSettled(Array.from({ length: Math.min(4, plan.writes.length) }, drain));
+  for (const item of settled) if (item.status === 'rejected') throw item.reason;
   return () => {
     ensureActive(request);
     verifyTargets(plan);
