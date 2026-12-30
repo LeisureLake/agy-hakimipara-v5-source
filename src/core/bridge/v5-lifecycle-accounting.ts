@@ -59,7 +59,7 @@ export function createUsageLedger({
           reasoningTokens: Number(s.reasoning) || 0,
           estimatedCost: Number(s.cost) || 0,
           at: Number(s.time) || Date.now(),
-        });
+        }, true);
       }
     }
   } catch (cause) {
@@ -127,7 +127,7 @@ export function createAccounting(
             reasoningTokens: buckets.reasoning,
             estimatedCost: Number(priced?.cost?.total) || 0,
             at: nowAt,
-          });
+          }, true);
         }
       }
     } catch (error) {

@@ -1,6 +1,6 @@
 import { channel } from 'node:diagnostics_channel';
 
-type Cleanup = () => void;
+type Cleanup = () => unknown;
 type Phase = 'timers' | 'workers' | 'storage';
 const failures = channel('hakimi.fallback');
 
@@ -13,12 +13,14 @@ export function createResourceScope() {
   let stopped = false;
   let closed = false;
 
+  const pending: Promise<unknown>[] = [];
   function drain(phase: Phase) {
     const resources = stack[phase];
     for (const [resource, dispose] of [...resources].reverse()) {
       resources.delete(resource);
       try {
-        dispose();
+        const result = dispose();
+        if (result instanceof Promise) pending.push(result.catch(() => failures.publish('bridge:cleanup:' + phase)));
       } catch {
         failures.publish('bridge:cleanup:' + phase);
       }
@@ -35,6 +37,7 @@ export function createResourceScope() {
     stopTimers();
     drain('workers');
     drain('storage');
+    if (pending.length) return Promise.all(pending).then(() => undefined);
   }
   function register(phase: Phase, resource: object, dispose: Cleanup) {
     if (closed || (phase === 'timers' && stopped)) {

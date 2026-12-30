@@ -132,7 +132,7 @@ export function createGracefulShutdownController({
       fallbackChannel.publish('bridge.lifecycle-and-whale-wiring:cleanup:runStopSequence.closeSqliteMemory', cause);
     }
     try {
-      closeRuntimeDb();
+      await closeRuntimeDb();
     } catch (cause) {
       fallbackChannel.publish('bridge.lifecycle-and-whale-wiring:cleanup:runStopSequence.closeRuntimeDb', cause);
     }

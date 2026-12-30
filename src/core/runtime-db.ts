@@ -12,6 +12,22 @@ import { fallbackChannel } from './runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as pause } from 'node:timers/promises';
+
+// Change the connection setting only for a synchronous SQLite call. Never yield
+// with a modified timeout, and never retry a transaction that has already begun.
+function withoutLockWait<T>(db: DatabaseSync, operation: () => T, enabled = true): T {
+  if (!enabled) return operation();
+  const timeout = Number(db.prepare('PRAGMA busy_timeout').get()?.timeout);
+  if (!timeout) return operation();
+  db.exec('PRAGMA busy_timeout=0');
+  try {
+    return operation();
+  } finally {
+    db.exec('PRAGMA busy_timeout=' + timeout);
+  }
+}
+
 
 function toBeijingDateStr(ts = Date.now()) {
   const ms = (Number(ts) || Date.now()) + 8 * 3600_000;
@@ -152,11 +168,13 @@ function createSessionQueries(store: ReturnType<typeof openRuntimeStorage>) {
     conversationsObj: Record<string, State> = {},
     meta: State | null = null,
     nowMs = Date.now(),
-    { pruneMissing = true } = {},
+    { pruneMissing = true, noWait = false } = {},
   ) {
     if (store.closed) return 0;
     let count = 0;
-    db.exec('BEGIN IMMEDIATE');
+    // The bridge owns its JSON fallback and retries. Other callers retain their timeout.
+    const begin = () => db.exec('BEGIN IMMEDIATE');
+    withoutLockWait(db, begin, noWait);
     try {
       const entries = Object.entries(conversationsObj || {});
       for (const [key, st] of entries) {
@@ -265,8 +283,64 @@ function createSessionQueries(store: ReturnType<typeof openRuntimeStorage>) {
   };
 }
 
+function createBillQueue(store: ReturnType<typeof openRuntimeStorage>) {
+  const { db } = store;
+  // A single retry owner preserves order. Only an uncommitted SQLITE_BUSY
+  // may retry. The primary token ledger is maintained separately by the bridge.
+  const pending: { write: () => void; deadline: number }[] = [];
+  let draining: Promise<void> | undefined;
+  function attempt(write: () => void) {
+    try {
+      withoutLockWait(db, write);
+      return true;
+    } catch (error) {
+      if ((error as { errcode?: number }).errcode === 5) return false;
+      throw error;
+    }
+  }
+
+  async function drainBills() {
+    try {
+      while (pending.length) {
+        await pause(40);
+        for (let n = 0; n < 16 && pending.length; n++) {
+          const bill = pending[0]!;
+          try {
+            if (!attempt(bill.write)) {
+              if (performance.now() < bill.deadline) break;
+              store.log('账单汇总等待数据库超时，原始用量请查看 Token 账本');
+            }
+          } catch (error) {
+            fallbackChannel.publish('runtime-db:billing:retry', error);
+            store.log('账单汇总写入失败，请检查运行库');
+          }
+          pending.shift();
+        }
+      }
+    } finally {
+      draining = undefined;
+    }
+  }
+
+  function submit(write: () => void, deferBusy: boolean) {
+    if (!deferBusy) {
+      write();
+      return true;
+    }
+    if (!pending.length && attempt(write)) return true;
+    if (pending.length >= 1024) throw Error('账单汇总重试队列已满');
+    pending.push({ write, deadline: performance.now() + 3000 });
+    draining ??= drainBills();
+    return false;
+  }
+
+  return { submit, drain: () => draining, clear: () => { pending.length = 0; } };
+}
+
 function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
   const { stmtUpsertTokenRollup, db } = store;
+
+  const queue = createBillQueue(store);
 
   function recordTokenTurn({
     sessionKey = 'unknown',
@@ -279,12 +353,12 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
     reasoningTokens = 0,
     estimatedCost = 0,
     at = Date.now(),
-  } = {}) {
+  } = {}, deferBusy = false) {
     if (store.closed) return false;
     const day = toBeijingDateStr(at);
     const key = String(sessionKey || 'unknown').trim() || 'unknown';
     const mod = String(model || 'unknown').trim() || 'unknown';
-    stmtUpsertTokenRollup.run(
+    const write = () => stmtUpsertTokenRollup.run(
       day,
       key,
       mod,
@@ -297,7 +371,7 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
       Math.max(0, Number(estimatedCost) || 0),
       Number(at) || Date.now(),
     );
-    return true;
+    return queue.submit(write, deferBusy);
   }
 
   function queryDailyBill({ days = 14, sessionKey = '' } = {}) {
@@ -399,8 +473,9 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
   function resetTokenRollups() {
     if (store.closed) return;
     db.exec(`DELETE FROM token_daily_rollups;`);
+    queue.clear();
   }
-  return { recordTokenTurn, queryDailyBill, resetTokenRollups };
+  return { recordTokenTurn, queryDailyBill, resetTokenRollups, drain: queue.drain };
 }
 
 function createQueueIntake(store: ReturnType<typeof openRuntimeStorage>) {
@@ -673,9 +748,16 @@ export function createRuntimeDb(
     };
   }
 
+  let closing: Promise<void> | undefined;
   function close() {
-    if (store.closed) return;
+    if (store.closed) return closing;
     store.closed = true;
+    const bills = billingQueries.drain();
+    if (bills) return closing = bills.finally(closeConnection);
+    closeConnection();
+  }
+
+  function closeConnection() {
     try {
       db.close();
     } catch (cause) {

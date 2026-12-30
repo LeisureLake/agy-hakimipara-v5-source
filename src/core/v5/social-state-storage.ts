@@ -110,7 +110,7 @@ export type Persisted = Partial<Omit<Conversation, 'wakeConfig' | 'ownerProactiv
   ownerProactive?: Partial<OwnerState> | undefined;
 };
 type Meta = { paused: boolean; quarantinedConversations?: Record<string, object> };
-type Snapshot = Meta & { conversations: Record<string, Persisted> };
+type Snapshot = Meta & { pendingRuntimeAt?: number; conversations: Record<string, Persisted> };
 export type DbSnapshot = {
   meta: Partial<Meta> | null;
   conversations: Record<string, Persisted>;
@@ -130,7 +130,7 @@ interface Options {
   initialPromptsFile: string;
   runtimeDb?: {
     loadAllSessionStates?(): DbSnapshot | null;
-    upsertSessionStatesBatch?(conversations: Snapshot['conversations'], meta: Meta, now: number, options: { pruneMissing: boolean }): number;
+    upsertSessionStatesBatch?(conversations: Snapshot['conversations'], meta: Meta, now: number, options: { pruneMissing: boolean; noWait?: boolean }): number;
   };
   slowWorkerPool?: { stringifyJsonOffThread(snap: object): Promise<string> };
   seenForwardIds: Map<string, Set<string>>;
@@ -257,7 +257,7 @@ function createSnapshotCodec({
     const { conversations, ...meta } = obj;
     try {
       const written = runtimeDb?.upsertSessionStatesBatch?.(conversations, meta, Date.now(), {
-        pruneMissing,
+        pruneMissing, noWait: true,
       });
       return written === Object.keys(conversations).length;
     } catch (error) {
@@ -318,6 +318,7 @@ function createFingerprints(
     } else {
       tracked.baseline = null;
       // Keep the JSON fallback intact and repair SQLite from current memory, never an old delta.
+      if (runtimeDb?.upsertSessionStatesBatch) obj.pendingRuntimeAt = Date.now();
       if (runtimeDb?.upsertSessionStatesBatch && tracked.retryCount < 3) {
         tracked.retryTimer = setTimeout(buildSocialV2SnapshotObject, 1000 * 2 ** tracked.retryCount++);
         tracked.retryTimer.unref?.();

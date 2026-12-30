@@ -1624,7 +1624,16 @@
 1	edge	potential-main	src/core/routes/wallpaper-routes.ts#serveWallpaperMedia	call	src/core/wallpaper-engine.ts#createMediaResolver.resolveMediaTarget
 1	edge	potential-main	src/core/routes/wallpaper-routes.ts#wallpaperStatus	call	src/core/v5/routes-wallpaper-routes-services.ts#createWallpaperStore.buildStatusPayload
 1	edge	potential-main	src/core/routes/wallpaper-routes.ts#wallpaperStatus	call	src/core/v5/routes-wallpaper-routes-services.ts#createWallpaperStore.readWallpaperState
+1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.attempt	call	src/core/runtime-db.ts#withoutLockWait
+1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.drainBills	repeat	src/core/runtime-db.ts#createBillQueue.attempt
+1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.submit	call	src/core/runtime-db.ts#createBillQueue.attempt
+1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.submit	call	src/core/runtime-db.ts#createBillQueue.drainBills
+1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.submit	injection	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.write
+1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn	call	src/core/runtime-db.ts#createBillQueue.submit
 1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb	call	src/core/runtime-db.ts#openRuntimeStorage
+1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb.close	call	src/core/runtime-db.ts#createRuntimeDb.closeConnection
+1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb.close	callback	src/core/runtime-db.ts#createRuntimeDb.closeConnection
+1	edge	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	call	src/core/runtime-db.ts#withoutLockWait
 1	edge	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	repeat	src/core/runtime-db.ts#createSessionQueries.upsertSessionState
 1	edge	potential-main	src/core/runtime-metrics.ts#createMetricReport.getSnapshot	call	src/core/runtime-metrics.ts#readSqliteTotalKb
 1	edge	potential-main	src/core/runtime-paths.ts#createRuntimeConfig.agentApiBase	call	src/core/runtime-paths.ts#createRuntimeConfig.getConfig
@@ -4143,7 +4152,7 @@
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	else	7f78398d1016a4254f659d90
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	if	dbf0bbc1894d28a0588ce090
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	plain	c2638a64785216c3fee5c148
-1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn	sqlite.run	once	plain	c0ffa85356b05010f2e97a55
+1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.write	sqlite.run	once	plain	c0ffa85356b05010f2e97a55
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups	sqlite.exec	once	plain	d5ff07610515cd11feac19af
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	if	d145f98a0633ba08d941421a
@@ -4161,7 +4170,7 @@
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.enqueueTask	sqlite.prepare	once	if	556ef96fb59aab0aa37a8660
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.enqueueTask	sqlite.prepare	once	plain	cd208bc29457bac1b2c4177e
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.enqueueTask	sqlite.run	once	plain	7e94580c572fd02b062165ed
-1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.close	sqlite.close	once	plain	4a3b76947ae5f44081f5e507
+1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.closeConnection	sqlite.close	once	plain	4a3b76947ae5f44081f5e507
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.all	once	plain	987b8937aa7c18ca822daf46
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.get	once	plain	bf35db04a2844276b11843e9
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.get	once	plain	df0507e6822e15f301efcf5a
@@ -4184,12 +4193,12 @@
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.exec	once	if→if	c1be340ba02881acc44f921b
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.exec	once	plain	d145f98a0633ba08d941421a
-1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.prepare	once	if	db2b27f62bd0d44c3312b486
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.prepare	once	if→else	26a1450dddeb0d7ba1991d66
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.prepare	once	if→else	924111540e840b54ec8c7001
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.run	loop	if→else→if	9f5049bf366037433dfdc69c
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.run	once	if	b864321ac4bc1f848898027b
+1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch.begin	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.prepare	once	plain	6489136d73b37d5130630ae7
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.run	once	plain	348220624db734e74840d34b
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.continueTask	sqlite.prepare	once	plain	e760d7f15503076086becab4
@@ -4210,6 +4219,10 @@
 1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.exec	once	plain	608562db65d0546a0aa26e8b
 1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.prepare	once	plain	4d4247c994d2eb0c91ea57a3
 1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.prepare	once	plain	c5e10da84a2a19f5c1895b9d
+1	site	potential-main	src/core/runtime-db.ts#withoutLockWait	sqlite.exec	once	finally	ffdc15f0754fb3307365cbb1
+1	site	potential-main	src/core/runtime-db.ts#withoutLockWait	sqlite.exec	once	plain	0ed5ba0d5249f3ce12bae990
+1	site	potential-main	src/core/runtime-db.ts#withoutLockWait	sqlite.get	once	plain	b3d586e1acd7a5e8b584569d
+1	site	potential-main	src/core/runtime-db.ts#withoutLockWait	sqlite.prepare	once	plain	e2785bf77f70c476ca0420ba
 1	site	potential-main	src/core/runtime-metrics.ts#createMetricReport.getSnapshot	fs.existsSync	once	||→if	e7d5b1ee5d81fcccecfe42f2
 1	site	potential-main	src/core/runtime-metrics.ts#readSqliteTotalKb	fs.statSync	loop	plain	b442ba356ba8a35ff4e76258
 1	site	potential-main	src/core/runtime-paths.ts#defaultProbeNodeSqliteCapable	child_process.execFileSync	once	plain	a5a700cb32bbb2bb499c6e1e
@@ -5833,6 +5846,7 @@
 3	edge	potential-main	src/core/routes/desktop-pet.ts#runFloatAction	call	src/core/pet-art-store.ts#inspectCrossPetArtPack
 3	edge	potential-main	src/core/routes/reminders.ts#createReminderRoutes.handleReminderRoutes	call	src/core/reminders.ts#createReminderEditor.list
 3	edge	potential-main	src/core/routes/reminders.ts#createReminderRoutes.handleReminderRoutes	call	src/core/routes/reminders.ts#writeReminder
+3	edge	potential-main	src/core/runtime-db.ts#withoutLockWait	injection	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch.begin
 3	edge	potential-main	src/core/self-updater.ts#synchronizeFiles	repeat	src/core/v5/update-io.ts#findReparsePointInPath
 3	edge	potential-main	src/core/v5/agy-settings.ts#postAgyConfig	call	src/core/agy/bot-home-isolation.ts#inspectBotAgyHomeCredentials
 3	edge	potential-main	src/core/v5/image-tools.ts#runFfmpeg.@ArrowFunction.@on[1]	call	src/core/v5/image-tools.ts#runFfmpeg.@ArrowFunction.settle

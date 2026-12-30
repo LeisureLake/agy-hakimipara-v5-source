@@ -95,7 +95,7 @@ export interface Services {
   getSlangLearnerSessionId(): string | null;
   runtimeDb?: {
     queryDailyBill?(opts: { days: number }): { totals?: { turns: number } };
-    recordTokenTurn(bill: Bill): void;
+    recordTokenTurn(bill: Bill, deferBusy?: boolean): void;
   };
   collectors: Map<string, Collector>;
   v2TurnStartAt: Map<string, number>;
