@@ -97,7 +97,7 @@ function createGalleryPicker({
   recentQzoneImageIds,
   resolveSelfAvatarPath,
 }: ImagePorts) {
-  async function pickGalleryQzoneImage({ content = '', slot = {}, roleName = '' }: ImageOptions = {}) {
+  async function pickGalleryQzoneImage({ content = '', slot = {}, roleName = '' }: ImageOptions = {}, allowAvatar = true) {
     const queryText =
       `${content} ${slot.activity || ''} ${slot.scene || ''} ${slot.mood || ''} ${roleName}`.toLowerCase();
     const candidates = [];
@@ -137,7 +137,7 @@ function createGalleryPicker({
       if (recentQzoneImageIds.length > 6) recentQzoneImageIds.shift();
       return picked.path;
     }
-    if (typeof resolveSelfAvatarPath === 'function') {
+    if (allowAvatar && typeof resolveSelfAvatarPath === 'function') {
       try {
         const selfie = resolveSelfAvatarPath();
         if (selfie && await imageExists(selfie)) return selfie;
@@ -177,7 +177,7 @@ function createQzoneImages(ports: ImagePorts) {
     slot = {},
     studioText = '',
     roleName = '',
-  }: ImageOptions = {}) {
+  }: ImageOptions = {}, allowGalleryFallback = false) {
     const mode = forceDynamic
       ? 'dynamic'
       : String(qCfg?.postImageMode || (qCfg?.linkStudioSelfie === false ? 'none' : 'dynamic')).toLowerCase();
@@ -268,13 +268,15 @@ function createQzoneImages(ports: ImagePorts) {
             log(`[qzone] 已按说说文案动态生成配图 (${path.basename(outputPath)})`);
             return [outputPath];
           }
-        } catch {
-          log('[qzone] 动态配图生成失败，仅发布文字');
+        } catch (cause) {
+          if (cause instanceof Error && cause.name === 'AbortError') throw cause;
+          log('[qzone] 动态配图生成失败');
         }
       }
-      return [];
+      if (!allowGalleryFallback || !current()) return [];
     }
-    const fallbackImg = await pickGalleryQzoneImage({ content, slot, roleName });
+    // A failed generation can use the selected gallery, never the separate avatar fallback.
+    const fallbackImg = await pickGalleryQzoneImage({ content, slot, roleName }, mode !== 'dynamic');
     return fallbackImg ? [fallbackImg] : [];
   }
   return { resolveDynamicQzoneImages };
@@ -392,8 +394,11 @@ export function createQzonePosting(
       if (!current()) return {ok:false,skipped:true,error:'定时任务已取消'};
       const imagePaths = await resolveDynamicQzoneImages({
         qCfg, current, content, imagePrompt, slot, studioText, roleName,
+      }, qCfg.postGalleryFallback === true).catch((cause: unknown) => {
+        if (cause instanceof Error && cause.name === 'AbortError') return null;
+        throw cause;
       });
-      if (!current()) return {ok:false,skipped:true,error:'定时任务已取消'};
+      if (!imagePaths || !current()) return {ok:false,skipped:true,error:'定时任务已取消'};
       return qzoneClient.publishEmotion({ content, imagePaths, isAutonomous: true, markAutoDate: true }, Date.now(), scope);
     });
   }

@@ -168,6 +168,7 @@ type QzonePreferences = Partial<{
   minPostIntervalMin: number;
   postAgent: boolean;
   postNativeImage: boolean;
+  postGalleryFallback: boolean;
   postSchedule: boolean;
   postPublic: boolean;
   browseVision: boolean;
@@ -342,6 +343,7 @@ function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) 
       setVal('qzDailyInteractLimit', cfg.dailyInteractLimit ?? 20);
       setChk('qzPostAgent', cfg.postAgent === true);
       setChk('qzPostNativeImage', cfg.postNativeImage === true);
+      setChk('qzPostGalleryFallback', cfg.postGalleryFallback === true);
       setChk('qzPostSchedule', cfg.postSchedule !== false);
       setChk('qzPostPublic', cfg.postPublic === true);
       setChk('qzBrowseVision', cfg.browseVision === true);
@@ -440,6 +442,7 @@ async function saveQzoneConfigFromUi({ silentToast = false } = {}) {
       dailyInteractLimit: qzoneNumber('qzDailyInteractLimit', 20),
       postAgent: (document.getElementById('qzPostAgent') as HTMLInputElement | null)?.checked === true,
       postNativeImage: (document.getElementById('qzPostNativeImage') as HTMLInputElement | null)?.checked === true,
+      postGalleryFallback: (document.getElementById('qzPostGalleryFallback') as HTMLInputElement | null)?.checked === true,
       postSchedule: (document.getElementById('qzPostSchedule') as HTMLInputElement | null)?.checked === true,
       postPublic: (document.getElementById('qzPostPublic') as HTMLInputElement | null)?.checked === true,
       browseVision: (document.getElementById('qzBrowseVision') as HTMLInputElement | null)?.checked === true,
@@ -517,6 +520,7 @@ for (const id of [
   'qzDailyInteractLimit',
   'qzPostAgent',
   'qzPostNativeImage',
+  'qzPostGalleryFallback',
   'qzPostSchedule',
   'qzPostPublic',
   'qzBrowseVision',

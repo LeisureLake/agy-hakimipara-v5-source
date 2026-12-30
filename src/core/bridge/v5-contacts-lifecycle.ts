@@ -53,11 +53,7 @@ function createChatModelResolver({
     return null;
   }
 
-  async function ensureChatModel(sessionId: string, keyHint = '', learnerModel = '') {
-    const cfg = getCfg();
-    const api = getApi();
-    const selectionEpoch = getModelSelectionEpoch();
-    if (modelAppliedSessions.get(sessionId) === selectionEpoch) return 'applied';
+  function selectChatTarget(cfg: Config, api: ReturnType<ContactsOptions['getApi']>, sessionId: string, keyHint: string, learnerModel: string) {
     const key = String(keyHint || reverse.get(sessionId) || '').trim();
     const override = resolveSessionModelOverride(cfg, key);
     const isAgy = cfg.backend === 'agy-cli';
@@ -75,6 +71,15 @@ function createChatModelResolver({
       ? REASONING_EFFORT_NONE
       : override?.effort || String((isAgy ? cfg.agy?.effort : cfg.dsh?.reasoningEffort) || REASONING_EFFORT_DEFAULT);
     const effort = configuredEffort === REASONING_EFFORT_NONE ? '' : configuredEffort;
+    return { provider, model, effort };
+  }
+
+  async function ensureChatModel(sessionId: string, keyHint = '', learnerModel = '') {
+    const cfg = getCfg();
+    const api = getApi();
+    const selectionEpoch = getModelSelectionEpoch();
+    if (modelAppliedSessions.get(sessionId) === selectionEpoch) return 'applied';
+    const { provider, model, effort } = selectChatTarget(cfg, api, sessionId, keyHint, learnerModel);
     let lastError = null;
     const attemptPlans = effort
       ? [
