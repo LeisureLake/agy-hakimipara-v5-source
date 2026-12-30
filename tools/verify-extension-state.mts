@@ -30,13 +30,13 @@ try {
     pathToFileURL(path.resolve('.runtime-ts/src/extensions-loader.js')).href
   );
 
-  const baseline = await exercise(old, old);
+  const baseline = await exercise(old, old, true);
   for (const [direction, a, b] of [
     ['4→5', old, current],
     ['5→4', current, old],
     ['5→5', current, current],
   ] as const) {
-    const result = await exercise(a, b);
+    const result = await exercise(a, b, a === old);
     assert.deepEqual(result, baseline);
     console.log(
       direction,
@@ -49,7 +49,7 @@ try {
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 4 });
 }
 
-async function exercise(writer: Loader, reader: Loader) {
+async function exercise(writer: Loader, reader: Loader, legacyWriter: boolean) {
   const stateDir = fs.mkdtempSync(path.join(root, 'synthetic-'));
   const extensionsDir = path.join(stateDir, 'extensions');
   fs.mkdirSync(extensionsDir);
@@ -63,6 +63,13 @@ async function exercise(writer: Loader, reader: Loader) {
       commands:{'/probe':async()=>({handled:true,reply:'${reply}'})},
     };`,
     );
+    // v4.9.10 keys its ESM cache solely by rounded mtime. Give that reference
+    // two distinct revisions. audit-extension106 covers identical mtimes on v5.
+    if (legacyWriter) {
+      const stamp = reply === 'before' ? 1700000000 : 1700000002;
+      fs.utimesSync(file, stamp, stamp);
+      assert.equal(Math.round(fs.statSync(file).mtimeMs), stamp * 1000);
+    }
   }
   const options = { stateDir, extensionsDir, sandbox: false };
   update('before');
