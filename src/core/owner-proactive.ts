@@ -625,6 +625,9 @@ function addCalendarEvents({
 function allowsCompanionSchedule(snapshot: EventOptions['companionSnapshot']) {
   return snapshot?.config?.scheduleEnabled !== false && snapshot?.config?.injectPrompt !== false;
 }
+function promptCircadian(snapshot: EventOptions['companionSnapshot'], circ: OwnerEvent['circadian']) {
+  return allowsCompanionSchedule(snapshot) ? circ : null;
+}
 function addFollowUps({
   companionSnapshot,
   nowTs,
@@ -677,7 +680,7 @@ function addFollowUps({
     lastChatBj.month !== bjNow.month ||
     lastChatBj.day !== bjNow.day ||
     lastChatBj.hour < 6;
-  const phase = allowsCompanionSchedule(companionSnapshot) ? circ.phase : 'awake';
+  const phase = promptCircadian(companionSnapshot, circ)?.phase;
   if (phase === 'waking' && elapsedMin >= 40) {
     pushCandidate(
       'circadian_care',
@@ -873,7 +876,7 @@ export function buildOwnerProactivePrompt({
       dormantFact,
       transientUserState: activeTransient,
     });
-  const circ = allowsCompanionSchedule(companionSnapshot) ? ev.circadian : null;
+  const circ = promptCircadian(companionSnapshot, ev.circadian);
   const circLine =
     circ && circ.phase !== 'awake'
       ? `\n当前生理作息过渡态：【${circ.label}】（${circ.phase === 'waking' ? `清醒进度 ${Math.round(circ.wakeProgress * 100)}%` : `困意 ${Math.round(circ.drowsiness * 100)}%`}）—— ${circ.promptHint}`

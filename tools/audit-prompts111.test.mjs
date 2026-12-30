@@ -127,8 +127,11 @@ test('#379 disabled style keeps numeric fields, lock and streak only; no forced 
   const digest=scheduler.buildCarryoverDigestV2({recentMessages:[{seq:2,isSelf:true,plain:'旧称呼'}],unread:[]});
   assert.match(digest,/当前角色卡/);
   assert.doesNotMatch(digest,/变礼貌|完全一致的熟络口吻/);
-  for(const spontaneousSpeak of [true,false]){
-    const voice=buildTurnTtsPromptAndAutoVoicePlan({key,cfg:{socialV2:{voice:{tts:{enabled:true,spontaneousSpeak}}}}});
+  const voicePrompt=(spontaneousSpeak,needsVoice)=>buildTurnTtsPromptAndAutoVoicePlan({
+    key,intentSniff:{needsVoice},cfg:{socialV2:{voice:{tts:{enabled:true,spontaneousSpeak}}}}
+  });
+  assert.equal(voicePrompt(false,false),'');
+  for(const voice of [voicePrompt(true,false),voicePrompt(false,true)]){
     assert.match(voice,/qq_speak/);
     assert.doesNotMatch(voice,/撒娇|软糯/);
   }
