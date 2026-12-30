@@ -110,6 +110,10 @@ function reuseHistory(turn: ResolveWakeIdentityResult, cfg: WakeServices['cfg'])
   return cfg.socialV2?.fastPath?.deltaSnapshot !== false && !turn.isFreshRotation &&
     turn.reason !== 'bootstrap' && (turn.useDiet || turn.dietMeta?.sameDietSession === true);
 }
+function canReuseTopic(turn: ResolveWakeIdentityResult, keyed: boolean, reuse: boolean) {
+  // 旧记忆提供方缺少稳定话题标识，仍需周期刷新。
+  return keyed ? reuse : turn.useDiet && (turn.dietCursor?.legacySkips ?? 0) < 3;
+}
 function historyDigest(parts: string[], fallback: string) {
   if (!fallback) return '';
   return createHash('sha256').update(parts.length ? JSON.stringify(parts) : fallback).digest('hex');
@@ -168,8 +172,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
   const shownSig = shortHistory?.text != null ? 'short:' + legacySig : legacySig;
   const legacySkipped = Boolean(
     Number.isSafeInteger(directSeq) && direct && legacySig &&
-    // 旧记忆提供方缺少稳定话题标识，仍需周期刷新。
-    (topicIdentity.length > 0 ? reuse : turn.useDiet && (dietCursor?.legacySkips ?? 0) < 3) &&
+    canReuseTopic(turn, topicIdentity.length > 0, reuse) &&
     (legacySig === dietCursor?.lastLegacySig || shownSig === dietCursor?.lastLegacySig),
   );
   if (dietMeta)
