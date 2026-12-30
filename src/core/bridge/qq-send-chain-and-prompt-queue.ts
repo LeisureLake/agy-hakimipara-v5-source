@@ -28,22 +28,29 @@ import {
   type WakeSnapshot,
 } from '../v5/qq-wake.js';
 
-function buildGuidance(base: Pick<DeliveryServices, 'isAgyBackend' | 'cfg' | 'api'>, turn: Turn, opts: WakeOptions, snapshot: WakeSnapshot, tasks: Recall, recalled: Recalled) {
-  const { isAgyBackend, cfg, api } = base;
-
-  const { checkExtBackend, key } = turn;
-  const { wakeState, wakeSnapshot, dietEligible, auditSections } = snapshot;
-  const { visionRows } = tasks;
+type VisionBackend = Pick<DeliveryServices, 'isAgyBackend' | 'cfg' | 'api'>;
+function snapshotVision({ isAgyBackend, cfg, api }: VisionBackend, external: boolean, images: Recalled['preCachedImages']) {
   const activeAgyMode = String(api?.getEffectiveBackend?.() || api?.backendMode || cfg?.agy?.backendMode || cfg?.agy?.mode || '')
     .trim().toLowerCase();
-  const cliVideo = isAgyBackend && activeAgyMode === 'agy-cli' && !checkExtBackend();
+  const cliVideo = isAgyBackend && activeAgyMode === 'agy-cli' && !external;
   // A quota fallback can switch providers after the initial prefetch.
-  const preCachedImages = cliVideo ? recalled.preCachedImages :
-    recalled.preCachedImages.filter(item => item.mediaType !== 'animated_gif_video');
+  const preCachedImages = cliVideo ? images :
+    images.filter(item => item.mediaType !== 'animated_gif_video');
+  return { activeAgyMode, preCachedImages };
+}
+
+function buildGuidance(base: VisionBackend, turn: Turn, opts: WakeOptions, snapshot: WakeSnapshot, tasks: Recall, recalled: Recalled) {
+  const { isAgyBackend, cfg } = base;
+
+  const { key } = turn;
+  const { wakeState, wakeSnapshot, dietEligible, auditSections } = snapshot;
+  const { visionRows } = tasks;
+  const external = turn.checkExtBackend();
+  const { activeAgyMode, preCachedImages } = snapshotVision(base, external, recalled.preCachedImages);
   // 仅对本轮完整且已说完的文字快照提供具体水位。特殊唤醒、媒体与缺页仍按原协议处理。
   const lastMessage = wakeSnapshot?.messages?.at(-1);
   const externalNativeVisionReady = Boolean(
-    checkExtBackend() &&
+    external &&
     preCachedImages.length > 0 &&
     Array.isArray(wakeSnapshot?.messages) &&
     !wakeSnapshot.messages.some(
@@ -58,7 +65,7 @@ function buildGuidance(base: Pick<DeliveryServices, 'isAgyBackend' | 'cfg' | 'ap
       !wakeSnapshot?.messages?.some((msg) => msg.hasMedia || msg.media?.length || msg.hasForward || msg.forwardIds?.length)) ||
     externalNativeVisionReady;
   const guidedWake = Boolean(
-    (isAgyBackend || checkExtBackend()) &&
+    (isAgyBackend || external) &&
     cfg.socialV2?.fastPath?.enabled !== false &&
     !(cfg.socialV2?.wake?.preSleepWaitEnabled === true && !isPrivateSessionKey(key)) &&
     /^(?:atMention|nameMention|private|speaker|question|keyword|probability|anyMessage|direct)(?:[:@]|$)/.test(opts.wakeReason) &&
@@ -96,10 +103,9 @@ function buildGuidance(base: Pick<DeliveryServices, 'isAgyBackend' | 'cfg' | 'ap
     } else if (dietEligible && !preCachedImages.length) {
       snapBlock = `\n\n【本次消息快照】\n${JSON.stringify(activeWakeSnapshot)}\n（接续本会话：上方为本轮增量消息${skippedNote}，partial=true 可调 qq_get_unread_messages(afterSeq=readThroughSeq)，收尾请用快照 readThroughSeq）${uncachedImageHint}`;
     } else {
-      const isClientLsVisionMode = Boolean(isAgyBackend && !checkExtBackend() && activeAgyMode !== 'agy-cli');
       const waitCallableInSnap = Boolean(
         cfg.socialV2?.tools?.waitMessages !== false &&
-        (checkExtBackend() ||
+        (external ||
           activeAgyMode === 'agy-cli' ||
           cfg.socialV2?.fastPath?.clientLsSlimMcp === false ||
           cfg.socialV2?.wake?.preSleepWaitEnabled === true),
@@ -107,6 +113,7 @@ function buildGuidance(base: Pick<DeliveryServices, 'isAgyBackend' | 'cfg' | 'ap
       const waitSnapGuide = waitCallableInSnap
         ? '先处理当前消息；回复前若对方明显话没说完，可用 qq_wait_for_messages(purpose="reply") 补足短静默，已安静够久会立即返回，不要先长等。'
         : '请直接处理当前消息并一步收尾，无需额外等待。';
+      const isClientLsVisionMode = Boolean(isAgyBackend && !external && activeAgyMode !== 'agy-cli');
       const imgHint = preCachedImages.length
         ? preCachedImages.some(item => item.mediaType === 'animated_gif_video')
           ? ' 对 preCachedImages 中的 animated_gif_video，调用 read_file(Path=filePath, VideoOptions={"ContentLayers":["frames"],"FPS":recommendedFps,"MediaResolution":"low"})，FPS 用各条目给出的数值。其他图片用 read_file(Path=filePath)。'

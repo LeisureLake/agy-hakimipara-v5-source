@@ -654,7 +654,7 @@ function createInlineMedia(
       visualProcessed += 1;
       const sliceOpts = {
         ...(opts.preferAnimatedVideo === true ? { preferAnimatedVideo: true } : {}),
-        ...(opts?.sliceIndex !== undefined && opts?.sliceIndex !== null ? { sliceIndex: opts.sliceIndex } : {}),
+        ...(opts?.sliceIndex != null ? { sliceIndex: opts.sliceIndex } : {}),
         ...(opts?.autoSliceLongImage === true ? { autoSliceLongImage: true } : {}),
       };
       const baseAdaptive =
