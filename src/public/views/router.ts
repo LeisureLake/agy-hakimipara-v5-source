@@ -802,6 +802,8 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
       window.__lgSyncDropletLens?.(nav, { active: false, items: null });
       return;
     }
+    // Pointer handlers own the target until release or cancellation, even during startup layout.
+    if (st.pressing || st.dragging) return;
     const wasHidden = Boolean(st.hiddenWhileInactive);
     st.hiddenWhileInactive = false;
     if (thumb.style.opacity === '0') thumb.style.opacity = '';

@@ -53,6 +53,19 @@ def run(browser, width, broken):
             print('labels and search',hashlib.sha256(snapshot.encode()).hexdigest())
             if width==1280:
                 check_slow_frames(page)
+                drag=page.evaluate("""()=>{
+                    const s=mainNav.__lgNav._state;
+                    const init={bubbles:true,pointerId:23,button:0,clientY:120};
+                    mainNav.querySelector('.nav-item.active').dispatchEvent(new PointerEvent('pointerdown',init));
+                    window.dispatchEvent(new PointerEvent('pointermove',{...init,clientY:217}));
+                    const target=s.ty, started=s.dragging;
+                    window.syncPrimaryNavThumb({immediate:true});
+                    const held=s.dragging && s.pressing && s.ty===target;
+                    window.dispatchEvent(new PointerEvent('pointercancel',init));
+                    return {started,held,released:!s.dragging && !s.pressing && !window.__lgNavDragging};
+                }""")
+                print('layout during drag',drag,flush=True)
+                assert drag['started'] and drag['held'] and drag['released']
             page.evaluate("setConsolePage('overview')")
             expect(page.locator('[data-page="overview"]:visible').first).to_be_visible()
             expect(page.locator('[data-page="onboarding"]:visible')).to_have_count(0)
