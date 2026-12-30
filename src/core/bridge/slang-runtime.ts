@@ -102,13 +102,13 @@ import {
   parseExtractionJson,
   normalizeSlangScope,
   slangScopeVisible,
+  shouldReinferSlangEntry,
   parseInlineSlangTeaching,
   upsertSlangEntry,
   SLANG_STATUS,
   SLANG_KIND,
   SLANG_MAX_ENTRIES,
 } from '../slang-learner.js';
-import { slangResearchMinimum, shouldReinferSlangEntry } from '../v5/slang-matching.js';
 import { unsafeSlang } from '../slang-packs.js';
 import { createSlangVectorIndex } from '../slang-vector-index.js';
 import { createMemeWikiStore } from '../meme-wiki-store.js';
@@ -527,11 +527,11 @@ function createExtraction(
         discardExtractedSlangMessages(key, messages);
         return;
       }
-      const minThreshold = slangResearchMinimum(cfg.slang?.inferenceThresholds);
+      const policy = { thresholds: cfg.slang?.inferenceThresholds };
       const entries = getSlangEntries();
       const { added, updated, researchable } = applySlangExtractionBatch(entries, items, messages, scope);
       const researchCandidates = researchable.filter(
-        (entry) => !String(entry.meaning || '').trim() && entry.count >= minThreshold && entry.count > entry.lastInferenceCount,
+        (entry) => !String(entry.meaning || '').trim() && shouldReinferSlangEntry(entry, policy),
       );
       const queuedIds = new Set(researchCandidates.map((e) => e.id || e.content));
       const reinferCandidates = [];
@@ -539,7 +539,7 @@ function createExtraction(
         if (!entry || !slangScopeVisible(entry.scope, scope)) continue;
         const k = entry.id || entry.content;
         if (queuedIds.has(k)) continue;
-        if (entry.count >= minThreshold && shouldReinferSlangEntry(entry)) {
+        if (shouldReinferSlangEntry(entry, policy)) {
           reinferCandidates.push(entry);
           queuedIds.add(k);
           if (reinferCandidates.length >= 3) break;
