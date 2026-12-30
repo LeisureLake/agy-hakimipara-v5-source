@@ -27,7 +27,9 @@ test('#378 daily prompts only change on phase, edits, dates or forecast availabi
   }
   save('2026-12-11','听歌');
   save('2026-12-12','散步');
-  const line=(minute,compact=false)=>schedule.buildPromptInjection(key,time+minute*60000,{compact});
+  const line=(minute,compact=false)=>schedule.buildPromptInjection(key,time+minute*60000,{compact,stableSlot:true});
+  assert.notEqual(schedule.buildPromptInjection(key,time),schedule.buildPromptInjection(key,time+60000));
+  assert.equal(line(0),line(1));
   for(const compact of [true,false]){
     assert.equal(line(0,compact),line(1,compact));
     assert.match(line(0,compact),/08:00.*17:30.*听歌/);

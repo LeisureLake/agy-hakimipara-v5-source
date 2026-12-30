@@ -725,8 +725,8 @@ function createScheduleHint(
   { ensureDaySync }: Pick<ReturnType<typeof createDayBuilder>, 'ensureDaySync'>,
   { getCurrentSlot }: ReturnType<typeof createCurrentSlot>,
 ) {
-  let scheduleHint: { minute: number; day: Day | null; tmr: Day | null; compact: boolean; text: string } | undefined;
-  function buildPromptInjection(sessionKey: string, nowMs = Date.now(), { compact = false } = {}) {
+  let scheduleHint: { minute: number; day: Day | null; tmr: Day | null; compact: boolean; stableSlot: boolean; text: string } | undefined;
+  function buildPromptInjection(sessionKey: string, nowMs = Date.now(), { compact = false, stableSlot = false } = {}) {
     const cfg = readConfig();
     if (!cfg.enabled) return '';
     if (sessionKey && !isSessionEnabled(sessionKey)) return '';
@@ -736,24 +736,25 @@ function createScheduleHint(
     if (!day) return '';
     const tmr = !compact && nowInfo.hour >= 19 ? getDay(getBeijingParts(nowMs, 1).dateStr) : null;
     const minute = Math.floor(nowMs / 60000);
-    if (scheduleHint?.minute === minute && scheduleHint.day === day && scheduleHint.tmr === tmr && scheduleHint.compact === compact)
+    if (scheduleHint?.minute === minute && scheduleHint.day === day && scheduleHint.tmr === tmr && scheduleHint.compact === compact && scheduleHint.stableSlot === stableSlot)
       return scheduleHint.text;
     const snap = getCurrentSlot(nowMs);
     if (!snap.current) return '';
-    const text = renderScheduleHint(snap, compact, tmr);
-    scheduleHint = { minute, day: snap.day, tmr, compact, text };
+    const text = renderScheduleHint(snap, compact, tmr, stableSlot);
+    scheduleHint = { minute, day: snap.day, tmr, compact, stableSlot, text };
     return text;
   }
 
-  function renderScheduleHint(snap: ReturnType<typeof getCurrentSlot>, compact: boolean, tmr: Day | null) {
+  function renderScheduleHint(snap: ReturnType<typeof getCurrentSlot>, compact: boolean, tmr: Day | null, stableSlot: boolean) {
     const c = snap.current!;
+    const clock = stableSlot ? c.start + '-' + c.end : snap.timeStr;
     if (compact) {
       const outfitBit = c.outfit ? `（穿${c.outfit}）` : '';
       const sceneBit = c.scene ? `@${c.scene}` : '';
-      return `【此刻生活】${snap.date} ${c.start}-${c.end} ${c.activity}${sceneBit}${outfitBit}`;
+      return `【此刻生活】${stableSlot ? snap.date + ' ' : ''}${clock} ${c.activity}${sceneBit}${outfitBit}`;
     }
 
-    const bits = [`${snap.date} ${snap.weekday} ${c.start}-${c.end}（${snap.day?.dayTypeName || '日常'}）`];
+    const bits = [`${snap.date} ${snap.weekday} ${clock}（${snap.day?.dayTypeName || '日常'}）`];
     bits.push(`此刻你在：${c.activity}`);
     if (c.scene) bits.push(`地点：${c.scene}`);
     if (c.outfit || c.outfitNote) {

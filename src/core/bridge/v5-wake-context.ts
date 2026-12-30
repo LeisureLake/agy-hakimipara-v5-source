@@ -425,7 +425,7 @@ export function describeWakeStatus<T extends ComposeSleepGuidanceResult>(service
   const companionLine = companionText ? `${companionText}\n\n` : '';
   const scheduleText = providerActive
     ? ''
-    : agyDailySchedule.buildPromptInjection(key, undefined, { compact: useCompactLife });
+    : agyDailySchedule.buildPromptInjection(key, undefined, { compact: useCompactLife, stableSlot: true });
   const scheduleLine = scheduleText ? `${scheduleText}\n\n` : '';
   const groupStyleText = isGroupSessionKey(key) ? groupStyleManager.buildPromptInjection(key) : '';
   const describeGroupActivity = () => {
