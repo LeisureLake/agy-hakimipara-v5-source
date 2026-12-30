@@ -188,12 +188,37 @@ function finishNightlyMember(runtimeDb:Ports['runtimeDb'],task:Task,payload:Reco
   res:Awaited<ReturnType<Ports['sqliteMemory']['consolidateMemberAsync']>>){
   const max=Math.min(10,Number(payload.maxBatches)||1);
   const processed=Number(res.processedGroupEvents)||0,pending=Number(res.pendingGroupEvents)||0;
-  if(res.reason==='member_busy'||(pending&&!processed))throw Error('群员画像未完成，稍后重试');
+  if(res.reason==='member_busy'){
+    runtimeDb.continueTask(task,payload,Date.now(),true);
+    return null;
+  }
+  if(pending&&!processed)throw Error('群员画像未完成，稍后重试');
   if(res.ok&&processed&&pending&&max>1){
     runtimeDb.continueTask(task,{...payload,maxBatches:max-1});
     return null;
   }
   return {ok:res.ok,mode:res.mode,processed,pending};
+}
+async function replayBackgroundDlq(
+  ports: Pick<Ports, 'sqliteMemory' | 'resolveSessionRole' | 'getSelfDisplayName'>,
+  cfg: Config,
+  aux: ReturnType<Ports['getSemanticAux']>,
+) {
+  if (!aux || !memoryTaskReady(cfg.semanticAux)) return { ok: true, replayed: 0 };
+  return ports.sqliteMemory.replayAllPendingDlq({
+    llmConsolidate: typeof aux.consolidateEventsWithLlm === 'function'
+      ? args => aux.consolidateEventsWithLlm(
+          'scope' in args
+            ? { scope: args.scope, events: args.events ?? [], roleName: memoryRoleName(ports, args.scope) }
+            : { roleName: memoryRoleName(ports) },
+        )
+      : null,
+    llmMemberConsolidate: typeof aux.consolidateMemberProfileWithLlm === 'function'
+      ? args => aux.consolidateMemberProfileWithLlm({
+          ...args, roleName: memoryRoleName(ports, memberRoleScope(args)),
+        })
+      : null,
+  });
 }
 function createDrain(ports: Pick<Ports,
   | 'runtimeDb' | 'getCfg' | 'getSemanticAux' | 'getFetchMediaData' | 'sqliteMemory'
@@ -228,33 +253,7 @@ function createDrain(ports: Pick<Ports,
           } else if (task.taskType === 'wiki_rebuild') {
             out = sqliteMemory.rebuildWikiPages?.() ?? null;
           } else if (task.taskType === 'dlq_replay') {
-            const sc = cfg.semanticAux || {};
-            const canUseBuiltinMemberLlm = memoryTaskReady(sc,true);
-            out = await sqliteMemory.replayAllPendingDlq({
-              llmConsolidate:
-                canUseBuiltinMemberLlm &&
-                typeof semanticAux?.consolidateEventsWithLlm === 'function'
-                  ? (args) =>
-                      semanticAux.consolidateEventsWithLlm(
-                        'scope' in args
-                          ? {
-                              scope: args.scope,
-                              events: args.events ?? [],
-                              roleName: memoryRoleName(ports, args.scope),
-                            }
-                          : { roleName: memoryRoleName(ports) },
-                      )
-                  : null,
-              llmMemberConsolidate:
-                canUseBuiltinMemberLlm &&
-                typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
-                  ? (args) =>
-                      semanticAux.consolidateMemberProfileWithLlm({
-                        ...args,
-                        roleName: memoryRoleName(ports, memberRoleScope(args)),
-                      })
-                  : null,
-            });
+            out = await replayBackgroundDlq(ports, cfg, semanticAux);
           } else if (task.taskType === 'member_consolidate') {
             out=await runQueuedMember(ports,task);
             if(!out)continue;
@@ -342,36 +341,7 @@ export function startWatchdog(ports: Pick<Ports,
     runtimeDb,
     drainSlowQueueFn: drainSlowRuntimeQueue,
     sqliteMemory,
-    replayDlqFn: () => {
-      const sc = getCfg().semanticAux || {};
-      const semanticAux = getSemanticAux();
-      const canUseBuiltinMemberLlm = memoryTaskReady(sc,true);
-      return sqliteMemory.replayAllPendingDlq({
-        llmConsolidate:
-          canUseBuiltinMemberLlm &&
-          typeof semanticAux?.consolidateEventsWithLlm === 'function'
-            ? (args) =>
-                semanticAux.consolidateEventsWithLlm(
-                  'scope' in args
-                    ? {
-                        scope: args.scope,
-                        events: args.events ?? [],
-                        roleName: memoryRoleName(ports, args.scope),
-                      }
-                    : { roleName: memoryRoleName(ports) },
-                )
-            : null,
-        llmMemberConsolidate:
-          canUseBuiltinMemberLlm &&
-          typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
-            ? (args) =>
-                semanticAux.consolidateMemberProfileWithLlm({
-                  ...args,
-                  roleName: memoryRoleName(ports, memberRoleScope(args)),
-                })
-            : null,
-      });
-    },
+    replayDlqFn: () => replayBackgroundDlq(ports, getCfg(), getSemanticAux()),
     onHealed: (items) => {
       try {
         appendActivity(`[后台静默自愈] ${items.join('；')}`);

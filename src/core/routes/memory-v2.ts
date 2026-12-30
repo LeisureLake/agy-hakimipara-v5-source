@@ -1,4 +1,4 @@
-import type { Memory, Sem, Config, Input, Context, MemoryV2RoutesInputs } from './memory-v2-contracts.js';
+import type { Memory, Config, Input, Context, MemoryV2RoutesInputs } from './memory-v2-contracts.js';
 export type {
   RouteFailure,
   Memory,
@@ -16,6 +16,7 @@ export type {
 } from './memory-v2-contracts.js';
 import { normalizeProfileGroupId, memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
 import {
+  canConsolidateManually,
   postMemoryV2Fact,
   postMemoryV2FactUpdate,
   postMemoryV2HabitReview,
@@ -249,10 +250,7 @@ async function handleFlush({
     typeof sqliteMemory.flushBacklogAsync === 'function'
       ? await sqliteMemory.flushBacklogAsync()
       : sqliteMemory.flushBacklog();
-  const sc: Partial<Sem> = cfg?.semanticAux || {};
-  const canUseLlm =
-    typeof semanticAux?.consolidateMemberProfileWithLlm === 'function' &&
-    (sc.backend !== 'openai-compatible' || Boolean(String(sc.openaiBaseUrl || '').trim()));
+  const canUseLlm = canConsolidateManually(cfg?.semanticAux, semanticAux);
   const canScanProfiles =
     typeof sqliteMemory.listStaleProfilesForConsolidation === 'function' ||
     typeof sqliteMemory.listProfiles === 'function';
