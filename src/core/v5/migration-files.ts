@@ -128,6 +128,12 @@ function filePath(root: string, name: string, config: string, checkedDir?: strin
   return path.join(checkedDir ?? roleDirectory(root), name);
 }
 
+function targetStat(target: string, name: string) {
+  const old = fs.lstatSync(target, { throwIfNoEntry: false, bigint: true });
+  if (old && !old.isFile()) throw Error('迁移目标不是普通文件：' + name);
+  return old;
+}
+
 function resolveTargets(root: string, config: string, names: string[], journal?: string) {
   const seen = new Set<string>();
   // This synchronous validation pass never yields. Each publish and rollback
@@ -138,8 +144,7 @@ function resolveTargets(root: string, config: string, names: string[], journal?:
     const id = target.normalize('NFC').toLowerCase();
     if (seen.has(id)) throw Error(journal ? '迁移记录包含重复目标，请保留备份：' + journal : '迁移文件重名：' + name);
     seen.add(id);
-    const old = fs.lstatSync(target, { throwIfNoEntry: false, bigint: true });
-    if (old && !old.isFile()) throw Error('迁移目标不是普通文件：' + name);
+    const old = targetStat(target, name);
     return { target, old };
   });
 }
@@ -401,9 +406,51 @@ function samePermissions(a: fs.Stats, b: fs.Stats) {
   return a.mode === b.mode && a.uid === b.uid && a.gid === b.gid && a.dev === b.dev;
 }
 
-// Only a complete, same-volume role tree is eligible. A partial bundle,
-// custom directory permissions, unrelated files or mixed data keep the
-// per-file journal. No scan or yield occurs between verification and swap.
+const retainedLimit = 16;
+
+function retainedNames(actual: string[], names: string[]) {
+  const expected = new Set(names);
+  const other = actual.filter(name => !expected.has(name));
+  if (other.length === 0) return other;
+  if (other.length > retainedLimit || other.length * 2 > names.length) return;
+  const keys = new Set(names.map(name => name.normalize('NFC').toLowerCase()));
+  for (const name of other) {
+    const key = name.normalize('NFC').toLowerCase();
+    if (keys.has(key) || !name.endsWith('.md') || !roleFileStem(name.slice(0, -3))) return;
+    keys.add(key);
+  }
+  return other;
+}
+
+// Preserve the actual files, including edits through existing open handles.
+// Never copy unselected bytes or follow aliases. Unsupported filesystems use
+// the original per-file journal. Unpublished links are owned by the stage.
+async function retainCards(live: string, next: string, names: string[]) {
+  for (const name of names) {
+    const source = path.join(live, name);
+    const info = await fs.promises.lstat(source);
+    if (!info.isFile() || info.nlink !== 1 || !(info.mode & 0o200)) return false;
+    try {
+      await fs.promises.link(source, path.join(next, name));
+    } catch (error) {
+      if (!['EPERM','EACCES','ENOSYS','ENOTSUP','EOPNOTSUPP','EXDEV','EMLINK'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+      return false;
+    }
+  }
+  return true;
+}
+
+// Recheck both names after the old directory has moved, before the new one
+// goes live. An editor's atomic save replaces the inode and must win.
+function checkRetained(previous: string, next: string, names: string[]) {
+  for (const name of names) {
+    const old = targetStat(path.join(previous, name), name);
+    const linked = targetStat(path.join(next, name), name);
+    if (!old || !linked || old.nlink !== 2n || old.dev !== linked.dev || old.ino !== linked.ino)
+      throw Error('迁移期间未选角色已更改，请重新载入后再试');
+  }
+}
+
 async function prepareRoleDirectory(plan: StagingPlan, stage: string) {
   if (plan.names.length < 16 || plan.names.some(n => !n.endsWith('.md'))) return;
   const live = path.join(plan.root, 'roles');
@@ -411,11 +458,12 @@ async function prepareRoleDirectory(plan: StagingPlan, stage: string) {
     if (cause.code !== 'ENOENT') throw cause;
     return undefined;
   });
+  let retained: string[] = [];
   if (before) {
     if (!before.isDirectory() || !(before.mode & 0o200)) return;
-    const expected = new Set(plan.names);
-    const actual = await fs.promises.readdir(live);
-    if (actual.some(name => !expected.has(name))) return;
+    const keep = retainedNames(await fs.promises.readdir(live), plan.names);
+    if (!keep) return;
+    retained = keep;
     if (plan.targets.some(({old}) => old && (old.nlink !== 1n || !(old.mode & 0o200n)))) return;
   }
   const next = path.join(stage, 'roles.next');
@@ -425,16 +473,20 @@ async function prepareRoleDirectory(plan: StagingPlan, stage: string) {
     await fs.promises.rmdir(next);
     return;
   }
+  if (!await retainCards(live, next, retained)) {
+    await fs.promises.rm(next, { recursive: true });
+    return;
+  }
   for (const item of plan.writes) {
     if (item.name.endsWith('.new')) item.name = path.join('roles.next', plan.names[parseInt(item.name, 10)]!);
   }
   plan.manifest.bytes = JSON.stringify({ ...plan.record, roleSwap: folderId(before) });
-  return {live, before};
+  return {live, before, retained};
 }
 
 type DirectorySwap = NonNullable<Awaited<ReturnType<typeof prepareRoleDirectory>>>;
 
-function publishRoles({live, before}: DirectorySwap, journal: string) {
+function publishRoles({live, before, retained}: DirectorySwap, journal: string) {
   const latest = assertDirectory(live);
   if (before?.dev !== latest?.dev || before?.ino !== latest?.ino ||
       before?.ctimeMs !== latest?.ctimeMs || before?.mtimeMs !== latest?.mtimeMs) {
@@ -446,6 +498,7 @@ function publishRoles({live, before}: DirectorySwap, journal: string) {
     const moved = assertDirectory(previous);
     if (folderId(moved) !== folderId(before) || moved?.mtimeMs !== before.mtimeMs)
       throw Error('角色目录发布时已更改，请重新载入后再试');
+    checkRetained(previous, path.join(journal, 'roles.next'), retained);
   }
   installStaged(path.join(journal, 'roles.next'), live, true);
 }

@@ -2196,6 +2196,7 @@
 1	edge	potential-main	src/core/v5/migration-files.ts#migrationTransaction.@withMigrationLock[1]	injection	src/core/v5/migration-files.ts#commitMigration.@migrationTransaction[2]
 1	edge	potential-main	src/core/v5/migration-files.ts#migrationTransaction.@withMigrationLock[1].@operation[0]	call	src/core/v5/migration-files.ts#commitLocked
 1	edge	potential-main	src/core/v5/migration-files.ts#migrationTransaction.@withMigrationLock[1].@operation[0]	call	src/core/v5/migration-files.ts#stagePlan
+1	edge	potential-main	src/core/v5/migration-files.ts#publishRoles	call	src/core/v5/migration-files.ts#checkRetained
 1	edge	potential-main	src/core/v5/migration-files.ts#readMigration	call	src/core/v5/migration-files.ts#migrationTransaction
 1	edge	potential-main	src/core/v5/migration-files.ts#recoverMigration	call	src/core/v5/migration-files.ts#withMigrationLock
 1	edge	potential-main	src/core/v5/migration-files.ts#recoverMigration.@withMigrationLock[1]	call	src/core/v5/migration-files.ts#recoverPending
@@ -2207,6 +2208,7 @@
 1	edge	potential-main	src/core/v5/migration-files.ts#resolveTargets	call	src/core/v5/migration-files.ts#roleDirectory
 1	edge	potential-main	src/core/v5/migration-files.ts#resolveTargets	repeat	src/core/v5/migration-files.ts#resolveTargets.@map[0]
 1	edge	potential-main	src/core/v5/migration-files.ts#resolveTargets.@map[0]	call	src/core/v5/migration-files.ts#filePath
+1	edge	potential-main	src/core/v5/migration-files.ts#resolveTargets.@map[0]	call	src/core/v5/migration-files.ts#targetStat
 1	edge	potential-main	src/core/v5/migration-files.ts#roleDirectory	call	src/core/v5/migration-files.ts#assertDirectory
 1	edge	potential-main	src/core/v5/migration-files.ts#rollback	call	src/core/v5/migration-files.ts#installStaged
 1	edge	potential-main	src/core/v5/migration-files.ts#rollback	repeat	src/core/v5/migration-files.ts#filePath
@@ -4664,11 +4666,11 @@
 1	site	potential-main	src/core/v5/migration-files.ts#removeJournal	fs.rmSync	once	plain	d6f147e8ec196334cedc57fd
 1	site	potential-main	src/core/v5/migration-files.ts#replaceLocal	fs.renameSync	once	plain	f63a8c089f3be3a23d0ace28
 1	site	potential-main	src/core/v5/migration-files.ts#replaceLocal	fs.rmSync	once	catch→if	be770514d48747c26becb559
-1	site	potential-main	src/core/v5/migration-files.ts#resolveTargets.@map[0]	fs.lstatSync	once	plain	fa6dcf31c273776fdb546d62
 1	site	potential-main	src/core/v5/migration-files.ts#rollback	fs.existsSync	loop	plain	0b6868be1a97b3c538ee78bd
 1	site	potential-main	src/core/v5/migration-files.ts#rollback	fs.lstatSync	loop	plain	da8c66125d5b0de01f4f9001
 1	site	potential-main	src/core/v5/migration-files.ts#rollback	fs.readFileSync	loop	plain	4c3c7bc06a8b5985c58e9c3d
 1	site	potential-main	src/core/v5/migration-files.ts#rollback	fs.rmSync	loop	if	73648dfd22f50632f4625d9a
+1	site	potential-main	src/core/v5/migration-files.ts#targetStat	fs.lstatSync	once	plain	fa6dcf31c273776fdb546d62
 1	site	potential-main	src/core/v5/migration-files.ts#withMigrationLock	fs.lstatSync	once	if→??	a41bfe1f27ab09ac17803799
 1	site	potential-main	src/core/v5/migration-files.ts#withMigrationLock	fs.lstatSync	once	plain	7f8ec43ab4b2b91041cf2229
 1	site	potential-main	src/core/v5/migration-files.ts#withMigrationLock	sqlite.DatabaseSync	once	plain	5a32af4006f1bdbcd60c362a
@@ -5685,6 +5687,7 @@
 2	edge	potential-main	src/core/v5/market-packages.ts#createPackageInstaller.placePackageAtomic	call	src/core/v5/market-packages.ts#createPackageInstaller.reloadAndVerify
 2	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.recordEventAsync	callback	src/core/v5/memory-event-writes.ts#createEventWriter.recordEventAsync.attempt
 2	edge	potential-main	src/core/v5/memory-private-topics.ts#createPrivateTopics.privateInteractionHint	call	src/core/v5/memory-private-topics.ts#createPrivateTopics.hasTopicEvidence
+2	edge	potential-main	src/core/v5/migration-files.ts#checkRetained	repeat	src/core/v5/migration-files.ts#targetStat
 2	edge	potential-main	src/core/v5/migration-files.ts#commitLocked	call	src/core/v5/migration-files.ts#removeJournal
 2	edge	potential-main	src/core/v5/migration-files.ts#publishRoles	call	src/core/v5/migration-files.ts#assertDirectory
 2	edge	potential-main	src/core/v5/migration-files.ts#publishRoles	call	src/core/v5/migration-files.ts#installStaged
