@@ -89,3 +89,15 @@ test('failed journal append cannot charge, failed compaction retains pending and
   assert.equal(restarted.ledger.stats().pendingBills,0);
   assert.deepEqual(f.totals(),[]);
 });
+
+test('an invalid receipt cannot bill or overwrite the journal',async t=>{
+  const f=fixture(t);
+  const file=join(f.dir,'token-usage.jsonl');
+  const line=JSON.stringify({k:'bill',id:'s|1|1|0',row:{turns:1}})+'\n';
+  fs.writeFileSync(file,line);
+  const app=f.start();
+  assert.equal(app.ledger.stats().droppedLines,1);
+  assert.equal(app.ledger.compact(),false);
+  assert.equal(fs.readFileSync(file,'utf8'),line);
+  assert.deepEqual(f.totals(),[]);
+});

@@ -21,7 +21,7 @@ type Event = {
   };
 };
 type UnindexedBill = { k: 'bill'; id: string; row: DailyBill };
-type Journal = UnindexedBill | {
+type Journal = {
   k: string;
   sid: string;
   b: Usage;
@@ -216,18 +216,6 @@ function loadLedger({
   // ── 载入 ────────────────────────────────────────────────────────────────
   function applyRecord(record: Journal) {
     if (!record || typeof record !== 'object') return false;
-    if ('row' in record) {
-      const { id, row } = record;
-      if (record.k !== 'bill' || !/^bill:[0-9a-f-]{36}$/.test(id) ||
-          !row || typeof row.sessionKey !== 'string' || typeof row.model !== 'string' || row.turns !== 1 ||
-          ![row.at,row.inputTokens,row.cacheReadTokens,row.cacheWriteTokens,row.outputTokens,
-            row.reasoningTokens,row.estimatedCost].every(n => Number.isFinite(n) && n >= 0)) {
-        throw Error('Invalid bill journal entry');
-      }
-      projection.unindexed.set(id, row);
-      return true;
-    }
-    if (record.k === 'bill') throw Error('Missing bill journal entry');
     const sid = record.sid;
     if (typeof sid !== 'string' || !sid) return false;
     if (record.key) sessionKeys.set(sid, record.key);
@@ -304,6 +292,16 @@ function loadLedger({
     return false;
   }
 
+  function restoreBill({ id, row }: UnindexedBill) {
+    if (typeof id !== 'string' || !/^bill:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id) ||
+        !row || typeof row.sessionKey !== 'string' || typeof row.model !== 'string' || row.turns !== 1 ||
+        ![row.at,row.inputTokens,row.cacheReadTokens,row.cacheWriteTokens,row.outputTokens,
+          row.reasoningTokens,row.estimatedCost].every(n => Number.isFinite(n) && n >= 0)) {
+      throw Error('Invalid bill journal entry');
+    }
+    projection.unindexed.set(id, row);
+  }
+
   function load() {
     baselines.clear();
     samples.clear();
@@ -335,7 +333,8 @@ function loadLedger({
         continue;
       }
       try {
-        applyRecord(record);
+        if (record?.k === 'bill') restoreBill(record);
+        else applyRecord(record);
       } catch (error) {
         progress.droppedLines += 1;
         log('token 账本：丢弃无法应用的行', (error as NodeJS.ErrnoException).code);
@@ -348,7 +347,7 @@ function loadLedger({
 }
 function createJournal({ projection, file, log, progress, baselines, samples, evicted, sessionSeen, now }: LedgerState) {
   // ── 落盘 ────────────────────────────────────────────────────────────────
-  function appendLine(record: Journal) {
+  function appendLine(record: Journal | UnindexedBill) {
     if (progress.readBlocked) return false;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
