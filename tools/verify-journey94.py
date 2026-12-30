@@ -3,7 +3,7 @@ import json, os, re, sys, tempfile, time
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
-from console_fixture90 import serve
+from console_fixture90 import serve, intercepted_requests
 
 root = Path(sys.argv[1]) if len(sys.argv)>1 else Path('.runtime-ts/public')
 out = Path(tempfile.mkdtemp(prefix='journey94-results-'))
@@ -40,7 +40,7 @@ def run(page,width,theme):
         if path=='/api/system/lite-runtime':
             body.update(active=False,saved=False)
         return r.fulfill(json=body)
-    page.route('**/*',route)
+    page.route(intercepted_requests(origin),route)
     page.set_default_timeout(5400)
     page.goto(origin+'/#onboarding',wait_until='domcontentloaded')
     page.evaluate("""theme=>{document.documentElement.dataset.theme=theme;window.__CAT_MCP_APP__=theme==='dark'}""",theme)

@@ -2,7 +2,7 @@
 import os,re,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from console_fixture90 import serve
+from console_fixture90 import serve, intercepted_requests
 root=Path(sys.argv[1] if len(sys.argv)>1 else '.runtime-ts/public')
 def read(file):
     return (root/file).read_text(encoding='utf8')
@@ -20,7 +20,7 @@ try:
             if '/api/' in r.request.url:
                 return r.fulfill(json=dict(ok=True,active=False,saved=False,config={},data={},sessions=[],messages=[],groups=[],friends=[],roles=[],items=[]))
             return r.continue_()
-        page.route('**/*',route)
+        page.route(intercepted_requests(origin),route)
         page.goto(origin+'/',wait_until='domcontentloaded')
         page.wait_for_function("mainNav.__lgNav?._state.ready && typeof window.__lgSyncDropletLens==='function'")
         page.evaluate("""() => {

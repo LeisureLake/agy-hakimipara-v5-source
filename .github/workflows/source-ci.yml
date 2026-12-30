@@ -93,7 +93,9 @@ jobs:
           python -X utf8 tools/verify-appearance90.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-sidebar-glass90.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-journey94.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - run: npm run check:boundaries
       - run: node tools/check-complexity74.mjs
       - run: node tools/check-focus79.mjs

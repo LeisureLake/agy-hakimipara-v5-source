@@ -1,7 +1,13 @@
 """Serve compiled console files directly, keeping synthetic APIs on loopback."""
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import urlsplit
+
+def intercepted_requests(origin):
+    # Only loopback static assets bypass the Python routing round trip.
+    # Keep every API and non-fixture request under the existing route handler.
+    return re.compile(r'^(?!'+re.escape(origin)+r'/(?!api/))')
 
 def serve(root, html, api=None):
     assets = {'/': ('text/html',html.encode())}
@@ -13,6 +19,7 @@ def serve(root, html, api=None):
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
+        disable_nagle_algorithm = True
         def log_message(self,*args):
             pass
         def do_GET(self):
