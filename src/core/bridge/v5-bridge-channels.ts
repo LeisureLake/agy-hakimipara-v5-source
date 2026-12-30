@@ -209,7 +209,7 @@ function noticeDelivery(ctx: {
 }
 
 function noticeContext(ctx: {
-  backend: ChannelPart<'backend', 'findMessageMedia' | 'fetchMediaData'>;
+  backend: ChannelPart<'backend', 'findMessageMedia' | 'fetchMediaData' | 'api' | 'isAgyBackend'>;
   identity: ChannelPart<'identity', 'v2ToolEnabled'>;
 }) {
   const { findMessageMedia, fetchMediaData } = ctx.backend;
@@ -220,6 +220,8 @@ function noticeContext(ctx: {
       compactModelMessage(row, opts) as ReturnType<
         Inputs<typeof createSnapshotAndNoticesRuntime>['compactModelMessage']
       >,
+    preferAnimatedVideo: () => ctx.backend.isAgyBackend && ctx.backend.api.backendMode === 'agy-cli' &&
+      !ctx.backend.api.isExternalBackendActive(),
     findMessageMedia, fetchMediaData, v2ToolEnabled
   } satisfies Partial<Inputs<typeof createSnapshotAndNoticesRuntime>>;
 }

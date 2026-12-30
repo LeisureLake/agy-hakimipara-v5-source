@@ -7,6 +7,12 @@ export interface ImageInfo {
   durationMs: number;
   alpha: boolean;
 }
+export type AnimationInfo = {
+  mediaType?: 'animated_gif_video' | 'animated_gif_sheet' | 'animated_gif_still' | 'animated_gif_source';
+  recommendedFps?: number;
+  isContactSheet?: boolean;
+  note?: string;
+};
 export interface ModelLimits {
   maxModelBytes?: number | undefined;
   maxLongEdge?: number | undefined;
@@ -145,17 +151,21 @@ function parseWebp(buf: Buffer) {
     return null;
   }
   // 动图：RIFF 里出现 ANIM（动画头）与若干个 ANMF（帧）。只数块头，不解析负载。
-  let frames = 0;
+  let frames = 0, durationMs = 0;
   let pos = 12;
   let guard = 0;
   while (pos + 8 <= buf.length && ++guard < 1_000_000) {
     const id = buf.toString('ascii', pos, pos + 4);
     const size = buf.readUInt32LE(pos + 4);
-    if (id === 'ANMF') frames += 1;
+    if (pos + 8 + size > buf.length) break;
+    if (id === 'ANMF' && size >= 16) {
+      frames += 1;
+      durationMs += buf.readUIntLE(pos + 20, 3);
+    }
     pos += 8 + size + (size & 1);
   }
   const alpha = fourcc === 'VP8X' ? (buf.readUInt8(20) & 0x10) !== 0 : true;
-  return { width, height, frames: Math.max(1, frames), durationMs: 0, alpha };
+  return { width, height, frames: Math.max(1, frames), durationMs, alpha };
 }
 
 function parsePng(buf: Buffer) {

@@ -97,7 +97,7 @@ export type SnapshotOptions = {
   deltaSeenSeqs?: Set<number>;
   deltaAnchorRecent?: number;
 };
-export type Job = { ready: { filePath: string; messageId: Id }[]; done: Promise<void> };
+export type Job = { ready: (import('../v5/image-plan.js').AnimationInfo & { filePath: string; messageId: Id })[]; done: Promise<void> };
 type Pipeline = ReturnType<typeof createMediaPipeline>;
 export type Image = Awaited<ReturnType<Pipeline['fetchMediaData']>>[number];
 type Pending = Parameters<typeof evaluateFactCheckCacheEligibility>[0] & {
@@ -227,6 +227,7 @@ export interface SnapshotDeps {
   ): Brief;
   findMessageMedia: Pipeline['findMessageMedia'];
   fetchMediaData: Pipeline['fetchMediaData'];
+  preferAnimatedVideo?(): boolean;
   v2ToolEnabled(key: string): boolean;
   suggestQuietMsV2(st: State): number;
   isLiftBanEvent: object;

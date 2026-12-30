@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveFfmpeg } from './voice-core.js';
-import type { ImageInfo, ModelLimits } from './v5/image-plan.js';
+import type { AnimationInfo, ImageInfo, ModelLimits } from './v5/image-plan.js';
 import {
   MEDIA_DEFAULTS,
   HARD_MAX_MODEL_BYTES,
@@ -70,6 +70,7 @@ interface MediaTools {
   tmpDir?: string;
 }
 interface Normalization extends MediaTools, ModelLimits {
+  preferAnimatedVideo?: boolean;
   enabled?: boolean;
   sliceIndex?: number | string;
   autoSliceLongImage?: boolean;
@@ -88,7 +89,7 @@ interface SliceInfo {
   nextSliceIndex?: number | null;
   sliceRange?: { axis: string; startPx: number; endPx: number; totalPx: number };
 }
-type ImageResult = SliceInfo &
+type ImageResult = SliceInfo & AnimationInfo &
   (
     | { ok: false; error: string; skipped?: boolean }
     | { ok: true; buffer: Buffer; mimeType: string; note: string }
@@ -195,20 +196,31 @@ type ImageJob = Extract<ReturnType<typeof inspectModelImage>, { buf: Buffer }> &
   inFile: string;
   errFile: string;
 };
-async function renderAnimation({
-  info,
-  opts,
-  maxBytes,
-  dir,
-  ffmpeg,
-  inFile,
-  errFile,
-  bytes,
-  buf,
-  maxLongEdge,
-  mimeType,
-}: ImageJob): Promise<ImageResult> {
+const animationGuide = '这是单张动图，按时间顺序理解连续动作，回复和备注不要提及六格、几格、拼图、网格或抽帧。';
+
+async function renderAnimationVideo(job: ImageJob, sampleFrames: number): Promise<ImageResult | null> {
+  const { dir, ffmpeg, inFile, info, opts, maxBytes } = job;
+  if (!opts.preferAnimatedVideo || !ffmpeg || info.durationMs < 400 || !['gif', 'webp'].includes(info.format)) return null;
+  const output = path.join(dir, 'animation.mp4');
+  const filter = "fps=12,scale='min(480,iw)':'min(480,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,format=yuv420p";
+  const result = await runFfmpeg(ffmpeg, [
+    '-nostdin', '-v', 'error', '-y', '-i', inFile, '-map', '0:v:0', '-an', '-t', '15',
+    '-vf', filter, '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '28',
+    '-fs', String(maxBytes + 1), '-movflags', '+faststart', output,
+  ], {timeoutMs: Math.min(opts.timeoutMs || MEDIA_DEFAULTS.timeoutMs, 1500)});
+  if (!result.ok) return null;
+  const buffer = await fs.promises.readFile(output).catch(() => null);
+  if (!buffer || buffer.length > maxBytes || buffer.toString('ascii', 4, 8) !== 'ftyp') return null;
+  const seconds = Math.min(15, info.durationMs / 1000);
+  const recommendedFps = Math.min(6, Math.max(0.25, Math.min(6, sampleFrames) / seconds));
+  return {ok: true, buffer, mimeType: 'video/mp4', mediaType: 'animated_gif_video',
+    recommendedFps: Number(recommendedFps.toFixed(3)), note: animationGuide};
+}
+async function renderAnimation(job: ImageJob): Promise<ImageResult> {
+  const { info, opts, maxBytes, dir, ffmpeg, inFile, errFile, bytes, buf, maxLongEdge, mimeType } = job;
   const layout = planAnimation(info, opts);
+  const clip = await renderAnimationVideo(job, layout.sampleFrames);
+  if (clip) return clip;
   const baseTile = clampInt(opts.gifTile, 64, 400, MEDIA_DEFAULTS.gifTile);
   const tileTiers =
     maxBytes <= 96 * 1024
@@ -255,13 +267,13 @@ async function renderAnimation({
         ok: true,
         buffer: out,
         mimeType: 'image/jpeg',
+        mediaType: 'animated_gif_sheet', isContactSheet: true,
         // 这段文字会原样出现在工具结果里（外面还会再包一层括号），所以**不要用嵌套括号**。
-        note: `动图 ${layout.totalFrames} 帧/${seconds}s，已抽 ${layout.sampleFrames} 帧拼成 ${layout.cols}×${layout.rows} 网格，行优先 左上→右下；原图 ${(bytes / 1024 / 1024).toFixed(2)}MB`,
+        note: `${animationGuide}动图 ${layout.totalFrames} 帧/${seconds}s，已抽 ${layout.sampleFrames} 帧拼成 ${layout.cols}×${layout.rows} 网格，行优先 左上→右下；原图 ${(bytes / 1024 / 1024).toFixed(2)}MB`,
       };
     }
     if (!run.ok) break;
   }
-  const failReason = (run.ok ? '输出仍超限' : run.error).replace(/[()（）]/g, ' ');
   // 无 ffmpeg 或抽帧失败（含 >1MB 大动图）：优先使用纯 Node 内置 GIF 解码器提取首帧 PNG，避免透传原生 image/gif 或直接拒发。
   if (info.format === 'gif') {
     const firstFrame = decodeGifFirstFrameToPng(buf, {
@@ -273,7 +285,8 @@ async function renderAnimation({
         ok: true,
         buffer: firstFrame.buffer,
         mimeType: 'image/png',
-        note: `动图 ${layout.totalFrames} 帧，抽帧拼图未生效：${failReason}，已由内置解码器提取首帧 PNG ${firstFrame.width}×${firstFrame.height}`,
+        mediaType: 'animated_gif_still',
+        note: `${animationGuide}仅有首帧，请勿猜测后续动作。PNG ${firstFrame.width}×${firstFrame.height}`,
       };
     }
   }
@@ -282,7 +295,8 @@ async function renderAnimation({
       ok: true,
       buffer: buf,
       mimeType: mimeType || `image/${info.format}`,
-      note: `动图 ${layout.totalFrames} 帧，抽帧拼图未生效：${failReason}，按原图提供`,
+      mediaType: 'animated_gif_source',
+      note: `${animationGuide}按原图提供`,
     };
   }
   return {

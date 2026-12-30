@@ -53,7 +53,11 @@ function createChatModelResolver({
     return null;
   }
 
-  function selectChatTarget(cfg: Config, api: ReturnType<ContactsOptions['getApi']>, sessionId: string, keyHint: string, learnerModel: string) {
+  async function ensureChatModel(sessionId: string, keyHint = '', learnerModel = '') {
+    const cfg = getCfg();
+    const api = getApi();
+    const selectionEpoch = getModelSelectionEpoch();
+    if (modelAppliedSessions.get(sessionId) === selectionEpoch) return 'applied';
     const key = String(keyHint || reverse.get(sessionId) || '').trim();
     const override = resolveSessionModelOverride(cfg, key);
     const isAgy = cfg.backend === 'agy-cli';
@@ -71,23 +75,13 @@ function createChatModelResolver({
       ? REASONING_EFFORT_NONE
       : override?.effort || String((isAgy ? cfg.agy?.effort : cfg.dsh?.reasoningEffort) || REASONING_EFFORT_DEFAULT);
     const effort = configuredEffort === REASONING_EFFORT_NONE ? '' : configuredEffort;
-    return { provider, model, effort };
-  }
-
-  async function ensureChatModel(sessionId: string, keyHint = '', learnerModel = '') {
-    const cfg = getCfg();
-    const api = getApi();
-    const selectionEpoch = getModelSelectionEpoch();
-    if (modelAppliedSessions.get(sessionId) === selectionEpoch) return 'applied';
-    const { provider, model, effort } = selectChatTarget(cfg, api, sessionId, keyHint, learnerModel);
-    let lastError = null;
     const attemptPlans = effort
       ? [
           { effort, label: `reasoningEffort=${effort}` },
           { effort: '', label: '不带 reasoningEffort' },
         ]
       : [{ effort: '', label: '不带 reasoningEffort' }];
-    modelPlans: for (const plan of attemptPlans) {
+    for (const plan of attemptPlans) {
       const payload: Model & { sessionId: string } = { sessionId, provider, model };
       if (plan.effort) payload.reasoningEffort = plan.effort;
       for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -97,19 +91,16 @@ function createChatModelResolver({
           log(`已设置会话模型 ${sessionId} -> ${result.selected.provider}/${result.selected.model} (${result.selected.reasoningEffort ?? '默认'})`);
           return 'applied';
         } catch (error) {
-          lastError = error;
           const reason = String(error instanceof Error ? error.message : error);
           log(`设置会话模型失败 ${sessionId}（${plan.label}，第 ${attempt}/2 次）: ${reason}`);
-          if (/not[- ]?found/i.test(reason)) break modelPlans;
+          if (/not[- ]?found/i.test(reason)) {
+            if (!learnerModel) modelAppliedSessions.set(sessionId, selectionEpoch);
+            return 'not-found';
+          }
           if (plan.effort && /does not support reasoning effort/i.test(reason)) break;
           if (attempt < 2) await sleep(1000);
         }
       }
-    }
-    const message = String((lastError as Error | null)?.message ?? lastError ?? '');
-    if (/not[- ]?found/i.test(message)) {
-      if (!learnerModel) modelAppliedSessions.set(sessionId, selectionEpoch);
-      return 'not-found';
     }
     return 'failed';
   }

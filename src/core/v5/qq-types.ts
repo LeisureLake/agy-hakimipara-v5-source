@@ -86,7 +86,7 @@ export type Row = Omit<Parameters<typeof canBudgetHistory>[1]['unread'][number],
   folded?: boolean;
 };
 export type Fact = { content?: string; [field: string]: unknown };
-export type Image = { filePath: string; messageId: Id };
+export type Image = import('./image-plan.js').AnimationInfo & { filePath: string; messageId: Id };
 export type Episode = { explicit: boolean; block: string };
 export type ModelRow = Partial<Omit<Row, 'messageId' | 'forwardIds' | 'userId'>> & {
   messageId?: Id | null;

@@ -11,7 +11,9 @@ export interface Media {
   summary?: string;
   _displayIndex?: number;
 }
+import type { AnimationInfo } from './image-plan.js';
 export type ModelLimits = {
+  preferAnimatedVideo?: boolean;
   maxModelBytes?: number | undefined;
   maxLongEdge?: number | undefined;
   gifTile?: number | undefined;
@@ -40,7 +42,13 @@ type SliceMeta = {
 };
 
 export type Binary = { buffer: Buffer };
-export type MediaData = SliceMeta & {
+export function animationFields(item: AnimationInfo): AnimationInfo {
+  if (!item.mediaType) return {};
+  const { mediaType, recommendedFps, note, isContactSheet } = item;
+  return { mediaType, ...(note ? {note} : {}), ...(isContactSheet ? {isContactSheet} : {}),
+    ...(recommendedFps ? {recommendedFps} : {}) };
+}
+export type MediaData = SliceMeta & AnimationInfo & {
   index: number;
   kind: 'image' | 'sticker' | 'face';
   faceId?: string | undefined;
@@ -56,6 +64,7 @@ export type MediaData = SliceMeta & {
 };
 export type MediaPart = { type: 'image'; mediaType: string; data: string; name: string } | { type: 'text'; text: string };
 export type FetchOptions = {
+  preferAnimatedVideo?: boolean;
   sessionKey?: string;
   messageId?: string | number;
   maxBytes?: number;
@@ -303,6 +312,7 @@ export function appendFace(
       index: displayIndex,
       kind: 'face',
       faceId: media.faceId ? String(media.faceId) : undefined,
+      ...animationFields(prep),
       mimeType: prep.mimeType,
       data: prep.buffer.toString('base64'),
       sha8: createHash('sha256').update(prep.buffer).digest('hex').slice(0, 8),
@@ -346,6 +356,7 @@ export function appendImage(
     totalBytes += prep.buffer.length;
     out.push({
       ...base,
+      ...animationFields(prep),
       mimeType: prep.mimeType,
       data: prep.buffer.toString('base64'),
       text: prep.note ? `（${prep.note}）` : '',
