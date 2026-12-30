@@ -79,16 +79,25 @@ export async function telegramImage(
 type TelegramFile = { file_id: string; file_size?: number };
 export interface TelegramMedia {
   photo?: TelegramFile[];
-  sticker?: TelegramFile & { is_animated: boolean; is_video: boolean };
+  sticker?: TelegramFile & {
+    is_animated: boolean;
+    is_video: boolean;
+    thumbnail?: TelegramFile;
+    thumb?: TelegramFile;
+    emoji?: string;
+  };
   document?: TelegramFile & { mime_type?: string };
   media_group_id?: string;
 }
 
 export function telegramPhoto(media: TelegramMedia) {
-  const fits = (p: TelegramFile) => Boolean(p.file_id) && (p.file_size ?? 0) <= 4194304;
+  const fits = (p?: TelegramFile) => Boolean(p?.file_id) && (p!.file_size ?? 0) <= 4194304;
   const { photo, sticker, document } = media;
   if (photo) return photo.filter(fits).at(-1);
-  if (sticker && sticker.is_video === false && sticker.is_animated === false && fits(sticker)) return sticker;
+  if (sticker) {
+    const candidate = sticker.is_video || sticker.is_animated ? sticker.thumbnail || sticker.thumb : sticker;
+    return fits(candidate) ? candidate : undefined;
+  }
   if (document && /^image\/(?:jpeg|png|webp)$/i.test(document.mime_type ?? '') && fits(document)) return document;
   return;
 }

@@ -29,13 +29,22 @@ type Receive = (data: Inbound, send: Sender) => void;
 type Status = (text: string) => void;
 type Cursor = { offset?: number };
 type Entity = { offset: number; length: number; type: string };
+export interface TelegramReplyMessage extends TelegramMedia {
+  message_id?: number;
+  from?: { id: number; first_name?: string; is_bot?: boolean };
+  text?: string;
+  caption?: string;
+  voice?: { file_id?: string; duration?: number; file_size?: number };
+  forum_topic_created?: unknown;
+}
 export interface TelegramMessage extends TelegramMedia {
   message_id: number;
   chat: { type: string; id: number; title?: string };
   from?: { id: number; is_bot: boolean; first_name: string };
   message_thread_id?: number;
   is_topic_message?: boolean;
-  reply_to_message?: { from?: { id: number } };
+  reply_to_message?: TelegramReplyMessage;
+  quote?: { text?: string };
   text?: string;
   sender_chat?: unknown;
   voice?: { file_id: string; duration: number; file_size: number };
@@ -252,16 +261,33 @@ function telegramContent(m: TelegramMessage | undefined, images: boolean, voice:
   return { m, audio, photo };
 }
 
+function replyMediaTag(reply: TelegramReplyMessage) {
+  if (reply.photo) return '[图片]';
+  if (reply.sticker) return `[贴纸${reply.sticker.emoji ? ' ' + reply.sticker.emoji : ''}]`;
+  return reply.voice ? '[语音]' : reply.document ? '[文件]' : '';
+}
+
+/** 提取 Telegram 被引用消息摘要与按需复用的引用图片，跳过超级群话题根消息。 */
+function telegramReplyContext(m: TelegramMessage, images: boolean) {
+  const reply = m.reply_to_message;
+  const isTopicRoot = Boolean(m.is_topic_message && reply && (reply.message_id === m.message_thread_id || reply.forum_topic_created));
+  if (!reply || isTopicRoot) return { prefix: '', replyPhoto: undefined };
+  const sender = String(reply.from?.first_name || '对方').replace(/[\r\n\]]+/g, ' ').trim().slice(0, 32) || '对方';
+  const quoted = String(m.quote?.text || reply.text || reply.caption || '').replace(/\s+/g, ' ').trim();
+  const body = [replyMediaTag(reply), quoted].filter(Boolean).join(' ').trim().slice(0, 200);
+  return { prefix: body ? `[引用 ${sender}：${body}] ` : '', replyPhoto: images ? telegramPhoto(reply) : undefined };
+}
+
 export function telegramMessage(
   message: TelegramMessage | undefined,
   bot: { id: Id; username: string },
   images = false,
   voice = false,
 ): Inbound | undefined {
-  const { m, audio, photo } = telegramContent(message, images, voice);
+  const { m, audio, photo: ownPhoto } = telegramContent(message, images, voice);
   if (
     !m ||
-    (!m.text && !photo) ||
+    (!m.text && !ownPhoto) ||
     !m.from ||
     m.from.is_bot ||
     m.sender_chat ||
@@ -273,6 +299,9 @@ export function telegramMessage(
     const value = m.text!.slice(e.offset, e.offset + e.length).toLowerCase();
     return (e.type === 'mention' && value === at) || (e.type === 'bot_command' && value.endsWith(at));
   });
+  const { prefix, replyPhoto } = telegramReplyContext(m, images && !ownPhoto);
+  const photo = ownPhoto || replyPhoto;
+  const textBody = (photo ? '[图片] ' : '') + prefix + m.text!;
   return {
     bot: bot.id,
     id: m.message_id,
@@ -284,7 +313,7 @@ export function telegramMessage(
     name: m.from.first_name,
     photo: photo?.file_id,
     audio: audio?.file_id,
-    text: photo ? '[图片] ' + m.text : m.text!,
+    text: textBody,
     addressed: mentioned || m.reply_to_message?.from?.id === bot.id,
   };
 }

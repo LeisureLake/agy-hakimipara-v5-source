@@ -4,7 +4,10 @@ type RuleOptions = NonNullable<Parameters<typeof analyzeAddresseeTarget>[0]> & {
   isDirect?: boolean;
 };
 type Settings = Partial<Record<keyof typeof DEFAULT_SILENCE_JUDGE_CONFIG, unknown>>;
-type ReviewInput = Required<Pick<RuleOptions, 'key' | 'text' | 'recentMessages'>>;
+type ReviewInput = Required<Pick<RuleOptions, 'key' | 'text' | 'recentMessages'>> & {
+  llmStrictness?: 'relaxed' | 'balanced' | 'strict' | 'ultra';
+  llmCustomHint?: string;
+};
 type Judge = (
   options: ReviewInput,
 ) => Promise<{ speak?: boolean; confidence?: number; reason?: string; model?: string } | null>;
@@ -36,26 +39,38 @@ import { safeModelLabel } from './sensitive.js';
  */
 
 export const DEFAULT_SILENCE_JUDGE_CONFIG = Object.freeze({
-  mode: 'shadow', // 'off' | 'shadow' | 'active'
+  mode: 'shadow' as 'off' | 'shadow' | 'active', // 'off' | 'shadow' | 'active'
   threshold: 0.45,
-  judgeDriver: 'hybrid', // 'hybrid' (0-Token 规则初筛 + 灰区小模型精判) | 'llm-all' (全量软触发直交小模型) | 'rule-only' (纯 0-Token 规则)
+  judgeDriver: 'hybrid' as 'hybrid' | 'llm-all' | 'rule-only', // 'hybrid' (0-Token 规则初筛 + 灰区小模型精判) | 'llm-all' (全量软触发直交小模型) | 'rule-only' (纯 0-Token 规则)
+  llmStrictness: 'relaxed' as 'relaxed' | 'balanced' | 'strict' | 'ultra',
+  llmCustomHint: '',
 });
+
+const STRICTNESS_SET = new Set(['relaxed', 'balanced', 'strict', 'ultra']);
+const MODE_SET = new Set(['off', 'shadow', 'active']);
+const DRIVER_SET = new Set(['hybrid', 'llm-all', 'rule-only']);
+
+function pickOption<T extends string>(value: unknown, allowed: Set<string>, fallback: T): T {
+  return typeof value === 'string' && allowed.has(value) ? (value as T) : fallback;
+}
 
 export function normalizeSilenceJudgeConfig(raw: Settings = {}) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const mode =
-    src.mode === 'off' || src.mode === 'shadow' || src.mode === 'active'
-      ? src.mode
-      : DEFAULT_SILENCE_JUDGE_CONFIG.mode;
   const rawTh = Number(src.threshold);
   const threshold = Number.isFinite(rawTh)
     ? Math.min(0.95, Math.max(0.1, Number(rawTh.toFixed(2))))
     : DEFAULT_SILENCE_JUDGE_CONFIG.threshold;
-  const judgeDriver =
-    src.judgeDriver === 'hybrid' || src.judgeDriver === 'llm-all' || src.judgeDriver === 'rule-only'
-      ? src.judgeDriver
-      : DEFAULT_SILENCE_JUDGE_CONFIG.judgeDriver;
-  return { mode, threshold, judgeDriver };
+  const llmCustomHint =
+    typeof src.llmCustomHint === 'string'
+      ? src.llmCustomHint.replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 200)
+      : DEFAULT_SILENCE_JUDGE_CONFIG.llmCustomHint;
+  return {
+    mode: pickOption(src.mode, MODE_SET, DEFAULT_SILENCE_JUDGE_CONFIG.mode),
+    threshold,
+    judgeDriver: pickOption(src.judgeDriver, DRIVER_SET, DEFAULT_SILENCE_JUDGE_CONFIG.judgeDriver),
+    llmStrictness: pickOption(src.llmStrictness, STRICTNESS_SET, DEFAULT_SILENCE_JUDGE_CONFIG.llmStrictness),
+    llmCustomHint,
+  };
 }
 
 const NOISE_ONLY_RE =
@@ -147,7 +162,7 @@ function createSilenceState(initialConfig: Settings = DEFAULT_SILENCE_JUDGE_CONF
     get config() {
       return config;
     },
-    set config(value: { mode: string; threshold: number; judgeDriver: string }) {
+    set config(value: ReturnType<typeof normalizeSilenceJudgeConfig>) {
       config = value;
     },
     stats,
@@ -358,7 +373,13 @@ function createSilenceReview(
     stats.llmEvaluated += 1;
     let decision;
     try {
-      const llmRes = await llmJudge({ key, text, recentMessages });
+      const llmRes = await llmJudge({
+        key,
+        text,
+        recentMessages,
+        llmStrictness: store.config.llmStrictness,
+        llmCustomHint: store.config.llmCustomHint,
+      });
       const conf = Number(llmRes?.confidence);
       if (typeof llmRes?.speak === 'boolean' && (!Number.isFinite(conf) || conf >= 0.6)) {
         decision = {
@@ -425,6 +446,8 @@ export function createSilenceJudge(initialConfig: Settings = DEFAULT_SILENCE_JUD
       mode: store.config.mode,
       threshold: store.config.threshold,
       judgeDriver: store.config.judgeDriver,
+      llmStrictness: store.config.llmStrictness,
+      llmCustomHint: store.config.llmCustomHint,
       totalEvaluated: evalCnt,
       directBypassed: stats.directBypassed,
       wouldSkip: stats.wouldSkip,
