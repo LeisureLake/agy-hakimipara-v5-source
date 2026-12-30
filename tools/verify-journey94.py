@@ -1,9 +1,8 @@
 """Read-only browser journey fixtures. All requests handled locally, no account required."""
 import json, os, re, sys, tempfile, time
 from pathlib import Path
-from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
-from console_fixture90 import serve, intercepted_requests
+from console_fixture90 import serve
 
 root = Path(sys.argv[1]) if len(sys.argv)>1 else Path('.runtime-ts/public')
 out = Path(tempfile.mkdtemp(prefix='journey94-results-'))
@@ -15,34 +14,30 @@ results=[]
 def run(page,width,theme):
     offline=False
     writes=[]
-    def route(r):
-        url = r.request.url
-        if not url.startswith(origin+'/'):
-            return r.abort()
-        path=urlsplit(url).path
-        if not path.startswith('/api/'):
-            return r.continue_()
+    def api(method,path):
         body=dict(ok=True,config={},data={},sessions=[],messages=[],groups=[],friends=[],roles=[],items=[],extensions=[])
-        if r.request.method=='POST':
+        if method=='POST':
             writes.append(path)
         if path=='/api/doctor':
             if offline:
-                return r.fulfill(json=dict(ok=False,error='synthetic failure'))
+                return dict(ok=False,error='synthetic failure')
             body.update(storageStatus='low',score=90,checks=[dict(id='onebot_napcat',title='QQ',status='warn',detail='privacy-canary')])
         if path=='/api/system/version':
             body.update(local=dict(version='5.0.0-beta.1'))
         if path=='/api/onebot/config':
             body.update(health=dict(connected=False),agy=dict(clientLsConnected=True),onebot=dict(mode='ws-reverse'))
-            if r.request.method=='POST':
+            if method=='POST':
                 body.update(ok=False,error='保存失败')
         if path=='/api/whitelist':
             body.update(allow=dict(groups=[],private=[]))
         if path=='/api/system/lite-runtime':
             body.update(active=False,saved=False)
-        return r.fulfill(json=body)
-    page.route(intercepted_requests(origin),route)
+        return body
+    server.synthetic_api=api
     page.set_default_timeout(5400)
+    nav_start=time.monotonic()
     page.goto(origin+'/#onboarding',wait_until='domcontentloaded')
+    print('navigation',width,round(1000*(time.monotonic()-nav_start)),flush=True)
     page.evaluate("""theme=>{document.documentElement.dataset.theme=theme;window.__CAT_MCP_APP__=theme==='dark'}""",theme)
     guide=page.locator('#firstChatGuide')
     guide.locator('summary').first.press('Enter')
@@ -70,7 +65,9 @@ def run(page,width,theme):
     expect(page.locator('#firstChatNote')).to_contain_text('未投递 QQ')
     save('first',5)
     start=time.monotonic()
+    nav_start=time.monotonic()
     page.reload(wait_until='domcontentloaded')
+    print('reload',width,round(1000*(time.monotonic()-nav_start)),flush=True)
     if not guide.evaluate('node=>node.open'):
         guide.locator('summary').first.click()
     expect(page.locator('#firstChatTitle')).to_contain_text('5 / 5')
@@ -112,7 +109,8 @@ print('artifacts',out,flush=True)
 try:
     with sync_playwright() as pw:
         exe=os.getenv('CHROMIUM_PATH') or next((Path(os.getenv('LOCALAPPDATA','~')).expanduser()/'ms-playwright').rglob('chrome-headless-shell.exe'),None)
-        b=pw.chromium.launch(executable_path=str(exe) if exe else None)
+        b=pw.chromium.launch(executable_path=str(exe) if exe else None,
+            args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
         for w,theme in [(1280,'light'),(360,'dark')]:
             page=b.new_page(viewport={'width':w,'height':840},color_scheme=theme)
             try:

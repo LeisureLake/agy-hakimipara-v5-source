@@ -30,6 +30,10 @@ def serve(root, html, api=None):
                 mime,data=assets[path]
             elif guide:
                 mime,data='text/markdown',(root/path[1:]).read_bytes()
+            elif path.startswith('/api/') and hasattr(self.server, 'synthetic_api'):
+                import json
+                mime='application/json'
+                data=json.dumps(self.server.synthetic_api(self.command,path)).encode()
             elif api and path.startswith('/api/'):
                 status,data=api(path)
                 mime='application/json'
@@ -41,6 +45,8 @@ def serve(root, html, api=None):
             if path=='/':
                 self.send_header('Content-Security-Policy',"default-src 'self' data: blob: 'unsafe-inline'; connect-src 'self'; form-action 'none'")
             self.send_header('Content-Type',mime+'; charset=utf-8')
+            if hasattr(self.server,'synthetic_api'):
+                self.send_header('Cache-Control','no-store')
             self.send_header('Content-Length',str(len(data)))
             self.end_headers()
             self.wfile.write(data)
