@@ -88,7 +88,7 @@ export function createAccounting(
       const modLabel = String(effectiveModel || nominalModel() || 'unknown');
       const nowAt = Number(event.time) || Date.now();
       const priced = priceUsage(buckets, { model: modLabel, at: nowAt, table: priceTable });
-      tokenLedger.recordLiveBill({
+      const bill = {
         sessionKey: resolvedKey,
         model: modLabel,
         turns: 1,
@@ -99,7 +99,10 @@ export function createAccounting(
         reasoningTokens: buckets.reasoning,
         estimatedCost: Number(priced?.cost?.total) || 0,
         at: nowAt,
-      });
+      };
+      // Older injected ledgers only expose ingestEvent. Never fall back after an append failure.
+      if (typeof tokenLedger.recordLiveBill === 'function') tokenLedger.recordLiveBill(bill);
+      else runtimeDb.recordTokenTurn(bill,true);
     }
   }
 
