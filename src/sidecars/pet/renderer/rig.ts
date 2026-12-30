@@ -48,13 +48,20 @@ type PetLayer = {
   positionBuffer: WebGLBuffer;
   texture: WebGLTexture;
 };
-type PetPaint = PetLayer & {
+type PetPaintBase = {
   name: string;
   width: number;
   height: number;
   offsetX: number;
   alpha: PetGrid;
   clipPath: string;
+};
+type PetSpritePaint = PetPaintBase & {
+  sprite: OffscreenCanvas;
+  eyelids?: { bitmap: OffscreenCanvas; at: PetPoint };
+};
+type PetPaint = PetMeshPaint | PetSpritePaint;
+type PetMeshPaint = PetPaintBase & PetLayer & {
   body: PetMesh;
   blink: (PetMesh & { texture: WebGLTexture }) | null;
   tail: (PetLayer & PetMesh & { along: Float32Array; root: PetPoint }) | null;
@@ -166,6 +173,51 @@ HAGEMI.silhouette = function silhouette(
   return `polygon(${outline.map(([x, y]) => `${round(((x * step + offsetX) / STAGE.w) * 100)}% ${round(((y * step) / STAGE.h) * 100)}%`).join(', ')})`;
 };
 
+// Coarse alpha grid: culls empty mesh cells and answers "is the cursor on her?".
+function alphaGrid(bitmap: PetImage) {
+  const step = 4,
+    w = Math.ceil(bitmap.width / step),
+    h = Math.ceil(bitmap.height / step);
+  const probe = new OffscreenCanvas(w, h);
+  const ctx = probe.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const grid = new Uint8Array(w * h);
+  for (let i = 0; i < grid.length; i++) grid[i] = data[i * 4 + 3]!;
+  return { grid, w, h, step };
+}
+const alphaAt = (a: PetGrid, x: number, y: number) => {
+  const gx = Math.floor(x / a.step),
+    gy = Math.floor(y / a.step);
+  return gx < 0 || gy < 0 || gx >= a.w || gy >= a.h ? 0 : a.grid[gy * a.w + gx]!;
+};
+function offsetFor(name: string, info: PetSkeleton) {
+  const { STAGE } = HAGEMI;
+  // Edge poses are cut flat along one side: that side sits exactly on the window border.
+  if (name.startsWith('edge_left')) return STAGE.cx;
+  if (name.startsWith('edge_right')) return STAGE.cx - info.size[0];
+  const mid = info.eyes ? (info.eyes[0][0] + info.eyes[1][0]) / 2 : info.size[0] / 2;
+  return STAGE.cx - mid;
+}
+
+// Is this art-space point on her? For click-through in the empty parts of her box.
+function petOpaqueAt(pose: PetPaint | null, stageX: number, stageY: number) {
+  if (!pose) return false;
+  const x = stageX - pose.offsetX,
+    y = stageY;
+  for (const [dx, dy] of [
+    [0, 0],
+    [-5, 0],
+    [5, 0],
+    [0, -5],
+    [0, 5],
+  ] as const)
+    if (alphaAt(pose.alpha, x + dx, y + dy) > 40) return true;
+  return false;
+}
+
 function createRigResources(gl: WebGL2RenderingContext, STAGE: HagemiRuntime['STAGE'], CELL: number) {
   const program = gl.createProgram()!;
   const compile = (type: number, source: string) => {
@@ -217,39 +269,11 @@ function createRigResources(gl: WebGL2RenderingContext, STAGE: HagemiRuntime['ST
     return texture;
   }
 
-  // Coarse alpha grid: culls empty mesh cells and answers "is the cursor on her?".
-  function alphaGrid(bitmap: PetImage) {
-    const step = 4,
-      w = Math.ceil(bitmap.width / step),
-      h = Math.ceil(bitmap.height / step);
-    const probe = new OffscreenCanvas(w, h);
-    const ctx = probe.getContext('2d', { willReadFrequently: true })!;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bitmap, 0, 0, w, h);
-    const data = ctx.getImageData(0, 0, w, h).data;
-    const grid = new Uint8Array(w * h);
-    for (let i = 0; i < grid.length; i++) grid[i] = data[i * 4 + 3]!;
-    return { grid, w, h, step };
-  }
-  const alphaAt = (a: PetGrid, x: number, y: number) => {
-    const gx = Math.floor(x / a.step),
-      gy = Math.floor(y / a.step);
-    return gx < 0 || gy < 0 || gx >= a.w || gy >= a.h ? 0 : a.grid[gy * a.w + gx]!;
-  };
   const cellVisible = (a: PetGrid, x: number, y: number) => {
     for (let py = y - 2; py <= y + CELL + 2; py += 4)
       for (let px = x - 2; px <= x + CELL + 2; px += 4) if (alphaAt(a, px, py) > 0) return true;
     return false;
   };
-
-  function offsetFor(name: string, info: PetSkeleton) {
-    // Edge poses are cut flat along one side: that side sits exactly on the window border.
-    if (name.startsWith('edge_left')) return STAGE.cx;
-    if (name.startsWith('edge_right')) return STAGE.cx - info.size[0];
-    const mid = info.eyes ? (info.eyes[0][0] + info.eyes[1][0]) / 2 : info.size[0] / 2;
-    return STAGE.cx - mid;
-  }
 
   // The tail is its own layer, cut along its ink, so swishing it cannot drag the hair beside it.
   // The body texture has the tail and any white pockets around it removed, with a thin seam under
@@ -647,7 +671,7 @@ function createRigDeformation(gl: RigResources['gl'], smooth: HagemiRuntime['uti
     q.y = py + dx * s + dy * c;
   };
 
-  function deform(pose: PetPaint, P: PetMotionPose, t: number) {
+  function deform(pose: PetMeshPaint, P: PetMotionPose, t: number) {
     const { rest, pos, n, W, L, height, offsetX } = pose,
       q = { x: 0, y: 0 };
     const liftFar = P.hairLift * 15,
@@ -711,7 +735,7 @@ function createRigDeformation(gl: RigResources['gl'], smooth: HagemiRuntime['uti
   }
 
   // The swish starts at the root and whips out to the tip, so the seam at the body never opens.
-  function deformTail(pose: PetPaint, P: PetMotionPose) {
+  function deformTail(pose: PetMeshPaint, P: PetMotionPose) {
     const { tail, L, height, offsetX } = pose,
       { rest, pos, n, along, root } = tail!,
       q = { x: 0, y: 0 };
@@ -774,6 +798,7 @@ function createRigView(
   }
 
   function freePose(pose: PetPaint) {
+    if (!('body' in pose)) return;
     gl.deleteTexture(pose.texture);
     gl.deleteBuffer(pose.positionBuffer);
     for (const mesh of [pose.body, pose.blink]) {
@@ -814,7 +839,6 @@ HAGEMI.createRig = function createRig(canvas, onLost) {
   const CELL = 9;
 
   const resources = createRigResources(gl, STAGE, CELL);
-  const { alphaAt } = resources;
   const makeTailLayer = createTailMesh(
     resources.alphaGrid,
     resources.alphaAt,
@@ -859,7 +883,7 @@ HAGEMI.createRig = function createRig(canvas, onLost) {
       gl.clear(gl.COLOR_BUFFER_BIT);
       setView(pixelRatio, scale, P);
       const opacity = P.opacity;
-      if (previous && fade < 1) {
+      if (previous && 'body' in previous && fade < 1) {
         deform(previous, P, t);
         const fading = opacity * clamp((1 - fade) * 2.2, 0, 1);
         drawMesh(previous.body, previous.texture, fading);
@@ -868,7 +892,7 @@ HAGEMI.createRig = function createRig(canvas, onLost) {
           drawMesh(previous.tail, previous.tail.texture, fading);
         }
       }
-      if (current) {
+      if (current && 'body' in current) {
         deform(current, P, t);
         const showing = opacity * clamp(fade * 1.8, 0, 1);
         drawMesh(current.body, current.texture, showing);
@@ -879,21 +903,7 @@ HAGEMI.createRig = function createRig(canvas, onLost) {
         }
       }
     },
-    // Is this art-space point on her? For click-through in the empty parts of her box.
-    opaqueAt(pose, stageX, stageY) {
-      if (!pose) return false;
-      const x = stageX - pose.offsetX,
-        y = stageY;
-      for (const [dx, dy] of [
-        [0, 0],
-        [-5, 0],
-        [5, 0],
-        [0, -5],
-        [0, 5],
-      ] as const)
-        if (alphaAt(pose.alpha, x + dx, y + dy) > 40) return true;
-      return false;
-    },
+    opaqueAt: petOpaqueAt,
     destroy() {
       destroyed = true;
       const lose = gl.getExtension('WEBGL_lose_context');

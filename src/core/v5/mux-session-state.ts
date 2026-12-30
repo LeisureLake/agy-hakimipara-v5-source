@@ -1,95 +1,12 @@
-import { parsePlatformKey } from '../platform-key.js';
-import { isDefaultInternalSummaryOutput } from '../v2-hybrid-speedup.js';
 import { TURN_CLOCK } from '../turn-performance.js';
-import { takeReplyTicket } from '../bridge/reply-ticket.js';
+import { takeReplyTicket } from './reply-ticket.js';
 import { beginTextReceipt } from '../runtime-metrics.js';
-import type { Ports, MuxAssembly, StreamState } from '../bridge/v5-envelope-contracts.js';
-import {
-  type Envelope,
-  createMuxPendingAndNoticeHelpers,
-  createMuxStreamPumpAndAutoVoice,
-} from '../bridge/mux-pending-and-notices.js';
+import type { Ports, MuxAssembly, StreamState } from './envelope-contracts.js';
+import type { Envelope } from './mux-contracts.js';
+import { createMuxStreamPumpAndAutoVoice } from './mux-stream.js';
 type Pump = Parameters<typeof createMuxStreamPumpAndAutoVoice>[0];
 
-function createPendingHandlers(parts: MuxAssembly, interceptOwnerCooldowns: Map<string, number>) {
-  const {
-    ownerContext = null, isInternalSummaryOutput = isDefaultInternalSummaryOutput,
-  } = parts.muxLifecycle;
-  const {
-    redactSensitiveText = null,
-  } = parts.muxPolicy;
-  const {
-    webLookupFn = null,
-  } = parts.muxServices;
-  return createMuxPendingAndNoticeHelpers({
-    ownerContext,
-    APPROVE_WORDS: parts.muxConfig.APPROVE_WORDS,
-    REJECT_WORDS: parts.muxConfig.REJECT_WORDS,
-    SILENT_MARKER: parts.muxConfig.SILENT_MARKER,
-    getCfg: parts.muxConfig.getCfg,
-    getApi: parts.muxConfig.getApi,
-    getCurrentMode: parts.muxConfig.getCurrentMode,
-    getSocialV2: parts.muxConfig.getSocialV2,
-    getSlangEntries: parts.muxConfig.getSlangEntries,
-    reverse: parts.muxTurnState.reverse,
-    pending: parts.muxTurnState.pending,
-    learnerSessions: parts.muxTurnState.learnerSessions,
-    learnerCollectors: parts.muxTurnState.learnerCollectors,
-    learnerWaiters: parts.muxTurnState.learnerWaiters,
-    biliRuntime: parts.muxTurnState.biliRuntime,
-    replyInfoCache: parts.muxTurnState.replyInfoCache,
-    messageMediaStore: parts.muxTurnState.messageMediaStore,
-    seenForwardIds: parts.muxTurnState.seenForwardIds,
-    markReadCalledKeys: parts.muxTurnState.markReadCalledKeys,
-    wakeConfigUpdatedKeys: parts.muxTurnState.wakeConfigUpdatedKeys,
-    wakeConfigMissCount: parts.muxTurnState.wakeConfigMissCount,
-    pendingWakeKeys: parts.muxTurnState.pendingWakeKeys,
-    activeTurnReadOnlyLeases: parts.muxTurnState.activeTurnReadOnlyLeases,
-    hostLookupUsedKeys: parts.muxTurnState.hostLookupUsedKeys,
-    sqliteMemory: parts.muxServices.sqliteMemory,
-    withTimeout: parts.muxServices.withTimeout,
-    convKey: parts.muxServices.convKey,
-    canonicalV2Key: parts.muxServices.canonicalV2Key,
-    saveSocialV2State: parts.muxServices.saveSocialV2State,
-    getSocialV2State: parts.muxServices.getSocialV2State,
-    sendToQQ: parts.muxDelivery.sendToQQ,
-    sendBurstToQQ: parts.muxDelivery.sendBurstToQQ,
-    planSocialTimeline: parts.muxDelivery.planSocialTimeline,
-    lastSendSucceeded: parts.muxDelivery.lastSendSucceeded,
-    isCurrentSession: parts.muxDelivery.isCurrentSession,
-    v2SessionAllowed: parts.muxPolicy.v2SessionAllowed,
-    v2ToolEnabled: parts.muxPolicy.v2ToolEnabled,
-    ...(parts.muxServices.botPermissions !== undefined ? { botPermissions: parts.muxServices.botPermissions } : {}),
-    shouldBlockSilentReply: parts.muxPolicy.shouldBlockSilentReply,
-    shouldAuditKey: parts.muxPolicy.shouldAuditKey,
-    hasKnownTokenFragment: parts.muxPolicy.hasKnownTokenFragment,
-    redactSensitiveText,
-    readThroughSeqV2: parts.muxReplies.readThroughSeqV2,
-    acknowledgeMessagesV2: parts.muxReplies.acknowledgeMessagesV2,
-    ensureWakeableV2: parts.muxReplies.ensureWakeableV2,
-    recordSentMessagesV2: parts.muxReplies.recordSentMessagesV2,
-    armPendingWakeLease: parts.muxLifecycle.armPendingWakeLease,
-    disarmPendingWakeLease: parts.muxLifecycle.disarmPendingWakeLease,
-    deliverPrompt: parts.muxLifecycle.deliverPrompt,
-    buildWakeReminderPromptV2: parts.muxLifecycle.buildWakeReminderPromptV2,
-    defaultWakeConfigV2: parts.muxLifecycle.defaultWakeConfigV2,
-    replayPendingWakeReasonsV2: parts.muxLifecycle.replayPendingWakeReasonsV2,
-    onOwnerProactiveTurnEndedV2: parts.muxLifecycle.onOwnerProactiveTurnEndedV2,
-    isSilentMarker: parts.muxLifecycle.isSilentMarker,
-    isSocialEnabled: parts.muxLifecycle.isSocialEnabled,
-    socialState: parts.muxLifecycle.socialState,
-    isTimerWakeReason: parts.muxLifecycle.isTimerWakeReason,
-    reportTurnFailure: parts.muxLifecycle.reportTurnFailure,
-    cleanupOrphanLearnerSession: parts.muxLifecycle.cleanupOrphanLearnerSession,
-    resetThinkingGuardWakeConfig: parts.muxLifecycle.resetThinkingGuardWakeConfig,
-    isInternalSummaryOutput,
-    interceptOwnerCooldowns,
-    webLookupFn,
-    appendActivity: parts.muxLifecycle.appendActivity,
-    log: parts.muxLifecycle.log,
-  });
-}
-function createTurnCache(sessionRegistry: Ports['sessionRegistry']) {
+export function createTurnCache(sessionRegistry: Ports['sessionRegistry']) {
   const fastStreamStates = new Map<string, StreamState>();
   const activeTurnIds = new Map<string, string>();
   const wakeTimings: Pump['wakeTimings'] = new Map();
@@ -109,8 +26,8 @@ function createTurnCache(sessionRegistry: Ports['sessionRegistry']) {
   return { fastStreamStates, activeTurnIds, wakeTimings, nonSendToolCounts, emptyPromiseRetriedKeys };
 }
 type TurnCache = ReturnType<typeof createTurnCache>;
-type DispatchEnvelope = (envelope: Envelope) => Promise<void>;
-function createStreamHandlers(parts: MuxAssembly, cache: TurnCache, processMuxEnvelope: DispatchEnvelope) {
+export type DispatchEnvelope = (envelope: Envelope) => Promise<void>;
+export function createStreamHandlers(parts: MuxAssembly, cache: TurnCache, processMuxEnvelope: DispatchEnvelope) {
   const {
     speakVoiceV2 = null, autoVoiceRng = Math.random,
   } = parts.muxReplies;
@@ -154,7 +71,7 @@ function createStreamHandlers(parts: MuxAssembly, cache: TurnCache, processMuxEn
     getProcessMuxEnvelope: () => processMuxEnvelope,
   });
 }
-function createTurnStart(
+export function createTurnStart(
   ports: Pick<Ports,
   | 'sendToolSucceededSessions' | 'pendingSendToolCalls' | 'getSocialV2State' | 'activeTurnReadOnlyLeases' | 'canonicalV2Key'
   | 'v2TurnStartAt' | 'turnLeaseNoted' | 'pendingFactCheckByKey'
@@ -219,125 +136,5 @@ function createTurnStart(
     turnLeaseNoted.delete(frame.sessionId);
     const fcStart = key ? pendingFactCheckByKey?.get(key) : null;
     if (fcStart) fcStart.turnActive = true;
-  };
-}
-export function createMuxSessionState(parts: MuxAssembly, processMuxEnvelope: DispatchEnvelope) {
-  const {
-    ROOT,
-  } = parts.muxConfig;
-  const {
-    isSendToolName, sanitizeToolArgs, appendToolLog,
-  } = parts.muxPolicy;
-  const {
-    biliRuntime, pendingSendToolCalls, toolCallNames, sendToolSucceededSessions,
-  } = parts.muxTurnState;
-  const {
-    canonicalV2Key, pendingFactCheckByKey = null,
-  } = parts.muxServices;
-  const interceptOwnerCooldowns = new Map<string, number>();
-  const {
-    clearPendingRoamCover,
-    cancelPendingEntry,
-    handlePendingAnswer,
-    handleRecallNotice,
-    registerPending,
-
-    handleInlineHostLookup,
-    handleLearnerSessionEvent,
-    handleTurnPostWakeSettlement,
-    handleLegacyOrFallbackTurnEnd,
-    handleMuxControlRequestFrame,
-    handleMuxToolEvent,
-    handleFastSilentOrLookupEnvelope,
-    finalizeTurnMetricsAndRollover,
-  } = createPendingHandlers(parts, interceptOwnerCooldowns);
-  const cache = createTurnCache(parts.muxServices.sessionRegistry);
-  const { fastStreamStates, activeTurnIds, wakeTimings, nonSendToolCounts, emptyPromiseRetriedKeys } = cache;
-  const {
-    canSessionAutoVoice,
-    rollTurnAutoVoicePlan,
-    isTurnAutoVoiceReserved,
-    trackTurnEvent,
-    emitFastReplyLive,
-    createMuxSessionDispatcher,
-    pumpMux,
-  } = createStreamHandlers(parts, cache, processMuxEnvelope);
-  const startTurn = createTurnStart({
-    sendToolSucceededSessions: parts.muxTurnState.sendToolSucceededSessions,
-    pendingSendToolCalls: parts.muxTurnState.pendingSendToolCalls,
-    getSocialV2State: parts.muxServices.getSocialV2State,
-    activeTurnReadOnlyLeases: parts.muxTurnState.activeTurnReadOnlyLeases,
-    canonicalV2Key: parts.muxServices.canonicalV2Key,
-    v2TurnStartAt: parts.muxTurnState.v2TurnStartAt,
-    turnLeaseNoted: parts.muxTurnState.turnLeaseNoted,
-    ...(parts.muxServices.pendingFactCheckByKey !== undefined ? { pendingFactCheckByKey: parts.muxServices.pendingFactCheckByKey } : {}),
-  }, cache, rollTurnAutoVoicePlan);
-  const clearActiveRoamTurn = (targetKey: string) => {
-    const map = biliRuntime?.activeRoamTurns;
-    if (!(map instanceof Map) || !targetKey) return;
-    map.delete(targetKey);
-    const canon = typeof canonicalV2Key === 'function' ? canonicalV2Key(targetKey) : '';
-    if (canon) map.delete(canon);
-    const parsed = parsePlatformKey(targetKey);
-    if (parsed && (!parsed.platform || parsed.platform === 'qq')) {
-      map.delete(parsed.bareKey);
-      map.delete(`qq:${parsed.bareKey}`);
-    }
-  };
-  function findActiveRoamTurn(key: string) {
-    const map = biliRuntime?.activeRoamTurns;
-    if (!(map instanceof Map) || !key) return null;
-    const canon = typeof canonicalV2Key === 'function' ? canonicalV2Key(key) : '';
-    const hit = map.get(key) || (canon ? map.get(canon) : null) || null;
-    if (!hit) return null;
-    if (hit.expiresAt > 0 && Date.now() > hit.expiresAt) return null;
-    return hit;
-  }
-  function recordToolEvent(frame: Parameters<typeof handleMuxToolEvent>[0]['frame'], key: string) {
-    handleMuxToolEvent({
-      frame,
-      key,
-      ROOT,
-      isSendToolName,
-      sanitizeToolArgs,
-      appendToolLog,
-      nonSendToolCounts,
-      pendingSendToolCalls,
-      toolCallNames,
-      sendToolSucceededSessions,
-      wakeTimings,
-      pendingFactCheckByKey,
-    });
-  }
-
-  return {
-    clearPendingRoamCover,
-    cancelPendingEntry,
-    handlePendingAnswer,
-    handleRecallNotice,
-    registerPending,
-    handleInlineHostLookup,
-    handleLearnerSessionEvent,
-    handleTurnPostWakeSettlement,
-    handleLegacyOrFallbackTurnEnd,
-    handleMuxControlRequestFrame,
-    recordToolEvent,
-    findActiveRoamTurn,
-    clearActiveRoamTurn,
-    handleFastSilentOrLookupEnvelope,
-    finalizeTurnMetricsAndRollover,
-    canSessionAutoVoice,
-    isTurnAutoVoiceReserved,
-    trackTurnEvent,
-    emitFastReplyLive,
-    createMuxSessionDispatcher,
-    pumpMux,
-    interceptOwnerCooldowns,
-    fastStreamStates,
-    activeTurnIds,
-    wakeTimings,
-    nonSendToolCounts,
-    emptyPromiseRetriedKeys,
-    startTurn,
   };
 }

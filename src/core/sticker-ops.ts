@@ -24,6 +24,7 @@ type MaybeAsync<T> = T | Promise<T>;
 interface AutoTagOptions {
   entries?: Sticker[];
   limit?: number;
+  visionOnly?: boolean;
   readImageBuffer?: ((entry: Sticker) => MaybeAsync<{ buffer: Buffer; mime?: string } | null>) | null;
   tagWithVision?:
     ((image: { entry: Sticker; buffer: Buffer; mime: string }) => MaybeAsync<TagResult | null>) | null;
@@ -122,7 +123,7 @@ function tryDecodeWithFfmpeg(buf: Buffer, ffmpegPath: string) {
       outFile,
     ]);
     const res = spawnSync(spec.command, spec.args, { ...spec.options, timeout: 8000 });
-    if (res.status === 0 && fs.existsSync(outFile)) {
+    if (res.status === 0) {
       const raw = fs.readFileSync(outFile);
       if (raw.length >= 72) return raw.subarray(0, 72);
     }
@@ -327,11 +328,18 @@ function scoreKeepPriority(entry: Sticker) {
 /**
  * 按 MD5 与 dHash 汉明距离聚类检测重复表情包。
  */
-export function findDuplicateStickers(entries: Sticker[] = [], { maxDistance = 6 } = {}) {
+export function findDuplicateStickers(entries: Sticker[] = [], { maxDistance = 6, protectScopes = false } = {}) {
   const parsedDist = Number(maxDistance);
   const threshold = Math.min(16, Math.max(0, Math.round(Number.isFinite(parsedDist) ? parsedDist : 6)));
   const list = Array.isArray(entries) ? entries.filter((e) => e && e.id) : [];
-  const sorted = [...list].sort((a, b) => scoreKeepPriority(b) - scoreKeepPriority(a));
+  const sorted = [...list].sort((a, b) => {
+    if (protectScopes && a.source !== b.source) {
+      const priority = Number(b.source === 'qq') - Number(a.source === 'qq');
+      if (priority) return priority;
+    }
+    return scoreKeepPriority(b) - scoreKeepPriority(a);
+  });
+  const scopes = new Map(list.map(e => [e, JSON.stringify([e.collectedScope || 'global', e.noteScope || 'global', !!e.imagePublic])]));
 
   const kept: Sticker[] = [];
   const groupMap = new Map<string, DuplicateGroup>();
@@ -349,6 +357,7 @@ export function findDuplicateStickers(entries: Sticker[] = [], { maxDistance = 6
     let matchDistance = 0;
 
     for (const anchor of kept) {
+      if (protectScopes && scopes.get(anchor) !== scopes.get(item)) continue;
       if (md5 && anchor.md5 && md5 === anchor.md5) {
         matchedKeep = anchor;
         matchReason = 'md5_exact';
@@ -573,6 +582,27 @@ const KEYWORD_EMOTION_DICT: Array<[RegExp, string[], string]> = [
   [/吓|震惊|懵|问号|啊这|\?/i, ['震惊', '疑惑'], '遇到离谱发言或没看懂时追问'],
 ];
 
+function mergeStickerVision(entry: Sticker, tagsSet: Set<string>, visionRes: TagResult | null, visionOnly:boolean) {
+  let note = String(entry.localNote || '').trim();
+  let usage = String(entry.usage || '').trim();
+
+  if (visionRes) {
+    if (visionOnly && usage === '日常接话配图，调节气氛') usage = '';
+    if ((!note || isUnknownSticker(entry)) && visionRes.note) note = sanitizeStickerText(visionRes.note, 200);
+    if (!usage && visionRes.usage) usage = sanitizeStickerText(visionRes.usage, 200);
+    for (const t of Array.isArray(visionRes.tags) ? visionRes.tags : []) {
+      const ct = sanitizeStickerText(t, 24);
+      if (ct) tagsSet.add(ct);
+    }
+  }
+  return { note, usage };
+}
+
+export function isUnknownSticker(entry: Sticker) {
+  const note = entry.localNote?.trim();
+  return !note || note === '日常表情' || (note === entry.id && /^[\da-f_-]{12,}(?:\.\w+)?$/i.test(note));
+}
+
 /**
  * 批量自动打标：跳过已有本地备注、用途且至少两个标签的条目；
  * 优先调用可选 `tagWithVision({ entry, buffer })`，否则走离线词典+动静态特征兜底。
@@ -581,6 +611,7 @@ export async function runStickerBatchAutoTag({
   entries = [],
   readImageBuffer = null,
   tagWithVision = null,
+  visionOnly = false,
   limit = 20,
 }: AutoTagOptions = {}) {
   const maxItems = Math.min(100, Math.max(1, Math.round(Number(limit) || 20)));
@@ -588,6 +619,7 @@ export async function runStickerBatchAutoTag({
   const candidates = list
     .filter((e) => {
       if (!e || !e.id) return false;
+      if (visionOnly) return isUnknownSticker(e);
       const hasNote = Boolean(String(e.localNote || '').trim());
       const hasRichTags = Array.isArray(e.tags) && e.tags.length >= 2;
       const hasUsage = Boolean(String(e.usage || '').trim());
@@ -609,24 +641,16 @@ export async function runStickerBatchAutoTag({
       }
     }
 
+    if (visionOnly && !visionRes?.note) continue;
     const baseText = [
+      visionRes?.note,
       entry.desc,
       entry.localNote,
       entry.id,
       ...(Array.isArray(entry.tags) ? entry.tags : []),
     ].join(' ');
     const tagsSet = new Set<string>(Array.isArray(entry.tags) ? entry.tags : []);
-    let note = String(entry.localNote || '').trim();
-    let usage = String(entry.usage || '').trim();
-
-    if (visionRes && typeof visionRes === 'object') {
-      if (!note && visionRes.note) note = sanitizeStickerText(visionRes.note, 200);
-      if (!usage && visionRes.usage) usage = sanitizeStickerText(visionRes.usage, 200);
-      for (const t of Array.isArray(visionRes.tags) ? visionRes.tags : []) {
-        const ct = sanitizeStickerText(t, 24);
-        if (ct) tagsSet.add(ct);
-      }
-    }
+    let { note, usage } = mergeStickerVision(entry, tagsSet, visionRes, visionOnly);
 
     if (!note || tagsSet.size < 2 || !usage) {
       const needsTags = !note || tagsSet.size < 2;
@@ -645,7 +669,7 @@ export async function runStickerBatchAutoTag({
       if (tagsSet.size === 0) tagsSet.add('日常');
     }
 
-    const nextTags = [...tagsSet].slice(0, 12);
+    const nextTags = [...tagsSet].slice(0, 20);
     entry.localNote = note;
     entry.usage = usage;
     entry.tags = nextTags;

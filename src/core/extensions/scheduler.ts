@@ -1,3 +1,4 @@
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { SchedulerConfig } from './scheduled-text-policy.js';
 type TickFilter = { tickAllowlist: string[] };
@@ -198,7 +199,7 @@ export function createExtensionScheduler({
 
 export function startBridgeExtensionScheduler(opts: SchedulerOptions) {
   const scheduler = createExtensionScheduler(opts);
-  scheduler.start();
+  if (allowsBackground()) scheduler.start();
   return scheduler;
 }
 

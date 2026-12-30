@@ -72,9 +72,9 @@ export interface ExtensionBase {
   log(text: string): void;
   ensureDirAndTemplate(): void;
   loadDisabledState(): void;
-  saveDisabledState(): void;
+  saveDisabledState(): boolean;
   loadConfigStore(): void;
-  saveConfigStore(): void;
+  saveConfigStore(): boolean;
   getConfig(id: string, options?: { maskSecrets?: boolean | undefined }): Data;
   getSecretConfiguredMap(id: string): Data;
   getMatchingConfigs(field: Field, name: string, selected?: Selection): Record<string, Data>;

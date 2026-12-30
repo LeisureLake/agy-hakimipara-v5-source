@@ -1,0 +1,2 @@
+# Freeze the original mixed EOL fixture at the checksum recorded in regression-hashes.json.
+test-reply-p0.mjs -text -eol whitespace=cr-at-eol

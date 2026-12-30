@@ -1,6 +1,6 @@
-import type { Statement, Id, MemoryDatabase, Fact } from './memory-sqlite-services.js';
+import type { Statement, Id, MemoryDatabase, MemoryRuntime, MemoryIdentity, Fact } from './memory-sqlite-services.js';
 import type { ProfileRow } from '../memory/affection-and-profiles.js';
-import type { createAffectionSync } from '../memory/affection-sync.js';
+import { createEventRecovery } from './memory-event-recovery.js';
 import type { createPersonalityGrowth } from '../memory/personality-growth.js';
 import { blocksHabitCandidate, HABIT_CORRECTION_CUE } from '../memory/sleep-consolidation.js';
 import type { createAffectionAndProfileMethods } from '../memory/affection-and-profiles.js';
@@ -24,6 +24,8 @@ import { extractPromisesFromText, hasPromiseCompletionCue, matchCompletedPromise
 import { extractSpecialDaysFromText } from '../lunar-days.js';
 import { TRIVIAL_NOISE_RE, sanitizeDisplayName } from '../memory/text-and-member-heuristics.js';
 interface Ports {
+  runtime: MemoryRuntime;
+  insertEvent(scope:string,at:number,write:()=>ReturnType<Statement<Fact>['run']>):ReturnType<Statement<Fact>['run']>;
   log: (text: string) => void;
   db: MemoryDatabase;
   isClosed: () => boolean;
@@ -32,7 +34,7 @@ interface Ports {
   resolveOwnerWechatId: () => string;
   getIdentityCluster: ReturnType<typeof createIdentityLinkHelpers>['getIdentityCluster'];
   isMergedUser: ReturnType<typeof createIdentityLinkHelpers>['isMergedUser'];
-  syncUserAffectionRows: ReturnType<typeof createAffectionSync>['syncUserAffectionRows'];
+  syncUserAffectionRows: MemoryIdentity['syncUserAffectionRows'];
   writeAudit: (
     action: string,
     targetType: string,
@@ -129,7 +131,8 @@ function storeEvidence(ports: Ports, event: RecordedEvent) {
     ports;
   const { gm, pm, uid, cleanName, cleanText, now, sc, profileGid, isSelf, habitEvidence } = event;
   const directEvidence = !isSelf && habitEvidence === true && /^\d{1,24}$/.test(uid);
-  const evRes = stmtInsertEvent.run(
+  const source = directEvidence && gm?.[1]===profileGid ? sc : '';
+  const evRes = ports.insertEvent(source,now,()=>stmtInsertEvent.run(
     sc,
     profileGid,
     uid,
@@ -138,7 +141,7 @@ function storeEvidence(ports: Ports, event: RecordedEvent) {
     isSelf ? 1 : 0,
     now,
     directEvidence ? 1 : 0,
-  );
+  ));
   upsertRawEventSegFts(evRes.lastInsertRowid, cleanName, cleanText);
   if (directEvidence && (gm || pm)) {
     try {
@@ -217,7 +220,7 @@ function recordPromisesAndDates(ports: Ports, event: RecordedEvent) {
     if (peerUidForSelf || isDesktopPet) {
       applyRoleBondTagsForSession(sc, cleanText, { userId: peerUidForSelf, nowMs: now });
     }
-    recordSelfFactsFromReply(cleanText, { scope: 'global', nowMs: now });
+    recordSelfFactsFromReply(cleanText, { scope: sc, fromEvent: true, nowMs: now });
     if (hasPromiseCompletionCue(cleanText)) {
       const botOpenList = listPromises({
         scope: sc,
@@ -424,11 +427,10 @@ function updateDailyAffection(
       nextStreak = prevDate === yesterdayDate ? nextStreak + 1 : 1;
     }
     const isLockedNow = Boolean(curRow ? curRow.affinity_locked : updatedCur.affinity_locked);
-    const streakBonus =
-      getAffCfg().enabled && !isLockedNow ? computeStreakBonus({ streakDays: nextStreak, isNewDay }) : 0;
-    const meaningfulMsg = !TRIVIAL_NOISE_RE.test(cleanText) && cleanText.length >= 6;
     let nextIntimacy = roundDimensionScore(curRow?.intimacy ?? updatedCur.intimacy ?? 0);
+    const meaningfulMsg = cleanText.length >= 6 && !TRIVIAL_NOISE_RE.test(cleanText);
     if (getAffCfg().enabled && !isLockedNow) {
+      const streakBonus = computeStreakBonus({ streakDays: nextStreak, isNewDay });
       const intGain = streakBonus + (meaningfulMsg && nextIntimacy < warmCap ? (isDirectToBot ? 0.5 : 0.2) : 0);
       if (intGain > 0) {
         const intCap = Math.max(nextIntimacy, warmCap + (streakBonus > 0 ? 15 : 0));
@@ -436,97 +438,114 @@ function updateDailyAffection(
       }
     }
     const curAffBase = curRow ? roundAffectionScore(curRow.affinity) : 0;
-    const finalAff =
-      mergedUser && curRow && !isLockedNow
-        ? curAffBase < 0
-          ? curAffBase
-          : roundAffectionScore(
-              Math.min(Math.max(curAffBase, warmCap), curAffBase + (curAffBase < warmCap ? affDelta : 0)),
-            )
-        : roundAffectionScore(updatedCur.affinity);
-    const effectiveAff =
-      mergedUser && curRow
-        ? isLockedNow
-          ? curAffBase
-          : curAffBase < 0
-            ? curAffBase
-            : Math.max(roundAffectionScore(updatedCur.affinity), finalAff)
-        : roundAffectionScore(updatedCur.affinity);
-    let nextTrust = roundDimensionScore(curRow ? curRow.trust : updatedCur.trust);
-    if (getAffCfg().enabled && !isLockedNow && curAffBase >= 0 && warmCap > 0) {
-      const trustWarmCap = Math.max(0, Math.round(warmCap * 0.65));
-      const trustStreakGain = isNewDay && nextStreak >= 2 ? (nextStreak >= 7 ? 0.6 : 0.3) : 0;
-      const trustDirectGain = meaningfulMsg && isDirectToBot && nextTrust < trustWarmCap ? 0.15 : 0;
-      const totalTrustGain = trustStreakGain + trustDirectGain;
-      if (totalTrustGain > 0) {
-        const trustCap = Math.max(nextTrust, trustWarmCap + (trustStreakGain > 0 ? 8 : 0));
-        nextTrust = roundDimensionScore(Math.min(100, Math.min(trustCap, nextTrust + totalTrustGain)));
+    let effectiveAff = roundAffectionScore(updatedCur.affinity);
+    if (mergedUser && curRow) {
+      if (isLockedNow || curAffBase < 0) {
+        effectiveAff = curAffBase;
+      } else {
+        const adjusted = curAffBase < warmCap ? Math.min(warmCap, curAffBase + affDelta) : curAffBase;
+        effectiveAff = Math.max(effectiveAff, roundAffectionScore(adjusted));
       }
     }
-    const nextNote = curRow ? String(curRow.affinity_note || '') : String(updatedCur.affinity_note || '');
-    const nextUpdatedAt = Math.max(
-      Number(curRow?.affinity_updated_at) || 0,
-      Number(updatedCur.affinity_updated_at) || 0,
-    );
-    const nextImpJson =
-      curRow?.emotion_imprint_json && curRow.emotion_imprint_json !== '{}'
-        ? curRow.emotion_imprint_json
-        : updatedCur.emotion_imprint_json || '{}';
-    const nextMsJson =
-      curRow?.milestones_json && curRow.milestones_json !== '[]'
-        ? curRow.milestones_json
-        : updatedCur.milestones_json || '[]';
-    const firstMetTs = Math.min(
-      Number(curRow?.first_met_at) > 0 ? Number(curRow?.first_met_at) : Infinity,
-      Number(updatedCur?.first_met_at) > 0 ? Number(updatedCur?.first_met_at) : Infinity,
-      now,
-    );
-    db.prepareCached(
-      `
+    const commitAffectionUpdate = () => {
+      let nextTrust = roundDimensionScore(curRow ? curRow.trust : updatedCur.trust);
+      if (getAffCfg().enabled && !isLockedNow && curAffBase >= 0 && warmCap > 0) {
+        const trustWarmCap = Math.max(0, Math.round(warmCap * 0.65));
+        const trustStreakGain = isNewDay && nextStreak >= 2 ? (nextStreak >= 7 ? 0.6 : 0.3) : 0;
+        const trustDirectGain = meaningfulMsg && isDirectToBot && nextTrust < trustWarmCap ? 0.15 : 0;
+        const totalTrustGain = trustStreakGain + trustDirectGain;
+        if (totalTrustGain > 0) {
+          const trustCap = Math.max(nextTrust, trustWarmCap + (trustStreakGain > 0 ? 8 : 0));
+          nextTrust = roundDimensionScore(Math.min(100, Math.min(trustCap, nextTrust + totalTrustGain)));
+        }
+      }
+      const nextNote = curRow ? String(curRow.affinity_note || '') : String(updatedCur.affinity_note || '');
+      const nextUpdatedAt = Math.max(
+        Number(curRow?.affinity_updated_at) || 0,
+        Number(updatedCur.affinity_updated_at) || 0,
+      );
+      const nextImpJson =
+        curRow?.emotion_imprint_json && curRow.emotion_imprint_json !== '{}'
+          ? curRow.emotion_imprint_json
+          : updatedCur.emotion_imprint_json || '{}';
+      const nextMsJson =
+        curRow?.milestones_json && curRow.milestones_json !== '[]'
+          ? curRow.milestones_json
+          : updatedCur.milestones_json || '[]';
+      const firstMetTs = Math.min(
+        Number(curRow?.first_met_at) > 0 ? Number(curRow?.first_met_at) : Infinity,
+        Number(updatedCur?.first_met_at) > 0 ? Number(updatedCur?.first_met_at) : Infinity,
+        now,
+      );
+      db.prepareCached(
+        `
             UPDATE member_profiles
             SET affinity = ?, trust = ?, intimacy = ?, affinity_locked = ?, affinity_note = ?,
                 affinity_updated_at = ?, streak_days = ?, last_interaction_date = ?,
                 emotion_imprint_json = ?, milestones_json = ?, first_met_at = ?
             WHERE group_id = ? AND user_id = ?
           `,
-    ).run(
-      effectiveAff,
-      nextTrust,
-      nextIntimacy,
-      isLockedNow ? 1 : 0,
-      nextNote,
-      nextUpdatedAt,
-      nextStreak,
-      todayDate,
-      nextImpJson,
-      nextMsJson,
-      firstMetTs,
-      profileGid,
-      uid,
-    );
-    if (mergedUser) {
-      const freshRow = db
-        .prepareCached<ProfileRow & { first_met_at: number }>(
-          `SELECT * FROM member_profiles WHERE group_id = ? AND user_id = ?`,
-        )
-        .get(profileGid, uid);
-      if (freshRow) syncUserAffectionRows(uid, freshRow, profileGid);
-    }
+      ).run(
+        effectiveAff,
+        nextTrust,
+        nextIntimacy,
+        isLockedNow ? 1 : 0,
+        nextNote,
+        nextUpdatedAt,
+        nextStreak,
+        todayDate,
+        nextImpJson,
+        nextMsJson,
+        firstMetTs,
+        profileGid,
+        uid,
+      );
+      if (mergedUser) {
+        const freshRow = db
+          .prepareCached<ProfileRow & { first_met_at: number }>(
+            `SELECT * FROM member_profiles WHERE group_id = ? AND user_id = ?`,
+          )
+          .get(profileGid, uid);
+        if (freshRow) syncUserAffectionRows(uid, freshRow, profileGid);
+      }
+    };
+    commitAffectionUpdate();
   }
 }
 export function createEventWriter(ports: Ports) {
   const { isClosed, log } = ports;
+  function applyEvent(event: RecordedEvent) {
+    storeEvidence(ports, event);
+    recordPromisesAndDates(ports, event);
+    if (!event.isSelf && event.profileGid && event.uid) updateInteractionProfile(ports, event);
+  }
+
   function recordEvent(input: Parameters<typeof normalizeEvent>[0] = {}) {
     if (isClosed()) return;
     const event = normalizeEvent(input);
     if (!event) return;
     try {
-      storeEvidence(ports, event);
-      recordPromisesAndDates(ports, event);
-      if (!event.isSelf && event.profileGid && event.uid) updateInteractionProfile(ports, event);
+      applyEvent(event);
     } catch (err) {
       log(`[memory-sqlite] 写入 L0 事件失败: ${err instanceof Error ? err.message : err}`);
     }
   }
-  return { recordEvent };
+  const submit = createEventRecovery(ports.runtime, normalizeEvent, applyEvent);
+  type Incoming = NonNullable<Parameters<typeof normalizeEvent>[0]> & {messageId?: Id | null};
+  async function recordEventAsync(input: Incoming = {}) {
+    if (isClosed()) throw Error('数据库已关闭');
+    const event = normalizeEvent(input);
+    if (!event) return;
+    try {
+      await submit({
+        scope: event.sc, groupId: String(input.groupId ?? ''), userId: String(event.userId),
+        nickname: event.cleanName, text: event.cleanText, isSelf: event.isSelf, ts: event.now,
+        isDirectToBot: event.isDirectToBot, habitEvidence: event.habitEvidence,
+      }, String(input.messageId ?? ''));
+    } catch {
+      log('[memory-sqlite] L0 事件未持久化，请检查待补容量、权限和数据库');
+      throw Error('L0 事件未持久化');
+    }
+  }
+  return { recordEvent, recordEventAsync };
 }

@@ -118,6 +118,15 @@ window.toggleMemMoreMenu = toggleMemMoreMenu;
   syncMemMoreBadge();
   syncMemMoreTabState(memUiState.topTab || 'starmap');
 })();
+async function runMemberJob(btn:HTMLButtonElement,payload:Record<string,unknown>){
+  let row=await api('/api/memory-v2/member-consolidate','POST',{...payload,background:true});
+  while(row.status==='running'&&row.taskId){
+    btn.textContent=`整理中 · 已处理 ${row.batchesProcessed} 批 / ${row.totalProcessedEvents} 条`;
+    await new Promise(resolve=>setTimeout(resolve,1600));
+    row=await api(`/api/memory-v2/member-consolidate/status?taskId=${encodeURIComponent(row.taskId)}`);
+  }
+  return row;
+}
 function bindMemberManagement({ prof, isPrivProf, dmGroupId }: MemberView) {
   const runMemberConsolidate = async (
     btn: HTMLButtonElement | null,
@@ -130,10 +139,11 @@ function bindMemberManagement({ prof, isPrivProf, dmGroupId }: MemberView) {
     btn.disabled = true;
     btn.textContent = 'AI 深度整理中…';
     try {
-      const r = await api('/api/memory-v2/member-consolidate', 'POST', {
+      const r = await runMemberJob(btn, {
         groupId: targetGroupId,
         userId: prof.userId,
         forceOverwrite: Boolean(forceOverwrite),
+        drainAllBatches:true, resetWatermark:Boolean(forceOverwrite),
       });
       if (r?.ok) {
         const parts = [];
@@ -411,8 +421,8 @@ function drawStarNodes({ ctx, isDark, nowMs }: StarCanvas, nodeDrawList: StarDra
     const baseColor = starmapNodeColor(nd, isDark);
     const fullAlpha = Math.min(1, Math.max(0.48, Number(nd.brightness) || 0.88));
     const alpha = fullAlpha - (fullAlpha - 0.18) * (dimWeight || 0);
-    const restMult = isSelected ? 1.26 : isHovered ? 1.16 : 1;
-    const springMult = Number.isFinite(nd._renderScale) ? nd._renderScale! : restMult;
+    const focused = isSelected || isHovered;
+    const springMult = Number.isFinite(nd._renderScale) ? nd._renderScale! : isSelected ? 1.26 : isHovered ? 1.16 : 1;
     const r = Math.max(2.5, (Number(nd.radius) || 6) * springMult);
 
     ctx.save();
@@ -425,7 +435,7 @@ function drawStarNodes({ ctx, isDark, nowMs }: StarCanvas, nodeDrawList: StarDra
       grad.addColorStop(0, baseColor);
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.save();
-      ctx.globalAlpha = alpha * (isSelected || isHovered ? 0.62 : 0.46);
+      ctx.globalAlpha = alpha * (focused ? 0.62 : 0.46);
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(nd.x, nd.y, glowR, 0, Math.PI * 2);
@@ -517,7 +527,7 @@ function drawStarNodes({ ctx, isDark, nowMs }: StarCanvas, nodeDrawList: StarDra
       }
     }
 
-    if (isSelected || isHovered || isSearchHit) {
+    if (focused || isSearchHit) {
       const selR = r + (nd.isOwner ? 6.2 : 3.8);
       ctx.lineWidth = isSelected ? 2.2 : 1.6;
       ctx.strokeStyle = isSearchHit ? '#f59e0b' : isDark ? '#ffffff' : '#2563eb';
@@ -568,42 +578,47 @@ function drawStarLabels({ ctx, isDark }: StarCanvas, nodeDrawList: StarDrawList,
     return true;
   };
 
-  const nodeLabelCandidates = [];
-  for (const item of nodeDrawList) {
-    const { nd, isHovered, isSelected, isSearchHit, dimmed } = item;
-    if (!nd.label) continue;
-    const isCoreMember =
-      nd.type === 'member' && (nd.isOwner || (Number(nd.affinity) || 0) >= 35 || (Number(nd.msgCount) || 0) >= 12);
-    const showLabel =
-      nd.type === 'group' ||
-      isHovered ||
-      isSelected ||
-      isSearchHit ||
-      isCoreMember ||
-      (nd.type === 'member' && scale >= 0.84) ||
-      ((nd.type === 'fact' || nd.type === 'wiki') && scale >= 1.35 && !dimmed);
-    if (!showLabel) continue;
-    const isFocused = isHovered || isSelected || isSearchHit;
-    const prio = isFocused
-      ? 4000
-      : nd.type === 'group'
-        ? 3000
-        : nd.type === 'member'
-          ? (nd.isOwner ? 2000 : 1000) +
-            Math.max(0, Number(nd.affinity) || 0) * 5 +
-            Math.min(200, Number(nd.msgCount) || 0)
-          : 100;
-    const baseR = Number(nd.radius) || 6;
-    const curMult = Number.isFinite(nd._renderScale) ? nd._renderScale! : isHovered || isSelected ? 1.22 : 1;
-    nodeLabelCandidates.push({
-      nd,
-      isFocused,
-      dimmed,
-      prio,
-      baseR,
-      r: baseR * curMult,
-    });
-  }
+
+  const paintLabels = () => {
+    const nodeLabelCandidates = [];
+    for (const item of nodeDrawList) {
+      const { nd, isHovered, isSelected, isSearchHit, dimmed } = item;
+      if (!nd.label) continue;
+      const isCoreMember =
+        nd.type === 'member' && (nd.isOwner || (Number(nd.affinity) || 0) >= 35 || (Number(nd.msgCount) || 0) >= 12);
+      const showLabel =
+        nd.type === 'group' ||
+        isHovered ||
+        isSelected ||
+        isSearchHit ||
+        isCoreMember ||
+        (nd.type === 'member' && scale >= 0.84) ||
+        ((nd.type === 'fact' || nd.type === 'wiki') && scale >= 1.35 && !dimmed);
+      if (!showLabel) continue;
+      const isFocused = isHovered || isSelected || isSearchHit;
+      const prio = isFocused
+        ? 4000
+        : nd.type === 'group'
+          ? 3000
+          : nd.type === 'member'
+            ? (nd.isOwner ? 2000 : 1000) +
+              Math.max(0, Number(nd.affinity) || 0) * 5 +
+              Math.min(200, Number(nd.msgCount) || 0)
+            : 100;
+      const baseR = Number(nd.radius) || 6;
+      const curMult = Number.isFinite(nd._renderScale) ? nd._renderScale! : isHovered || isSelected ? 1.22 : 1;
+      nodeLabelCandidates.push({
+        nd,
+        isFocused,
+        dimmed,
+        prio,
+        baseR,
+        r: baseR * curMult,
+      });
+    }
+  return nodeLabelCandidates;
+  };
+  const nodeLabelCandidates = paintLabels();
   nodeLabelCandidates.sort((a, b) => b.prio - a.prio);
 
   for (const item of nodeLabelCandidates) {

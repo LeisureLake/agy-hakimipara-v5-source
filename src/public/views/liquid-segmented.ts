@@ -362,70 +362,73 @@ function createSegmentStep(
     const isLive = Boolean(
       distRem > 0.65 || pClamped > 0.08 || segChroma > 0.08 || segGel > 0.008 || st.pressed || st.dragging,
     );
-    const isBottomDock = Boolean(track.classList?.contains?.('lg-bottom-dock'));
-    // 点选飞行进入目标 2.2px 着陆区内即提前卸载软件 SVG feDisplacementMap 透镜；底部胶囊 Dock 仅在主动拖拽时启用曲边文字透镜，普通点击走纯 GPU 合成零卡顿
-    const liveTextLens = isBottomDock ? Boolean(st.dragging) : Boolean(st.pressed || st.dragging || distRem > 2.2);
-    if (pending.lastLiveClass !== isLive) {
-      pending.lastLiveClass = isLive;
-      track.classList?.toggle?.('is-droplet-live', isLive);
-    }
-    setTrackVar('--seg-press-p', qSegPress(pClamped));
-    setTrackVar('--seg-gel', qSegGel(segGel));
-    setTrackVar('--seg-skew', qSegSkew(skewDeg));
-    setTrackVar('--seg-chroma', qSegChroma(segChroma));
-    if (spX > 4) setTrackVar('--seg-dir', st.vx >= 0 ? '1' : '-1');
-    paint(sx, sy, liftY, skewDeg, isLive, liveTextLens);
-
-    const targetSkewNow = noMag ? 0 : Math.max(-9.5, Math.min(9.5, -st.vx * 0.0062 - st.overRatio * 4.2));
-    const settled =
-      Math.abs(st.x - st.tx) < 0.15 &&
-      Math.abs(st.y - st.ty) < 0.15 &&
-      Math.abs(st.w - st.tw) < 0.15 &&
-      Math.abs(st.h - st.th) < 0.15 &&
-      spX < 0.8 &&
-      spY < 0.8 &&
-      Math.abs(st.pressP - tPress) < 0.004 &&
-      Math.abs(st.vPress) < 0.025 &&
-      Math.abs(st.gelX) < 0.0025 &&
-      Math.abs(st.vGelX) < 0.018 &&
-      Math.abs(st.gelY) < 0.0025 &&
-      Math.abs(st.vGelY) < 0.018 &&
-      Math.abs(st.skew - targetSkewNow) < 0.06 &&
-      Math.abs(st.vSkew) < 0.16;
-    if (settled) {
-      if (tPress === 0 && Math.abs(targetSkewNow) < 0.01) {
-        snap();
-      } else {
-        st.x = st.tx;
-        st.y = st.ty;
-        st.w = st.tw;
-        st.h = st.th;
-        st.vx = 0;
-        st.vy = 0;
-        st.vw = 0;
-        st.vh = 0;
-        st.pressP = tPress;
-        st.vPress = 0;
-        st.gelX = 0;
-        st.vGelX = 0;
-        st.gelY = 0;
-        st.vGelY = 0;
-        st.skew = targetSkewNow;
-        st.vSkew = 0;
-        const stillLive = Boolean(tPress > 0.08 || st.pressed || st.dragging);
-        const stillTextLens = isBottomDock ? Boolean(st.dragging) : Boolean(st.pressed || st.dragging);
-        pending.lastLiveClass = stillLive;
-        track.classList?.toggle?.('is-droplet-live', stillLive);
-        setTrackVar('--seg-press-p', qSegPress(tPress));
-        setTrackVar('--seg-gel', '0');
-        setTrackVar('--seg-skew', qSegSkew(targetSkewNow));
-        setTrackVar('--seg-chroma', qSegChroma(tPress * 0.86));
-        paint(sx, sy, liftY, targetSkewNow, stillLive, stillTextLens);
+    const layoutBottomDock = () => {
+      const isBottomDock = Boolean(track.classList?.contains?.('lg-bottom-dock'));
+      // 点选飞行进入目标 2.2px 着陆区内即提前卸载软件 SVG feDisplacementMap 透镜；底部胶囊 Dock 仅在主动拖拽时启用曲边文字透镜，普通点击走纯 GPU 合成零卡顿
+      const liveTextLens = isBottomDock ? Boolean(st.dragging) : Boolean(st.pressed || st.dragging || distRem > 2.2);
+      if (pending.lastLiveClass !== isLive) {
+        pending.lastLiveClass = isLive;
+        track.classList?.toggle?.('is-droplet-live', isLive);
       }
-      st.raf = 0;
-    } else {
-      st.raf = requestAnimationFrame(step);
-    }
+      setTrackVar('--seg-press-p', qSegPress(pClamped));
+      setTrackVar('--seg-gel', qSegGel(segGel));
+      setTrackVar('--seg-skew', qSegSkew(skewDeg));
+      setTrackVar('--seg-chroma', qSegChroma(segChroma));
+      if (spX > 4) setTrackVar('--seg-dir', st.vx >= 0 ? '1' : '-1');
+      paint(sx, sy, liftY, skewDeg, isLive, liveTextLens);
+
+      const targetSkewNow = noMag ? 0 : Math.max(-9.5, Math.min(9.5, -st.vx * 0.0062 - st.overRatio * 4.2));
+      const settled =
+        Math.abs(st.x - st.tx) < 0.15 &&
+        Math.abs(st.y - st.ty) < 0.15 &&
+        Math.abs(st.w - st.tw) < 0.15 &&
+        Math.abs(st.h - st.th) < 0.15 &&
+        spX < 0.8 &&
+        spY < 0.8 &&
+        Math.abs(st.pressP - tPress) < 0.004 &&
+        Math.abs(st.vPress) < 0.025 &&
+        Math.abs(st.gelX) < 0.0025 &&
+        Math.abs(st.vGelX) < 0.018 &&
+        Math.abs(st.gelY) < 0.0025 &&
+        Math.abs(st.vGelY) < 0.018 &&
+        Math.abs(st.skew - targetSkewNow) < 0.06 &&
+        Math.abs(st.vSkew) < 0.16;
+      if (settled) {
+        if (tPress === 0 && Math.abs(targetSkewNow) < 0.01) {
+          snap();
+        } else {
+          st.x = st.tx;
+          st.y = st.ty;
+          st.w = st.tw;
+          st.h = st.th;
+          st.vx = 0;
+          st.vy = 0;
+          st.vw = 0;
+          st.vh = 0;
+          st.pressP = tPress;
+          st.vPress = 0;
+          st.gelX = 0;
+          st.vGelX = 0;
+          st.gelY = 0;
+          st.vGelY = 0;
+          st.skew = targetSkewNow;
+          st.vSkew = 0;
+          const stillLive = Boolean(tPress > 0.08 || st.pressed || st.dragging);
+          const stillTextLens = isBottomDock ? Boolean(st.dragging) : Boolean(st.pressed || st.dragging);
+          pending.lastLiveClass = stillLive;
+          track.classList?.toggle?.('is-droplet-live', stillLive);
+          setTrackVar('--seg-press-p', qSegPress(tPress));
+          setTrackVar('--seg-gel', '0');
+          setTrackVar('--seg-skew', qSegSkew(targetSkewNow));
+          setTrackVar('--seg-chroma', qSegChroma(tPress * 0.86));
+          paint(sx, sy, liftY, targetSkewNow, stillLive, stillTextLens);
+        }
+        st.raf = 0;
+      } else {
+        st.raf = requestAnimationFrame(step);
+      }
+    };
+    layoutBottomDock();
   };
   return step;
 }
@@ -519,7 +522,7 @@ function bindSegmentDrag(
   );
 
   track.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0 || !st.ready) return;
+    if (ev.button !== 0 || !st.ready || ev.isPrimary === false) return;
     const list = items(true).filter((el) => !el.disabled);
     if (!list.length) return;
     const clickedItem = (ev.target as Element | null)?.closest?.<SegmentItem>(itemSelector);
@@ -533,7 +536,10 @@ function bindSegmentDrag(
     let moved = false;
     const gesture = startSegmentGesture(model, list, activeClass, wake, snap);
     const { follow } = gesture;
+    const ownsPointer = (event: PointerEvent) =>
+      event.pointerId === ev.pointerId || (event.pointerId == null && ev.pointerType !== 'touch');
     const onMove = (mv: PointerEvent) => {
+      if (!ownsPointer(mv) || window.__catTouchCanceled?.(mv)) return;
       const nowTs = performance.now();
       const dt = Math.max(0.004, (nowTs - lastTs) / 1000);
       gestureVx = gestureVx * 0.45 + ((mv.clientX - lastX) / dt) * 0.55;
@@ -563,15 +569,15 @@ function bindSegmentDrag(
       }
     };
     const onUp = (upEv: PointerEvent) => {
+      if (!ownsPointer(upEv)) return;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
-      if (typeof window !== 'undefined') window.__lgSegDragging = false;
-      if (typeof pending.pendingFollowFn === 'function') {
-        const fn = pending.pendingFollowFn;
-        pending.pendingFollowFn = null;
-        fn();
-      }
+      window.__lgSegDragging = false;
+      const canceled = upEv.type === 'pointercancel' || window.__catTouchCanceled?.(upEv);
+      const followPending = pending.pendingFollowFn;
+      pending.pendingFollowFn = null;
+      if (!canceled) followPending?.();
       st.pressed = false;
       st.overRatio = 0;
       track.classList.remove('is-pressing');
@@ -587,7 +593,7 @@ function bindSegmentDrag(
         suppressClick = false;
       }, 0);
       // Emil apple-design / gestures: 轻拂动量前向投射（88ms 惯性视野）并将释放速度无缝移交着陆弹簧
-      const freshVx = (!upEv || upEv.type !== 'pointercancel') && performance.now() - lastTs < 90 ? gestureVx : 0;
+      const freshVx = !canceled && performance.now() - lastTs < 90 ? gestureVx : 0;
       if (Math.abs(freshVx) > 140) {
         follow(lastX + freshVx * 0.088, lastY);
         if (!isBypassed() && !isNoMag()) {
@@ -596,10 +602,8 @@ function bindSegmentDrag(
       }
       pending.hasPendingTug = false;
       const { nearest } = gesture;
-      const willSwitch = Boolean(nearest && !nearest.classList.contains(activeClass));
-      if (typeof window.applySubTabDragTug === 'function') {
-        window.applySubTabDragTug(track, 0, false, willSwitch);
-      }
+      const willSwitch = Boolean(!canceled && nearest && !nearest.classList.contains(activeClass));
+      window.applySubTabDragTug?.(track, 0, false, willSwitch);
       if (willSwitch) onPick(nearest!);
       sync();
     };

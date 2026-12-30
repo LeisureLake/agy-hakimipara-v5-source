@@ -1,4 +1,7 @@
 import type { AgentRequest, RouteFailure } from './routes-bilibili-services.js';
+const ownerKinds = new Set(['console', 'desktop-owner', 'qq-owner', 'bili-owner-dm']);
+const ownerOrRoamKinds = new Set([...ownerKinds, 'bili-roam']);
+const commentAllowedKinds = new Set([...ownerOrRoamKinds, 'bili-inbox']);
 export function dispatchBiliAgent(input: AgentRequest) {
   const { req, url, sendJson } = input;
   if (req.method === 'GET' && url.pathname === '/api/bili/agent/status') return getBiliAgentStatus(input);
@@ -99,6 +102,7 @@ async function getBiliAgentDynamics({
 }
 
 async function getBiliAgentVideo({
+  req,
   rejectIfReadOnlyBiliToolDisabledOrInvalid,
   url,
   biliClient,
@@ -107,6 +111,9 @@ async function getBiliAgentVideo({
 }: AgentRequest) {
   const caller = rejectIfReadOnlyBiliToolDisabledOrInvalid('biliReadVideo');
   if (!caller) return true;
+  const controller = new AbortController();
+  const disconnect = () => controller.abort();
+  req.socket?.once?.('close', disconnect);
   try {
     const target = String(
       url.searchParams.get('target') || url.searchParams.get('bvid') || url.searchParams.get('url') || '',
@@ -120,6 +127,7 @@ async function getBiliAgentVideo({
     const maxSubtitleLines = Number(url.searchParams.get('maxSubLines')) || 120;
     const maxComments = Number(url.searchParams.get('maxComments')) || 10;
     const resVideo = await biliClient.readVideo(target, {
+      signal: controller.signal,
       page,
       visual,
       forceRewatch,
@@ -137,6 +145,8 @@ async function getBiliAgentVideo({
   } catch (caught) {
     const err = caught as RouteFailure;
     sendJson({ ok: false, error: err?.message ?? String(err) }, 400, { safeError: true });
+  } finally {
+    req.socket?.off?.('close', disconnect);
   }
   return true;
 }
@@ -194,7 +204,6 @@ async function getBiliAgentSearch({
 
 async function getBiliAgentInbox({ resolveBiliCaller, sendJson, url, biliClient }: AgentRequest) {
   const caller = resolveBiliCaller();
-  const ownerKinds = new Set(['console', 'desktop-owner', 'qq-owner', 'bili-owner-dm']);
   if (!caller?.valid || !ownerKinds.has(caller.kind)) {
     sendJson({ ok: false, error: '该账号级收件箱接口仅主人会话可用，白名单好友及公开群禁止访问' }, 403);
     return true;
@@ -220,7 +229,6 @@ async function getBiliAgentDmHistory({
   biliClient,
 }: AgentRequest) {
   const caller = resolveBiliCaller();
-  const ownerKinds = new Set(['console', 'desktop-owner', 'qq-owner', 'bili-owner-dm']);
   const isOwnerCaller = caller?.valid && ownerKinds.has(caller.kind);
   const isFriendDmCaller = caller?.valid && caller.kind === 'bili-friend-dm' && Boolean(caller.mid);
   if (!isOwnerCaller && !isFriendDmCaller) {
@@ -262,6 +270,10 @@ async function getBiliAgentDmHistory({
   return true;
 }
 
+function dmRejectionMessage({ hasLiveTok, guard }: ReturnType<AgentRequest['guardOutbound']>) {
+  const detail = hasLiveTok || guard.reason === 'token_fragment' ? '或会话令牌' : `（${guard.reason || 'sensitive_pattern'}）`;
+  return `安全审计拦截：消息包含疑似敏感凭据${detail}，已拒绝外发`;
+}
 async function postBiliAgentSendDm({
   resolveBiliCaller,
   req,
@@ -280,18 +292,18 @@ async function postBiliAgentSendDm({
 }: AgentRequest) {
   const caller = resolveBiliCaller();
   const externalReply = req.headers['x-hakimi-external-turn'] === '1';
-  if (
-    externalReply &&
+  const isUnauthorizedExternalReply = () => (externalReply &&
     (!caller?.valid ||
       !['bili-owner-dm', 'bili-friend-dm'].includes(caller.kind) ||
       !caller.mid ||
       !bCfg.enabled ||
-      !bCfg.listenDm)
+      !bCfg.listenDm));
+  if (
+    isUnauthorizedExternalReply()
   ) {
     sendJson({ ok: false, error: '备用模型只可回复已授权的当前 B 站私信' }, 403);
     return true;
   }
-  const ownerOrRoamKinds = new Set(['console', 'desktop-owner', 'qq-owner', 'bili-owner-dm', 'bili-roam']);
   const isOwnerOrRoam = caller?.valid && ownerOrRoamKinds.has(caller.kind);
   const isFriendDmCaller = caller?.valid && caller.kind === 'bili-friend-dm' && Boolean(caller.mid);
   const isOwnerInboxCaller =
@@ -338,12 +350,13 @@ async function postBiliAgentSendDm({
       return true;
     }
     if (textMsg) {
-      const { hasLiveTok, guard: dmGuard } = guardOutbound(textMsg);
+    const audit = guardOutbound(textMsg);
+    const { hasLiveTok, guard: dmGuard } = audit;
       if (!dmGuard.allowed || SENSITIVE_RE.test(textMsg) || hasLiveTok) {
         sendJson(
           {
             ok: false,
-            error: `安全审计拦截：消息包含疑似敏感凭据${hasLiveTok || dmGuard.reason === 'token_fragment' ? '或会话令牌' : `（${dmGuard.reason || 'sensitive_pattern'}）`}，已拒绝外发`,
+          error: dmRejectionMessage(audit),
           },
           403,
           { safeError: true },
@@ -389,14 +402,6 @@ async function postBiliAgentSendComment({
   appendActivity,
 }: AgentRequest) {
   const caller = resolveBiliCaller();
-  const commentAllowedKinds = new Set([
-    'console',
-    'desktop-owner',
-    'qq-owner',
-    'bili-owner-dm',
-    'bili-inbox',
-    'bili-roam',
-  ]);
   if (!caller?.valid || !commentAllowedKinds.has(caller.kind)) {
     sendJson(
       {

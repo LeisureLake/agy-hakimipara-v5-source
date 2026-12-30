@@ -24,6 +24,7 @@ import {
 } from './v5/agy-schedule-basics.js';
 export { DEFAULT_DAY_TYPES, DEFAULT_AGY_SCHEDULE_CONFIG, getBeijingParts, normalizeAgyScheduleConfig };
 import { fallbackChannel } from './runtime-error-telemetry.js';
+import { inOrder } from './v5/atomic-json-writer.js';
 import fs from 'node:fs';
 import path from 'node:path';
 /**
@@ -45,135 +46,230 @@ function setupSchedule({
   const configFile = path.join(scheduleDir, 'config.json');
   const overridesFile = path.join(scheduleDir, 'session-overrides.json');
 
-  return { configFile, atomicWriteJson, overridesFile, daysDir, getStudioItems, getRoleName, getRoleText, chatJsonFn, log, scheduleDir };
+  const commit = scheduleCommit(atomicWriteJson);
+  return { configFile, atomicWriteJson, commit, overridesFile, daysDir, getStudioItems, getRoleName, getRoleText, chatJsonFn, log, scheduleDir };
+}
+function scheduleObject(bytes: Buffer) {
+  const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('日程文件格式无效');
+  return value as Record<string, unknown>;
+}
+
+function scheduleError(cause: unknown) {
+  const code = cause instanceof SyntaxError || cause instanceof TypeError ? '格式错误' : '读取失败或格式无效';
+  // Do not echo the parser's input, local path, or private schedule fields.
+  const error = Error('日程存档' + code + '，请检查原文件后重试');
+  fallbackChannel.publish('agy-daily-schedule:protected-read', error);
+  return error;
+}
+
+type Cancelled = () => boolean;
+type Mutation<T> = { data: object; result: T };
+function signature(st?: fs.BigIntStats) {
+  if (!st) return '';
+  if (!st.isFile()) throw Error('日程存档不是普通文件');
+  return `${st.dev}:${st.ino}:${st.ctimeNs}:${st.mtimeNs}:${st.size}`;
+}
+
+function scheduleCommit(writer: NonNullable<ScheduleOptions['atomicWriteJson']>) {
+  // Do the entire read/modify/write in the same per-file queue. Older embedders
+  // supply a synchronous writer only. No queued value is visible as committed.
+  return function commit<T>(file: string, prepare: () => Mutation<T>, refresh: () => void, cancelled?: Cancelled) {
+    return inOrder(file, async () => {
+      if (cancelled?.()) throw Error('日程保存已取消');
+      const revision = await diskRevision(file);
+      const { data, result } = prepare();
+      async function beforeCommit() {
+        if (await diskRevision(file) !== revision) throw Error('日程已更改，请重新载入后再试');
+        if (cancelled?.()) throw Error('日程保存已取消');
+      }
+      try {
+        if (writer.async) await writer.async(file, data, { beforeCommit });
+        else writer(file, data);
+      } catch (cause) {
+        if (cause instanceof Error && cause.message.startsWith('日程')) throw cause;
+        throw Error('日程写入失败，请检查空间和权限后重试', { cause });
+      }
+      refresh();
+      return result;
+    });
+  };
+}
+async function diskRevision(file:string) {
+  try {
+    return signature(await fs.promises.stat(file, { bigint: true }));
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return '';
+    throw scheduleError(cause);
+  }
 }
 function createScheduleConfig({
   configFile,
   atomicWriteJson,
+  commit,
   overridesFile,
-}: Pick<ReturnType<typeof setupSchedule>, 'configFile' | 'atomicWriteJson' | 'overridesFile'>) {
-  let cfgCache: Cache<Settings | null> = { sig: '', value: null };
+}: Pick<ReturnType<typeof setupSchedule>, 'configFile' | 'atomicWriteJson' | 'commit' | 'overridesFile'>) {
+  let cfgCache: (Cache<Settings> & { raw: Record<string, unknown> }) | undefined;
   let overridesCache: Cache<Overrides | null> = { sig: '', value: null };
   function fileStatSig(fp: string) {
-    try {
-      const st = fs.statSync(fp);
-      return `${st.mtimeMs}:${st.size}`;
-    } catch {
-      return '';
-    }
+    const st = fs.statSync(fp, { throwIfNoEntry: false, bigint: true });
+    return signature(st);
   }
 
-  function readConfig() {
-    const sig = fileStatSig(configFile);
-    if (!sig) {
-      cfgCache = { sig: 'missing', value: normalizeAgyScheduleConfig({}, DEFAULT_AGY_SCHEDULE_CONFIG) };
-      return cfgCache.value!;
-    }
-    if (cfgCache.sig === sig && cfgCache.value) return cfgCache.value;
-    let raw = {};
+  function readConfig(fresh = false) {
     try {
-      raw = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+      const sig = fileStatSig(configFile);
+      if (!fresh && cfgCache?.sig === sig) return cfgCache;
+      const raw = sig ? scheduleObject(fs.readFileSync(configFile)) : {};
+      if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') throw Error('日程开关无效');
+      if (raw.dayTypes !== undefined && !Array.isArray(raw.dayTypes)) throw Error('日程类型无效');
+      cfgCache = { sig, raw, value: normalizeAgyScheduleConfig(raw) };
+      return cfgCache;
     } catch (cause) {
-      fallbackChannel.publish('agy-daily-schedule:lookup:readConfig.parse', cause);
+      cfgCache = undefined;
+      throw scheduleError(cause);
     }
-    const val = normalizeAgyScheduleConfig(raw, DEFAULT_AGY_SCHEDULE_CONFIG);
-    cfgCache = { sig, value: val };
-    return val;
   }
 
-  function updateConfig(patch: Partial<Settings> = {}) {
-    const prev = readConfig();
-    const next = normalizeAgyScheduleConfig(patch, prev);
-    atomicWriteJson(configFile, next);
-    cfgCache = { sig: fileStatSig(configFile), value: next };
-    return next;
-  }
-
-  function readSessionOverrides(): Overrides {
-    const sig = fileStatSig(overridesFile);
-    if (!sig) return {};
-    if (overridesCache.sig === sig && overridesCache.value) return { ...overridesCache.value };
+  function getConfig(): Settings {
     try {
-      const parsed: Overrides = JSON.parse(fs.readFileSync(overridesFile, 'utf8'));
-      const val = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-      overridesCache = { sig, value: val };
-      return { ...val };
+      return readConfig().value;
     } catch {
-      return {};
+      // Failed reads must not start automatic generation.
+      return { ...DEFAULT_AGY_SCHEDULE_CONFIG, enabled: false };
+    }
+  }
+
+  function configChange(patch: Partial<Settings>) {
+    const { raw, value } = readConfig(true);
+    const next = normalizeAgyScheduleConfig(patch, value);
+    return { data: { ...raw, ...next }, result: next };
+  }
+  function updateConfig(patch: Partial<Settings> = {}) {
+    const change = configChange(patch);
+    atomicWriteJson(configFile, change.data);
+    cfgCache = undefined;
+    return change.result;
+  }
+  updateConfig.async = (patch: Partial<Settings> = {}, cancelled?: Cancelled) =>
+    commit(configFile, () => configChange(patch), () => { cfgCache = undefined; }, cancelled);
+
+  function readSessionOverrides(fresh = false): Overrides {
+    try {
+      const sig = fileStatSig(overridesFile);
+      if (!sig) return {};
+      if (!fresh && overridesCache.sig === sig && overridesCache.value) return { ...overridesCache.value };
+      const data = scheduleObject(fs.readFileSync(overridesFile));
+      if (!Object.values(data).every(value => typeof value === 'boolean')) throw Error('日程会话开关无效');
+      const value = data as Overrides;
+      overridesCache = {sig, value};
+      return {...value};
+    } catch (cause) {
+      overridesCache.value = null;
+      throw scheduleError(cause);
     }
   }
 
   function isSessionEnabled(sessionKey: string) {
     const key = String(sessionKey || '').trim();
     if (!key) return true;
-    const map = readSessionOverrides();
-    if (Object.hasOwn(map, key)) {
-      return map[key] !== false;
+    try {
+      return readSessionOverrides()[key] !== false;
+    } catch {
+      // Corrupt overrides cannot silently enable a disabled conversation.
+      return false;
     }
-    return true;
   }
 
   function setSessionEnabled(sessionKey: string, enabled: boolean) {
     const key = String(sessionKey || '').trim();
     if (!key) return false;
-    const map = readSessionOverrides();
-    map[key] = Boolean(enabled);
+    const map = {...readSessionOverrides(true), [key]: Boolean(enabled)};
     atomicWriteJson(overridesFile, map);
-    overridesCache = { sig: fileStatSig(overridesFile), value: map };
+    overridesCache.value = null;
     return map[key];
   }
 
-  return { fileStatSig, readConfig, isSessionEnabled, updateConfig, setSessionEnabled };
+  setSessionEnabled.async = async (sessionKey: string, enabled: boolean) => {
+    const key = String(sessionKey || '').trim();
+    if (!key) return false;
+    return commit(overridesFile, () => ({
+      data: { ...readSessionOverrides(true), [key]: Boolean(enabled) }, result: Boolean(enabled),
+    }), () => { overridesCache.value = null; });
+  };
+  return { fileStatSig, readConfig: getConfig, isSessionEnabled, updateConfig, setSessionEnabled };
 }
 function createDayStore(
-  { daysDir, atomicWriteJson }: Pick<ReturnType<typeof setupSchedule>, 'daysDir' | 'atomicWriteJson'>,
+  { daysDir, atomicWriteJson, commit }: Pick<ReturnType<typeof setupSchedule>, 'daysDir' | 'atomicWriteJson' | 'commit'>,
   { fileStatSig }: Pick<ReturnType<typeof createScheduleConfig>, 'fileStatSig'>,
 ) {
-  const dayCache = new Map<string, Cache<Day>>(); // fp -> { sig, value }
+  const dayCache = new Map<string, Cache<Day> & { raw: DayInput }>(); // fp -> { sig, value }
   function dayFilePath(dateStr: string) {
     const safe = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim()) ? String(dateStr).trim() : getBeijingParts().dateStr;
     return path.join(daysDir, `${safe}.json`);
   }
 
-  function getDay(dateStr: string) {
-    const fp = dayFilePath(dateStr);
-    const sig = fileStatSig(fp);
-    if (!sig) {
-      dayCache.delete(fp);
-      return null;
-    }
-    const hit = dayCache.get(fp);
-    if (hit && hit.sig === sig) return hit.value;
+  function daySignature(dateStr: string) {
     try {
-      const parsed: DayInput = JSON.parse(fs.readFileSync(fp, 'utf8'));
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.slots)) return null;
-      const slots = parsed.slots
-        .map(normalizeSlot)
-        .filter((slot) => slot !== null)
-        .sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
-      const dayVal = {
-        date: String(parsed.date || dateStr),
-        weekday: String(parsed.weekday || ''),
-        dayTypeId: String(parsed.dayTypeId || 'chill'),
-        dayTypeName: String(parsed.dayTypeName || '悠闲日常'),
-        specialRequest: String(parsed.specialRequest || ''),
-        source: String(parsed.source || 'local'),
-        generatedAt: Number(parsed.generatedAt) || 0,
-        slots,
-      };
-      dayCache.set(fp, { sig, value: dayVal });
+      return fileStatSig(dayFilePath(dateStr));
+    } catch (cause) {
+      throw scheduleError(cause);
+    }
+  }
+
+  function getDay(dateStr: string, sig = daySignature(dateStr), fresh = false) {
+    const fp = dayFilePath(dateStr);
+    const hit = dayCache.get(fp);
+    if (!fresh && sig && hit?.sig === sig) return hit;
+    dayCache.delete(fp);
+    if (!sig) return null;
+    try {
+      const raw = scheduleObject(fs.readFileSync(fp));
+      if (!Array.isArray(raw.slots)) throw Error('日程时段无效');
+      const value = normalizeDay(dateStr, raw, raw.slots);
+      const entry = { sig, value, raw };
+      dayCache.set(fp, entry);
       if (dayCache.size > 14) {
         const oldest = dayCache.keys().next().value;
         if (oldest) dayCache.delete(oldest);
       }
-      return dayVal;
+      return entry;
+    } catch (cause) {
+      throw scheduleError(cause);
+    }
+  }
+
+  function normalizeDay(dateStr: string, parsed: DayInput, slotsInput: unknown[]) {
+    const slots = slotsInput
+      .map(normalizeSlot)
+      .filter((slot) => slot !== null)
+      .sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    if (slots.length !== slotsInput.length) throw Error('日程时段无效');
+    return {
+      date: String(parsed.date || dateStr),
+      weekday: String(parsed.weekday || ''),
+      dayTypeId: String(parsed.dayTypeId || 'chill'),
+      dayTypeName: String(parsed.dayTypeName || '悠闲日常'),
+      specialRequest: String(parsed.specialRequest || ''),
+      source: String(parsed.source || 'local'),
+      generatedAt: Number(parsed.generatedAt) || 0,
+      slots,
+    };
+  }
+
+  function dayForDisplay(dateStr: string) {
+    try {
+      return getDay(dateStr)?.value ?? null;
     } catch {
+      // Read-only clients keep their null contract. Writers use the strict reader.
       return null;
     }
   }
 
-  function saveDay(dateStr: string, dayObj: DayInput) {
-    const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim()) ? String(dateStr).trim() : getBeijingParts().dateStr;
+  function normalizeDate(dateStr: string) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim()) ? String(dateStr).trim() : getBeijingParts().dateStr;
+  }
+  function makeDay(cleanDate: string, dayObj: DayInput) {
     const slots = (Array.isArray(dayObj?.slots) ? dayObj.slots : [])
       .map(normalizeSlot)
       .filter((slot) => slot !== null)
@@ -190,35 +286,52 @@ function createDayStore(
       updatedAt: Date.now(),
       slots,
     };
-    const fp = dayFilePath(cleanDate);
-    atomicWriteJson(fp, finalObj);
-    dayCache.set(fp, { sig: fileStatSig(fp), value: finalObj });
     return finalObj;
   }
+  function dayChange(cleanDate: string, dayObj: DayInput, expected?: string) {
+    const sig = daySignature(cleanDate);
+    if (expected !== undefined && expected !== sig) throw Error('日程已更改，请重新载入后再试');
+    const prior = getDay(cleanDate, sig, true)?.raw;
+    const result = makeDay(cleanDate, dayObj);
+    return { data: { ...prior, ...result }, result };
+  }
+  function saveDay(dateStr: string, dayObj: DayInput, expected?: string) {
+    const cleanDate = normalizeDate(dateStr);
+    const fp = dayFilePath(cleanDate);
+    const change = dayChange(cleanDate, dayObj, expected);
+    atomicWriteJson(fp, change.data);
+    dayCache.delete(fp);
+    return change.result;
+  }
+  saveDay.async = (dateStr: string, day: DayInput | (() => DayInput), expected?: string, cancelled?: Cancelled) => {
+    const cleanDate = normalizeDate(dateStr);
+    const fp = dayFilePath(cleanDate);
+    return commit(fp, () => dayChange(cleanDate, typeof day === 'function' ? day() : day, expected),
+      () => dayCache.delete(fp), cancelled);
+  };
 
   function listRecentDays(limit = 7) {
-    if (!fs.existsSync(daysDir)) return [];
     const maxN = Math.min(30, Math.max(1, Number(limit) || 7));
     try {
       return fs
         .readdirSync(daysDir)
         .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
         .sort()
+        .slice(-maxN)
         .reverse()
-        .slice(0, maxN)
-        .map((f) => getDay(f.replace(/\.json$/, '')))
+        .map((f) => dayForDisplay(f.replace(/\.json$/, '')))
         .filter((day) => day !== null);
     } catch {
       return [];
     }
   }
 
-  return { getDay, saveDay, listRecentDays };
+  return { getDay: dayForDisplay, readDay: getDay, daySignature, saveDay, listRecentDays, makeDay, online: !!atomicWriteJson.async };
 }
 function createDayBuilder(
   { getStudioItems, getRoleName }: Pick<ReturnType<typeof setupSchedule>, 'getStudioItems' | 'getRoleName'>,
   { readConfig }: Pick<ReturnType<typeof createScheduleConfig>, 'readConfig'>,
-  { getDay, saveDay }: Pick<ReturnType<typeof createDayStore>, 'getDay' | 'saveDay'>,
+  { readDay, saveDay, makeDay, online }: Pick<ReturnType<typeof createDayStore>, 'readDay' | 'saveDay' | 'makeDay' | 'online'>,
 ) {
   function pickDayType(dateStr: string, preferredTypeId = ''): DayType {
     const cfg = readConfig();
@@ -263,14 +376,24 @@ function createDayBuilder(
     }));
   }
 
-  function ensureDaySync(dateStr: string) {
-    const existing = getDay(dateStr);
+  // A synchronous prompt or status lookup cannot wait for disk retries. Keep
+  // its local fallback stable while the scheduler owns durable generation.
+  let preview: { day: Day; config: Settings; role: string } | undefined;
+  function ensureDaySync(dateStr: string, previewOnly = online) {
+    let existing;
+    try {
+      existing = readDay(dateStr)?.value;
+    } catch {
+      // A temporarily unreadable day is never eligible for automatic replacement.
+      return null;
+    }
     if (existing && existing.slots.length > 0) return existing;
     const cfg = readConfig();
     const ts = Date.parse(`${dateStr}T12:00:00+08:00`) || Date.now();
     const dateInfo = getBeijingParts(ts);
     const dayType = pickDayType(dateStr);
     const roleName = cleanText(typeof getRoleName === 'function' ? getRoleName() : '当前角色', 32) || '当前角色';
+    if (previewOnly && preview?.day.date === dateStr && preview.config === cfg && preview.role === roleName) return preview.day;
     const buckets = collectStudioBuckets(cfg.linkImageStudio);
     const slots = alignDaySlotsWithStudio(
       buildFallbackDaySlots({
@@ -283,7 +406,7 @@ function createDayBuilder(
       }),
       buckets,
     );
-    return saveDay(dateStr, {
+    const day = makeDay(dateStr, {
       date: dateStr,
       weekday: dateInfo.weekdayLabel,
       dayTypeId: dayType.id,
@@ -292,6 +415,9 @@ function createDayBuilder(
       generatedAt: Date.now(),
       slots,
     });
+    if (!previewOnly) return saveDay(dateStr, day);
+    preview = { day, config: cfg, role: roleName };
+    return day;
   }
 
   return { pickDayType, collectStudioBuckets, alignDaySlotsWithStudio, ensureDaySync };
@@ -299,20 +425,19 @@ function createDayBuilder(
 function createDayGenerator(
   { getRoleName, getRoleText, chatJsonFn, log }: Pick<ReturnType<typeof setupSchedule>, 'getRoleName' | 'getRoleText' | 'chatJsonFn' | 'log'>,
   { readConfig }: Pick<ReturnType<typeof createScheduleConfig>, 'readConfig'>,
-  { getDay, listRecentDays, saveDay }: ReturnType<typeof createDayStore>,
+  { readDay, daySignature, listRecentDays, saveDay }: ReturnType<typeof createDayStore>,
   {
     pickDayType,
     collectStudioBuckets,
     alignDaySlotsWithStudio,
   }: Pick<ReturnType<typeof createDayBuilder>, 'pickDayType' | 'collectStudioBuckets' | 'alignDaySlotsWithStudio'>,
 ) {
-  async function generateDay({ dateStr = '', specialRequest = '', dayTypeId = '', force = false } = {}) {
+  async function generateDay({ dateStr = '', specialRequest = '', dayTypeId = '', force = false } = {}, cancelled?: Cancelled) {
     const cfg = readConfig();
     const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim()) ? String(dateStr).trim() : getBeijingParts().dateStr;
-    if (!force) {
-      const cached = getDay(cleanDate);
-      if (cached && cached.slots.length > 0) return cached;
-    }
+    const revision = daySignature(cleanDate);
+    const cached = readDay(cleanDate, revision)?.value;
+    if (!force && cached && cached.slots.length > 0) return cached;
 
     const ts = Date.parse(`${cleanDate}T12:00:00+08:00`) || Date.now();
     const dateInfo = getBeijingParts(ts);
@@ -343,6 +468,7 @@ function createDayGenerator(
       const systemPrompt = [
         `你是陪伴角色「${roleName}」的日程规划引擎。请严格以她的口吻与真实人设，为 ${cleanDate}（${dateInfo.weekdayLabel}）生成一份自然生活化的全天日程。`,
         '返回严格 JSON 对象，格式：{"slots":[{"start":"00:00","end":"08:00","activity":"...","scene":"...","outfit":"...","outfitNote":"...","props":"...","withWhom":"","mood":"..."}]}。',
+        'activity 建议 16 字以内，outfitNote 建议 12 字以内，props、scene 各 10 字以内，mood 6 字以内。省去铺垫和重复修饰，已有素材名称必须完整保留，不受字数建议限制。',
         '要求：6~8 段连续覆盖 00:00 到 23:59；尽量贴合她的人设、近几天不重复；如果有可选服饰/场景/道具，优先直接复用其中的精确名字；不要写空泛口号。',
       ].join('\n');
 
@@ -393,7 +519,7 @@ function createDayGenerator(
       buckets,
     );
 
-    const saved = saveDay(cleanDate, {
+    const saved = await saveDay.async(cleanDate, {
       date: cleanDate,
       weekday: dateInfo.weekdayLabel,
       dayTypeId: dayType.id,
@@ -403,7 +529,7 @@ function createDayGenerator(
       ...(!llmSlots && dayType._lastFallbackReason ? { llmFallbackReason: dayType._lastFallbackReason } : {}),
       generatedAt: Date.now(),
       slots: finalSlots,
-    });
+    }, revision, cancelled);
     log(`[agy-schedule] 已生成 ${cleanDate} (${dayType.name}, source=${saved.source}, ${saved.slots.length} 段)`);
     return saved;
   }
@@ -418,19 +544,19 @@ function createCurrentSlot(
   function getCurrentSlot(nowMs = Date.now()) {
     const cfg = readConfig();
     const nowInfo = getBeijingParts(nowMs);
-    if (!cfg.enabled) {
+    const day = cfg.enabled ? ensureDaySync(nowInfo.dateStr) : null;
+    if (!day) {
       return {
         enabled: false,
         date: nowInfo.dateStr,
         timeStr: nowInfo.timeStr,
         weekday: nowInfo.weekdayLabel,
-        day: getDay(nowInfo.dateStr),
+        day: cfg.enabled ? null : getDay(nowInfo.dateStr),
         current: null,
         prev: null,
         upcoming: [],
       };
     }
-    const day = ensureDaySync(nowInfo.dateStr);
     const nowMin = nowInfo.hour * 60 + nowInfo.minute;
     let curIdx = -1;
     for (let i = 0; i < day.slots.length; i += 1) {
@@ -463,8 +589,7 @@ function createAdjustments(
   { saveDay }: Pick<ReturnType<typeof createDayStore>, 'saveDay'>,
   { ensureDaySync, collectStudioBuckets }: Pick<ReturnType<typeof createDayBuilder>, 'ensureDaySync' | 'collectStudioBuckets'>,
 ) {
-  function adjustCurrentOrUpcoming({
-    dateStr = '',
+  function adjustment({
     start = '',
     end = '',
     activity = '',
@@ -476,12 +601,12 @@ function createAdjustments(
     mood = undefined,
     reason = '',
     nowMs = Date.now(),
-  }: Adjustment = {}) {
+  }: Adjustment, targetDate: string) {
     const cleanAct = cleanText(activity, 140);
     if (!cleanAct) throw new Error('调整日程的 activity 不能为空');
     const nowInfo = getBeijingParts(nowMs);
-    const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim()) ? String(dateStr).trim() : nowInfo.dateStr;
-    const day = ensureDaySync(targetDate);
+    const day = ensureDaySync(targetDate, true);
+    if (!day) throw Error('日程存档不可用，请检查原文件后重试');
     const cfg = readConfig();
     const buckets = collectStudioBuckets(cfg.linkImageStudio);
 
@@ -564,17 +689,34 @@ function createAdjustments(
     nextSlots.push(updatedSlot);
     nextSlots.sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
 
-    const saved = saveDay(targetDate, {
-      ...day,
-      source: day.source || 'adjusted',
-      slots: nextSlots,
-    });
+    return { next: { ...day, source: day.source || 'adjusted', slots: nextSlots }, updatedSlot, reason };
+  }
+  function describe(saved: Day, { updatedSlot, reason }: ReturnType<typeof adjustment>) {
+    const targetDate = saved.date;
     log(
       `[agy-schedule] 角色已临时调整 ${targetDate} 日程 (${updatedSlot.start}-${updatedSlot.end}): ${updatedSlot.activity}${reason ? ` [${cleanText(reason, 60)}]` : ''}`,
     );
     return { ok: true, date: targetDate, slot: updatedSlot, day: saved };
   }
 
+  function dateFor(input: Adjustment) {
+    const date = String(input.dateStr || '').trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getBeijingParts(input.nowMs).dateStr;
+  }
+  function adjustCurrentOrUpcoming(input: Adjustment = {}) {
+    const date = dateFor(input);
+    const change = adjustment(input, date);
+    return describe(saveDay(date, change.next), change);
+  }
+  adjustCurrentOrUpcoming.async = async (input: Adjustment = {}, cancelled?: Cancelled) => {
+    const date = dateFor(input);
+    let change: ReturnType<typeof adjustment>;
+    const saved = await saveDay.async(date, () => {
+      change = adjustment(input, date);
+      return change.next;
+    }, undefined, cancelled);
+    return describe(saved, change!);
+  };
   return { adjustCurrentOrUpcoming };
 }
 function createScheduleHint(
@@ -591,6 +733,7 @@ function createScheduleHint(
 
     const nowInfo = getBeijingParts(nowMs);
     const day = ensureDaySync(nowInfo.dateStr);
+    if (!day) return '';
     const tmr = !compact && nowInfo.hour >= 19 ? getDay(getBeijingParts(nowMs, 1).dateStr) : null;
     const minute = Math.floor(nowMs / 60000);
     if (scheduleHint?.minute === minute && scheduleHint.day === day && scheduleHint.tmr === tmr && scheduleHint.compact === compact)
@@ -655,23 +798,27 @@ function createScheduleTimer(
 ) {
   let schedulerTimer: ReturnType<typeof setInterval> | null = null;
   let schedulerBusy = false;
+  let schedulerGeneration = 0;
   let lastAutoAttemptKey = '';
   async function runTick(nowMs = Date.now()) {
     if (schedulerBusy) return;
     const cfg = readConfig();
     if (!cfg.enabled) return;
     schedulerBusy = true;
+    const generation = schedulerGeneration;
+    const cancelled = () => generation !== schedulerGeneration;
     try {
       const todayInfo = getBeijingParts(nowMs, 0);
       if (!getDay(todayInfo.dateStr)) {
-        await generateDay({ dateStr: todayInfo.dateStr });
+        await generateDay({ dateStr: todayInfo.dateStr }, cancelled);
+        if (cancelled()) return;
       }
       if (todayInfo.hour >= cfg.generateHour) {
         const tomorrowInfo = getBeijingParts(nowMs, 1);
         const attemptKey = `${tomorrowInfo.dateStr}:${cfg.generateHour}`;
         if (!getDay(tomorrowInfo.dateStr) && lastAutoAttemptKey !== attemptKey) {
+          await generateDay({ dateStr: tomorrowInfo.dateStr }, cancelled);
           lastAutoAttemptKey = attemptKey;
-          await generateDay({ dateStr: tomorrowInfo.dateStr });
         }
       }
     } catch (err) {
@@ -691,6 +838,7 @@ function createScheduleTimer(
   }
 
   function stopAutoScheduler() {
+    schedulerGeneration++;
     if (schedulerTimer) {
       clearInterval(schedulerTimer);
       schedulerTimer = null;

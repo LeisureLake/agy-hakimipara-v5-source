@@ -6,9 +6,8 @@ import {
   resolveOwnerChannelPersonaSignature,
 } from '../desktop-pet.js';
 import { buildPrivateCrossGroupMemory } from '../bm25-search.js';
-import { isGroupSessionKey, parsePlatformKey } from '../platform-key.js';
 import { cleanRoleCardForDesktopPet } from '../../sidecars/pet/lib/persona.mjs';
-import type { DesktopContext, PetRequest } from '../routes/desktop-pet-contracts.js';
+import type { DesktopContext, PetRequest } from '../contracts/desktop-pet-contracts.js';
 function persistPetSharedMemories(
   ctx: DesktopContext,
   {
@@ -162,16 +161,10 @@ function appendCrossGroupMemory(
 ) {
   try {
     if (ctx.socialV2?.conversations instanceof Map) {
-      const groupEntries = [];
       const privateEntries = [];
       for (const [gKey, gState] of ctx.socialV2.conversations.entries()) {
         if (!gState || gKey === DESKTOP_PET_SESSION_KEY) continue;
-        if (isGroupSessionKey(gKey)) {
-          const gp = parsePlatformKey(gKey);
-          if (gp && typeof ctx.allowed === 'function' && ctx.allowed('group', gp.id, ctx.cfg, gp.platform)) {
-            groupEntries.push({ key: gKey, state: gState });
-          }
-        } else if (
+        if (
           (ownerInterop.ownerQq &&
             (gKey === `private:${ownerInterop.ownerQq}` || gKey === `qq:private:${ownerInterop.ownerQq}`)) ||
           (ownerInterop.ownerWechatId && gKey === `wechat:private:${ownerInterop.ownerWechatId}`)
@@ -186,7 +179,8 @@ function appendCrossGroupMemory(
         isOwner: true,
         ownerQQ: ownerInterop.ownerQq,
         ownerWechatId: ownerInterop.ownerWechatId,
-        groupEntries,
+        neutralHeading: true,
+        groupEntries: [],
         privateEntries,
         allowCrossPlatformForOwner: true,
         contextQuery: query,

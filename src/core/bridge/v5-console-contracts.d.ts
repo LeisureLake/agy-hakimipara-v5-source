@@ -1,4 +1,4 @@
-import type { evaluateScopedMcpAccess } from '../v2-hybrid-speedup.js';
+import type { evaluateScopedMcpAccess } from '../v5/turn-access-policy.js';
 import type { Duplex } from 'node:stream';
 import type { createMuxAndNoticeRuntime } from './mux-and-notice-runtime.js';
 import type { Entry } from '../slang-learner.js';
@@ -86,6 +86,7 @@ type ConsoleRuntimeParams = Getters &
     Required<RoleRunner>,
     'genericChannelLocks' | 'learnerSessions' | 'learnerCollectors' | 'waitLearnerTurn' | 'ensureChatModel'
   > & {
+    resolveSessionPlatform?(key:string):{ok:boolean;key?:string|null};
     isVirtualSystemFriend(v: { user_id: string }): boolean;
     proxyAwareFetch: typeof fetch;
     getCfg(): Config;
@@ -100,7 +101,7 @@ type ConsoleRuntimeParams = Getters &
     wechatHealthSnapshot(): unknown;
     desktopOwnerToken: string;
     getConsoleAssetVer(): string;
-    releaseLock(): void;
+    releaseLock(): void | Promise<void>;
     setConsoleServerRef(server: http.Server): void;
     selfRefShownSessions: Set<string>;
     ROOT: string;
@@ -159,7 +160,7 @@ type ConsoleRuntimeParams = Getters &
     biliClient: { getStatus(opts: object): Promise<object> };
     probeFfmpegExecutable(opts: object): object;
     getLocalVersionInfo(root: string): object;
-    readActivityTail(n: number): string;
+    readActivityTail(n: number): string | Promise<string>;
   };
 export type Ports = ConsoleRuntimeParams & Record<string, unknown>;
 export type ConsoleDependencies = Omit<
@@ -218,6 +219,7 @@ export type HttpPorts = Pick<Ports,
   | 'isVirtualSystemFriend'
   | 'getCfg'
   | 'getState'
+  | 'resolveSessionPlatform'
   | 'getStateWritable'
   | 'getApi'
   | 'getIsAgyBackend'
@@ -225,6 +227,8 @@ export type HttpPorts = Pick<Ports,
   | 'getCurrentMode'
   | 'getClosedAgentPreset'
   | 'getSelfUserId'
+  | 'getSelfDisplayName'
+  | 'resolveSessionRole'
   | 'getStickerStoreWritable'
   | 'getSlangStoreWritable'
   | 'socialV2'

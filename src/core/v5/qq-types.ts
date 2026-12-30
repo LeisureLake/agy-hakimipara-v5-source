@@ -1,7 +1,7 @@
 import type { canBackfillVision } from '../async-vision-backfill.js';
-import type { attachReplyTicket } from '../bridge/reply-ticket.js';
-import type { selectWakeWindow } from '../bridge/send-chain-utils.js';
-import type { canBudgetHistory } from '../bridge/simple-question-budget.js';
+import type { attachReplyTicket } from './reply-ticket.js';
+import type { selectWakeWindow } from './send-chain-utils.js';
+import type { canBudgetHistory } from './simple-question-budget.js';
 import type { buildLongForwardNodes, shouldPackLongForward } from '../group-enhancements.js';
 import type { buildProviderPersonaBlock } from '../owner-context.js';
 import type { isQqFaceEnabled } from '../qq-faces.js';
@@ -67,6 +67,7 @@ export type OnSent = (id: Id) => void;
 export type SendOptions = {
   ai?: boolean;
   segments?: Segment[] | null;
+  ownerReplyId?: string;
   checkCurrentTarget?: (() => boolean) | null;
   forwardMode?: string;
   onSentMessageId?: OnSent | null;
@@ -185,6 +186,7 @@ export type Timing = NonNullable<ReturnType<typeof selectWakeWindow>['timing']> 
 export type Options = Partial<Parameters<typeof selectWakeWindow>[2]> & {
   wakeReason?: string | undefined;
   triggerSeq?: number;
+  consoleControl?: import('./console-turn.js').ControlFactory;
   prepTicket?: object;
   eventId?: Id;
   selfUserId?: Id;
@@ -264,6 +266,7 @@ export type Api = {
   prewarmExternalConnection?(): void;
   getEffectiveBackend?(): string;
   rotateSessionConversation?(id: string, reason: string): { rotated: boolean; queued?: boolean };
+  preparePromptTokens?(id:string): Promise<void>;
   getSessionContextStats?(id: string): Stats | null;
   checkAndRotateIfNeeded?(id: string): { rotated: boolean; reason: string; rotationCount: number };
   sessions: {
@@ -276,6 +279,8 @@ export type Api = {
       wakeTiming?: object | undefined;
       lookupContinuation?: boolean;
       guidedWake?: boolean;
+      consoleControl?: import('./console-turn.js').ControlFactory | undefined;
+      groupContext?: import('./shared-group-context.js').GroupContext;
       recallSignal?: AbortSignal;
       quickModel?: string;
       quickProvider?: string | undefined;
@@ -386,6 +391,7 @@ export type Ports = {
   sessionPolicy(key: string): string;
   isSessionAllowedInCurrentMode: Predicate;
   readRoleState(): { role: string | null; mode: string };
+  groupStateDir?: string;
   resolveSessionRole(key: string): string | null;
   isDirectedAtAi: Predicate;
   saveSocialV2State(): void;
@@ -395,12 +401,14 @@ export type Ports = {
   enqueueForRetry(key: string, text: string, opts: Options): void;
   getSocialV2State(key: string): Conversation;
   extractContextQueryV2(st: Conversation): string;
+  prepareWakePromptV2?(key: string, providerActive: boolean): Promise<Ports['buildWakePromptV2']>;
   buildWakePromptV2(
     key: string,
     reason: string,
     opts: {
       providerScopeContext: Mask | null;
       compactHistory: boolean;
+      triggerSeq?: number;
       snapshotRecent: ModelRow[] | undefined;
       episodeLine: string;
       maxPromptChars: number;

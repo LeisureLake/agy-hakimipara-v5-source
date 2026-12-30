@@ -68,7 +68,38 @@ export type SocialTurn = IncomingMessageData &
     socialV2: ReturnType<IncomingPorts['getSocialV2']>;
     selfUserId: ReturnType<IncomingPorts['getSelfUserId']>;
   };
-export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) {
+
+function isHabitEvidence(event: Message, plainContent: SocialTurn['plainContent'], noAttachments: boolean) {
+  // Synthetic, media and forwarded messages can remain in chat history without counting as habit evidence.
+  return (
+      event.user_id != null &&
+      event.self_id != null &&
+      String(event.user_id) !== String(event.self_id) &&
+      hasOnlyTextSegments(event.message) &&
+      noAttachments &&
+      event.message
+        .map((seg) => seg.data.text)
+        .join('')
+      .trim() === String(plainContent || '').trim()
+  );
+}
+function markGroupOrigin(row:unknown, role:string|undefined, bot:unknown, reply:unknown) {
+  if (row && role !== undefined) {
+    Object.assign(row, {controlRole:role,controlBot:String(bot),controlReply:String(reply??'')});
+  }
+}
+function incomingMetadata(
+  append: RecordIncomingPorts['appendSocialV2Message'],
+  atSelf: unknown,
+  waitForMemory: (write: Promise<void>) => void,
+) {
+  if ('supportsMemoryBarrier' in append && append.supportsMemoryBarrier === true) {
+    return { atSelf: Boolean(atSelf), waitForMemory };
+  }
+  return atSelf ? { atSelf: true } : null;
+}
+
+export async function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) {
   const {
     sanitizeDisplayName,
     appendSocialV2Message,
@@ -103,24 +134,14 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
     trpgCritEvent,
     socialV2,
   } = input;
-  const sender =
-    kind === 'group'
-      ? sanitizeDisplayName(event.sender?.card || event.sender?.nickname) || String(event.user_id)
-      : sanitizeDisplayName(event.sender?.nickname || event.sender?.card) || '私聊';
+  const isGroup = kind === 'group';
+  const { card, nickname } = event.sender ?? {};
+  const displayName = sanitizeDisplayName(isGroup ? card || nickname : nickname || card);
+  const sender = displayName || (isGroup ? String(event.user_id) : '私聊');
   const allForwardIds = [...new Set([...extractForwardIds(event.message ?? []), ...quotedForwardIds])];
-  // Only actual incoming text segments qualify; quoted, forwarded, media and
-  // synthetic/system messages remain usable as chat history, not habit proof.
-  const habitEvidence =
-    event.user_id != null &&
-    event.self_id != null &&
-    String(event.user_id) !== String(event.self_id) &&
-    hasOnlyTextSegments(event.message) &&
-    !mediaList.length &&
-    !allForwardIds.length &&
-    event.message
-      .map((seg) => seg.data.text)
-      .join('')
-      .trim() === String(plainContent || '').trim();
+  const noAttachments = !mediaList.length && !allForwardIds.length;
+  const habitEvidence = isHabitEvidence(event, plainContent, noAttachments);
+  let pending: Promise<void> | undefined;
   const incoming = appendSocialV2Message(
     key,
     sender,
@@ -135,8 +156,10 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
     receivedAt,
     habitEvidence,
     quotedMessageId,
-    explicitAtSelfForBot ? { atSelf: true } : null,
+    incomingMetadata(appendSocialV2Message, explicitAtSelfForBot, write => { pending = write; }),
   );
+  markGroupOrigin(incoming,ticket.controlRole,event.self_id,quotedMessageId);
+  if (pending) await pending;
   flushDeferredExtHistory();
   // QQ 的 @ 段与正文不一定有空格。仅给实时、明确点名后的纯文字保留断句提示；
   // 展示、权限、发给模型的原文及落盘快照均不改变。
@@ -147,8 +170,7 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
     incomingChannel === 'qq' &&
     selfUserId &&
     String(event.self_id) === String(selfUserId) &&
-    !mediaList.length &&
-    !allForwardIds.length &&
+    noAttachments &&
     Array.isArray(event.message)
   ) {
     const offset = event.message[0]?.type === 'reply' ? 1 : 0;
@@ -201,28 +223,31 @@ export function recordIncoming(runtime: RecordIncomingPorts, input: SocialTurn) 
     return null;
   }
   if (socialV2.paused) {
+    const preview = textContent.slice(0, 80);
     globalThis.__hakimiDecisionTrace?.record?.({
       key,
       category: 'wake',
       outcome: 'blocked',
       stage: 'global_paused',
       reason: 'AI 已全局暂停，消息仅入库不唤醒',
-      detail: textContent.slice(0, 80),
+      detail: preview,
       actionHint: { label: '打开运行总览', view: 'overview' },
     });
-    appendActivity(`${key} [reserved2] AI 已暂停，消息仅入库不唤醒：${textContent.slice(0, 80)}`);
+    appendActivity(`${key} [reserved2] AI 已暂停，消息仅入库不唤醒：${preview}`);
     return null;
   }
 
   return { ...input, sender, allForwardIds, incoming };
 }
-type Recorded = NonNullable<ReturnType<typeof recordIncoming>>;
+type Recorded = NonNullable<Awaited<ReturnType<typeof recordIncoming>>>;
 export function resolveTurnState(runtime: ResolveTurnStatePorts, input: Recorded) {
   const { getSocialV2State, log, resolveSessionWakeOverrideV2 } = runtime;
   const { key, plainContent, event, incomingChannel, cfg, receivedAt, selfUserId, kind } = input;
   const st = getSocialV2State(key);
   if (plainContent && event?.user_id != null && Array.isArray(st?.unread) && st.unread.length > 0) {
-    const cancelledByFix = cancelPendingRowsByCorrection(st.unread, event.user_id, plainContent);
+    const cancelledByFix = cancelPendingRowsByCorrection(
+      st.unread, event.user_id, plainContent, event.message_id ?? event.msg_id,
+    );
     if (cancelledByFix > 0) log(`[intake] 收到同发言人明确纠正口令，已取消 ${cancelledByFix} 条未发旧回合 (${key})`);
   }
 

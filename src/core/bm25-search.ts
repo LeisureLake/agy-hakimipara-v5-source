@@ -1,3 +1,4 @@
+import { parseHistoryKey, storedMessageSender } from './v5/legacy-storage.js';
 import type { Id, TextOptions, DocumentStats } from './bm25-search-contracts.js';
 export type {
   FusionOptions,
@@ -86,6 +87,7 @@ interface ConversationEntry {
 }
 
 interface SummaryOptions {
+  neutralHeading?: boolean;
   privateKey?: string;
   isOwner?: boolean;
   ownerQQ?: Id;
@@ -389,10 +391,10 @@ function createMemoryQuery({
     targetPlat = 'desktop';
     targetUid = String(ownerQQ ?? '').trim() || 'desktop_owner';
   } else {
-    const m = /^(?:(qq|wechat):)?private:(\d+)$/i.exec(rawPrivKey);
+    const m = parseHistoryKey(rawPrivKey, 'private');
     if (!m) return null;
-    targetPlat = (m[1] || 'qq').toLowerCase();
-    targetUid = m[2]!;
+    targetPlat = m.platform;
+    targetUid = m.id;
   }
   const cleanOwnerQq = String(ownerQQ ?? '').trim();
   const cleanOwnerWx = String(ownerWechatId ?? '')
@@ -452,12 +454,12 @@ function collectGroupCandidates({
 }: MemoryQuery) {
   for (const entry of Array.isArray(groupEntries) ? groupEntries : []) {
     const key = String(entry?.key ?? '');
-    const gm = /^(?:(qq|wechat):)?group:(\d+)$/i.exec(key);
+    const gm = parseHistoryKey(key, 'group');
     const st = entry?.state;
     if (!gm || !st || typeof st !== 'object') continue;
-    const groupPlat = (gm[1] || 'qq').toLowerCase();
+    const groupPlat = gm.platform;
     if (!crossPlatformOwner && groupPlat !== targetPlat) continue;
-    const groupId = gm[2]!;
+    const groupId = gm.id;
 
     const recent = recentForSummary(st.recentMessages, isOwner);
     const topics = Array.isArray(st.activeTopics) ? st.activeTopics.filter((t) => t && t.text) : [];
@@ -467,7 +469,7 @@ function collectGroupCandidates({
     let userMessages = [];
     let userNames = new Set<string>();
     if (!isOwner) {
-      userMessages = recent.filter((x) => !x.isSelf && String(x.userId ?? x.senderId ?? '') === targetUid);
+      userMessages = recent.filter((x) => !x.isSelf && storedMessageSender(x) === targetUid);
       if (userMessages.length === 0) continue; // 强隔离：非主人只能看自己发过言的共同群
       for (const um of userMessages) {
         const nm = String(um.sender ?? '').trim();
@@ -537,10 +539,10 @@ function collectOwnerCandidates({
         selfWho = '你(桌宠)';
         peerFallback = '主人(桌宠)';
       } else {
-        const pm = /^(?:(qq|wechat):)?private:(\d+)$/i.exec(pKey);
+        const pm = parseHistoryKey(pKey, 'private');
         if (!pm) continue;
-        pPlat = (pm[1] || 'qq').toLowerCase();
-        pUid = pm[2]!;
+        pPlat = pm.platform;
+        pUid = pm.id;
         if (pPlat === targetPlat && pUid === targetUid) continue;
         const verifiedOwner =
           pEntry.isOwner === true ||
@@ -598,7 +600,7 @@ function renderCrossGroupMemory({
   firstBlockOnly,
   nowMs,
   isOwner,
-}: MemoryQuery) {
+}: MemoryQuery, neutralHeading = false) {
   if (candidates.length === 0) return '';
 
   // 结合 BM25 话题相关度与最近活跃时间筛选出最相关的前 N 个跨端会话/群聊
@@ -658,7 +660,7 @@ function renderCrossGroupMemory({
       const rel = [];
       for (let i = 0; i < g.recent.length; i += 1) {
         const cur = g.recent[i]!;
-        const isTargetUser = !cur.isSelf && String(cur.userId ?? cur.senderId ?? '') === targetUid;
+        const isTargetUser = !cur.isSelf && storedMessageSender(cur) === targetUid;
         if (isTargetUser) {
           rel.push(cur);
           const next = g.recent[i + 1];
@@ -671,29 +673,32 @@ function renderCrossGroupMemory({
       pickedMsgs = rel.slice(-msgLimit);
     }
 
-    for (const msg of pickedMsgs) {
-      let who = g.kind === 'owner_dm' ? g.selfWho : '你(群里)';
-      if (!msg.isSelf) {
-        if (g.kind === 'owner_dm') {
-          const baseName = compactOneLine(sanitize(msg.sender || g.peerFallback), 18) || g.peerFallback;
-          who = `${baseName}[主人]`;
-        } else {
-          const baseName = compactOneLine(sanitize(msg.sender || '群友'), 18) || '群友';
-          const uid = String(msg.userId ?? msg.senderId ?? '').trim();
-          const isMsgOwner = Boolean(
-            msg.isOwner || (uid && (uid === resolvedOwnerUid || ownerUidSet.has(uid))),
-          );
-          const isTargetSelf = Boolean(uid && uid === targetUid);
-          let roleTag = '';
-          if (isTargetSelf && isMsgOwner) roleTag = '[主人/当前私聊对象]';
-          else if (isTargetSelf) roleTag = '[当前私聊对象]';
-          else if (isMsgOwner) roleTag = '[主人]';
-          who = uid ? `${baseName}(${uid})${roleTag}` : `${baseName}${roleTag}`;
+    const appendSelectedMessages = () => {
+      for (const msg of pickedMsgs) {
+        let who = g.kind === 'owner_dm' ? g.selfWho : '你(群里)';
+        if (!msg.isSelf) {
+          if (g.kind === 'owner_dm') {
+            const baseName = compactOneLine(sanitize(msg.sender || g.peerFallback), 18) || g.peerFallback;
+            who = `${baseName}[主人]`;
+          } else {
+            const baseName = compactOneLine(sanitize(msg.sender || '群友'), 18) || '群友';
+            const uid = storedMessageSender(msg).trim();
+            const isMsgOwner = Boolean(
+              msg.isOwner || (uid && (uid === resolvedOwnerUid || ownerUidSet.has(uid))),
+            );
+            const isTargetSelf = Boolean(uid && uid === targetUid);
+            let roleTag = '';
+            if (isTargetSelf && isMsgOwner) roleTag = '[主人/当前私聊对象]';
+            else if (isTargetSelf) roleTag = '[当前私聊对象]';
+            else if (isMsgOwner) roleTag = '[主人]';
+            who = uid ? `${baseName}(${uid})${roleTag}` : `${baseName}${roleTag}`;
+          }
         }
+        const body = compactOneLine(sanitize(msg.plain || msg.text || ''), 64);
+        if (body) subLines.push(`  - ${who}：${body}`);
       }
-      const body = compactOneLine(sanitize(msg.plain || msg.text || ''), 64);
-      if (body) subLines.push(`  - ${who}：${body}`);
-    }
+    };
+    appendSelectedMessages();
 
     if (subLines.length > 1) {
       blocks.push(subLines.join('\n'));
@@ -703,7 +708,7 @@ function renderCrossGroupMemory({
   if (blocks.length === 0) return '';
 
   const header = isOwner
-    ? '【跨端与跨群近期记忆（主人视野 · 以下是你在QQ/微信/桌宠与各群刚聊过的内容，共用同一颗猫猫脑子）】'
+    ? (neutralHeading ? '【跨端近期记忆（主人视野）】' : '【跨端与跨群近期记忆（主人视野 · 以下是你在QQ/微信/桌宠与各群刚聊过的内容，共用同一颗猫猫脑子）】')
     : '【共同群聊记忆（你与对方在共同群里的近期互动与印象；绝不提及对方不在的其他群）】';
 
   const joined = `${header}\n${blocks.join('\n')}`;
@@ -715,5 +720,5 @@ export function buildPrivateCrossGroupMemory(options: SummaryOptions = {}) {
   if (!query) return '';
   collectGroupCandidates(query);
   collectOwnerCandidates(query);
-  return renderCrossGroupMemory(query);
+  return renderCrossGroupMemory(query, options.neutralHeading);
 }

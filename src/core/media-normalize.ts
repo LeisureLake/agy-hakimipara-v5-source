@@ -18,7 +18,7 @@ import type { ProcessResult } from './v5/image-tools.js';
 import {
   runFfmpeg,
   makeTempWorkspace,
-  cleanupWorkspace,
+  cleanupWorkspaceAsync,
   pickOutputExt,
   readIfExists,
 } from './v5/image-tools.js';
@@ -435,7 +435,7 @@ async function renderFallback(
       };
     }
   }
-  if (!opts.ffmpegPath && process.platform === 'darwin' && fs.existsSync('/usr/bin/sips')) {
+  if (!opts.ffmpegPath && process.platform === 'darwin' && await fs.promises.access('/usr/bin/sips').then(() => true, () => false)) {
     let sipsEdge = Math.min(maxLongEdge, isTightMultiBudget ? 560 : 800);
     for (let sAttempt = 0; sAttempt < 4; sAttempt += 1) {
       const sipsOut = path.join(dir, `sips-${sAttempt}.jpg`);
@@ -552,12 +552,12 @@ export async function normalizeImageForModel(
     const errFile = path.join(dir, 'ffmpeg-err.log');
     const inExt = info.format === 'jpeg' ? '.jpg' : `.${info.format}`;
     const inFile = path.join(dir, `in${inExt}`);
-    fs.writeFileSync(inFile, buf);
+    await fs.promises.writeFile(inFile, buf);
 
     const job = { ...image, info, maxBytes, maxLongEdge, ffmpeg, dir, inFile, errFile };
     return await (plan.action === 'animate' ? renderAnimation(job) : renderStatic(job));
   } finally {
-    cleanupWorkspace(dir);
+    await cleanupWorkspaceAsync(dir);
   }
 }
 
@@ -692,7 +692,7 @@ export async function compressImageForSticker(
   const dir = makeTempWorkspace(opts.tmpDir);
   try {
     const inFile = path.join(dir, `in${extFromFmt}`);
-    fs.writeFileSync(inFile, buf);
+    await fs.promises.writeFile(inFile, buf);
 
     if (info.animated) {
       return await compressAnimatedSticker({
@@ -780,7 +780,7 @@ export async function compressImageForSticker(
       error: `图片 ${(bytes / 1024 / 1024).toFixed(2)}MB 压缩失败（${lastError || '仍超过上限'}）`,
     };
   } finally {
-    cleanupWorkspace(dir);
+    await cleanupWorkspaceAsync(dir);
   }
 }
 

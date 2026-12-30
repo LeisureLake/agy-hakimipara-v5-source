@@ -1,3 +1,4 @@
+import { parseAllowedGroupIds } from './platform-key.js';
 import type { Config } from './tabletop-games-operations.js';
 export type { Config, TableOperations } from './tabletop-games-operations.js';
 import type { Row, Pack, Settings, Player, Turtle, Table, TableReply } from './tabletop-games-contracts.js';
@@ -77,27 +78,6 @@ export function normalizeTabletopConfig(raw: unknown = {}, existing: Settings = 
       ? src.enabledGames
       : null;
 
-  const parseGroups = (val: unknown) => {
-    const arr = Array.isArray(val)
-      ? val
-      : typeof val === 'string'
-        ? val.split(/[\s,，、;；]+/).filter(Boolean)
-        : [];
-    const parsed = [
-      ...new Set(
-        arr
-          .map((x) =>
-            String(x || '')
-              .trim()
-              .replace(/^(?:(?:qq|wechat):)?group:/i, ''),
-          )
-          .filter((x) => /^\d{4,20}$/.test(x)),
-      ),
-    ].slice(0, 100);
-    if (arr.length > 0 && parsed.length === 0) return ['__invalid_none__'];
-    return parsed;
-  };
-
   const rawMin =
     src.idleTimeoutMinutes !== undefined
       ? Number(src.idleTimeoutMinutes)
@@ -112,7 +92,7 @@ export function normalizeTabletopConfig(raw: unknown = {}, existing: Settings = 
 
   return {
     enabled: src.enabled !== undefined ? Boolean(src.enabled) : Boolean(prev.enabled),
-    allowGroups: src.allowGroups !== undefined ? parseGroups(src.allowGroups) : parseGroups(prev.allowGroups),
+    allowGroups: src.allowGroups !== undefined ? parseAllowedGroupIds(src.allowGroups) : parseAllowedGroupIds(prev.allowGroups),
     idleTimeoutMinutes,
     aiHost: src.aiHost !== undefined ? Boolean(src.aiHost) : prev.aiHost !== false,
     enabledGames: {
@@ -168,6 +148,19 @@ function gameDisplayName(gameType: string) {
 import { createTabletopPacks, createTabletopDraws, createTabletopTimeout } from './v5/tabletop-storage.js';
 import { createTabletopElimination } from './v5/tabletop-undercover.js';
 import { processTableTurn } from './v5/tabletop-turns.js';
+function restoreVotes(entries: unknown) {
+  const votes = new Map<string, number>();
+  if (!Array.isArray(entries)) return votes;
+  for (const entry of entries) {
+    if (!Array.isArray(entry) || entry.length < 2) continue;
+    const [voter, seat] = entry;
+    if (typeof voter !== 'string' && typeof voter !== 'number') continue;
+    if (typeof seat !== 'string' && typeof seat !== 'number') continue;
+    if (String(voter) && Number.isFinite(Number(seat))) votes.set(String(voter), Number(seat));
+  }
+  return votes;
+}
+
 function restoreTables(
   activeSnapshotFile: string,
   tables: Map<string, Table>,
@@ -194,16 +187,16 @@ function restoreTables(
         if (p && p.userId) seatedMap.set(String(p.userId), { ...p, userId: String(p.userId) });
       }
       if (seatedMap.size === 0) continue;
-      const voteEntries = Array.isArray(raw.votes) ? raw.votes : [];
       const restored = {
         ...raw,
         seatedPlayers: seatedMap,
-        votes: new Map(voteEntries.map(([k, v]: [unknown, unknown]) => [String(k), Number(v) || 0])),
+        votes: restoreVotes(raw.votes),
         idleTimer: null,
       };
       tables.set(restored.sessionKey, restored);
-      armExpiryTimer(restored, expiresAt - now);
     }
+    // Only schedule the authoritative record if the snapshot contains duplicate keys.
+    for (const table of tables.values()) armExpiryTimer(table, Number(table.expiresAt) - now);
   } catch {
     return;
   }

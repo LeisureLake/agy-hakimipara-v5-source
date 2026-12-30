@@ -50,6 +50,8 @@ function createRestore({
     seenTokens.add(agentToken);
     const restoreMessages = (items: ChatMessage[] | undefined) =>
       (Array.isArray(items) ? items : []).map((message) => (message?.isSelf === true ? { ...message, isOwner: false, ownerLabel: '' } : message));
+    const lastUnreadSeq = Number(val.lastUnreadSeq) || 0;
+    const mutedUntil = Number(val.mutedUntil);
     const st: Live = {
       wakeConfig: {
         ...defaultWc,
@@ -79,16 +81,16 @@ function createRestore({
       preSleepWaitSatisfiedAt: Number(val.preSleepWaitSatisfiedAt) || 0,
       preSleepWaitObservedAt: Number(val.preSleepWaitObservedAt) || 0,
       preSleepWaitAccumMs: Number(val.preSleepWaitAccumMs) || 0,
-      lastUnreadSeq: Number(val.lastUnreadSeq) || 0,
+      lastUnreadSeq,
       lastReadThroughSeq:
         val.lastReadThroughSeq !== undefined && Number.isSafeInteger(val.lastReadThroughSeq) && val.lastReadThroughSeq >= 0
-          ? Math.min(val.lastReadThroughSeq, Number(val.lastUnreadSeq) || 0)
+          ? Math.min(val.lastReadThroughSeq, lastUnreadSeq)
           : 0,
       providerScopeId: typeof val.providerScopeId === 'string' ? val.providerScopeId : '',
       modelSeenSeqs: new Set(),
       activeTopics: Array.isArray(val.activeTopics) ? val.activeTopics : [],
       pendingThoughts: Array.isArray(val.pendingThoughts) ? val.pendingThoughts : [],
-      mutedUntil: Number(val.mutedUntil) > Date.now() ? Number(val.mutedUntil) : 0,
+      mutedUntil: mutedUntil > Date.now() ? mutedUntil : 0,
       postMuteWaitExplicitAt: Boolean(val.postMuteWaitExplicitAt),
       memberImpressions: (() => {
         const rawImp = val.memberImpressions && typeof val.memberImpressions === 'object' ? val.memberImpressions : {};
@@ -165,6 +167,20 @@ function createStartupReader(
   { snapshot, buildJsonOnlySnapshotObject, updateFingerprintsFromObject, socialV2AsyncWriter, saveSocialV2State }: ReturnType<typeof createSocialStateStorage>,
   { restoreConversation }: ReturnType<typeof createRestore>,
 ) {
+  function selectSnapshot(db: DbSnapshot, mtime: number) {
+    const available = db.count > 0 || db.meta !== null;
+    const fromDb = { raw: { ...db.meta, conversations: db.conversations }, fromRuntime: true, needsRepair: false };
+    if (available && mtime < db.updatedAt) return fromDb;
+    // A failed commit can leave a newer fallback inside the offline-edit grace period.
+    const raw = readJsonSafe(socialV2File, null);
+    const stamp = raw?.pendingRuntimeAt;
+    const needsRepair = typeof stamp === 'number' && Number.isSafeInteger(stamp) && stamp > db.updatedAt;
+    // Delayed JSON serialization can finish after a newer database transaction.
+    const offline = stamp === undefined && db.updatedAt > 0 && mtime > db.updatedAt + 2500;
+    if (available && !offline && !needsRepair) return fromDb;
+    return { raw, needsRepair, fromRuntime: false };
+  }
+
   function loadSocialV2State() {
     try {
       try {
@@ -188,16 +204,7 @@ function createStartupReader(
         count: 0,
         updatedAt: 0,
       };
-      const hasRuntimeSnap = (Number(rtSnap.count) || 0) > 0 || rtSnap.meta !== null;
-      const jsonEditedOffline = jsonMtimeMs > 0 && rtSnap.updatedAt > 0 && jsonMtimeMs > rtSnap.updatedAt + 2500;
-      const raw =
-        hasRuntimeSnap && !jsonEditedOffline
-          ? {
-              paused: rtSnap.meta?.paused === true,
-              quarantinedConversations: rtSnap.meta?.quarantinedConversations || {},
-              conversations: rtSnap.conversations || {},
-            }
-          : readJsonSafe(socialV2File, null);
+      const { raw, needsRepair, fromRuntime } = selectSnapshot(rtSnap, jsonMtimeMs);
       socialV2.paused = raw?.paused === true;
       socialV2.quarantinedConversations.clear();
       if (raw?.quarantinedConversations && typeof raw.quarantinedConversations === 'object') {
@@ -263,10 +270,11 @@ function createStartupReader(
         })();
         if (fileStamp !== null && nowStamp !== null && fileStamp !== nowStamp) {
           log('⚠️ state/social-v2.json 在本次加载期间被其它进程改写，跳过回写以免覆盖更新的状态（是否误开了第二个桥接实例？）');
-        } else if (hasRuntimeSnap && !jsonEditedOffline) {
+        } else if (fromRuntime) {
           socialV2AsyncWriter.schedule(buildJsonOnlySnapshotObject);
         } else {
           saveSocialV2State();
+          if (needsRepair) return;
         }
       }
       if (!tracked.baseline && runtimeDb?.upsertSessionStatesBatch) {

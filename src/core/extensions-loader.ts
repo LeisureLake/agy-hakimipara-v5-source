@@ -83,6 +83,7 @@ export function createExtensionManager(options: ManagerOptions = {}) {
   function close() {
     subscriptions.reset();
     lifecycle.closed = true;
+    registry.clear();
     for (const id of observers.keys()) discardObservations(id);
     stopWatch();
     return sandboxHost ? Promise.resolve(sandboxHost.close()) : Promise.resolve();
@@ -269,72 +270,62 @@ function createExtensionStorage({
   registry: Map<string, Plugin>;
   extDir: string;
 }) {
+  let stateWritable=true, configWritable=true;
   function loadDisabledState() {
-    disabledIds.clear();
     if (!stateFile) return;
     try {
-      if (!fs.existsSync(stateFile)) return;
       const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8').replace(/^\uFEFF/, ''));
-      if (Array.isArray(raw?.disabled)) {
-        for (const id of raw.disabled) {
-          const clean = String(id || '').trim();
-          if (clean) disabledIds.add(clean);
-        }
+      if (!Array.isArray(raw?.disabled)) throw Error('无效的扩展启停记录');
+      disabledIds.clear();
+      for (const id of raw.disabled) {
+        const clean=String(id || '').trim();
+        if(clean) disabledIds.add(clean);
       }
+      stateWritable=true;
     } catch (cause) {
-      fallbackChannel.publish('extensions-loader:lookup:loadDisabledState.parse', cause);
-    }
-  }
-
-  function saveDisabledState() {
-    if (!stateFile) return;
-    try {
-      fs.mkdirSync(path.dirname(stateFile), { recursive: true });
-      fs.writeFileSync(
-        stateFile,
-        `${JSON.stringify({ updatedAt: Date.now(), disabled: [...disabledIds].sort() }, null, 2)}\n`,
-        { encoding: 'utf8', mode: 0o600 },
-      );
-    } catch (err) {
-      log(`[extensions] 保存扩展启停状态失败: ${reason(err)}`);
+      stateWritable=(cause as NodeJS.ErrnoException).code==='ENOENT';
+      if (stateWritable) disabledIds.clear();
+      else fallbackChannel.publish('extensions-loader:lookup:loadDisabledState.parse', cause);
     }
   }
 
   function loadConfigStore() {
-    configsById.clear();
     if (!configFile) return;
     try {
-      if (!fs.existsSync(configFile)) return;
       const raw = JSON.parse(fs.readFileSync(configFile, 'utf8').replace(/^\uFEFF/, ''));
-      if (isPlainObject(raw?.configs)) {
-        for (const [id, cfgObj] of Object.entries(raw.configs)) {
-          const cleanId = String(id || '').trim();
-          if (cleanId && isPlainObject(cfgObj)) {
-            configsById.set(cleanId, { ...cfgObj });
-          }
-        }
+      if (!isPlainObject(raw?.configs)) throw Error('无效的扩展配置');
+      const entries=Object.entries(raw.configs);
+      if (entries.some(([,cfg])=>!isPlainObject(cfg))) throw Error('无效的扩展配置项');
+      configsById.clear();
+      for (const [id,cfg] of entries) {
+        if (id.trim()) configsById.set(id.trim(),{ ...cfg as Data });
       }
+      configWritable=true;
     } catch (err) {
-      log(`[extensions] 读取扩展配置失败: ${reason(err)}`);
+      configWritable=(err as NodeJS.ErrnoException).code==='ENOENT';
+      if (configWritable) configsById.clear();
+      else log(`[extensions] 读取扩展配置失败: ${reason(err)}`);
     }
   }
 
-  function saveConfigStore() {
-    if (!configFile) return;
-    const tmp = `${configFile}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  function saveDisabledState() {
+    return stateWritable && saveConfigStore(stateFile,{disabled:[...disabledIds].sort()});
+  }
+  // Both extension configuration files use the same atomic commit and cleanup.
+  function saveConfigStore(file=configFile, data:object={configs:Object.fromEntries(configsById)}) {
+    if (file===configFile && !configWritable) return false;
+    if (!file) return true;
+    const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     try {
-      fs.mkdirSync(path.dirname(configFile), { recursive: true });
-      const out: Record<string, Data> = Object.create(null);
-      for (const [id, cfgObj] of configsById.entries()) {
-        out[id] = cfgObj;
-      }
-      fs.writeFileSync(tmp, `${JSON.stringify({ updatedAt: Date.now(), configs: out }, null, 2)}\n`, {
-        encoding: 'utf8',
-        mode: 0o600,
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(tmp, `${JSON.stringify({updatedAt:Date.now(),...data}, null, 2)}\n`, {
+        encoding: 'utf8', mode: 0o600,
       });
-      fs.renameSync(tmp, configFile);
+      fs.renameSync(tmp, file);
+      return true;
     } catch (err) {
-      log(`[extensions] 保存扩展配置失败: ${reason(err)}`);
+      log(`[extensions] 保存扩展数据失败: ${reason(err)}`);
+      return false;
     } finally {
       try {
         if (fs.existsSync(tmp)) fs.unlinkSync(tmp);

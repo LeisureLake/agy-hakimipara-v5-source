@@ -1,7 +1,29 @@
+import type { ConfigFiles } from '../contracts/http.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+const pending = new Map<string, Promise<unknown>>();
+export async function inOrder<T>(file: string, task: () => Promise<T>) {
+  file = path.resolve(file);
+  if (process.platform === 'win32') file = file.toLowerCase();
+  const prior = pending.get(file);
+  const current = prior ? prior.then(task, task) : task();
+  pending.set(file, current);
+  try {
+    return await current;
+  } finally {
+    if (pending.get(file) === current) pending.delete(file);
+  }
+}
+
+// The bridge supplies an async companion. Older embedders may provide only the sync writer.
+export function writeJsonAsync<T>(writer: ((file: string, data: T) => void) & {
+  async?: (file: string, data: T) => Promise<void>;
+}, file: string, data: T) {
+  return (writer.async ?? writer)(file, data);
+}
+
 type Log = (msg: string) => void;
 type Builder = object | (() => object);
 interface WriterOptions {
@@ -18,42 +40,77 @@ function temporaryPath(file: string) {
   return file + '.' + process.pid + '.' + crypto.randomBytes(8).toString('hex') + '.tmp';
 }
 
-function writeSync(file: string, data: object) {
+export function writeSync(file: string, data: object, trailingNewline = true) {
+  const text = JSON.stringify(data, null, 2) + (trailingNewline ? '\n' : '');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = temporaryPath(file);
+  let written = false;
   try {
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+    fs.writeFileSync(tmp, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    written = true;
     fs.renameSync(tmp, file);
-  } finally {
+  } catch (error) {
+    if (written || (error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      try {
+        fs.rmSync(tmp, { force: true });
+      } catch (cause) {
+        fallbackChannel.publish('v2-hybrid-speedup:cleanup:flushSync.unlinkSync', cause);
+      }
+    }
+    throw error;
+  }
+}
+
+const transient = (error: unknown) => ['EACCES', 'EBUSY', 'EPERM'].includes((error as NodeJS.ErrnoException)?.code ?? '');
+const delayRetry = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+async function writeInPlace(file: string, text: string, beforeCommit?: () => Promise<void>) {
+  for (let attempt = 1; ; attempt++) {
+    if (beforeCommit) await beforeCommit();
     try {
-      fs.rmSync(tmp, { force: true });
-    } catch (cause) {
-      fallbackChannel.publish('v2-hybrid-speedup:cleanup:flushSync.unlinkSync', cause);
+      await fs.promises.writeFile(file, text, { encoding: 'utf8', mode: 0o600 });
+      return;
+    } catch (error) {
+      if (attempt >= 3 || !transient(error)) throw error;
+      await delayRetry(35 * attempt);
     }
   }
 }
 
-async function publish(file: string, text: string, current: () => boolean, stage: { renaming?: string }) {
+export async function publishAtomicText(
+  file: string, text: string, current: () => boolean = () => true,
+  stage: { renaming?: string } = {}, bridge?: { allowInPlace: boolean; beforeCommit?: () => Promise<void> },
+) {
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
   const tmp = temporaryPath(file);
-  let published = false;
+  let cleanup = true;
   try {
-    await fs.promises.writeFile(tmp, text, { encoding: 'utf8', mode: 0o600 });
+    try {
+      await fs.promises.writeFile(tmp, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') cleanup = false;
+      throw error;
+    }
     for (let attempt = 0; current(); attempt++) {
+      if (bridge?.beforeCommit) await bridge.beforeCommit();
       try {
         stage.renaming = tmp;
         await fs.promises.rename(tmp, file);
-        published = true;
+        cleanup = false;
         return;
       } catch (error) {
-        const code = (error as NodeJS.ErrnoException)?.code;
-        if (attempt >= 2 || !['EACCES', 'EBUSY', 'EPERM'].includes(code ?? '')) throw error;
-        await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1)));
+        if (!transient(error)) throw error;
+        if (attempt >= (bridge ? 3 : 2)) {
+          if (!bridge?.allowInPlace || !current()) throw error;
+          await writeInPlace(file, text, bridge.beforeCommit);
+          return;
+        }
+        await delayRetry((bridge ? 40 : 25) * (attempt + 1));
       }
     }
   } finally {
     delete stage.renaming;
-    if (!published) {
+    if (cleanup) {
       try {
         await fs.promises.rm(tmp, { force: true });
       } catch (cause) {
@@ -108,7 +165,7 @@ export function createAsyncAtomicJsonWriter(
       try {
         const data = build(latest);
         const text = serializeOffThread ? await serializeOffThread(data) : JSON.stringify(data, null, 2) + '\n';
-        if (owner === epoch) await publish(file, text, () => owner === epoch, stage);
+        if (owner === epoch) await publishAtomicText(file, text, () => owner === epoch, stage);
         if (owner === epoch) retries = 0;
       } catch (err) {
         if (owner !== epoch) continue;
@@ -165,4 +222,48 @@ export function createAsyncAtomicJsonWriter(
   }
 
   return { schedule, flushSync, flushAsync, isPending: () => Boolean(dirty || timer || inFlight) };
+}
+
+type JsonFields = Record<string, unknown>;
+type ConfigStore = Partial<ConfigFiles<JsonFields>> & { getCfg?(): JsonFields };
+
+function configSection(value: unknown): JsonFields {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as JsonFields : {};
+}
+
+function readConfigForUpdate(read: (file: string) => JsonFields, file: string): JsonFields {
+  try {
+    const current = read(file);
+    if (!current || typeof current !== 'object' || Array.isArray(current)) throw new Error('配置必须为对象');
+    return current;
+  } catch (error) {
+    // The bridge wraps filesystem failures. Only the requested file being
+    // absent permits a first write, never a parser failure or permission error.
+    const cause = (error instanceof Error ? error.cause ?? error : error) as NodeJS.ErrnoException;
+    if (cause?.code === 'ENOENT' && cause.path === file) return {};
+    throw error;
+  }
+}
+
+// The injected read and atomic publish are synchronous. Re-read both views
+// after the request body arrives, with no yield between the read and commit.
+// Never pass unknown disk-only fields through to public response objects.
+export function updateConfigSection<T extends object>(
+  store: ConfigStore,
+  section: string,
+  normalize: (base: JsonFields) => T,
+  apply: (base: JsonFields) => T,
+) {
+  const live = store.getCfg?.() ?? store.cfg ?? {};
+  const current = configSection(live[section]);
+  const previous = normalize(current);
+  const file = store.ROOT && path.join(store.ROOT, 'config.json');
+  const write = store.atomicWriteJson?.bind(store);
+  const disk = file && store.readConfigObject && write
+    ? readConfigForUpdate(store.readConfigObject.bind(store), file) : undefined;
+  const persisted = configSection(disk?.[section]);
+  const next = apply({ ...current, ...persisted });
+  if (disk && file && write) write(file, { ...disk, [section]: { ...persisted, ...next } });
+  live[section] = { ...current, ...next };
+  return { previous, next };
 }

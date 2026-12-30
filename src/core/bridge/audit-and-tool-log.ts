@@ -1,3 +1,4 @@
+import { inOrder, writeJsonAsync } from '../v5/atomic-json-writer.js';
 type LogItem = Record<string, unknown>;
 interface AuditOptions {
   feedbackFile: string;
@@ -99,7 +100,7 @@ export function createAuditAndToolLogManager({
     return Array.isArray(data) ? data : [];
   }
 
-  function appendFeedbackEntry(entry: LogItem) {
+  function appendToList(entry: LogItem) {
     const safeEntry = {
       ...entry,
       ...(typeof entry?.message === 'string' ? { message: redactSensitiveText(entry.message) } : {}),
@@ -107,8 +108,14 @@ export function createAuditAndToolLogManager({
     const list = readFeedbackEntries();
     list.push(safeEntry);
     if (list.length > 500) list.splice(0, list.length - 500);
-    atomicWriteJson(feedbackFile, list);
+    return list;
   }
+  function appendFeedbackEntry(entry: LogItem) {
+    atomicWriteJson(feedbackFile, appendToList(entry));
+  }
+  appendFeedbackEntry.async = (entry: LogItem) => inOrder(feedbackFile, async () => {
+    await writeJsonAsync(atomicWriteJson, feedbackFile, appendToList(entry));
+  });
 
   function readToolLog(limit = 200) {
     try {

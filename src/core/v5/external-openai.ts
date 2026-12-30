@@ -320,26 +320,17 @@ export async function runOpenAiCompatRequest(options: RequestOptions): Promise<C
           fallbackChannel.publish('external-chat-backend:lookup:runOpenAiCompatRequest.URL', cause);
         }
         if (messages[0]?.role === 'system') messages[0].content = systemInstruction;
-        res = await doFetch(request.withStreamOptions, request.withTools, forceNoToolCall);
-        continue;
-      }
-      if (request.withTools && round === 0 && isUnsupportedToolsErrorText(errTxt)) {
+      } else if (request.withTools && round === 0 && isUnsupportedToolsErrorText(errTxt)) {
         request.withTools = false;
         forceNoToolCall = false;
-        res = await doFetch(request.withStreamOptions, false, false);
-        continue;
-      }
-      if (forceNoToolCall && /tool_choice/i.test(errTxt)) {
+      } else if (forceNoToolCall && /tool_choice/i.test(errTxt)) {
         forceNoToolCall = false;
-        res = await doFetch(request.withStreamOptions, request.withTools, false);
-        continue;
-      }
-      if (request.withStreamOptions && /stream_options|include_usage|unknown.*field|extra_forbidden|unrecognized/i.test(errTxt)) {
+      } else if (request.withStreamOptions && /stream_options|include_usage|unknown.*field|extra_forbidden|unrecognized/i.test(errTxt)) {
         request.withStreamOptions = false;
-        res = await doFetch(false, request.withTools, forceNoToolCall);
-        continue;
+      } else {
+        throw new Error(`OpenAI 兼容接口 HTTP 400: ${redactSecretsFromError(errTxt || res.statusText, [apiKey])}`);
       }
-      throw new Error(`OpenAI 兼容接口 HTTP 400: ${redactSecretsFromError(errTxt || res.statusText, [apiKey])}`);
+      res = await doFetch(request.withStreamOptions, request.withTools, forceNoToolCall);
     }
 
     if (!res.ok) {

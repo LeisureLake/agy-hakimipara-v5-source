@@ -1,9 +1,11 @@
+import { bindControl } from '../v5/console-turn.js';
+import { evaluateScopedMcpAccess } from '../v5/turn-access-policy.js';
 import type {
   Overrides,
   Context,
   SessionsAndLiveRoutesInputs,
-} from '../routes/sessions-and-live-contracts.js';
-import type { Request, Response, Tools } from '../routes/http.js';
+} from '../contracts/sessions-and-live-contracts.js';
+import type { Request, Response, Tools } from '../contracts/http.js';
 
 export function requestSnapshot(ctx: Context) {
   const cfg = ctx.cfg;
@@ -90,3 +92,57 @@ export type SessionRequest = ReturnType<typeof requestSnapshot> &
     url: URL;
     liveTranslateCache: SessionsAndLiveRoutesInputs['liveTranslateCache'];
   } & Pick<Tools, 'readBody' | 'sendJson'>;
+
+type ConsoleMode = 'legacy' | 'tags' | 'tools' | 'quiet';
+
+export function consoleReplyMode(ctx: Context, target: string, group: boolean): ConsoleMode {
+  if (ctx.currentMode !== 'reserved2') return 'legacy';
+  const opts = ctx.cfg.socialV2?.fastPath;
+  const external = ['gemini-api', 'openai-compat'].includes(ctx.cfg.agy?.backendMode ?? '');
+  if (group && (opts?.enabled !== false || external)) return 'tags';
+  const key = ctx.canonicalV2Key?.(target) || target;
+  const lease = ctx.activeTurnReadOnlyLeases?.get?.(key);
+  const access = evaluateScopedMcpAccess({
+    boundKey: key, requestedKey: key, toolName: 'qq_send_message',
+    scopedReadOnlyMcp: opts?.scopedReadOnlyMcp ?? 'auto',
+    denyWritesWithoutLease: opts?.denyWritesWithoutLease !== false,
+    turnPolicy: lease && lease.expiresAt > Date.now() ? lease : null,
+  });
+  return access.allowed ? 'tools' : 'quiet';
+}
+
+export function consoleSendGuide(mode: ConsoleMode, key: string, header: string, ctx: Context) {
+  const bound = ctx.isCliProcessIdentityBound?.() && !header.includes('【会话令牌】');
+  const readGuide = bound ? '若需调用本会话只读工具，参数 key="' + key + '"，可省略 token。' : '';
+  if (mode === 'tags') return readGuide + '如确需在本群发言，仅输出 <cat-reply>独立正文</cat-reply>，否则输出 <cat-silent/>。由宿主核验并投递一次，不调用发送工具。';
+  if (mode === 'quiet') return '当前仅供内部参考，保持静默，不调用任何发送工具。';
+  if (mode === 'legacy') return '如果不需要发言，请不要输出会对外发送的内容。';
+  const token = bound ? '，可省略 token' : '并带上会话令牌';
+  return '文本不会自动发出。确需发言时仅调用一次 qq_send_message 或 qq_reply，参数 key="' + key + '"' + token + '。';
+}
+
+export function consoleOptions(ctx:Context,target:string,mode:ConsoleMode,group:boolean,authorized:()=>boolean) {
+  if(mode==='legacy')return {};
+  const key=ctx.canonicalV2Key?.(target)||target;
+  const owner=ctx.activeTurnReadOnlyLeases??ctx;
+  const lease=ctx.activeTurnReadOnlyLeases?.get?.(key);
+  const token=ctx.getSocialV2State(target).agentToken;
+  const role=ctx.resolveSessionRole?.(target);
+  const expires=Date.now()+300000;
+  return {consoleControl:bindControl(owner,{mode,key,current:()=>
+    Date.now()<expires && authorized() && ctx.getSocialV2State(target).agentToken===token &&
+    ctx.resolveSessionRole?.(target)===role && consoleReplyMode(ctx,target,group)===mode &&
+    (mode!=='tools'||lease===ctx.activeTurnReadOnlyLeases?.get?.(key))
+  })};
+}
+
+export function markSilentNotice(ctx: Context, sessionId: string) {
+  const id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  const queue = ctx.social.silentTurns;
+  queue.set(sessionId, [...(queue.get(sessionId) ?? []), { id, ts: Date.now() }]);
+  return () => {
+    const next = (queue.get(sessionId) ?? []).filter((x) => x.id !== id);
+    if (next.length) queue.set(sessionId, next);
+    else queue.delete(sessionId);
+  };
+}

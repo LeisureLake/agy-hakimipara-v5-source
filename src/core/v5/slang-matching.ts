@@ -275,12 +275,10 @@ export function selectConfirmedSlangForPrompt(
     .filter(({ e }) => slangScopeVisible(e.scope, currentKey))
     .sort(baseOrder);
 
-  if (!rawVisible.length) return [];
 
   const cleanQuery = String(contextQuery || '').trim();
   const queryTerms = cleanQuery ? extractSlangQueryTerms(cleanQuery) : [];
-  const visible = rawVisible.filter((item) => {
-    if (disableRotation === true) return true;
+  const visible = disableRotation === true ? rawVisible : rawVisible.filter((item) => {
     const directHit = Boolean(
       cleanQuery && scoreSlangContextMatch(item.e, cleanQuery, queryTerms, vectorScores) >= 12,
     );

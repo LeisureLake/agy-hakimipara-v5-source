@@ -1,9 +1,11 @@
+import { createGroupOrigins } from './group-memory.js';
 import { createFirstEraTracking } from './memory-first-era.js';
 import { buildCjkFtsTerms } from '../memory/text-and-member-heuristics.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Id, MemoryRuntime, MemoryIdentity } from './memory-sqlite-services.js';
 
-export function prepareMemoryJournal({ db, state }: MemoryRuntime) {
+export function prepareMemoryJournal(runtime: MemoryRuntime) {
+  const { db,state }=runtime;
   function writeAudit(
     action: string,
     targetType: string,
@@ -124,6 +126,7 @@ export function prepareMemoryJournal({ db, state }: MemoryRuntime) {
   return {
     writeAudit,
     checkHasSupersededFacts,
+    origins:createGroupOrigins(runtime),
     stmtInsertEvent,
     stmtUpsertActivity,
     stmtSelectScopeFacts,

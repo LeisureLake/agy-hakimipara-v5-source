@@ -12,7 +12,7 @@ import type { ToolDefinition } from './external-chat-tools.js';
 import { createExternalChatProbeMethods } from './external-chat-probe.js';
 import crypto from 'node:crypto';
 import { randomUUID } from 'node:crypto';
-import { parseV2FastEnvelope } from './v2-hybrid-speedup.js';
+import { parseV2FastEnvelope } from './v5/fast-envelope.js';
 import { DEFAULT_MAX_EXTERNAL_TOOL_ROUNDS, buildDefaultExternalChatToolset, sniffExternalToolIntents } from './external-chat-tools.js';
 import type { TurnOptions, Completion } from './v5/external-types.js';
 import {
@@ -33,7 +33,7 @@ import {
   isSocialV2WakePrompt,
   buildExternalTurnDynamicAnchor,
   buildExternalSystemInstruction,
-  extractPreCachedImagesFromPrompt,
+  loadTurnImages,
   normalizeExternalV2Response,
 } from './v5/external-history.js';
 import { mergeNormalizedUsage } from './v5/external-protocol.js';
@@ -193,7 +193,13 @@ function initializeTurn({
     startedAt,
   };
 }
-function prepareTurn(options: TurnOptions) {
+function turnImages(options: TurnOptions, vision: boolean, input: ReturnType<typeof initializeTurn>) {
+  if (!vision) return [];
+  const { stateDir, workspaceDir, promptText } = input;
+  return options.botImages ?? loadTurnImages(promptText, { stateDir, workspaceDir, sessionKey:input.sessionKey,signal:input.abortCtrl.signal });
+}
+
+async function prepareTurn(options: TurnOptions) {
   const input = initializeTurn(options);
   const {
     enableBuiltinTools,
@@ -265,14 +271,16 @@ function prepareTurn(options: TurnOptions) {
     staticPrefix: useStaticSystemPrefix,
   });
   const effectiveUserPrompt = useStaticSystemPrefix ? `${promptText}${buildExternalTurnDynamicAnchor(promptText)}` : promptText;
-  const images =
-    normCfg.visionEnabled && (!reasoning || reasoning.vision) ? extractPreCachedImagesFromPrompt(promptText, { stateDir, workspaceDir }) : [];
+  const canSeeImages = normCfg.visionEnabled && (!reasoning || reasoning.vision);
+  const images = await turnImages(options, canSeeImages, input);
 
   return {
     ...input,
     systemInstruction,
     historyMessages,
     effectiveUserPrompt,
+    canSeeImages,
+    fromBot: options.botImages !== undefined,
     images,
     activeTools,
     activeExecutor,
@@ -281,7 +289,11 @@ function prepareTurn(options: TurnOptions) {
     useStaticSystemPrefix,
   };
 }
-type TurnContext = ReturnType<typeof prepareTurn>;
+type TurnContext = Awaited<ReturnType<typeof prepareTurn>>;
+function retryTurnImages(ctx: TurnContext) {
+  if (ctx.fromBot || !ctx.canSeeImages || ctx.images.length) return ctx.images;
+  return loadTurnImages(ctx.promptText, { signal:ctx.abortCtrl.signal, stateDir: ctx.stateDir, workspaceDir: ctx.workspaceDir, sessionKey:ctx.sessionKey });
+}
 async function continueTurn(ctx: TurnContext, runner: typeof runGeminiNativeRequest, rawResult: Completion, firstDeltaRecorded: boolean) {
   const {
     promptText,
@@ -365,7 +377,7 @@ async function continueTurn(ctx: TurnContext, runner: typeof runGeminiNativeRequ
           systemInstruction,
           historyMessages: hop2History,
           promptText: hop2UserPrompt,
-          images: [],
+          images: await retryTurnImages(ctx),
           tools: activeTools,
           executeToolCall: activeExecutor,
           maxToolRounds,
@@ -430,7 +442,7 @@ async function continueTurn(ctx: TurnContext, runner: typeof runGeminiNativeRequ
  * 完整对齐 `executeClientLsTurn` 的流式回调、工具事件与会话轮转语义。
  */
 export async function executeExternalChatTurn(options: TurnOptions = {}) {
-  const ctx = prepareTurn(options);
+  const ctx = await prepareTurn(options);
   const {
     timeline,
     effProvider,

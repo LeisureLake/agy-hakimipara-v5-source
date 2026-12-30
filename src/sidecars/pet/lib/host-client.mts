@@ -50,7 +50,7 @@ export class PetRpcError extends Error {
       }
     } catch {
       /* Status alone is usable for non-JSON errors. */
-    
+
       traceFallback('sidecars.pet.lib.host-client:lookup:PetRpcError.parse');
     }
   }
@@ -123,7 +123,14 @@ export const requestLocal: Transport = (endpoint, method, body, timeoutMs) =>
       },
     );
     req.once('error', reject);
-    req.setTimeout(timeoutMs, () => req.destroy(new Error(method + ' timed out')));
+    // Bound the whole request even if a stalled peer keeps sending small chunks.
+    if (timeoutMs > 0) {
+      const deadline = setTimeout(() => {
+        req.destroy(Object.assign(new Error(method + ' timed out'), { code: 'ETIMEDOUT' }));
+      }, timeoutMs);
+      deadline.unref();
+      req.once('close', () => clearTimeout(deadline));
+    }
     req.end(payload);
   });
 
@@ -155,6 +162,8 @@ export class HostClient implements PetClient {
         this.#current === pending &&
         (!connected ||
           failure?.status === 401 ||
+          failure?.status === 403 ||
+          failure?.code === 'ETIMEDOUT' ||
           failure?.code === 'ECONNREFUSED' ||
           failure?.code === 'ECONNRESET')
       ) {
@@ -162,5 +171,63 @@ export class HostClient implements PetClient {
       }
       throw error;
     }
+  }
+}
+
+/** Stable client identity for chat, quota and monitoring, even when the host starts later. */
+export class PetHostBinding implements PetClient {
+  #host: PetClient | null | undefined;
+  #env: NodeJS.ProcessEnv;
+  #transport: Transport | undefined;
+  #generation = 0;
+
+  constructor(env: NodeJS.ProcessEnv, transport?: Transport, host?: PetClient) {
+    this.#env = env;
+    this.#transport = transport;
+    this.#host = host;
+  }
+
+  // Explicit detachment also prevents fallback to a previously supplied environment.
+  attach(host: PetClient | null) {
+    this.#generation++;
+    this.#host = host;
+  }
+
+  #resolve() {
+    return this.#host === undefined ? fromHost(this.#env, this.#transport) : this.#host;
+  }
+
+  status(connected: boolean) {
+    try {
+      if (!this.#resolve()) return 'awaiting_host';
+      return connected ? 'connected' : 'reconnecting';
+    } catch {
+      return 'invalid_host';
+    }
+  }
+
+  call(method: 'RetrieveUserQuotaSummary'): Promise<QuotaResult>;
+  call(method: string, body?: Payload, timeoutMs?: number): Promise<PetResult>;
+  async call(...args: Parameters<PetClient['call']>): Promise<unknown> {
+    const host = this.#resolve();
+    if (!host) throw Object.assign(new Error('桌宠离线，等待宿主授权连接。'), {
+      code: 'client_ls_host_unavailable',
+    });
+    const generation = this.#generation;
+    const fromEnvironment = this.#host === undefined;
+    const { ANTIGRAVITY_LS_ADDRESS: address, ANTIGRAVITY_CSRF_TOKEN: grant } = fromEnvironment ? this.#env : {};
+    const ensureCurrent = () => {
+      if (generation !== this.#generation || (fromEnvironment && (
+        address !== this.#env.ANTIGRAVITY_LS_ADDRESS || grant !== this.#env.ANTIGRAVITY_CSRF_TOKEN
+      ))) {
+        throw Object.assign(new Error('桌宠宿主已切换。'), { code: 'client_ls_host_changed' });
+      }
+    };
+    const result = await host.call(...args).catch((error: unknown) => {
+      ensureCurrent();
+      throw error;
+    });
+    ensureCurrent();
+    return result;
   }
 }

@@ -1,3 +1,4 @@
+import {memoryReady} from '../v5/semantic-memory-channel.js';
 import type { watchBotTurn } from '../chat-bots.js';
 import type { normalizeCompanionConfig } from '../companion-state.js';
 import type { normalizeGroupStyleConfig } from '../group-style.js';
@@ -29,6 +30,7 @@ export type Options = {
   onHistorySaved?(id: string): void;
 };
 export type Chat = Parameters<typeof watchBotTurn>[0] & {
+  emitLive?(event: { type: 'fast_reply'; sessionId: string; key: string; turnId: string; text: string; entries: string[]; streamed: boolean }): void;
   sessions: {
     create(input: object): Promise<unknown>;
     prompt(input: object): Promise<{ result?: { ok: boolean; error?: { message?: string } } }>;
@@ -53,7 +55,15 @@ export type Input = {
   loadImage?: (() => Promise<unknown>) | null;
 };
 export type InputOptions = { token?: string; replyTimeoutMs?: number; injectSharedMemoryPublic?: boolean };
+export function memoryTaskReady(sc:Config['semanticAux'],allowBuiltin=false){
+  return memoryReady({
+    enabled:allowBuiltin||!!sc?.enabled,backend:sc?.backend??'antigravity',openaiBaseUrl:sc?.openaiBaseUrl??'',
+    memoryModelBackend:sc?.memoryModelBackend??'inherit',memoryAntigravityModel:sc?.memoryAntigravityModel??'',
+    memoryOpenaiBaseUrl:sc?.memoryOpenaiBaseUrl??'',memoryOpenaiModel:sc?.memoryOpenaiModel??'',
+  });
+}
 export type Config = {
+  liteRuntime?: boolean;
   genericChannel?: object;
   ownerQQ: Id;
   slang?: { learnerPreset?: string };
@@ -68,7 +78,7 @@ export type Config = {
     embeddingApiKey?: string;
     openaiFallbacks?: readonly { apiKey?: string }[];
   };
-  agy?: { externalApi?: { openaiApiKey?: string; geminiApiKey?: string } };
+  agy?: { model?: string; externalApi?: { openaiApiKey?: string; geminiApiKey?: string } };
   doctor?: { autoHeal?: boolean; autoHealIntervalMin?: number };
   updater?: object;
   douyin?: { syncToSharedMemory?: boolean };
@@ -80,6 +90,7 @@ export type Config = {
 };
 export type Slot = { activity?: string; scene?: string; mood?: string };
 export type ImageOptions = {
+  current?:()=>boolean;
   slot?: Slot;
   roleName?: string;
   content?: string;
@@ -196,6 +207,7 @@ export type Llm = {
 export type Item = {
   tid: string;
   uin: string;
+  imageUrls?: string[] | undefined;
   llm: Llm;
   actions: {
     type: string;

@@ -363,11 +363,7 @@ export function beforeWake(s: HeartState, ctx: WakeContext, t: number): { extraP
     t - s.hintAt < 10 * 60000
   )
     return {};
-  const v = view(s, t),
-    text = String(ctx.recentUserText || '')
-      .split('\n')
-      .at(-1)!
-      .trim();
+  const v = view(s, t);
   const lines = [];
   if (ctx.reason === 'proactiveCheck') {
     const maxPerDay = Math.max(1, Math.min(5, Math.round(Number(c.maxProactivePerDay) || 1)));
@@ -410,7 +406,10 @@ export function beforeWake(s: HeartState, ctx: WakeContext, t: number): { extraP
     s.proactiveDay = todayStr;
     s.proactiveCount = sentToday + 1;
   } else {
-    if (!ctx.unreadCount || !text || /别|不要|不喜欢|不想|引用|转发|^[/>]/.test(text)) return {};
+    if (!ctx.unreadCount) return {};
+    const recent = String(ctx.recentUserText || '');
+    const text = recent.slice(recent.lastIndexOf('\n') + 1).trim();
+    if (!text || /别|不要|不喜欢|不想|引用|转发|^[/>]/.test(text)) return {};
     const habit = !s.hybrid && patterns.find(([k, re]) => v.habits.includes(k) && re.test(text));
     if (habit) {
       lines.push(habit[2]);

@@ -1,3 +1,7 @@
+function stickerStatusBadge(item:StickerSummary) {
+  if (item.hiddenReason) return item.hiddenReason === 'dedup' ? '去重隐藏' : '手动隐藏';
+  return item.packDisabled ? '组禁' : item.effectiveDisabled ? '已禁' : '启用';
+}
 function stickerGridCard(item: StickerSummary) {
   const card = document.createElement('div');
   const isOff = item.effectiveDisabled === true;
@@ -30,7 +34,7 @@ function stickerGridCard(item: StickerSummary) {
   const statusBadge = document.createElement('span');
   statusBadge.className = `pill ${isOff ? '' : 'g'}`;
   statusBadge.style.fontSize = '11px';
-  statusBadge.textContent = item.packDisabled ? '组禁' : item.disabled ? '已禁' : '启用';
+  statusBadge.textContent = stickerStatusBadge(item);
   topRow.append(chkLabel, statusBadge);
 
   const imgBox = document.createElement('div');
@@ -65,11 +69,12 @@ function stickerGridCard(item: StickerSummary) {
   const toggleBtn = document.createElement('button');
   toggleBtn.type = 'button';
   toggleBtn.className = 'small';
-  toggleBtn.textContent = item.disabled ? '▶ 启用' : '⏸ 禁用';
+  toggleBtn.textContent = item.hiddenReason ? '恢复' : item.disabled ? '▶ 启用' : '⏸ 禁用';
   toggleBtn.addEventListener('click', async () => {
+    if (item.hiddenReason && !await uiConfirm('确认恢复这张已隐藏的表情并允许再次调用？')) return;
     toggleBtn.disabled = true;
     try {
-      const r = await api('/api/stickers/update', 'POST', { id: item.id, disabled: !item.disabled });
+      const r = await api('/api/stickers/update', 'POST', { id: item.id, disabled: !item.disabled, restoreHidden:Boolean(item.hiddenReason) });
       if (r?.ok) void loadStickerManager();
       else showConsoleToast('❌ ' + (r?.error || '操作失败'));
     } finally {
@@ -85,12 +90,12 @@ function stickerGridCard(item: StickerSummary) {
   const delBtn = document.createElement('button');
   delBtn.type = 'button';
   delBtn.className = 'small is-subtle-danger';
-  delBtn.textContent = item.origin === 'builtin' ? '隐藏' : '删除';
-  delBtn.title = item.origin === 'builtin' ? '内置表情不可删源文件，点击转为持久化隐藏' : '删除此表情';
+  delBtn.textContent = item.origin !== 'user' ? '隐藏' : '删除';
+  delBtn.title = item.origin !== 'user' ? '仅禁用隐藏，不删除源文件或 QQ 收藏' : '删除此表情';
   delBtn.addEventListener('click', async () => {
     const msg =
-      item.origin === 'builtin'
-        ? `确定隐藏内置表情「${item.desc || item.id}」吗？可在已禁用列表随时恢复，热更新不会丢失。`
+      item.origin !== 'user'
+        ? `确定隐藏表情「${item.desc || item.id}」吗？可在已禁用列表随时恢复，热更新不会丢失。`
         : `确定删除表情「${item.desc || item.id}」吗？`;
     if (!(await uiConfirm(msg))) return;
     delBtn.disabled = true;

@@ -20,7 +20,6 @@ import {
   resolveOwnerChannelPersonaSignature,
   buildOwnerRecentCrossChannelDialog,
 } from './v5/pet-context.js';
-import { isGroupSessionKey, parsePlatformKey } from './platform-key.js';
 import { buildPrivateCrossGroupMemory } from './bm25-search.js';
 import { normalizeTtsConfig, synthesizeSpeech } from './v5/tts-core.js';
 export {
@@ -705,7 +704,6 @@ function buildPetChatPrompt(services: PetChat, { cfg, socialV2, userText, petSt 
     resolveSessionRole,
     readRoleState,
     ownerContext = null,
-    allowed,
     isOwnerPrivateSessionKey,
     getOwnerInteropContext,
     sanitizeUntrustedText,
@@ -732,15 +730,11 @@ function buildPetChatPrompt(services: PetChat, { cfg, socialV2, userText, petSt 
           recordTrace: true,
         })
       : '';
-  const groupEntries = [];
   const privateEntries = [];
   if (interopCtx) {
     for (const [gKey, gState] of socialV2.conversations.entries()) {
       if (!gState || gKey === DESKTOP_PET_SESSION_KEY) continue;
-      if (isGroupSessionKey(gKey)) {
-        const gp = parsePlatformKey(gKey);
-        if (gp && allowed('group', gp.id, cfg, gp.platform)) groupEntries.push({ key: gKey, state: gState });
-      } else if (isOwnerPrivateSessionKey(gKey)) {
+      if (isOwnerPrivateSessionKey(gKey)) {
         if (!petPersonaSig || resolveChannelPersona(gKey) === petPersonaSig) {
           privateEntries.push({ key: gKey, state: gState, isOwner: true });
         }
@@ -753,7 +747,8 @@ function buildPetChatPrompt(services: PetChat, { cfg, socialV2, userText, petSt 
         isOwner: true,
         ownerQQ: interopCtx.ownerQq ?? '',
         ownerWechatId: interopCtx.ownerWechatId ?? '',
-        groupEntries,
+        neutralHeading: true,
+        groupEntries: [],
         privateEntries,
         allowCrossPlatformForOwner: true,
         contextQuery: userText,
@@ -907,7 +902,7 @@ async function sendPetPrompt(
           cacheDir: path.join(stateDir, 'voice-cache'),
           log,
         });
-        const buf = fs.readFileSync(synth.filePath);
+        const buf = await fs.promises.readFile(synth.filePath);
         audioBase64 = buf.toString('base64');
         audioMimeType = synth.mimeType || 'audio/mpeg';
         voiceEngine = synth.engineUsed || '';

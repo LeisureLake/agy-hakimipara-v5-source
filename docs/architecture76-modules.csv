@@ -1,0 +1,966 @@
+﻿分区,发布路径,TS源码,原路径,原有命名导出数,静态分,TS行数,TS最长函数,JS最长函数,上次最高条件密度,当前最高条件密度,所在行,独立专项V8观测,相对引用数,发布SHA256,io_before,io_after,io_async,observed_functions,called_functions
+基础设施、运行时与脚本,cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mjs,src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts,true,2,95,978,104,105,34,34,645,function,0,b25039fd4e64395ff0f66900b964bc5dd44a662ac2c8d47264d33f9102a903a4,0,0,0,44,5
+桌宠及桌面壳,desktop/main.mjs,src/desktop/main.mts,true,1,100,408,66,71,12,12,196,unobserved,1,a635e5fdc39b60587f2b169e6be56c75a5a0217abd7155962b371aa5510d9c6e,0,0,0,0,0
+桌宠及桌面壳,desktop/preload.cjs,src/desktop/preload.cts,true,0,100,26,3,3,3,3,18,unobserved,0,6fefbf7981289ad98d39430fd8b7131382aca0b0eaa27326a3c32206dbbdbd48,0,0,0,0,0
+扩展、市场与插件,extensions/_example-ping.example.mjs,src/extensions/_example-ping.example.mts,true,1,100,39,4,4,3,3,19,function,0,6b15366558427a16d2277be211e7f9c9d47ce6a70bdf0bf9a90cef6633c66ad1,0,0,0,2,1
+AGY 与外部模型,hooks/client-guard.mjs,src/hooks/client-guard.mts,true,8,100,379,68,67,48,48,195,top-level,2,e824a62641d86f7443f476b8e805f59b6b89c12a5b643cb630a983c2dc4a8733,0,0,0,11,0
+扩展、市场与插件,market-catalog/src/fluidsynth-composer/index.mjs,src/market-catalog/src/fluidsynth-composer/index.mts,true,1,95,992,135,127,29,29,750,unobserved,3,d3d63f55ca868b9322a98c8dc98da8ef115e9daf09ca97d909da03df5de8c49e,0,0,0,0,0
+扩展、市场与插件,market-catalog/src/fluidsynth-composer/midi-engine.mjs,src/market-catalog/src/fluidsynth-composer/midi-engine.mts,true,15,97,778,101,99,44,44,255,unobserved,0,3dedd325f3a1729ba806faf6b635b573a480ca2a3d52c7e71590f0acccf76ead,0,0,0,0,0
+扩展、市场与插件,market-catalog/src/fluidsynth-composer/renderer.mjs,src/market-catalog/src/fluidsynth-composer/renderer.mts,true,7,97,760,135,122,23,23,56,unobserved,1,22b9ec69559c6dbe6038c8b5a92537be5e291c5b38b202ca5b04f4672484b80f,0,0,0,0,0
+扩展、市场与插件,market-catalog/src/fluidsynth-composer/unzip.mjs,src/market-catalog/src/fluidsynth-composer/unzip.mts,true,1,100,118,88,81,21,21,30,unobserved,0,5763f0d00c0113e2bfc8981a6d0a77dffe0e77315f86eb9c2c4ab810a33a0514,0,0,0,0,0
+扩展、市场与插件,market-catalog/src/live-keyword-watch/index.mjs,src/market-catalog/src/live-keyword-watch/index.mts,true,1,100,69,19,20,7,7,42,function,0,ead9ad1d5f6c75367e868bcf974d037af61ddcdc577ebe448bb9eccd5ca94688,0,0,0,7,7
+扩展、市场与插件,market-catalog/src/ops-ping-doctor/index.mjs,src/market-catalog/src/ops-ping-doctor/index.mts,true,1,100,32,4,4,3,3,18,function,0,c36cfc44d61ea0dc0a4bd81f67fd0319cc406a27c72e41b7d85bccbbcd30f777,0,0,0,2,1
+扩展、市场与插件,market-catalog/src/overview-quick-notes/index.mjs,src/market-catalog/src/overview-quick-notes/index.mts,true,1,100,68,29,27,12,12,27,function,0,5e619a7794b3597ac1c1476a6f65fd2f8ede94b531e2d3252b7bd288188c1e81,0,0,0,4,4
+扩展、市场与插件,market-catalog/src/persona-fortune/index.mjs,src/market-catalog/src/persona-fortune/index.mts,true,1,100,64,13,13,3,3,13,function,0,ac9b910a291101c1bea39d97012462bd6dc3ca5d2e39a6f63973acaaa8b96112,0,0,0,4,3
+扩展、市场与插件,mods/hakimi-heart/heart.mjs,src/mods/hakimi-heart/heart.mts,true,9,100,386,83,77,41,41,303,unobserved,0,6a64f8ca31fa311c32f4304ec3c4bb2e622c79851b72a484a54f3e2be09ae6e9,0,0,0,0,0
+扩展、市场与插件,mods/hakimi-heart/index.mjs,src/mods/hakimi-heart/index.mts,true,1,100,305,51,47,18,18,217,unobserved,1,65f935fa613d8978388c4902023ed606dfafc6652fc73bdd5d0a3b9021e8b2a0,0,0,0,0,0
+控制台与 HTTP 路由,public/views/bilibili.js,src/public/views/bilibili.ts,true,0,95,927,120,118,39,39,497,unobserved,0,08dd679a6a2e0a691e144e19aed83635d83566d8f1a41948805d0a8e47f43244,0,0,0,0,0
+控制台与 HTTP 路由,public/views/bot-chat.js,src/public/views/bot-chat.ts,true,0,100,454,111,102,20,20,77,unobserved,0,7bef3d56e8f859adcb77e9d4e61e6c83c7a087fedb0a9fc2cd5458bb10800f16,0,0,0,0,0
+控制台与 HTTP 路由,public/views/console-search.js,src/public/views/console-search.ts,true,0,99,512,129,130,30,30,189,unobserved,0,bcba73fa2b9d8a149055f76181162d0e66f93fe01eb820500de68fcfe4cbf139,0,0,0,0,0
+控制台与 HTTP 路由,public/views/core.js,src/public/views/core.ts,true,0,96,879,121,119,37,37,454,unobserved,0,c30377252f2e333d4556da3d1ae872dac3954d570b0e88608f03d8ac7e2c3643,0,0,0,0,0
+控制台与 HTTP 路由,public/views/douyin.js,src/public/views/douyin.ts,true,0,96,949,82,80,36,36,519,unobserved,0,6e57e5988fa7f928b02864b5277664cce9a0c27b54ade03427f312d4c165177e,0,0,0,0,0
+控制台与 HTTP 路由,public/views/external-reasoning.js,src/public/views/external-reasoning.ts,true,0,99,29,0,134,1,1,2,unobserved,0,ed65c0d8478b4296a627d70e4aad1dfd5071726675d3f11f0190c01b3e3836af,0,0,0,0,0
+控制台与 HTTP 路由,public/views/hakimi-heart-panel.js,src/public/views/hakimi-heart-panel.ts,true,0,100,172,85,92,26,26,27,unobserved,0,6df44007eb00048169308af666813c9df43031e87db830e1e510b2385e360928,0,0,0,0,0
+控制台与 HTTP 路由,public/views/liquid-glass-enhancers.js,src/public/views/liquid-glass-enhancers.ts,true,0,97,781,144,146,34,34,693,unobserved,0,01768671eebc2891104d448b024c198db44aa41853369081faee3210e7d2c518,0,0,0,0,0
+控制台与 HTTP 路由,public/views/liquid-glass-optics.js,src/public/views/liquid-glass-optics.ts,true,0,98,591,128,128,20,20,289,unobserved,0,dbd2603a4de520683e8a9cb00daddb4330f538b7d8ba5211b5ec2c96743bce8f,0,0,0,0,0
+控制台与 HTTP 路由,public/views/liquid-glass-toggle.js,src/public/views/liquid-glass-toggle.ts,true,0,98,570,116,121,29,29,280,unobserved,0,78e0dd409dd3e6df1be701eb651a14ecf71a9001d3afb593c94c246fd7862936,0,0,0,0,0
+控制台与 HTTP 路由,public/views/liquid-glass.js,src/public/views/liquid-glass.ts,true,0,97,962,123,103,38,38,451,unobserved,0,78b60dccbf87369dc43c5463acfc3da9a767c3fb1629f9b8a7e6dc6640570cac,0,0,0,0,0
+控制台与 HTTP 路由,public/views/liquid-segmented.js,src/public/views/liquid-segmented.ts,true,0,96,703,150,146,28,28,365,unobserved,0,b37a8164dfd766f968c28e272bd681b08efad3b61418e1758888bfe44c91649f,0,0,0,0,0
+控制台与 HTTP 路由,public/views/live.js,src/public/views/live.ts,true,0,96,921,122,104,43,43,658,unobserved,0,9151e8cdf8d6ba17513893aeaafef868decc17399fd2801fabe737148f10901e,0,0,0,0,0
+控制台与 HTTP 路由,public/views/market-cards.js,src/public/views/market-cards.ts,true,0,100,220,44,41,16,16,132,unobserved,0,b703ddf2d2026d100375eb15fd6d74d47d4a7a2a329b4fc814b1184be8f2c853,0,0,0,0,0
+控制台与 HTTP 路由,public/views/market-diagnostics.js,src/public/views/market-diagnostics.ts,true,0,100,153,58,54,13,13,49,unobserved,0,238c56ee4a3eb097004ee6add8df33fc3a132f2094ed2440748fc598b85c5945,0,0,0,0,0
+控制台与 HTTP 路由,public/views/market-install.js,src/public/views/market-install.ts,true,0,100,257,72,64,22,22,166,unobserved,0,476840a9980782b6f67b1fd0ad005424b1fd1d478f4211c6487eec490bb21868,0,0,0,0,0
+控制台与 HTTP 路由,public/views/market-operations.js,src/public/views/market-operations.ts,true,0,100,242,44,56,17,17,117,unobserved,0,526706d487c20ca5200f833e465a01622536d785d2bd2029f51b87d72794bf6d,0,0,0,0,0
+控制台与 HTTP 路由,public/views/market-panels.js,src/public/views/market-panels.ts,true,0,100,445,108,97,29,29,267,unobserved,0,eed44fc446f4d38e52ed99b96060b9448e93a0ea86251a8127dbea540806396e,0,0,0,0,0
+控制台与 HTTP 路由,public/views/market-publish.js,src/public/views/market-publish.ts,true,0,98,703,98,89,36,36,513,unobserved,0,bc1be85d3cdeeb4b00884296e2ab48d8523c7797d0c19031afd27004f5cb71f8,0,0,0,0,0
+控制台与 HTTP 路由,public/views/market.js,src/public/views/market.ts,true,0,96,967,112,105,32,32,699,unobserved,0,6f1cc57241f96c8eb4588b64098f4577376a1bad6b63c2afe19c082341c2bca5,0,0,0,0,0
+控制台与 HTTP 路由,public/views/memory-audit-wiki.js,src/public/views/memory-audit-wiki.ts,true,0,95,906,135,130,33,33,645,unobserved,0,3f8068bc01fd3d08a93027f709ad480d140a1acf0d541a3368ffcce95a378ea5,0,0,0,0,0
+控制台与 HTTP 路由,public/views/memory-avatars.js,src/public/views/memory-avatars.ts,true,0,95,885,122,122,36,36,346,unobserved,0,bf45fd7fd721c850352f13c58f1859a53da833811067b3b94923f853ce2c64df,0,0,0,0,0
+控制台与 HTTP 路由,public/views/memory-formatters.js,src/public/views/memory-formatters.ts,true,0,96,841,102,92,38,38,421,unobserved,0,82c374d05d79b8e35524e79f03a3dd45578cf04c1c0c69af82039d772f7eb8d8,0,0,0,0,0
+控制台与 HTTP 路由,public/views/memory-growth.js,src/public/views/memory-growth.ts,true,0,97,664,149,145,37,37,413,unobserved,0,4aee073be4d221cb78206c64361fdfdcee5dfb251e101be9cd29b660f39740a3,0,0,0,0,0
+控制台与 HTTP 路由,public/views/memory-starmap.js,src/public/views/memory-starmap.ts,true,0,96,957,109,106,34,34,718,unobserved,0,49b86e381f57f5b2381d5fc9c1d64cdfd3ea9f9577c4e514b9c867e54006baa8,0,0,0,0,0
+控制台与 HTTP 路由,public/views/memory.js,src/public/views/memory.ts,true,0,96,1000,100,94,32,32,235,unobserved,0,bbfa6c6fdf061c2d578a19e6f00606d9445e8f72b90a98d64f1086174d948336,0,0,0,0,0
+控制台与 HTTP 路由,public/views/models.js,src/public/views/models.ts,true,0,97,925,129,104,33,33,494,unobserved,0,048c91bec2bc9e5e66cf7f8eb39f54c418326b58242a2f93f2f2e18dc550e3d9,0,0,0,0,0
+控制台与 HTTP 路由,public/views/navigation-motion.js,src/public/views/navigation-motion.ts,true,0,97,845,130,115,31,31,161,unobserved,0,c8f15b2f4bacbe461c57145970489255549d1208cbc9fba2da650aa118472706,0,0,0,0,0
+控制台与 HTTP 路由,public/views/ncm.js,src/public/views/ncm.ts,true,0,99,530,113,125,29,29,150,unobserved,0,ac1fcd70e3b06670b787cbafd30121c824a3e0a8801d8da75e2f800aa3a40f1d,0,0,0,0,0
+控制台与 HTTP 路由,public/views/onboarding-presets-and-doctor.js,src/public/views/onboarding-presets-and-doctor.ts,true,0,96,788,139,139,45,45,367,unobserved,0,d8edcd9db56620a1e51cc6eb6f4831f33feeb53d60284a027d8d5ce9ad31da78,0,0,0,0,0
+控制台与 HTTP 路由,public/views/onboarding-wechat.js,src/public/views/onboarding-wechat.ts,true,0,99,527,128,133,29,29,87,unobserved,0,8967c0e3c00e76a500aedcad3e66aba721ef9ed397bb874da2bfe8378d4a61f8,0,0,0,0,0
+控制台与 HTTP 路由,public/views/onboarding.js,src/public/views/onboarding.ts,true,0,97,896,78,77,34,34,165,unobserved,0,a9b1950c88bbed7d257b3b04a7d8ad37ae0d62826b0a3e38bfc373c8f94a682f,0,0,0,0,0
+控制台与 HTTP 路由,public/views/ops-hub.js,src/public/views/ops-hub.ts,true,0,98,707,96,83,42,42,329,unobserved,0,d6eca27e53926a094f91d966db303e446f81ba23fd38b227d484ab4a584ac3c8,0,0,0,0,0
+控制台与 HTTP 路由,public/views/overview-dashboard.js,src/public/views/overview-dashboard.ts,true,0,95,927,114,107,44,44,522,unobserved,0,2cbec80420331ebcfd0f404389e41831b1c78fa4ad13bcf10131f21a6087ca28,0,0,0,0,0
+控制台与 HTTP 路由,public/views/persona-companion-and-pet.js,src/public/views/persona-companion-and-pet.ts,true,0,100,543,90,90,35,35,141,unobserved,0,1a7399c20ebfe3ada3e48ee3dc8dd5eb9780e60896703f50aacbfb470f4ef730,0,0,0,0,0
+控制台与 HTTP 路由,public/views/persona-soul-market.js,src/public/views/persona-soul-market.ts,true,0,99,524,118,108,32,32,217,unobserved,0,c820d28974388b98f4692a01200cfbda7db3b6e66f43a3f04e7e00571191b970,0,0,0,0,0
+控制台与 HTTP 路由,public/views/persona.js,src/public/views/persona.ts,true,0,97,756,121,113,45,45,581,unobserved,0,e943e396f5cbab4e74a5ef6602e1d57eb61e2451b32ef0f6593d5a2cb8373656,0,0,0,0,0
+控制台与 HTTP 路由,public/views/pet-stage.js,src/public/views/pet-stage.ts,true,0,97,756,100,104,28,28,310,unobserved,0,4ded34e2ab573bc3de0bda6557602392155e337e346372b73bec35a7aeb6d975,0,0,0,0,0
+控制台与 HTTP 路由,public/views/poll-scheduler.js,src/public/views/poll-scheduler.ts,true,0,100,360,94,95,14,14,84,unobserved,0,3e24dc32a3a65e52f7494e42af4ac63dd28f074d227b7989c8c333b19c948db2,0,0,0,0,0
+控制台与 HTTP 路由,public/views/qzone-browse-history.js,src/public/views/qzone-browse-history.ts,true,0,99,454,113,121,28,28,370,unobserved,0,6b95bc5fac695cd4240b17d276af47e595c767e04bf1a85fefa8fa9a88269c35,0,0,0,0,0
+控制台与 HTTP 路由,public/views/router.js,src/public/views/router.ts,true,0,96,988,131,111,48,48,121,unobserved,0,065e7510ee280f07e6c7d6d02b46b7f8d3b8604415936a1587bebfbf6e06c449,0,0,0,0,0
+控制台与 HTTP 路由,public/views/sessions.js,src/public/views/sessions.ts,true,0,96,895,122,109,48,48,610,unobserved,0,2a6217399c92d7a2b3d3e02491a35d40ff8b41c01e042fdbe35bfc7172696831,0,0,0,0,0
+控制台与 HTTP 路由,public/views/sidebar-customizer.js,src/public/views/sidebar-customizer.ts,true,0,99,523,105,110,23,23,61,unobserved,0,da99e228b0db74bec625bf35e14566260c13a544b7d2aec3badfb76c979185a3,0,0,0,0,0
+控制台与 HTTP 路由,public/views/sidebar-nav-logic.js,src/public/views/sidebar-nav-logic.ts,true,0,96,847,97,92,48,48,447,unobserved,0,21a11d02d774f44b59bbb35c9d29092c166827e228ec254808629ff37783bb8c,0,0,0,0,0
+控制台与 HTTP 路由,public/views/sidebar-nav.js,src/public/views/sidebar-nav.ts,true,0,95,983,143,135,18,18,822,unobserved,0,d60121e7d7c3a7fe770b52e6ca1d5a92fd167a3d5877a5427b8a295ae38b220f,0,0,0,0,0
+控制台与 HTTP 路由,public/views/slang-security.js,src/public/views/slang-security.ts,true,0,97,872,110,107,37,37,415,unobserved,0,d123bbf7e11f2ccd9ae7262f5aee19e3c84760015279774e0c4e3b142a343f34,0,0,0,0,0
+控制台与 HTTP 路由,public/views/small-model-hub.js,src/public/views/small-model-hub.ts,true,0,97,722,122,136,32,32,517,unobserved,0,6fb8ed48ea986fd4d183d754991a341156a98778658dc192ad69c160462d6e2c,0,0,0,0,0
+控制台与 HTTP 路由,public/views/social-v2-addons.js,src/public/views/social-v2-addons.ts,true,0,99,789,93,76,49,49,283,unobserved,0,aeaa47aa7fcde397c51b7f84a2eedb9fc6001881ed830bd1996648d07185e7a6,0,0,0,0,0
+控制台与 HTTP 路由,public/views/social-v2-proactive-and-groups.js,src/public/views/social-v2-proactive-and-groups.ts,true,0,95,945,131,138,34,34,390,unobserved,0,49c485f177675f02354f49e95cc8d9e2e630ec3fdd0ecce86371e3ace4ee98b9,0,0,0,0,0
+控制台与 HTTP 路由,public/views/social-v2-tts.js,src/public/views/social-v2-tts.ts,true,0,98,644,91,93,32,32,353,unobserved,0,a77fe302b66aabe48b37cf5ccdd1b0b37f0403df5c81d972a22e566c0ab734ee,0,0,0,0,0
+控制台与 HTTP 路由,public/views/social-v2.js,src/public/views/social-v2.ts,true,0,96,914,115,92,47,47,47,unobserved,0,47485aae80e89ab811ecac8157fc09d357d0ffb4c92c40f4582cf1756a5f53fa,0,0,0,0,0
+控制台与 HTTP 路由,public/views/stability-observability.js,src/public/views/stability-observability.ts,true,0,100,204,71,78,37,37,39,unobserved,0,cf318969b9f077f7a62f1d4cd75584319962284c40b40eb838baf6423c25391c,0,0,0,0,0
+控制台与 HTTP 路由,public/views/sticker-manager.js,src/public/views/sticker-manager.ts,true,0,97,804,72,66,28,28,388,unobserved,0,1e2b85f699b570a24cd6444116a63bb2a3bed7f764f8c65c103e816a5dff3906,0,0,0,0,0
+控制台与 HTTP 路由,public/views/store.js,src/public/views/store.ts,true,0,100,115,103,108,9,9,79,unobserved,0,1372c6dd70e6c905b3c1472d006d319c1336b720d1a26cfebc4a19965bcdcef1,0,0,0,0,0
+控制台与 HTTP 路由,public/views/studio-and-shared-ops.js,src/public/views/studio-and-shared-ops.ts,true,0,96,946,121,119,45,45,770,unobserved,0,6a1034611f528679562d9dab8503eebd27e9d47ed918374742b1775de7298e8b,0,0,0,0,0
+控制台与 HTTP 路由,public/views/updater-shared.js,src/public/views/updater-shared.ts,true,0,96,982,79,79,26,26,706,unobserved,0,7b2a7be3a987bc8b2e94dbdca6ad376a307e267bf0bd613b8067a31a0c912f86,0,0,0,0,0
+控制台与 HTTP 路由,public/views/usage.js,src/public/views/usage.ts,true,0,97,865,65,60,22,22,522,unobserved,0,d51ba42ea38aa135a7e6fff8d39bdfab4a0d10711eaee8674f72a5989f663017,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-access-requests.js,src/public/views/v5-access-requests.ts,false,0,100,378,104,99,28,28,139,unobserved,0,2b81564ac78e8ca58f7a2091062dcb8b70503625d496a909eee46e6f0722b95a,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-appearance.js,src/public/views/v5-appearance.ts,false,0,97,719,141,132,44,44,585,unobserved,0,3c053513ed8189920b22c86726ec1319900dea348ca2910cd708ed9be7d955ce,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-bili-accounts.js,src/public/views/v5-bili-accounts.ts,false,0,98,579,78,90,22,22,514,unobserved,0,5302e287f8e6abbe54ee620bbf152f40d922501f2dc5f631b23a1d53c1cca1d8,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-channel-setup.js,src/public/views/v5-channel-setup.ts,false,0,100,65,52,60,22,22,1,unobserved,0,00e593332b73d38673dccee225a919705a9865f27e06a85b833a5d9350e82854,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-companion-calendar.js,src/public/views/v5-companion-calendar.ts,false,0,100,424,97,86,27,27,55,unobserved,0,1fceeca5beaa6c2ac854962ebd2eff83dd8cd005d658f9698a8951b6db03e532,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-connection-guide.js,src/public/views/v5-connection-guide.ts,false,0,100,427,86,81,48,48,234,unobserved,0,732439dfcfd9ca5726f31b79f747ef1249c67ea5452e6576bf8cd21ce2116600,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-console-doctor.js,src/public/views/v5-console-doctor.ts,false,0,99,308,126,126,35,35,25,unobserved,0,ffda87ccd3f25ec154a0b09971b8ca9ad8f8e9a8d900df7caf5a5f00e3d349da,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-douyin-controls.js,src/public/views/v5-douyin-controls.ts,false,0,100,151,27,28,8,8,1,unobserved,0,a5c7e247b2ea6e41f6feefbdac68e66b642cf815f5b3811ea3d55a7215a2e4b2,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-douyin-playback.js,src/public/views/v5-douyin-playback.ts,false,0,100,250,122,116,45,45,128,unobserved,0,c204f666c012c7003dac3e14ef5e216069ac8f00f3d520c8c3ce9ed60e13ce03,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-effort-control.js,src/public/views/v5-effort-control.ts,false,0,100,205,105,103,17,17,121,unobserved,0,b51d214d92086373877b89ee37bc56d0173a6179265782cc37650ff9342c8526,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-extension-capsule.js,src/public/views/v5-extension-capsule.ts,false,0,100,229,62,60,24,24,129,unobserved,0,94009f5a983c34d619e37c18d14f1561af02ea7fc35d66d51e38691f65a8142b,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-extension-table.js,src/public/views/v5-extension-table.ts,false,0,100,165,120,104,39,39,3,unobserved,0,d2f771d853d5931c8688ab99a5198d2d55239b1343a72545514d6ffb3fd91c9e,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-external-models.js,src/public/views/v5-external-models.ts,false,0,98,611,72,75,39,39,260,unobserved,0,dad08ff31b0823c5f31f6eea3de317998497ef7a12a9dddc0b4eceb260f5b44d,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-fact-check-options.js,src/public/views/v5-fact-check-options.ts,false,0,98,580,78,86,41,41,460,unobserved,0,b8128ffbdd81cafac5c7144afb5a2ddec8e9c2bc1a35b581da94b594693d2c39,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-glass-controls.js,src/public/views/v5-glass-controls.ts,false,0,99,325,137,134,18,18,21,unobserved,0,33668313519ad90514da4cd1fc4411fed6614cbecaa6a6add6e8c59883e29789,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-glass-droplets.js,src/public/views/v5-glass-droplets.ts,false,0,98,564,109,96,41,41,152,unobserved,0,7abff221c3d2ecf482568ddd642492795f25eff3e840488e26d0195ec62e3933,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-glass-popovers.js,src/public/views/v5-glass-popovers.ts,false,0,98,568,135,131,33,33,357,unobserved,0,6e69d2a96991ff018d3be2bb74cbadbd8213191856e60bfacb6427fc1bedc48f,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-glass-selects.js,src/public/views/v5-glass-selects.ts,false,0,100,328,110,109,16,16,145,unobserved,0,13b7168707ec8d2dbacaedd77c2e3bc6dacc9ea028bf1e9b058454e052f32e84,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-glass-springs.js,src/public/views/v5-glass-springs.ts,false,0,97,787,114,107,32,32,688,unobserved,0,e67c072af0ecd85ca44247692533455a18dc604c9e40353e53ee8491f2b9c431,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-glass-surface.js,src/public/views/v5-glass-surface.ts,false,0,98,604,108,100,29,29,117,unobserved,0,ee0eacc39505f4e6982121708688272e2693b666c9996ded232e01bce482052b,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-live-blocks.js,src/public/views/v5-live-blocks.ts,false,0,99,501,67,72,26,26,402,unobserved,0,525bfb5eb83821523b2db47d0c851f08fad9c59229ff4f4c359b6f4e124aea92,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-live-sessions.js,src/public/views/v5-live-sessions.ts,false,0,99,447,87,86,35,35,192,unobserved,0,525dfdca78a843be201424075eb438636d1742718f24982b27e0911031b86c40,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-live-stream.js,src/public/views/v5-live-stream.ts,false,0,100,209,97,110,44,44,32,unobserved,0,6584fdf767cbb066d33f2b85e6becebefdca9b7cfa3c73fb5b0e4cc0874bc8f0,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-market-browser.js,src/public/views/v5-market-browser.ts,false,0,98,684,107,108,35,35,377,unobserved,0,152878e00b4cc5b74481ac1937acfac5dcdf4c6cd24498ba3efd9a13c83fc3c6,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-market-library.js,src/public/views/v5-market-library.ts,false,0,100,195,80,81,17,17,1,unobserved,0,ec459f8543b20fbba4cad97e18aaaecd13c50d3963172d0453fcebc7f1a89efa,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-memory-admin.js,src/public/views/v5-memory-admin.ts,false,0,98,625,115,110,48,48,457,unobserved,0,6de876568a2f8cdc73e86773459b8e117052e691388c0dc75aaa5f379a73f9bb,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-memory-groups.js,src/public/views/v5-memory-groups.ts,false,0,99,355,129,133,24,24,272,unobserved,0,c1c02947387aa97018fcde6dc4e2c0eb4c70a057727b254a6afe963cfd003d3a,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-memory-links.js,src/public/views/v5-memory-links.ts,false,0,99,495,85,79,30,30,419,unobserved,0,ab8e98e585ec3a718219e3ab9c0d454466820a3f9b435c4e716f750251ea955d,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-memory-profile.js,src/public/views/v5-memory-profile.ts,false,0,97,680,138,138,39,39,408,unobserved,0,1dbf95338c0187c0d6939dbcc832ba40946602fbefa8f715be273f5a2c68fe17,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-memory-recall.js,src/public/views/v5-memory-recall.ts,false,0,100,465,102,103,26,26,220,unobserved,0,143cc8976d4b63769fed7c4989da4259d1f2844bac236ca143d9a3be9844cd19,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-memory-records.js,src/public/views/v5-memory-records.ts,false,0,100,443,65,63,19,19,3,unobserved,0,0dd1ec43f3f217c64772069e12f095bcad7c39558e783c7733a9636881aef302,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-model-engine.js,src/public/views/v5-model-engine.ts,false,0,100,387,95,94,26,26,155,unobserved,0,604094c9535da3a158bac7ab5c493bc945f717f96716de9582d6766b8fef800c,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-model-scopes.js,src/public/views/v5-model-scopes.ts,false,0,100,352,65,58,39,39,287,unobserved,0,292a8a982048fd726105e221aee915b96f47bd97a1b31a6c16f719b277d14774,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-music-options.js,src/public/views/v5-music-options.ts,false,0,100,248,44,52,27,27,218,unobserved,0,4bdd32ac126ae9192066c28dfee1a95102258050d9a5bb4d356e1138196d500a,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-navigation-overlays.js,src/public/views/v5-navigation-overlays.ts,false,0,98,532,131,121,39,39,87,unobserved,0,75b3908e4a5b3068a32de06d110bb273002f3a2a824d9535ad6a6dd3c5f62316,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-ops-panels.js,src/public/views/v5-ops-panels.ts,false,0,97,689,126,134,30,30,449,unobserved,0,534c81f6813032b6624efeb857ecee5e365344f13b25bba7031ed571f7a66ef2,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-overview-cards.js,src/public/views/v5-overview-cards.ts,false,0,98,528,130,142,40,40,1,unobserved,0,9ccbe6f3e0b7e89565b29d15466b9212fb49883959a10c90f01f8a87e95f9d58,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-overview-metrics.js,src/public/views/v5-overview-metrics.ts,false,0,100,28,27,34,17,17,1,unobserved,0,317dbd389104a64747978fa9e8a101dace9d39a5e3ff764364e9e5b3c823e940,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-overview-preview.js,src/public/views/v5-overview-preview.ts,false,0,100,318,99,116,40,40,92,unobserved,0,027a78a2fc100ed06f9698254679479ffe72e9e8dc8ffd0288bf32c19601e394,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-owner-settings.js,src/public/views/v5-owner-settings.ts,false,0,100,288,60,72,22,22,107,unobserved,0,bf38c8bfb48744e5474c95c66dde17eb5b87df0b4b2ccf6908765fdeae4870b7,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-owner-status.js,src/public/views/v5-owner-status.ts,false,0,100,289,105,75,17,17,10,unobserved,0,8239a251cc110d4ff96f41732fc61bf6ac3df0429c9d3abc5eb1b748d63ab994,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-pet-console.js,src/public/views/v5-pet-console.ts,false,0,95,789,133,131,46,46,1,unobserved,0,4d33381f4d7271a4927226f5728461c16ad7ae4a9925dd84254ef7f6bc451e66,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-proactive-groups.js,src/public/views/v5-proactive-groups.ts,false,0,100,354,105,101,26,26,157,unobserved,0,adb87462d5a73f311ff3336ae75a418993e53d84eb1508eac796e60726b26f6e,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-range-motion.js,src/public/views/v5-range-motion.ts,false,0,100,432,91,91,34,34,191,unobserved,0,36251d4662c041d964983389b30944d793b7785d75b1c3e406197815efcfee1d,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-reply-speed.js,src/public/views/v5-reply-speed.ts,false,0,100,334,58,68,16,16,270,unobserved,0,c5a38b05bd2f3d08f1ff528f32bfd5dcad6258293c5902d356fa13f65949b459,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-role-composition.js,src/public/views/v5-role-composition.ts,false,0,99,488,109,100,40,40,378,unobserved,0,b6ff32b567b8e7d5911db6cf6fc99926978c532041caf4c4fab20f51a66a303e,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-role-editor.js,src/public/views/v5-role-editor.ts,false,0,97,753,121,114,25,25,632,unobserved,0,95eda06b13173e238b3ed80d50be66f780745c0c44f2a36585259ae48e41c193,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-role-sharing.js,src/public/views/v5-role-sharing.ts,false,0,100,445,60,61,26,26,255,unobserved,0,403d5c4e60dfde5edadb1ccf1210a191d6eb5e4f7f2a2e1417aca7507611e3f9,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-route-actions.js,src/public/views/v5-route-actions.ts,false,0,100,378,72,81,31,31,52,unobserved,0,59b71eb98654672dea49921af1a571324ef38c2973fe75a76f0bcbfdcd4d5015,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-route-layout.js,src/public/views/v5-route-layout.ts,false,0,99,341,138,142,41,41,35,unobserved,0,f09a6832f0b16647e805ef4e694bb8e0bb2bd2b5d8631b5789afc1316e4f2fe3,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-route-status.js,src/public/views/v5-route-status.ts,false,0,98,484,124,132,34,34,365,unobserved,0,75d010058253140850fe29cc8cfcef3accdf9d858388e4d58ee41493bffaa0b9,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-session-actions.js,src/public/views/v5-session-actions.ts,false,0,100,264,101,97,17,17,97,unobserved,0,c34bdddc3debc850335e842719bef296a0335d331872f943d091ab4f0f647812,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-session-details.js,src/public/views/v5-session-details.ts,false,0,99,500,101,107,42,42,105,unobserved,0,2c919b371c192bc34c6e03e8add5c900d3950fc70f012b9980513d9a89a03248,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-session-editors.js,src/public/views/v5-session-editors.ts,false,0,100,405,63,69,31,31,216,unobserved,0,d665f7bbe5e309bb4f38407489f13951a8b589bae7bc705bcef62ac1fb70cf0a,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-session-list.js,src/public/views/v5-session-list.ts,false,0,98,629,95,82,43,43,149,unobserved,0,630d6679b9e4a51389efa62e9e39bb68ce43051a4098bc1bedf63c155fad5593,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-sidebar-reorder.js,src/public/views/v5-sidebar-reorder.ts,false,0,97,741,127,117,21,21,241,unobserved,0,e1a6dfe4cc87f343998106949a2e63a8758918cc22b7cc42a194d9c4256b7a4c,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-slang-catalog.js,src/public/views/v5-slang-catalog.ts,false,0,100,430,32,39,16,16,331,unobserved,0,853e0b4e158b34287bcb3dfe53b9279a13c38bcf5c13d674283fbaa3256714ad,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-social-activity.js,src/public/views/v5-social-activity.ts,false,0,100,287,41,48,33,33,140,unobserved,0,139cd9c82eb01fbad7af2d6ac168e132a487f7d57e5240b7141dba2da7afd6eb,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-social-form.js,src/public/views/v5-social-form.ts,false,0,97,774,103,112,39,39,260,unobserved,0,9fbebeb05191755496e37ee9f5841fe581893cfe7748bb033cbb98b0d1e415ae,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-social-hub.js,src/public/views/v5-social-hub.ts,false,0,99,480,93,86,29,29,322,unobserved,0,e8fd596dd07adf97a20a3c43a4e1718c3b5aaa753ce2c5f0061ac38b7e135545,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-starmap-controls.js,src/public/views/v5-starmap-controls.ts,false,0,100,426,107,109,34,34,1,unobserved,0,1445c31a0dd63d39ad0782ddfcfa971bc391960dddf0084b065e6f746152b5ac,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-sticker-cards.js,src/public/views/v5-sticker-cards.ts,false,0,100,231,116,118,22,22,1,unobserved,0,c192dc176ae02be209406ab87688ec8206060dbea51c7b319973e729b91ed186,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-studio-editor.js,src/public/views/v5-studio-editor.ts,false,0,98,570,116,121,38,38,442,unobserved,0,50a2748ed9be063b5425ee713c8b821a7de3c8f24d52ca3edb32e2d9b0ca6f81,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-tabletop-options.js,src/public/views/v5-tabletop-options.ts,false,0,100,282,89,88,44,44,40,unobserved,0,7539e6db621b7ea4dd72d67159d33c7e307c69bb3305441505dcfadc55f20d8b,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-trpg-options.js,src/public/views/v5-trpg-options.ts,false,0,97,683,70,71,19,19,182,unobserved,0,8165b8c65506913fd166eac0f0048d5a3a0ef37affcbb10e4f67e78ab8d0421a,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-update-dialog.js,src/public/views/v5-update-dialog.ts,false,0,97,629,115,119,47,47,265,unobserved,0,2f8d98263aa85632826ae6427dad8dc77667c862889afa2deff650252a3050c3,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-usage-chart.js,src/public/views/v5-usage-chart.ts,false,0,99,536,124,107,46,46,1,unobserved,0,e52f4aa0e5a41ec192dfe808ea44a22f995bc1a75e0e278d45a301ed7e54104f,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-wake-cards.js,src/public/views/v5-wake-cards.ts,false,0,99,223,129,122,14,14,97,unobserved,0,07aecda2af86dc2d92452acfe312875f83afd54c4d3b48df14d8a36039b409d7,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-wake-presets.js,src/public/views/v5-wake-presets.ts,false,0,99,302,112,132,44,44,190,unobserved,0,c950f808f0700b6bdfe2f79243ff8a101a355814a01f0d58e176c53fc2a5a7dd,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-wake-settings.js,src/public/views/v5-wake-settings.ts,false,0,100,347,87,91,35,35,1,unobserved,0,f48a9e32326e8e94e438ef34181d13d7af32b23d1a1d9bf1c284caae84c95897,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-wallpaper-gallery.js,src/public/views/v5-wallpaper-gallery.ts,false,0,96,812,132,135,48,48,186,unobserved,0,80471f5a34f8e7ef17f6bc8e7aa9c636f9e179740179821de22a1db8b4c9ca55,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-wallpaper-storage.js,src/public/views/v5-wallpaper-storage.ts,false,0,99,449,134,135,19,19,323,unobserved,0,359aa0a85e04b0f5eeaf8e7c5a8c8df764c887d0e8609596e0c9ac10ffa1cb88,0,0,0,0,0
+控制台与 HTTP 路由,public/views/v5-whale-launcher.js,src/public/views/v5-whale-launcher.ts,false,0,99,449,87,91,45,45,22,unobserved,0,07f61f580d34a11d63fe5f2bfcc7152884a327ea84fa75b3ac81873ee2c06a2c,0,0,0,0,0
+控制台与 HTTP 路由,public/views/view-registry.js,src/public/views/view-registry.ts,true,0,100,94,79,70,8,8,29,unobserved,0,6eeca854749e8ace791d5584ce8c612f14608eb84040b9a6f11da9fafa98364c,0,0,0,0,0
+控制台与 HTTP 路由,public/views/wallpaper-prism.js,src/public/views/wallpaper-prism.ts,true,0,96,971,132,112,29,29,152,unobserved,0,0c72fff5eb2b5aa66ac970c5da3178e9a8d565885a009c6eb378e0d1038ee96b,0,0,0,0,0
+控制台与 HTTP 路由,public/views/whitelist-form.js,src/public/views/whitelist-form.ts,true,0,99,304,110,120,40,40,29,unobserved,0,1e67907d1dbbe1d3e395d69bc3718e0422cfefa7c14a9966a66bd160191b580c,0,0,0,0,0
+基础设施、运行时与脚本,scripts/bench-p3.mjs,src/scripts/bench-p3.mts,true,0,100,83,10,9,2,2,25,unobserved,4,81c833b5ca9e982a3f972ae36336f4c38149606616cabfa6a203d621feb1b755,0,0,0,0,0
+基础设施、运行时与脚本,scripts/bench-p6-e2e.mjs,src/scripts/bench-p6-e2e.mts,true,0,100,115,8,8,2,2,17,unobserved,5,ee8a361b4bb30c37a2bd01807fafa8fc58d29719f9cfec73ebb9ebfe8dae6359,0,0,0,0,0
+基础设施、运行时与脚本,scripts/bench-perf7-load.mjs,src/scripts/bench-perf7-load.mts,true,0,100,133,95,90,8,8,32,unobserved,2,25d9d5ce65736542598c8e0d27b3600b849991fe9902853fb0431dbb90476840,0,0,0,0,0
+基础设施、运行时与脚本,scripts/bench-perf7.mjs,src/scripts/bench-perf7.mts,true,0,100,15,0,0,0,0,0,unobserved,1,d1c8cc632f557ba5be6d2575c06933ffecb8658a19820cf378aa35d68794c06f,0,0,0,0,0
+基础设施、运行时与脚本,scripts/bench-reply-p0.mjs,src/scripts/bench-reply-p0.mts,true,0,100,40,10,11,3,3,12,unobserved,2,3c6cfcecbb635168ce4d8129e663f425e651951149a951963c2b242921a75809,0,0,0,0,0
+基础设施、运行时与脚本,scripts/build-mods-registry.mjs,src/scripts/build-mods-registry.mts,true,7,100,419,138,113,32,32,221,unobserved,3,a7e7b61aeb44d8b40de340e815d05413b6e224d49fd2d464e22cd77c2d61faa9,0,0,0,0,0
+基础设施、运行时与脚本,scripts/bump-version.mjs,src/scripts/bump-version.mts,true,2,100,171,91,70,18,18,26,unobserved,1,279d5b7c5424b7de2954dd0ccec1ea10c7f44f6b0705bfc1c583d243b7ca68c1,0,0,0,0,0
+基础设施、运行时与脚本,scripts/check-all.mjs,src/scripts/check-all.mts,true,0,100,256,38,32,9,9,31,unobserved,1,5fa42c34bc4fe7521cc04b3adccbb7ae272458dead271331135b4d6613d82d5b,0,0,0,0,0
+基础设施、运行时与脚本,scripts/check-onebot-status.mjs,src/scripts/check-onebot-status.mts,true,0,100,54,0,0,0,0,0,unobserved,2,70bfe1e74e6cd4824e79ae10e274fe4569931d735b0aa50d17c1d2515cfa09ea,0,0,0,0,0
+基础设施、运行时与脚本,scripts/diagnose-acl.mjs,src/scripts/diagnose-acl.mts,true,0,100,102,21,26,9,9,36,unobserved,2,5387bc1df4de89987014bdf43787021150e18d6eb7a4a18ff8f3d3da41dcd2b0,0,0,0,0,0
+基础设施、运行时与脚本,scripts/doctor.mjs,src/scripts/doctor.mts,true,0,100,88,35,32,14,14,35,unobserved,2,e08a0cfa6161592ab2d730285b0df19146a2d64e4cd13041b65bc35dde99a303,0,0,0,0,0
+基础设施、运行时与脚本,scripts/fixtures/demo-greet-plugin.mjs,src/scripts/fixtures/demo-greet-plugin.mts,true,1,100,21,1,1,2,2,9,unobserved,0,c6056da203040ba59407e9edf7da6f36b2d101c19227212effb5cb832607bc04,0,0,0,0,0
+基础设施、运行时与脚本,scripts/fixtures/perf7-turn.mjs,src/scripts/fixtures/perf7-turn.mts,true,2,99,179,145,136,14,14,41,unobserved,2,b27dce0c9de783d636dfaae042e597715f49439a11f98296610266e7b2766d28,0,0,0,0,0
+基础设施、运行时与脚本,scripts/fixtures/probe-sandbox-ext.mjs,src/scripts/fixtures/probe-sandbox-ext.mts,true,1,100,20,12,12,2,2,6,unobserved,0,e45dbced750aa2c87c56d16ca5375e12b0fdc48f7a3cba15895b60722244bb42,0,0,0,0,0
+基础设施、运行时与脚本,scripts/harden-state-acl.mjs,src/scripts/harden-state-acl.mts,true,0,100,113,29,33,6,6,27,unobserved,2,eaa8ea8ff05d49cb847bcbce88862e5bb5dc45a1cf5dd2382fa33e6f78025b5c,0,0,0,0,0
+基础设施、运行时与脚本,scripts/helpers/console-view-vm.mjs,src/scripts/helpers/console-view-vm.mts,true,2,100,70,10,11,5,5,51,function,0,f2b6d7dd5d2b4f00f71a75034b09c5432ac2b87015f9f3f32e4964ae78fa5719,0,0,0,3,2
+基础设施、运行时与脚本,scripts/helpers/read-bridge-source.mjs,src/scripts/helpers/read-bridge-source.mts,true,1,100,65,19,16,2,2,46,function,0,bb485bd1d6e710f6a6603580b40ecc58edd5ac8ad63ee3fe20f5a7ebf747853a,0,0,0,6,6
+基础设施、运行时与脚本,scripts/helpers/split-source-test-shim.mjs,src/scripts/helpers/split-source-test-shim.mts,true,1,100,164,37,43,9,9,141,unobserved,0,7834fdce69464a11cd50656e5268b0f8fcdb2d426fca80cf365bc5a6579fbc03,0,0,0,0,0
+基础设施、运行时与脚本,scripts/install-local.mjs,src/scripts/install-local.mts,true,1,99,353,148,135,31,31,33,unobserved,4,397711843c23ab1a70b5823b93c980297476ec7dcd360d935be3f9928c76869b,0,0,0,0,0
+扩展、市场与插件,scripts/market-check.mjs,src/scripts/market-check.mts,true,2,99,283,141,131,34,34,59,unobserved,1,9197d8d43654983bc8ec9507cc6c982f35e5f4995aab576da5b5308c03210ff6,0,0,0,0,0
+基础设施、运行时与脚本,scripts/memory-history-eval.mjs,src/scripts/memory-history-eval.mts,true,0,100,87,26,27,3,3,30,unobserved,1,887da534ae9896f7867c4fa2f9bc9e30362ca4e200ca4d2419f3c291558e3170,0,0,0,0,0
+基础设施、运行时与脚本,scripts/mods-registry-build.mjs,src/scripts/mods-registry-build.mts,true,3,99,551,148,121,37,37,139,unobserved,4,4dc2d54134eaab64deafa2cf9f6fcf7272d0af8e300bb8723adfcfac933ea687,0,0,0,0,0
+基础设施、运行时与脚本,scripts/open-console.mjs,src/scripts/open-console.mts,true,0,100,90,0,0,0,0,0,unobserved,3,fd3ae2d04cb20009567fafef3a990619452dd5904cf10d3b12317fcf1b2a0123,0,0,0,0,0
+基础设施、运行时与脚本,scripts/open-pet.mjs,src/scripts/open-pet.mts,true,0,100,202,29,27,8,8,99,unobserved,5,46be70ee0841a4a89caead2fcb1289562987f776154b8a0658108b55ebaf727b,0,0,0,0,0
+基础设施、运行时与脚本,scripts/pin-agy.mjs,src/scripts/pin-agy.mts,true,0,100,119,15,14,3,3,29,unobserved,2,8f890f29d23b41d369de8c8a7bfda6ee49c0e33a6c0fa7a205145de13390eea9,0,0,0,0,0
+基础设施、运行时与脚本,scripts/prepare-release-notes.mjs,src/scripts/prepare-release-notes.mts,true,12,98,789,147,99,20,20,420,unobserved,0,10cb35f2dc919f5d992f67848ccd03a2eb052d4b3a623b754f5e86178d25dc4a,0,0,0,0,0
+基础设施、运行时与脚本,scripts/privacy-scan.mjs,src/scripts/privacy-scan.mts,true,0,99,580,83,90,31,31,461,unobserved,0,4f03e4420858aa2446bd7888d0e0f06ffa5331bf0457e2f93bbd053eebb21de0,0,0,0,0,0
+基础设施、运行时与脚本,scripts/proactive-topic-preview.mjs,src/scripts/proactive-topic-preview.mts,true,0,100,77,12,12,4,4,39,function,2,5d956586136c47c34219237e097b7af2a7adf1a6350f5b18f61d626f284bfbbd,0,0,0,3,3
+基础设施、运行时与脚本,scripts/prompt-replay-eval.mjs,src/scripts/prompt-replay-eval.mts,true,0,100,354,112,94,20,20,99,function,6,1419c2b77c9c8dcd2696d184962bbba9c9ee1bd35fbdd9170b40463b9807842f,0,0,0,7,7
+基础设施、运行时与脚本,scripts/run-tests.mjs,src/scripts/run-tests.mts,true,4,100,352,56,50,19,19,295,function,0,3a42afd687227e11ee8d2cafe5464f5ae57030c53fcba4b478a8ae4ea6d80101,0,0,0,23,17
+基础设施、运行时与脚本,scripts/send-test-group.mjs,src/scripts/send-test-group.mts,true,0,100,90,19,22,5,5,17,unobserved,2,c467427715f174c77b5e21e4156913eef72b8871316d8d84016a5eb533fdff91,0,0,0,0,0
+基础设施、运行时与脚本,scripts/set-datadir.mjs,src/scripts/set-datadir.mts,true,0,100,68,1,1,2,2,46,unobserved,3,71442afc96979cd0d30a606428901f92a17a7f4b752bcea2f4d54f82f378cf86,0,0,0,0,0
+基础设施、运行时与脚本,scripts/setup-desktop.mjs,src/scripts/setup-desktop.mts,true,0,100,73,11,14,7,7,49,unobserved,3,252f40c6a9d92ade7142a6a9c4ed7202dd0ba1380f1ab2545632414a3bc10bf9,0,0,0,0,0
+基础设施、运行时与脚本,scripts/soak-p4.mjs,src/scripts/soak-p4.mts,true,0,100,187,78,76,4,4,58,unobserved,9,aea7d526cd79aa94f2caddedfecd019d5442c4ea0780a320b9201d7392e5f1c1,0,0,0,0,0
+基础设施、运行时与脚本,scripts/social-conversation-replay.mjs,src/scripts/social-conversation-replay.mts,true,2,100,139,57,52,9,9,42,function,1,49b2f98dac78b8154b169d818a59663ae71b96097b23b8262afdeb799b9e49b0,0,0,0,12,12
+基础设施、运行时与脚本,scripts/soul-card-cli.mjs,src/scripts/soul-card-cli.mts,true,1,98,668,121,104,35,35,351,unobserved,7,3b890a0022ced4b2c2c34ff739ee6e9a84d30646ebf4b7437df27129c69135aa,0,0,0,0,0
+基础设施、运行时与脚本,scripts/stop-bridge-instance.mjs,src/scripts/stop-bridge-instance.mts,true,11,100,462,79,64,20,20,371,unobserved,2,cad74368262a4e15e7c275c0ad0563f08d86bda5b12097b61859767a6ad4735c,0,0,0,0,0
+基础设施、运行时与脚本,scripts/supervise.mjs,src/scripts/supervise.mts,true,0,100,203,36,39,10,10,154,unobserved,0,8943792eaa9c4517f92ecc3f7695d612289fae25d6114ab649c8fcec6ce414cd,0,0,0,0,0
+基础设施、运行时与脚本,scripts/sync-discussions-stats.mjs,src/scripts/sync-discussions-stats.mts,true,1,100,179,121,94,34,34,44,unobserved,1,fed509b3448f61dff5ddf6a2dc1f7838c2c1d6c7bf8015dc48e9f24590bfb798,0,0,0,0,0
+基础设施、运行时与脚本,scripts/update-plugin.mjs,src/scripts/update-plugin.mts,true,0,100,131,1,1,1,1,29,unobserved,3,1d7f72283011f553a4f00e089d91ba189690c670eb67150a7fcbb17f73f04710,0,0,0,0,0
+基础设施、运行时与脚本,sidecars/cat_studio/main.mjs,src/sidecars/cat_studio/main.mts,true,4,96,893,147,123,48,48,375,unobserved,4,5f421846d5b305e765773ef4c43d07527544c9be4988a05e55cc130b7dfc080e,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/brain.mjs,src/sidecars/pet/lib/brain.mts,true,3,100,387,62,62,40,40,238,unobserved,4,78ace19b17102991bc04bd07db9b333e3355eadc6d1faa2ee9e845528b111f10,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/bridge-interop.mjs,src/sidecars/pet/lib/bridge-interop.mts,true,12,100,385,92,101,31,31,91,unobserved,1,d9130c78992425929c4fcc57e846aac3f1594ea75085f919d718a5c6df54240a,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/cdp.mjs,src/sidecars/pet/lib/cdp.mts,true,4,100,404,47,58,19,19,330,unobserved,1,86a247605e5429483a27fd28c0192d564f17002e85b949e10d24d670dbab402a,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/chat.mjs,src/sidecars/pet/lib/chat.mts,true,12,100,346,40,49,18,18,235,unobserved,2,97ade7ff9f673a52ff3efc0304864375b27a393aa28cd41a31180e57d860f08d,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/desktop-pet.mjs,src/sidecars/pet/lib/desktop-pet.mts,true,4,100,293,52,56,9,9,157,top-level,2,9a397d3596629eac2d58ec9b593691569cde3b86e78aa899ef7410615cd0b934,0,0,0,15,0
+桌宠及桌面壳,sidecars/pet/lib/director.mjs,src/sidecars/pet/lib/director.mts,true,9,100,260,21,23,14,14,189,unobserved,0,8739e128c305c910b1e6243914e581fc230429ccd3e95a05b13974bd5ab6f314,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/electron-setup.mjs,src/sidecars/pet/lib/electron-setup.mts,true,7,100,282,127,113,25,25,155,top-level,0,c53ca46af486de39b4bf266990c1bcdbaf0255b6c20a7ca3982327f94391ab7d,0,0,0,7,0
+桌宠及桌面壳,sidecars/pet/lib/fallback.mjs,src/sidecars/pet/lib/fallback.mts,true,5,100,98,30,16,13,13,15,unobserved,1,c5b5e2bb608fe056ca75449e695274b5a6725575ce4212ddc0f8bd454cac9600,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/host-client.mjs,src/sidecars/pet/lib/host-client.mts,false,0,100,234,52,48,10,10,150,function,0,b4cd97dc2299759999eba094414c070dbd152b76154c1a2e6a9549f3f7f6e18b,0,0,0,23,20
+桌宠及桌面壳,sidecars/pet/lib/interop-weaver.mjs,src/sidecars/pet/lib/interop-weaver.mts,true,14,98,812,113,112,13,13,756,top-level,0,52b44d92ea4ec7f8f2f6b5022c6bbaed2c9c076abc42f16bdc5b3bd3b27f9a31,0,0,0,18,0
+桌宠及桌面壳,sidecars/pet/lib/lines.mjs,src/sidecars/pet/lib/lines.mts,true,5,99,647,12,14,6,6,635,unobserved,0,34e0569d347ff451ff292efbf805ccba7299125fc9bf1581e808994af1f31282,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/ls-client.mjs,src/sidecars/pet/lib/ls-client.mts,true,2,100,27,8,5,3,3,23,function,1,86914853c339da47807b227737582dd06e9e7d1f132e8720caf464309422efd7,0,0,0,2,2
+桌宠及桌面壳,sidecars/pet/lib/monitor.mjs,src/sidecars/pet/lib/monitor.mts,true,7,98,681,64,80,37,37,491,function,0,8d0a8a7410cc09dd3fbaa12578c7dce316930a4ca5c954191cde8177c2d42f91,0,0,0,51,17
+桌宠及桌面壳,sidecars/pet/lib/panel.mjs,src/sidecars/pet/lib/panel.mts,true,2,99,379,125,125,29,29,114,unobserved,0,1ee6f4cc563bd24e58c7135d0fb850caff7bacacd7f37875f3a1fc6b22064a2b,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/paths.mjs,src/sidecars/pet/lib/paths.mts,true,5,100,252,104,74,19,19,43,top-level,0,8d6fae22bcb289cc5b7524230f8967ab764a7333b3218190aafa4f9bfc999cf2,0,0,0,10,0
+桌宠及桌面壳,sidecars/pet/lib/persona.mjs,src/sidecars/pet/lib/persona.mts,true,9,100,289,48,50,18,18,101,top-level,0,27530d26299d2ea85bf21f1b22b1c516c7a7119d12437020fcb4b153b5cb4073,0,0,0,13,0
+桌宠及桌面壳,sidecars/pet/lib/quota.mjs,src/sidecars/pet/lib/quota.mts,true,9,100,173,28,22,15,15,31,unobserved,0,aeaba6e720ae09488beb6338dd455e61075d1b1ffd34ec7ac40dc600d1b51e53,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/renderer-source.mjs,src/sidecars/pet/lib/renderer-source.mts,true,4,100,64,27,27,5,5,24,unobserved,1,e149d79370820c6132d6605f1f2b480d1620561387ac7ac56ad814a8c9f3d9bd,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/settings.mjs,src/sidecars/pet/lib/settings.mts,true,4,100,237,46,43,11,11,83,unobserved,0,b1a5f3e30fc71168103d9f8d8a9dfaef80256fcffa7d336d610a63f2ffbb45aa,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/stats.mjs,src/sidecars/pet/lib/stats.mts,true,7,100,253,37,41,12,12,149,unobserved,2,d7f6df76b044281f57630b24e55648b92483b4265181f7785eb76c51e590f9bf,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/system-ca.mjs,src/sidecars/pet/lib/system-ca.mts,true,1,100,22,12,14,5,5,10,unobserved,0,71572f743ca207c575b7c08079a9101285993f00c5473026721a3a6502709b39,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/lib/updater.mjs,src/sidecars/pet/lib/updater.mts,true,13,96,865,140,127,35,35,724,top-level,2,054d53c45a6f3b081ea5e9056e0ea6d7f7c39aaf109cacbd11c477aee27f21d5,0,0,0,30,0
+桌宠及桌面壳,sidecars/pet/main.mjs,src/sidecars/pet/main.mts,true,0,95,997,86,92,35,35,813,unobserved,19,7dfea47c25c9ad444634bc503211ba200902e7af0492c7eb937403326153d3b0,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/behavior.js,src/sidecars/pet/renderer/behavior.ts,true,0,96,757,146,147,32,32,612,unobserved,0,042c17a402200e4aa29dd5afb2b63deff46c41bc0cdb0e85695e7153d2c38d57,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/fx.js,src/sidecars/pet/renderer/fx.ts,true,0,98,610,122,124,13,13,329,unobserved,0,d4be15840c5a0ef8b797dee409b3606949191b727ebd44696e8836e43a68e12a,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/pet.js,src/sidecars/pet/renderer/pet.ts,true,0,99,655,137,114,12,12,545,unobserved,0,5c62dab788d05908227d42ffe8b6b2a6b9ea22288e4d6e268a4ffc2d71023e46,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/rig.js,src/sidecars/pet/renderer/rig.ts,true,0,97,904,122,107,21,21,296,unobserved,0,615a856694bbd2434854b5bccbb8a5c950f8d11e2b929058ab70e9a77f00a4c0,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/styles.js,src/sidecars/pet/renderer/styles.ts,true,0,100,438,0,0,0,0,0,unobserved,0,58f701f0eaab5edbbae1a5d289a7d0556ef70e4c8d75dc12c5bfd4e2093fdfca,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/util.js,src/sidecars/pet/renderer/util.ts,true,0,100,23,4,4,1,1,5,unobserved,0,1d6f8e998cdf8be5e50f12138b92b3d884e91241a561d4184fd59ba92b27478d,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/v5-cards.js,src/sidecars/pet/renderer/v5-cards.ts,false,0,100,226,114,104,30,30,5,unobserved,0,3972ee29971f81cae4805033c6ffe6d418623330f73c6d9a07505168a045f114,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/v5-chat.js,src/sidecars/pet/renderer/v5-chat.ts,false,0,100,340,107,113,26,26,154,unobserved,0,e4bf37635e310e438e2968d3d22fe9857837a77b50ab7b1ac0c1dfaa8529ebf6,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/v5-frame.js,src/sidecars/pet/renderer/v5-frame.ts,false,0,100,350,99,108,48,48,41,unobserved,0,fc50eb0e84a758b2a1c6e4d6c83d4d5e8c81338be7c65abfc396ecc95fa81423,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/v5-motion.js,src/sidecars/pet/renderer/v5-motion.ts,false,0,100,433,127,113,13,13,7,unobserved,0,09a50e92a680e965c604ebe9de6d105e0461da5c5921a6e6e01b67f2348ef7af,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/v5-panel.js,src/sidecars/pet/renderer/v5-panel.ts,false,0,100,432,99,95,15,15,318,unobserved,0,a08dad7d5f19838323aa28fef2e67a8a927b24454db3be4d33388b46a05752cc,0,0,0,0,0
+桌宠及桌面壳,sidecars/pet/renderer/v5-state.js,src/sidecars/pet/renderer/v5-state.ts,false,0,100,301,88,78,14,14,87,unobserved,0,f8d42ee59618f600cdcaf9ee6df9e20a5c66f15349e28f7098c75e0fbf573976,0,0,0,0,0
+微信与其他通道,sidecars/wechat-bridge/bridge.mjs,src/sidecars/wechat-bridge/bridge.mts,true,7,95,997,90,95,42,42,624,function,2,339b5724377ca56048367ecb1317f841bc1862c9ba2685fa6ac02bfe2ccd5271,0,0,0,56,29
+微信与其他通道,sidecars/wechat-bridge/v5-native.mjs,src/sidecars/wechat-bridge/v5-native.mts,false,0,98,659,110,106,46,46,402,function,0,a568d694592f23fea68cb314cfdbac9d2584bbf2a99099c414e7cd4f919dfc32,0,0,0,28,3
+微信与其他通道,sidecars/wechat-bridge/v5-protocol.mjs,src/sidecars/wechat-bridge/v5-protocol.mts,false,0,97,642,114,129,37,37,127,function,0,eefb6589a345b74fda81090ce0fab0d8b9e4c479feef9379c130966cadd57d57,0,0,0,24,21
+控制台与 HTTP 路由,src/admin-model-command.js,src/core/admin-model-command.ts,true,8,100,502,119,108,36,36,389,function,3,c0eab9f7f161cf8061e5626b1db1a5e81b7c5d0eb3364d62d64f8e389573e2f3,0,0,0,12,2
+记忆、画像与长期状态,src/affection-mood.js,src/core/affection-mood.ts,true,2,100,64,21,17,11,11,26,top-level,1,4a0249eb09320a649c49bfaab497273bcf71141440c21eeefb3fd2ce06c02ed9,0,0,0,2,0
+记忆、画像与长期状态,src/affection-system.js,src/core/affection-system.ts,true,19,99,616,104,90,27,27,282,function,0,e0c2a9ef7eb8bf7841537b9a1243dbd004e3bfa1580ad1076203a7db2f85a296,0,0,0,18,8
+AGY 与外部模型,src/agy-client.js,src/core/agy-client.ts,true,34,99,810,141,99,35,35,192,function,17,e03811a6dae44007a8c883b9b15234ee0e81db3c1a648f2700060025d3834747,3,3,0,108,5
+AGY 与外部模型,src/agy-daily-schedule.js,src/core/agy-daily-schedule.ts,true,5,98,732,120,97,32,32,309,top-level,2,6fbd7dcd41014bb583a1b654f547c8036c36cd1177397b9b134edb1a918ba720,5,5,0,10,0
+AGY 与外部模型,src/agy/bot-home-isolation.js,src/core/agy/bot-home-isolation.ts,true,8,100,353,126,114,20,20,156,function,3,46602b044aeff868ca42694964046dc2760a439c004cbfef1fac9fbd76d19e86,13,13,0,8,7
+AGY 与外部模型,src/agy/cli-turn-executor.js,src/core/agy/cli-turn-executor.ts,true,2,99,387,122,127,23,23,234,top-level,6,56cc8985e3667e8c4431efe45325daf8d72f57c2b3f2bbb88a36d14d57b2fa95,0,0,0,5,0
+AGY 与外部模型,src/agy/client-ls-and-external-turns.js,src/core/agy/client-ls-and-external-turns.ts,true,2,99,292,141,131,43,43,28,top-level,6,13a381891d92835a3dc34c14348ae293d9a731d9a2f4af648e73e2f7e83cb54d,0,0,0,4,0
+AGY 与外部模型,src/agy/live-status-helper.js,src/core/agy/live-status-helper.ts,true,1,100,140,99,99,33,33,41,top-level,1,c8375e79682a1e9e5bea19c6c3c40ef158420e91272d8d25d9bd2fe06c42a783,0,0,0,1,0
+AGY 与外部模型,src/agy/private-compact.js,src/core/agy/private-compact.ts,true,5,100,385,125,112,33,33,322,top-level,4,e965c3f30c37fff6b5d140502b723b307a364b154421f4b610a81e70995e52d4,0,0,0,5,0
+AGY 与外部模型,src/agy/prompt-budget-and-preview.js,src/core/agy/prompt-budget-and-preview.ts,true,33,97,766,89,91,38,38,677,function,1,4d3324894ed2038fabc588eb3018f89cf9ebefe1e59d28480eac2e2629100549,13,13,0,28,9
+AGY 与外部模型,src/agy/unary-rpc-router.js,src/core/agy/unary-rpc-router.ts,true,2,99,389,134,131,27,27,339,function,2,93f4b8a03de31d9195b48f7880acb929215ef4cefdd12dc7a3a61ee1f2497992,0,0,0,13,2
+基础设施、运行时与脚本,src/async-vision-backfill.js,src/core/async-vision-backfill.ts,true,6,100,278,99,86,25,25,179,function,1,e19177b53801e253c383cce029a7d619481c095bf95399b42ce5d76ed03a92e2,0,0,0,11,6
+基础设施、运行时与脚本,src/auto-heal-watchdog.js,src/core/auto-heal-watchdog.ts,true,1,100,296,127,103,21,21,53,top-level,1,5ef6526d0e9961e24157d10d5c09d8700931dbb29e055d346112b5c75ff2113d,0,0,0,3,0
+基础设施、运行时与脚本,src/autonomy-v20.js,src/core/autonomy-v20.ts,true,25,100,554,62,49,21,21,107,function,0,90db38e3012f1a3317a11f23307fdc0619988ad5a96f3d486a021e2bff62c2a0,0,0,0,25,4
+社交视频与链接提取,src/bili-client.js,src/core/bili-client.ts,true,16,96,905,125,101,44,44,681,function,8,c0624f06871963be3425cab7d15d727a688f51f3efdb011629f675a1ba997b32,7,7,0,46,14
+社交视频与链接提取,src/bili-media.js,src/core/bili-media.ts,true,3,100,201,69,73,21,21,149,top-level,5,535c1486d0a459b9beb6f1ce4a5d159cb41ff0f3f8f7cf3974f0a75b359ec45d,0,0,0,7,0
+社交视频与链接提取,src/bili-qr.js,src/core/bili-qr.ts,true,2,100,113,58,51,21,21,47,function,1,b60396eb03a8483a8a1cefdf445c9226887c4fbd27816dfc24cea4f088d49b6a,0,0,0,5,1
+基础设施、运行时与脚本,src/bili/helpers-and-wbi.js,src/core/bili/helpers-and-wbi.ts,true,50,97,831,96,82,36,36,675,function,2,9d2269025d5e6e5eae87930d9eddbe0cced62aaefa5cf65ebdaab7a78e18ddf6,14,14,0,35,16
+记忆、画像与长期状态,src/bm25-search.js,src/core/bm25-search.ts,true,17,98,723,128,114,34,34,236,function,3,cb41124b1b1ed8a52699e548e2f27724a1f6e100bd94175438d798296de63e31,0,0,0,24,7
+基础设施、运行时与脚本,src/bot-credentials.js,src/core/bot-credentials.ts,true,1,100,69,46,57,14,14,24,top-level,1,52be38ea4b7f5866815fa6479330163805c027659e0c89a6db0d7d9709175977,2,2,0,2,0
+基础设施、运行时与脚本,src/bot-history.js,src/core/bot-history.ts,true,1,100,44,29,27,3,3,30,top-level,0,274feed164eca6b6a94c581bc55503b23ae799f9f9ac620898b297823c659fd0,3,3,0,1,0
+图片与通用媒体,src/bot-images.js,src/core/bot-images.ts,true,3,100,78,34,24,10,10,8,top-level,2,c141ca5238efe387a62c4ecdf3659276baf94b96af4c3ef2243bbae5513f6181,0,0,0,3,0
+基础设施、运行时与脚本,src/bot-permissions.js,src/core/bot-permissions.ts,true,6,100,493,129,108,23,23,349,function,1,4465eadfd85009d86c636054d1e20c621f6ded8da98f67f182b463e602bdeddd,4,4,0,7,1
+图片与通用媒体,src/bot-stickers.js,src/core/bot-stickers.ts,true,1,100,59,51,47,8,8,30,top-level,1,3d9db9b1a5a1cfe577ec504c4b12cd2eb7b5d68ce48f998c7dbcdd320e986a1e,2,2,0,1,0
+桥接与会话组装,src/bridge-lifecycle.js,src/core/bridge-lifecycle.ts,true,22,97,787,118,112,31,31,460,top-level,1,97ee15ffb4c63c6e746d3dd772e20e2261e2ef0aee46af73364f37677263cb05,19,19,0,18,0
+桥接与会话组装,src/bridge.js,src/core/bridge.ts,true,0,97,943,130,108,9,9,898,top-level,41,33ceec84e1f7755333617a6d07559f34968f03e48bbe84edc4d34a9b04ce68b1,1,1,0,37,0
+控制台与 HTTP 路由,src/bridge/admin-legacy-and-poke.js,src/core/bridge/admin-legacy-and-poke.ts,true,2,100,895,150,99,48,48,767,function,4,e7a5ba132e1688789708d920ff46ef3cc9987fe94a45303bcdb509c293230004,1,1,1,8,1
+MCP、OneBot 与工具,src/bridge/audit-and-tool-log.js,src/core/bridge/audit-and-tool-log.ts,true,1,99,171,124,127,11,11,131,top-level,2,ea284b94fb2f15051b0f0958611bf4df7e2daa9a7c3ba42b897acf263cbd36b7,1,1,0,1,0
+桥接与会话组装,src/bridge/aux-runtime-wiring.js,src/core/bridge/aux-runtime-wiring.ts,true,6,99,599,139,127,24,24,117,function,10,43e682dfce6d352beb81b8fe5db09c10f3a3f6d90a539f8e951cb831b7a71b8d,4,4,2,11,4
+社交视频与链接提取,src/bridge/bili-and-reminder-scheduler.js,src/core/bridge/bili-and-reminder-scheduler.ts,true,1,96,914,147,141,41,41,198,top-level,6,f48b7fcf1a91c17915e738692da421777c90950765f2a4359cffb95448074dcf,0,0,0,11,0
+社交视频与链接提取,src/bridge/bili-poll-runtime.js,src/core/bridge/bili-poll-runtime.ts,true,1,99,299,147,129,46,46,164,function,6,5dacdff88fc43228277198894705021dd1ad45449ba6f71a6efb57a8bebab57b,3,3,3,9,5
+桥接与会话组装,src/bridge/bootstrap-fs-and-lock.js,src/core/bridge/bootstrap-fs-and-lock.ts,true,46,96,836,106,117,20,20,567,function,7,08e88e2f0f7b6b40a094c1527e397b563bfce9760e56767a03fffc29eec3253d,32,32,0,55,34
+桥接与会话组装,src/bridge/burst-and-v2-sender.js,src/core/bridge/burst-and-v2-sender.ts,true,7,97,943,120,106,47,47,434,function,10,5157ff34d3c014e973c648e673006fe7522a0cec8325894b37a68c9414a85907,0,0,0,49,36
+记忆、画像与长期状态,src/bridge/companion-and-slow-runtime.js,src/core/bridge/companion-and-slow-runtime.ts,true,2,96,873,140,132,48,48,554,top-level,6,81d0e019e73c20084bf2d58f67a1622088e6304cf2219cb31ec5477271e95282,0,0,0,12,0
+桥接与会话组装,src/bridge/config-and-token-guard.js,src/core/bridge/config-and-token-guard.ts,true,8,98,721,98,95,39,39,257,function,25,31a388714d34cff6153923b1528e49fb06060d88e47e97e32b9b8f7e336f7033,0,0,0,39,25
+控制台与 HTTP 路由,src/bridge/console-server-runtime.js,src/core/bridge/console-server-runtime.ts,true,7,96,932,144,124,39,39,467,top-level,7,c0edb8eeef22ec0c8743b394fd64902d826441ee0f781f446396f9b97b688c1d,0,0,0,12,0
+控制台与 HTTP 路由,src/bridge/console-shell.js,src/core/bridge/console-shell.ts,true,2,100,328,103,95,37,37,225,function,3,4cca93324d44a0900e7d49c7a56a7ca4a889503cefc6394f23d198246f88843c,0,0,0,3,1
+桥接与会话组装,src/bridge/contacts-and-session-runner.js,src/core/bridge/contacts-and-session-runner.ts,true,1,100,253,114,73,10,10,191,function,7,3af86beaac13ffd731da5216a9e871b12d63a059dfbb5a53ae280b9d89791231,0,0,0,6,3
+QQ 消息与流式回复,src/bridge/delivery-cursors.js,src/core/bridge/delivery-cursors.ts,true,1,100,464,117,110,39,39,240,top-level,2,93c6a1c50d85507d35f637a8e93f2adb3db9f6e371104da0b863932acd3ada03,0,0,0,6,0
+桥接与会话组装,src/bridge/domain-context-facade.js,src/core/bridge/domain-context-facade.ts,true,4,100,299,67,64,11,11,205,function,0,530bc823313c8bf39c898ea35d8048fb26f7f3c54dd360b667777fd7ddf9e768,0,0,0,8,2
+AGY 与外部模型,src/bridge/external-session-authorization.js,src/core/bridge/external-session-authorization.ts,true,1,100,44,26,22,18,18,18,top-level,0,cc9de4140e38f86abde16d975c250e37c72db75965344dfbd2cc7ef8a69c9aec,0,0,0,1,0
+QQ 消息与流式回复,src/bridge/group-member-reply-resolver.js,src/core/bridge/group-member-reply-resolver.ts,true,3,97,718,134,141,33,33,322,function,6,9aad30ce5b7da9ec794de307677e198bdf071da730d26e1a8934b0664526772a,0,0,0,45,26
+QQ 消息与流式回复,src/bridge/incoming-builtin-commands.js,src/core/bridge/incoming-builtin-commands.ts,true,1,100,89,69,53,23,23,20,top-level,2,52aaaeda3aabf62e6644b8b6dbcc56ffe2f611ec9977baf44767ffb15dbf44c0,0,0,0,1,0
+QQ 消息与流式回复,src/bridge/incoming-command-and-chat-handler.js,src/core/bridge/incoming-command-and-chat-handler.ts,true,1,99,433,114,112,15,15,159,top-level,11,6eb99882af9b86578f8aee817ce43ea7a67bb3f863e212fbb5a66a49198963d5,0,0,0,6,0
+扩展、市场与插件,src/bridge/incoming-extensions.js,src/core/bridge/incoming-extensions.ts,true,1,100,696,91,74,31,31,242,function,5,08892be86a496443c12417f11dd9a0fba515ef22cbc9d1bbb1b94c6e15e277ea,0,0,0,20,14
+QQ 消息与流式回复,src/bridge/incoming-preprocess.js,src/core/bridge/incoming-preprocess.ts,true,5,98,951,113,101,29,29,674,function,5,3f0c44452589bd8000a7e0e5d32eaedd14ef2e0e9d77522b4d5a4529f8316c55,0,0,0,16,3
+QQ 消息与流式回复,src/bridge/incoming-tabletop.js,src/core/bridge/incoming-tabletop.ts,true,1,100,593,71,51,22,22,429,function,2,325fb95158e1676195cebe79426f5af3da1fa02b8576e6861cfc6c13af104c54,0,0,0,13,8
+微信与其他通道,src/bridge/lifecycle-and-whale-wiring.js,src/core/bridge/lifecycle-and-whale-wiring.ts,true,10,97,765,148,127,27,27,716,function,10,bca5a83252ba6ceba37617ac3ceb3937fdcca3c6fe4d4a99a17873aba08f85c5,0,0,0,22,6
+图片与通用媒体,src/bridge/media-pipeline.js,src/core/bridge/media-pipeline.ts,true,12,96,788,127,135,39,39,612,function,6,9f123d0ab6ed7be0a854d24c8fda38f04ebd1291c6180a5c99e77655f6e9366e,6,6,3,41,20
+唤醒与调度,src/bridge/media-wake-prewarmer.js,src/core/bridge/media-wake-prewarmer.ts,true,1,99,146,127,128,27,27,54,unobserved,0,5c025313f0a4be1250a4d3a8bae527108d701ff17cecce433b612071545790b2,0,0,0,0,0
+QQ 消息与流式回复,src/bridge/message-intake.js,src/core/bridge/message-intake.ts,true,5,100,11,0,0,0,0,0,top-level,1,eb6d6fc11efb52a8b852cae69a4a4ebd86eccd3cfb448f6b0b618fb580466d90,0,0,0,0,0
+QQ 消息与流式回复,src/bridge/mux-and-notice-runtime.js,src/core/bridge/mux-and-notice-runtime.ts,true,1,97,724,115,109,31,31,547,function,13,f62176b1777d4013d40f2de8f8729b96e6bddfe4a0a497d8d65a396e68827db4,0,0,0,17,6
+QQ 消息与流式回复,src/bridge/mux-pending-and-notices.js,src/core/bridge/mux-pending-and-notices.ts,true,3,100,358,107,104,32,32,206,function,15,ea22795df21927920df78bfb5672f9251ce145d67dc2acc531e2564a27c9d88d,0,0,0,8,4
+QQ 消息与流式回复,src/bridge/outbound-reply-pipeline.js,src/core/bridge/outbound-reply-pipeline.ts,true,12,100,18,0,0,0,0,0,top-level,1,1fe1180669b0df6f07f07284dbf88e500cfc6871e288083f07b6abecce5f3d2a,0,0,0,0,0
+唤醒与调度,src/bridge/owner-proactive-scheduler.js,src/core/bridge/owner-proactive-scheduler.ts,true,1,99,612,130,103,34,34,160,function,8,3b1308b5c001014f4d56cf87d2cf17933910cf1b5c9bb0d9005ac21100c7f15f,0,0,0,14,7
+桥接与会话组装,src/bridge/priority-commands.js,src/core/bridge/priority-commands.ts,true,1,100,109,71,54,12,12,43,top-level,1,3322480d38e93563788190e56ea716be4ca0b1e7a9ccaa14fa2cf457b635696d,0,0,0,1,0
+QQ 消息与流式回复,src/bridge/qq-send-chain-and-prompt-queue.js,src/core/bridge/qq-send-chain-and-prompt-queue.ts,true,2,96,700,139,149,37,37,571,function,17,3dae8f8c4737ff5edb60bba31a821640485eddfbaeb8b9c6edbe2a101ff58f9b,0,0,0,28,24
+桥接与会话组装,src/bridge/quota-brake.js,src/core/bridge/quota-brake.ts,true,3,100,6,0,0,0,0,0,top-level,1,84c3247cf824b68678f05e97c45a263ca7982ab4d92ed3a6652afd266b727259,0,0,0,0,0
+QQ 消息与流式回复,src/bridge/reply-delivery.js,src/core/bridge/reply-delivery.ts,true,2,100,9,0,0,0,0,0,top-level,1,79e0887019ec4475dbe41d51ae4cf9b2802054806047ac31f6ee498047404b07,0,0,0,0,0
+QQ 消息与流式回复,src/bridge/reply-ticket.js,src/core/bridge/reply-ticket.ts,true,4,100,7,0,0,0,0,0,top-level,1,c86c6676f87e15b9a2b95118f1387a9ddf52fdc004da478e5f41b2539abf16e9,0,0,0,0,0
+存档、配置与更新,src/bridge/role-preset-files.js,src/core/bridge/role-preset-files.ts,true,7,100,414,108,101,15,15,144,function,2,2a2545f71ffc0b61f0978d9bc6c3b211a364fad81d78913f290810be064e8908,18,18,0,33,22
+QQ 消息与流式回复,src/bridge/send-chain-utils.js,src/core/bridge/send-chain-utils.ts,true,6,100,10,0,0,0,0,0,top-level,1,9366305a3ca13713f938b196f1477d8a228666ded2b35cb2a7a390a079748e61,0,0,0,0,0
+桥接与会话组装,src/bridge/session-registry.js,src/core/bridge/session-registry.ts,true,5,100,211,57,49,8,8,50,function,1,d46295a1597ab5aeca6e759a444c19fc16e2c260ec5afa107b3049f4a147ec69,0,0,0,22,17
+桥接与会话组装,src/bridge/session-slot-router.js,src/core/bridge/session-slot-router.ts,true,4,100,203,132,114,13,13,45,unobserved,0,1f26aba7c98c5a66b1ca3b20062ef16b6ea9825b7aa9de1a1491efa3836aebda,0,0,0,0,0
+桥接与会话组装,src/bridge/simple-question-budget.js,src/core/bridge/simple-question-budget.ts,true,3,100,6,0,0,0,0,0,top-level,1,c204e014f98b56a6a2b3a09aa9e4e45fa4cd5c49c96608e742d3956aaf2399ca,0,0,0,0,0
+记忆、画像与长期状态,src/bridge/slang-runtime.js,src/core/bridge/slang-runtime.ts,true,1,97,847,142,118,35,35,444,top-level,10,7af1ea6aa1c4271981a9b8596cb9413d7aec7e1e32fe11436a55072c3b1c2016,3,3,2,9,0
+QQ 消息与流式回复,src/bridge/social-v1-engine.js,src/core/bridge/social-v1-engine.ts,true,1,99,732,117,89,40,40,530,function,3,06938e42d60c0fb9604694d65eff0aaa0cb5cbf9c31c4e1e04987478ad92b1ee,0,0,0,37,22
+QQ 消息与流式回复,src/bridge/social-v2-persistence.js,src/core/bridge/social-v2-persistence.ts,true,1,99,470,143,128,44,44,44,function,6,751cb892bc5b9268e4e66b9379e5b69c9256d88c2db93f60f6ea284d7ad3affd,3,3,0,22,18
+QQ 消息与流式回复,src/bridge/social-v2-snapshot-and-notices.js,src/core/bridge/social-v2-snapshot-and-notices.ts,true,1,98,845,144,83,40,40,463,function,7,7e00eab9c0d4901881d6f053e0618f1eb447e9d20c493bd06f44a685bb8c9bad,0,0,0,22,7
+唤醒与调度,src/bridge/social-v2-wake-and-role-helpers.js,src/core/bridge/social-v2-wake-and-role-helpers.ts,true,1,97,917,122,110,43,43,600,function,4,34c657f17382af2846865308d80050d026f1c924d18177168d9bbe8874b6a442,4,4,0,39,26
+图片与通用媒体,src/bridge/sticker-collect-and-notes.js,src/core/bridge/sticker-collect-and-notes.ts,true,1,100,390,133,102,32,32,191,top-level,3,b6af11191072f987a483ada4c98d62ae744e0f58effc5944115fde8968e04de9,0,0,0,5,0
+图片与通用媒体,src/bridge/sticker-library-runtime.js,src/core/bridge/sticker-library-runtime.ts,true,2,98,540,136,143,29,29,189,function,3,271c2b9a7c694ec69e00315b4622151288520c3bf32364a72713a167881da7a9,7,7,4,30,16
+桥接与会话组装,src/bridge/token-and-mode-lifecycle.js,src/core/bridge/token-and-mode-lifecycle.ts,true,1,98,839,127,92,28,28,669,top-level,6,3619912d8ddf37e28c72b38a2ed7b4146470cc47c909530cf56ba1abc49f519a,0,0,0,13,0
+语音与音乐,src/bridge/v2-media-and-voice-actions.js,src/core/bridge/v2-media-and-voice-actions.ts,true,2,99,511,149,129,48,48,257,top-level,16,cf3db3770e36b1ca14a4428df99fe7e17d9942db11fa042eb8bb05a28b82f6da,0,0,0,9,0
+桥接与会话组装,src/bridge/v5-assembly-state.js,src/core/bridge/v5-assembly-state.ts,false,0,100,163,146,110,1,1,15,top-level,1,8d5b05b66192d7bc3cf1610d7ce7f7d66d6a32774ee140b10e824c7b6043473f,0,0,0,1,0
+桥接与会话组装,src/bridge/v5-bootstrap-inputs.js,src/core/bridge/v5-bootstrap-inputs.ts,false,0,100,196,28,34,19,19,125,function,4,283be140f41f9ae99425b9b6d7ca8b74996e1f5bc326b57d9cff50f74915b323,0,0,0,16,7
+桥接与会话组装,src/bridge/v5-bridge-bootstrap.js,src/core/bridge/v5-bridge-bootstrap.ts,false,0,100,408,121,98,11,11,208,top-level,29,df442028fb5a1c7b39f852919b8cee42b67ad989cbc31ce3e09a04cc69084dec,1,1,0,5,0
+桥接与会话组装,src/bridge/v5-bridge-channels.js,src/core/bridge/v5-bridge-channels.ts,false,0,98,909,137,107,7,7,811,top-level,32,2f5636e2b8cccad35985425d1ddb9ff0d009f539dd62a01a550773425266e6c5,0,0,0,23,0
+QQ 消息与流式回复,src/bridge/v5-bridge-delivery.js,src/core/bridge/v5-bridge-delivery.ts,false,0,99,685,141,115,6,6,663,top-level,28,f0aa6051e506f6046e2a864d27bba7619672c6c175b6e55ddd7ea24a17d39d1f,0,0,0,6,0
+桥接与会话组装,src/bridge/v5-bridge-tools.js,src/core/bridge/v5-bridge-tools.ts,false,0,100,308,114,79,2,2,275,top-level,16,de4ed4134f1866055f0ffcae935375195cbfdb2574f0662387aadb0a94511257,0,0,0,2,0
+记忆、画像与长期状态,src/bridge/v5-companion-contracts.js,src/core/bridge/v5-companion-contracts.ts,false,0,100,305,22,29,19,19,283,top-level,0,0ea2c9215e86495d386fcee926ffaa42d1d72ba88ef8f0e825ba27723052e0d5,0,0,0,4,0
+记忆、画像与长期状态,src/bridge/v5-companion-generic.js,src/core/bridge/v5-companion-generic.ts,false,0,99,378,146,125,39,39,166,top-level,13,c63cad5f3f1731230bd18fae660f0c2772ca3d54bfdd0a30bd242d74288753e9,2,2,0,5,0
+记忆、画像与长期状态,src/bridge/v5-companion-jobs.js,src/core/bridge/v5-companion-jobs.ts,false,0,100,532,120,95,28,28,392,top-level,10,52f8e28a343473bda27b09b94acf9abd86f12ffa6f20c7e33a861c618f5d360c,1,1,1,7,0
+记忆、画像与长期状态,src/bridge/v5-companion-qzone.js,src/core/bridge/v5-companion-qzone.ts,false,0,100,449,119,109,47,47,153,top-level,8,d2c9329109f6cb3ea68e841c334bd4899318f8bfb4235f11d87fa64e7315a556,4,4,2,5,0
+记忆、画像与长期状态,src/bridge/v5-companion-sources.js,src/core/bridge/v5-companion-sources.ts,false,0,100,288,105,79,36,36,135,top-level,9,50dec676fda44304631ddce5a26580371c7080aebc9d55e76a31b6d445cc4c56,0,0,0,3,0
+桥接与会话组装,src/bridge/v5-console-bindings.js,src/core/bridge/v5-console-bindings.ts,false,0,100,341,124,64,1,1,3,top-level,0,4354f6510df73867d2d33d35f06c4969ad4e0429803c58843364f602329c5d39,0,0,0,4,0
+桥接与会话组装,src/bridge/v5-console-context.js,src/core/bridge/v5-console-context.ts,false,0,97,962,129,101,5,5,109,top-level,5,1c18d53f0eb6dba68b830f4170740674d2a0fe64905090ee507aa89cf62036e9,0,0,0,9,0
+桥接与会话组装,src/bridge/v5-console-pages.js,src/core/bridge/v5-console-pages.ts,false,0,100,407,132,96,31,31,119,top-level,7,d84ce10242acd49074926a7bbf34e97587d5184d8ee9d875a66164d5f1790d96,2,2,0,4,0
+桥接与会话组装,src/bridge/v5-console-response.js,src/core/bridge/v5-console-response.ts,false,0,99,595,101,96,35,35,325,function,2,5405aa4818ad75e29c73f063537b0ee1291e46a6076c38a14f635b1f6441dbad,4,4,0,15,9
+桥接与会话组装,src/bridge/v5-contacts-cache.js,src/core/bridge/v5-contacts-cache.ts,false,0,100,411,121,119,43,43,90,function,4,20871a99fd8657ba7f85e4cd4b3336802666977f248e8165fba5ef1c50d80ab2,1,1,0,23,16
+桥接与会话组装,src/bridge/v5-contacts-display.js,src/core/bridge/v5-contacts-display.ts,false,0,99,243,138,138,49,49,11,function,3,49c5aa9db0f0a44f43d3d7ac2d00cad7de6a5706188cbe96a572007cbdb7f28e,0,0,0,7,4
+桥接与会话组装,src/bridge/v5-contacts-lifecycle.js,src/core/bridge/v5-contacts-lifecycle.ts,false,0,100,294,104,98,39,39,140,function,5,b5d9c042879e3e6de6d6ea8525856fc462a06bbd12445f5ef891098125a39d04,1,1,1,9,8
+桥接与会话组装,src/bridge/v5-contacts-refresh.js,src/core/bridge/v5-contacts-refresh.ts,false,0,100,144,99,103,29,29,72,function,2,2dedca7f20cdcf21962448d7f628cc51b0ee066fdaf86e8219cfd71584376872,0,0,0,6,2
+桥接与会话组装,src/bridge/v5-contacts-transport.js,src/core/bridge/v5-contacts-transport.ts,false,0,100,270,97,80,16,16,136,function,5,350f7269c58c96eb127f2f8060d770f1a033f09065cb8f7f5346c7df57363ddc,0,0,0,12,6
+桥接与会话组装,src/bridge/v5-envelope-context.js,src/core/bridge/v5-envelope-context.ts,false,0,100,213,97,73,6,6,194,function,4,5282a89c3dc444a0127bca3d327df652e1965b4b3de7fac1d757789a9ab65050,0,0,0,7,3
+桥接与会话组装,src/bridge/v5-envelope-extras.js,src/core/bridge/v5-envelope-extras.ts,false,0,100,158,65,65,24,24,13,top-level,9,60e28a82398fce34c3d61a2e6b349f6b33086cea00754dd3be885daea8b57231,0,0,0,5,0
+桥接与会话组装,src/bridge/v5-envelope-plan.js,src/core/bridge/v5-envelope-plan.ts,false,0,100,332,97,81,21,21,287,top-level,11,8f727f17648286ed220fa375132dfb47d7ca441e09b22562685efd55eee344f7,0,0,0,5,0
+QQ 消息与流式回复,src/bridge/v5-incoming-commands.js,src/core/bridge/v5-incoming-commands.ts,false,0,100,310,104,89,26,26,118,top-level,4,ad12c38ce52302eb3539aa59c62e53fc110052b4cca5c961e6123057388edb72,0,0,0,3,0
+QQ 消息与流式回复,src/bridge/v5-incoming-facts.js,src/core/bridge/v5-incoming-facts.ts,false,0,100,345,133,112,35,35,28,top-level,2,931f6e9466c645257e65431d4c273ba6c93cd84e4a75e3a4591d82f5f4a01f32,0,0,0,3,0
+QQ 消息与流式回复,src/bridge/v5-incoming-reply.js,src/core/bridge/v5-incoming-reply.ts,false,0,100,43,30,25,5,5,29,top-level,0,c652169ae0c71dfcf6ce0e7fd52b4b3b3605af0483de5a5263e0101bd7983137,0,0,0,1,0
+QQ 消息与流式回复,src/bridge/v5-incoming-segments.js,src/core/bridge/v5-incoming-segments.ts,false,0,99,226,133,127,43,43,18,top-level,3,aa76d5bc6ba3b2c546653b6794f7e5e031096d8208af766450402fd3eb839c10,0,0,0,4,0
+QQ 消息与流式回复,src/bridge/v5-incoming-services.js,src/core/bridge/v5-incoming-services.ts,false,0,100,458,121,110,11,11,255,top-level,10,fe63a585c05d0a82fd4423ba7d953ff4d6c09901825524029376034e33d89450,0,0,0,5,0
+QQ 消息与流式回复,src/bridge/v5-incoming-state.js,src/core/bridge/v5-incoming-state.ts,false,0,100,397,148,96,46,46,71,top-level,10,b78dcbefdb8fff45f7639100a0b6c1e737ba97d1a86a20744ea5fd657ad58705,0,0,0,3,0
+桥接与会话组装,src/bridge/v5-lifecycle-accounting.js,src/core/bridge/v5-lifecycle-accounting.ts,false,0,100,188,110,103,37,37,94,top-level,5,94bc3a4d2ae51f64e38277a4ac54561f6a5ecb26bea8722ffb6f46461c856f2c,0,0,0,2,0
+桥接与会话组装,src/bridge/v5-lifecycle-services.js,src/core/bridge/v5-lifecycle-services.ts,false,0,100,379,92,48,1,1,15,top-level,0,8579ab2a5b2d90c86342d4d7611a732aab6d77aef9e1e72700ec1f399d98b03f,0,0,0,3,0
+图片与通用媒体,src/bridge/v5-media-contracts.js,src/core/bridge/v5-media-contracts.ts,false,0,100,465,143,74,5,5,246,top-level,6,cae7b059b241673dd64713fff5b66446d9d974227d9485aee9fa23f51466175e,0,0,0,4,0
+图片与通用媒体,src/bridge/v5-media-digest.js,src/core/bridge/v5-media-digest.ts,false,0,99,546,122,117,39,39,439,function,6,43b3dd2e11131c13e8facd914665ce9c712976984d2ef1f973ad8e33a178cd4a,5,5,0,12,5
+图片与通用媒体,src/bridge/v5-media-formats.js,src/core/bridge/v5-media-formats.ts,false,0,100,27,0,0,0,0,0,unobserved,1,4636dd53431777de24b0e77da1585206087385389acf810c66a7b892dd46b1c2,0,0,0,0,0
+图片与通用媒体,src/bridge/v5-media-images.js,src/core/bridge/v5-media-images.ts,false,0,100,480,129,105,36,36,140,top-level,9,afa070f08f8845bb95e0f2264a7cc42e435798fce581a5d890aac8d05bc12f78,5,5,1,5,0
+图片与通用媒体,src/bridge/v5-media-slang.js,src/core/bridge/v5-media-slang.ts,false,0,100,160,105,102,28,28,75,top-level,3,d2fe576600924a5dbed6094c7f667c8558cb868b7490b42cbf9c73e0676d99ee,0,0,0,2,0
+图片与通用媒体,src/bridge/v5-media-stickers.js,src/core/bridge/v5-media-stickers.ts,false,0,100,386,98,94,17,17,257,top-level,8,a74d78633fe6a7886646b48d3574feb18fa96233ef50400ee08a09e11ccc65cb,9,9,1,5,0
+图片与通用媒体,src/bridge/v5-media-timeline.js,src/core/bridge/v5-media-timeline.ts,false,0,100,79,54,56,12,12,27,top-level,2,1bb4e4cdb6204407ca096bd161c97c29fdbafdc6aa2a937e4d80c606177673c2,0,0,0,2,0
+图片与通用媒体,src/bridge/v5-media-video.js,src/core/bridge/v5-media-video.ts,false,0,100,297,130,115,43,43,192,top-level,9,85ca454dc0a5939f814916f5f8c2d997aa50f49872850b52380f0c7f3cc32a1f,4,4,0,3,0
+桥接与会话组装,src/bridge/v5-mux-contracts.js,src/core/bridge/v5-mux-contracts.ts,false,0,100,54,0,0,0,0,0,top-level,1,912c703ac8a9c9cb6bbff263dd7076bc613d3408a83e8fdf722e4403f9ceb3a7,0,0,0,0,0
+桥接与会话组装,src/bridge/v5-mux-control.js,src/core/bridge/v5-mux-control.ts,false,0,100,208,100,106,43,43,110,function,5,c8bd75a14df23b77d1966ca6e3f866b9d08d1d6297e6bf10a9c9b0d59f3223d1,0,0,0,6,3
+桥接与会话组装,src/bridge/v5-mux-legacy.js,src/core/bridge/v5-mux-legacy.ts,false,0,100,470,107,88,30,30,381,top-level,9,b12e068464c8568a909c0812bdc58c582f8fd0c690ba94a256f10ec73e4d13d3,0,0,0,5,0
+桥接与会话组装,src/bridge/v5-mux-lookup.js,src/core/bridge/v5-mux-lookup.ts,false,0,100,371,147,107,25,25,124,function,8,144d86e9dbf790360ce4c31b414a23d5a7613aa646e06090ef8eca4f697baac7,0,0,0,8,3
+桥接与会话组装,src/bridge/v5-mux-pending.js,src/core/bridge/v5-mux-pending.ts,false,0,100,228,91,95,30,30,151,function,4,9ff403dc5ed8a7ad133a69a4005429ce1a214725c3d2e136efecae773147e79f,0,0,0,15,11
+桥接与会话组装,src/bridge/v5-mux-session-state.js,src/core/bridge/v5-mux-session-state.ts,false,0,100,208,120,93,10,10,151,function,4,a0f5bcd6e738ccfb447335499622eb31bdcca32110a9f61e24791772ed13afd0,0,0,0,5,2
+QQ 消息与流式回复,src/bridge/v5-mux-stream.js,src/core/bridge/v5-mux-stream.ts,false,0,100,7,0,0,0,0,0,top-level,1,cc9a5a899011cb6e8fff973c0ea55d040765507eb2b26e2fefbe93f65f3ff2d9,0,0,0,0,0
+桥接与会话组装,src/bridge/v5-onebot-health-watch.js,src/core/bridge/v5-onebot-health-watch.ts,false,0,99,164,129,122,26,26,52,top-level,0,4160294af9cc557bae1c61513a34c7caa185ab44f175e436ed6663d914d979cf,0,0,0,1,0
+桥接与会话组装,src/bridge/v5-owner-alarms.js,src/core/bridge/v5-owner-alarms.ts,false,0,100,527,125,98,24,24,448,function,2,3ba9d101311582b6c3f01685e482b2a025bb4be1a15094fa634947846de33c97,0,0,0,22,12
+桥接与会话组装,src/bridge/v5-owner-checks.js,src/core/bridge/v5-owner-checks.ts,false,0,100,643,119,95,21,21,116,function,4,df604be92d42b8310237b0fed2d99e9d33b48931e4d9dea8e2b6e785db038f74,0,0,0,14,3
+桥接与会话组装,src/bridge/v5-owner-state.js,src/core/bridge/v5-owner-state.ts,false,0,99,612,107,102,43,43,295,function,4,c73698578243424ff80e348660bb9b4ef73f8692a38eb6f835161b56776d5ad3,0,0,0,28,18
+QQ 消息与流式回复,src/bridge/v5-qq-session.js,src/core/bridge/v5-qq-session.ts,false,0,100,343,113,94,46,46,249,function,6,b6cdeb662abdf293c3125125755c192ec47c1e32dac53b1ebeccb767e40d0b95,0,0,0,12,4
+QQ 消息与流式回复,src/bridge/v5-qq-transport.js,src/core/bridge/v5-qq-transport.ts,false,0,100,561,148,112,26,26,433,function,8,3d4db204b3bba0919fb7131c10d3335297db765bb12eeca94cc89ae7d61b5b69,0,0,0,42,26
+桥接与会话组装,src/bridge/v5-resource-scope.js,src/core/bridge/v5-resource-scope.ts,false,0,100,61,41,43,4,4,39,top-level,0,00bdb4802e7c241378e9ce962160c29a484f8b0c58bb0cddade2f4435eeebbea,0,0,0,3,0
+桥接与会话组装,src/bridge/v5-scheduler-contracts.js,src/core/bridge/v5-scheduler-contracts.ts,false,0,100,27,0,0,0,0,0,top-level,1,ec5b2cbe276e59cf47cab058051721691e41e28849be44e6b20d6f9221aeac37,0,0,0,0,0
+桥接与会话组装,src/bridge/v5-scheduler-prebuild.js,src/core/bridge/v5-scheduler-prebuild.ts,false,0,100,271,123,98,46,46,99,function,2,4e278307faf86ae1e25f29f03007e6db0c0c8b19ae4398f65c89f250af956d3a,0,0,0,11,6
+桥接与会话组装,src/bridge/v5-scheduler-proactive.js,src/core/bridge/v5-scheduler-proactive.ts,false,0,100,299,97,91,38,38,128,function,5,91a9f85c8384b647cf9a83d3c186caabedd78c6def88156b2a78570c5a128b32,0,0,0,15,8
+桥接与会话组装,src/bridge/v5-scheduler-timers.js,src/core/bridge/v5-scheduler-timers.ts,false,0,100,291,135,106,46,46,159,function,7,87878bd3efdf485236e4dea9931f43a9f3cd7c1f6be6b0cb1bfbdfb8455384f1,0,0,0,10,3
+桥接与会话组装,src/bridge/v5-scheduler-trigger.js,src/core/bridge/v5-scheduler-trigger.ts,false,0,100,272,113,99,32,32,232,function,6,a4d45aa30e1272eaca64cc248cfbbc17086cf4fcaae192c8461f0820d082359a,0,0,0,20,15
+桥接与会话组装,src/bridge/v5-shutdown.js,src/core/bridge/v5-shutdown.ts,false,0,99,186,130,123,21,21,73,function,2,0de8445f534f31feb69b111c956fcdc3ca11698391e2303ac54cfda8c6473f23,0,0,0,18,10
+桥接与会话组装,src/bridge/v5-snapshot-groups.js,src/core/bridge/v5-snapshot-groups.ts,false,0,99,318,148,132,48,48,207,function,1,1d32aaf5b8aff6c6522e074af13a0e8757f2f546e08b8a61c5ce4ce146a18abe,0,0,0,9,3
+桥接与会话组装,src/bridge/v5-snapshot-history.js,src/core/bridge/v5-snapshot-history.ts,false,0,99,660,137,114,44,44,149,function,5,b5687f319960c0857928eac291b66267784fff12fcf68f212f14b5de8c771a5f,0,0,0,19,12
+图片与通用媒体,src/bridge/v5-snapshot-images.js,src/core/bridge/v5-snapshot-images.ts,false,0,100,204,111,109,22,22,59,function,1,a66a8549d273bc214fb20da063d914638b9c66b7a70aa0552a201f4d9fb3df4b,0,0,0,6,2
+桥接与会话组装,src/bridge/v5-social-config.js,src/core/bridge/v5-social-config.ts,false,0,99,535,106,104,19,19,449,function,16,fd4a0d45920475a7d0c41e43d208830628be748d81e5bea243d4b754a96c4cf4,0,0,0,8,7
+图片与通用媒体,src/bridge/v5-sticker-collection-store.js,src/core/bridge/v5-sticker-collection-store.ts,false,0,100,239,87,59,19,19,184,top-level,0,8ddcff543ec1f667c0b9b77c9725c87f293da3a4ff7dbb76053b10435e7fde68,0,0,0,3,0
+图片与通用媒体,src/bridge/v5-sticker-dedup.js,src/core/bridge/v5-sticker-dedup.ts,false,0,100,259,101,74,19,19,176,top-level,3,e9ead6f1fe2b16e8984062b31e4c86df646b3782083cf72801b53745f54ab4c6,0,0,0,5,0
+唤醒与调度,src/bridge/v5-wake-context.js,src/core/bridge/v5-wake-context.ts,false,0,98,696,131,110,39,39,108,top-level,12,319277eb2b384dfee6769658e40470cf141e735c4c2b2a8a3fb1c2054d7630dc,0,0,0,7,0
+唤醒与调度,src/bridge/v5-wake-forward-cache.js,src/core/bridge/v5-wake-forward-cache.ts,false,0,100,79,70,73,16,16,53,function,0,11c7d539e8e1ac109db47e3698b5a80f8c268cd265bbf752167d513b9de5be79,0,0,0,5,1
+唤醒与调度,src/bridge/v5-wake-inbox.js,src/core/bridge/v5-wake-inbox.ts,false,0,100,292,137,104,39,39,137,function,10,a7d57dbd7b3d980b2e3b111398841017b09e21ce8c21bc8b24a698b998806306,0,0,0,6,3
+唤醒与调度,src/bridge/v5-wake-media-hints.js,src/core/bridge/v5-wake-media-hints.ts,false,0,100,405,71,53,23,23,178,function,10,513e6aa2e8e7135ad00c649fa605010c006736c2ae0cf936c85e5e2e94adb727,1,1,0,8,2
+唤醒与调度,src/bridge/v5-wake-reason.js,src/core/bridge/v5-wake-reason.ts,false,0,100,392,124,114,44,44,36,top-level,6,d91cf1b075023161e945869e35eb7c1bbfe64ce635d39c5d2c14561b8b387485,0,0,0,4,0
+唤醒与调度,src/bridge/v5-wake-services.js,src/core/bridge/v5-wake-services.ts,false,0,99,383,94,121,5,5,178,function,4,33ffb57ecfcc35f92ef6dcdc564986fa32ac808cd7516fcce55e16a11f1a61f4,0,0,0,9,6
+唤醒与调度,src/bridge/v5-wake-text-checks.js,src/core/bridge/v5-wake-text-checks.ts,false,0,100,101,100,99,14,14,57,function,0,b8862625741790854c0052c45290c59d7eb19a8c3eb9a5963684b63fe0c43ab2,0,0,0,5,1
+微信与其他通道,src/bridge/v5-whale-vision.js,src/core/bridge/v5-whale-vision.ts,false,0,99,278,149,130,27,27,152,top-level,1,c694c08707bf3c62ca8ba9045014b10abe8a0c61f7e764a67eaaaf7e1346e46d,6,6,0,2,0
+语音与音乐,src/bridge/voice-and-music-runtime.js,src/core/bridge/voice-and-music-runtime.ts,true,2,99,800,147,101,34,34,531,function,7,ef6f952eae21b36a82f2ef5e332d503e86a10bb404a6563ab26436eb1f57622a,7,7,0,30,20
+唤醒与调度,src/bridge/wake-policy.js,src/core/bridge/wake-policy.ts,true,3,100,211,54,42,26,26,110,top-level,0,8f2dd3aab1e27ac56f3ba079b188f352c76fc9a1fa80af520218be88ca0f9494,0,0,0,3,0
+唤醒与调度,src/bridge/wake-prompt-and-scheduler.js,src/core/bridge/wake-prompt-and-scheduler.ts,true,1,98,696,138,119,49,49,416,function,16,b86af12ce71c64b49a9d97e92b5958fc193d01efe4e5c25b7a9be2cd3a944578,0,0,0,18,7
+唤醒与调度,src/bridge/wake-scheduler-helpers.js,src/core/bridge/wake-scheduler-helpers.ts,true,11,100,28,14,14,2,2,1,function,1,f158b427748f0d80a17296ae0589df7ef0e9b5c9f721c614124815cffbd68498,0,0,0,1,1
+唤醒与调度,src/bridge/wake-scheduler-runtime.js,src/core/bridge/wake-scheduler-runtime.ts,true,13,98,653,99,89,48,48,132,function,11,f60ff89a77011a25c9ecbacd9e3e9f1534c4136e63a4b29d8b8806a74e5f0073,0,0,0,31,8
+记忆、画像与长期状态,src/cat-memory-v20.js,src/core/cat-memory-v20.ts,true,17,97,722,92,92,43,43,215,function,2,964432d75a66f15cdfa4ed9e7c1a368a890a152a753446a11a6327d55aa1077c,0,0,0,28,11
+基础设施、运行时与脚本,src/channel-message.js,src/core/channel-message.ts,true,3,100,31,6,7,5,5,13,function,1,a38e68d236bd36d27f272e72070c95c409658eef228ae912fbcbcb502d008f7a,0,0,0,3,3
+群聊增强、娱乐与内容,src/chat-bots.js,src/core/chat-bots.ts,true,8,96,946,113,111,49,49,733,top-level,4,bad4c07250488eb2c885609f9bb87bb7a006621a5397a23ae42c1c2a3913df3a,0,0,0,16,0
+AGY 与外部模型,src/client-ls-maintenance.js,src/core/client-ls-maintenance.ts,true,11,99,605,142,117,46,46,312,function,1,4ce9d766b2d675cab1b0b2f45056430d1f5f4d905768fa597cda445740ae54e1,8,8,4,22,9
+AGY 与外部模型,src/client-ls-runner.js,src/core/client-ls-runner.ts,true,39,97,679,132,130,39,39,131,function,17,5bebe5758ab954f380237113ff73f3b708792ec6c1f3722a88c69443faf9201a,0,0,0,15,9
+AGY 与外部模型,src/client-ls/conversation-archiver.js,src/core/client-ls/conversation-archiver.ts,true,3,100,284,100,86,25,25,115,function,3,945a26506268fbc3f0820c6008fe79cc773bcb270b206ebad739cdb3551e880e,2,2,0,19,13
+AGY 与外部模型,src/client-ls/conversation-registry.js,src/core/client-ls/conversation-registry.ts,true,2,100,128,37,42,15,15,64,function,1,992cbeb6889c00d5bcae0c5538d948ca5b985e391007d88624792c4bd620ac8f,10,10,0,5,1
+AGY 与外部模型,src/client-ls/first-output-stall.js,src/core/client-ls/first-output-stall.ts,true,8,100,166,42,29,17,17,124,function,1,3d1208b2a0d2d543571cc375a34da0a18ccb88f2c5959b9f318c74d9491b1351,0,0,0,5,3
+AGY 与外部模型,src/client-ls/model-catalog-and-bootstrap.js,src/core/client-ls/model-catalog-and-bootstrap.ts,true,29,100,111,15,17,5,5,59,function,3,1fab527b917aa7c57738714c6198f76c9e2bbc20ff628e0d82250c7bf15be0f5,0,0,0,26,18
+AGY 与外部模型,src/client-ls/trajectory-baselines.js,src/core/client-ls/trajectory-baselines.ts,true,8,100,142,22,24,9,9,22,function,1,f07ebea142500e4a7748c2a84a10cf938d3444bde34a76b538a394db36236c6c,5,5,0,14,9
+AGY 与外部模型,src/client-ls/transcript-and-trajectory.js,src/core/client-ls/transcript-and-trajectory.ts,true,21,96,768,119,130,32,32,663,function,2,224622f5d90d6022700555c4cdb74bd86187d53768a7e5b021218e68de9cb3bc,8,8,0,65,37
+图片与通用媒体,src/codex-imagegen.js,src/core/codex-imagegen.ts,true,3,99,495,129,115,33,33,101,top-level,2,148e54536e1158dad5eb8e609b4b4cd87faa0bc8580321c4d87468e19a07f280,24,24,6,9,0
+基础设施、运行时与脚本,src/command-hub.js,src/core/command-hub.ts,true,7,99,638,119,103,39,39,321,function,1,9a07cd544b0b654da56c6f9e8c97a26613c67bd5e99828c0c445ec979355609c,0,0,0,31,18
+记忆、画像与长期状态,src/companion-state.js,src/core/companion-state.ts,true,8,95,975,149,129,39,39,324,function,2,e47b113d3e5c0b4d4b16425360fba43d45a84dae46d889c3c1ff67d5ffcd045f,5,5,0,21,5
+存档、配置与更新,src/config-snapshots.js,src/core/config-snapshots.ts,true,2,99,537,123,118,19,19,209,function,3,f0937c01a8ad7bec874a41d2daa6035653180175b509b266e01a30603069a6ec,11,11,0,36,30
+控制台与 HTTP 路由,src/console-template-assembler.js,src/core/console-template-assembler.ts,true,3,100,137,60,56,14,14,63,function,0,1e1e6215b877f464085b00d27f265fdfa796776202385af76fd04bfeda8ce49e,3,3,0,11,7
+基础设施、运行时与脚本,src/contacts-filter.js,src/core/contacts-filter.ts,true,3,100,95,27,26,24,24,58,function,0,208bb8539d26c4ba30b77ca1326f88569e4ad81931981f3919d3ed286cf11e24,0,0,0,5,1
+桥接与会话组装,src/core/session-router.mjs,src/core/core/session-router.mts,true,6,98,681,58,48,18,18,245,function,0,a30d5ea01c8459d8b5c63f67e0a41cb1ab210a24b959e1f61919d2eab090b527,0,0,0,34,29
+桥接与会话组装,src/core/session-router.test.mjs,src/core/core/session-router.test.mts,true,0,100,436,29,25,2,2,30,function,1,f3a006281e91c2cce8f72b70691ef67b6d5df419baad10f017c834a9b7b6fe47,0,0,0,63,62
+基础设施、运行时与脚本,src/decision-trace.js,src/core/decision-trace.ts,true,1,100,143,78,65,14,14,103,top-level,0,3fc8a37fa0a09d1b9f85b2bce423661becd79845bd2dafc1cc27bb776a6d1e4b,0,0,0,5,0
+基础设施、运行时与脚本,src/desktop-cursor-backoff.js,src/core/desktop-cursor-backoff.ts,true,1,100,23,14,9,8,8,9,function,0,873744381598d4112a62d9261a2321e19532c24ce6fceb324d6da62ce0929218,0,0,0,1,1
+桌宠及桌面壳,src/desktop-pet.js,src/core/desktop-pet.ts,true,13,96,981,150,137,29,29,804,function,6,29a9b46aa23e2c23b2fd3e8582a103f6ea79da5be19d7b84ba263f29afc0a288,6,5,0,16,4
+基础设施、运行时与脚本,src/discussions-stats-sync.js,src/core/discussions-stats-sync.ts,true,14,100,573,87,72,30,30,127,unobserved,0,e381c150e99dfa31fcf11e430840e516b26590999de317e4ce60367950dee2fa,0,0,0,0,0
+基础设施、运行时与脚本,src/doctor.js,src/core/doctor.ts,true,1,97,905,121,102,49,49,368,top-level,7,1f3b055d358fcd71cf9d2be75efac0bcb55d78b30087a67ba5515055d39987ca,11,11,9,18,0
+社交视频与链接提取,src/douyin-cdp.js,src/core/douyin-cdp.ts,true,15,99,408,145,131,32,32,109,top-level,6,974cbec9fe988ceca80e00992092da4b862091d3226bb504f53097adc64f936f,1,1,1,4,0
+社交视频与链接提取,src/douyin-im-dom.js,src/core/douyin-im-dom.ts,true,3,96,816,6,6,1,1,810,function,0,557e93dade6f5caf959421a7d65a840def07ab0b7f3ee5e103f558da66eccbd7,0,0,0,1,1
+社交视频与链接提取,src/douyin-watch.js,src/core/douyin-watch.ts,true,6,99,460,121,117,40,40,320,top-level,7,0c8a2ab2422b73a549825bca29cf0b49a0d45ebffa0337cd671994a6d0b5c1ed,0,0,0,5,0
+基础设施、运行时与脚本,src/douyin/cdp-helpers-and-capture.js,src/core/douyin/cdp-helpers-and-capture.ts,true,25,96,879,65,70,20,20,188,function,2,f970f09b0fc02ef3ea2d17fb9266e8b92a74a3551fea8532cf093ff8341a81ce,5,5,0,24,1
+基础设施、运行时与脚本,src/empty-promise-guard.js,src/core/empty-promise-guard.ts,true,3,100,144,51,45,17,17,61,top-level,0,e5ed2c16257521e0752da561951722177c0b74b94a7dc62a31b9d37d0cac98c8,0,0,0,3,0
+MCP、OneBot 与工具,src/events/onebot-dispatch.js,src/core/events/onebot-dispatch.ts,true,1,99,319,138,121,17,17,256,top-level,1,b81c99f00278353cb53352d7065c0602de9d29c819bb69cd19c5c9a8f9ee0328,0,0,0,3,0
+扩展、市场与插件,src/extension-market.js,src/core/extension-market.ts,true,12,99,599,139,122,32,32,346,function,8,f09a569ee8ba19d489167e2f06a7a13961f914c03ce18b1d235ea8f178962b23,2,2,2,24,16
+扩展、市场与插件,src/extension-modules.js,src/core/extension-modules.ts,true,11,100,335,21,22,11,11,281,function,1,8b23c7e909c26aa1e0a859c290ca1a481e43b6d07f3f9b09747f70d516e96690,0,0,0,18,9
+扩展、市场与插件,src/extension-publisher.js,src/core/extension-publisher.ts,true,11,98,880,128,103,45,45,524,function,7,b08f496c20f4fbaf0bcf1785199f9161bf919b8a902db29865f2ee094609d67e,10,9,5,28,15
+扩展、市场与插件,src/extension-scaffold-templates.js,src/core/extension-scaffold-templates.ts,true,2,100,152,99,88,3,3,53,function,0,7e91bfa26130c1c120c9c7de981c4112a4144340754d6b55acffcc4512180293,0,0,0,1,1
+扩展、市场与插件,src/extension-zip.js,src/core/extension-zip.ts,true,10,100,185,78,69,24,24,43,function,0,bbb3e18f379f899dd58ff7b9e2eda60caa3f83c5cbda4b849401c0e32e237a0e,0,0,0,7,7
+扩展、市场与插件,src/extensions-loader.js,src/core/extensions-loader.ts,true,2,100,424,112,103,12,12,376,function,9,4af415ce2f10d79f263c9329dd82fb9844f3e4c9830eff7cd44c00a13987d765,14,14,0,33,24
+扩展、市场与插件,src/extensions/hook-budget.js,src/core/extensions/hook-budget.ts,true,12,100,215,78,68,24,24,137,function,0,1e5d7e05c3062c8c4b5a091aa1021a44846e23f7f4dcad525a8d5dc946b8d088,0,0,0,9,5
+扩展、市场与插件,src/extensions/hook-deadline.js,src/core/extensions/hook-deadline.ts,true,1,100,34,31,32,5,5,3,top-level,0,e04a99a0fe2361f9adf7a73f7f0da4a546f3fce37f3f2829ee6c67dd7043c3e6,0,0,0,1,0
+扩展、市场与插件,src/extensions/loader-helpers.js,src/core/extensions/loader-helpers.ts,true,32,99,537,140,117,46,46,328,function,9,64dd445fadcb9fa9d3d68d65fd656369319e9c4663da31f3b6b7265e3713fa68,2,2,0,24,13
+扩展、市场与插件,src/extensions/manifest-utils.js,src/core/extensions/manifest-utils.ts,true,15,100,274,47,58,25,25,82,function,1,113c7b1a53d1e311f83b70dfcce6295cdea425ed01d6e60803d90d3a69f4655a,7,7,0,11,9
+扩展、市场与插件,src/extensions/menu-metadata.js,src/core/extensions/menu-metadata.ts,true,7,100,392,116,111,16,16,75,function,0,3ee112731a0dcf950fa57646fd47ea35e91ab58090ccc271b77f34c472f2e9c7,0,0,0,13,10
+扩展、市场与插件,src/extensions/reply-subscriptions.js,src/core/extensions/reply-subscriptions.ts,true,6,100,166,99,89,13,13,105,function,0,56f876b0087d7ab36ca05994d04c0d6bdeb12972af487b8b9df4ca603801ac20,0,0,0,13,7
+扩展、市场与插件,src/extensions/scheduled-text-policy.js,src/core/extensions/scheduled-text-policy.ts,true,5,100,69,34,33,14,14,35,top-level,0,3a6782ad87bcb50c5e75f455d0f059c55e39a9f668a99f5e9aec65725c5f165a,0,0,0,3,0
+扩展、市场与插件,src/extensions/scheduler.js,src/core/extensions/scheduler.ts,true,2,99,224,148,128,26,26,85,top-level,2,ca5d2c620f65e81e026c02c802811abdb1fa140308106b4c5bb40383fc7b70e9,0,0,0,3,0
+扩展、市场与插件,src/extensions/tick-health.js,src/core/extensions/tick-health.ts,true,3,100,35,13,11,5,5,13,top-level,0,7233ef2146240ea6bbaa6338f420508ee65bed6fb59dec49ab292ea53ef21d18,0,0,0,3,0
+扩展、市场与插件,src/extensions/work-quota.js,src/core/extensions/work-quota.ts,true,1,100,27,24,25,5,5,8,function,0,4897127bf4538d328a74fb180d9336f189bf3744cb7ca0d07eb57cfb643e1229,0,0,0,3,2
+AGY 与外部模型,src/external-chat-backend.js,src/core/external-chat-backend.ts,true,38,100,568,143,115,29,29,196,top-level,9,10b3cb526df053eb79aaba8bdc68a01b6157342ecd6bc800bf9290b28d3f01b2,0,0,0,5,0
+AGY 与外部模型,src/external-chat-probe.js,src/core/external-chat-probe.ts,true,1,99,358,141,130,35,35,87,function,1,fdd382e73c31d839ca254054c4a24e350fda96401da52eb29d2cae219690ced2,0,0,0,8,5
+AGY 与外部模型,src/external-chat-tools.js,src/core/external-chat-tools.ts,true,10,96,796,130,118,39,39,656,top-level,5,22d52bf6e03f144e466373e13c7277c9aad0d69e59f722f1c8a9573ca20cf977,3,3,0,17,0
+群聊增强、娱乐与内容,src/fact-check.js,src/core/fact-check.ts,true,13,99,638,103,79,33,33,317,function,1,84494ab5c69e9464c2b378ec05bd42c907cd50aab16cd3c49dceddbb58dca18a,5,5,0,19,5
+QQ 消息与流式回复,src/forward.js,src/core/forward.ts,true,5,100,373,48,47,30,30,255,function,2,01508e20268127d2a6d18d08c25bf02322a06d60c91dad6698c63fca9764c719,0,0,0,23,21
+群聊增强、娱乐与内容,src/friend-proactive.js,src/core/friend-proactive.ts,true,5,100,147,52,33,16,16,68,function,1,382c901216020fe28e1dfa3ab3a0e74ac819f25c5e57128cfb52cfdadee7edea,0,0,0,5,2
+基础设施、运行时与脚本,src/generated-preview.js,src/core/generated-preview.ts,true,11,99,608,144,123,38,38,423,function,2,6ea26f11abdbaca2b976575d1faf9695a35fef30d11593a60c15e9512ec8a2d5,5,5,0,30,15
+微信与其他通道,src/generic-adapter.js,src/core/generic-adapter.ts,true,4,98,591,142,126,28,28,368,function,1,79e2af65acb7061c8a8d48c6480f6f2b183bf737c88aa8eb16404d270c8f0043,0,0,0,14,2
+群聊增强、娱乐与内容,src/group-enhancements.js,src/core/group-enhancements.ts,true,29,99,710,114,94,29,29,182,top-level,7,5763fc6824676e7e93002bf90765f4251b4a3a9a445da34fd46708812fdcc4f2,0,0,0,12,0
+记忆、画像与长期状态,src/group-episodes.js,src/core/group-episodes.ts,true,2,100,418,126,114,41,41,311,function,2,9efad563e9ae3f1dade1bbe3ba35f48fd783e6e21ad59327b44052d7bf4cbbdd,0,0,0,51,32
+群聊增强、娱乐与内容,src/group-intelligence.js,src/core/group-intelligence.ts,true,4,100,232,67,57,28,28,51,function,0,af894ac252a83d6a531e1a1a4b7f89b8afe454c25c8abb7e1c3111f22a89d118,0,0,0,17,10
+群聊增强、娱乐与内容,src/group-style.js,src/core/group-style.ts,true,6,100,401,105,93,15,15,95,function,1,481e7cc8c86e3f3deb2fe8d0dadc190f1fe801d1b8cc1be6e4ffc323e2a8da4e,5,5,0,34,25
+记忆、画像与长期状态,src/identity-links.js,src/core/identity-links.ts,true,7,100,443,111,106,40,40,126,function,2,3ef2a4ac0598117656666f65cc505176a1f8144052bb8f56462f7f9920e68b9f,0,0,0,8,3
+群聊增强、娱乐与内容,src/idiom-analyzer.js,src/core/idiom-analyzer.ts,true,24,96,883,139,128,32,32,595,function,4,ee5420b24f242b5e63eddb8786262c87851eee3b65f63eff90329099ea99ca4f,7,7,0,31,4
+群聊增强、娱乐与内容,src/idiom-data.mjs,src/core/idiom-data.mts,true,3,100,38,14,16,8,8,24,top-level,0,c41ba3a42de77b5954f9daf457ff58612beb32866c74db86e8fe7af9fb10c7cc,1,1,0,2,0
+图片与通用媒体,src/image-dhash-decoder.js,src/core/image-dhash-decoder.ts,true,8,97,609,114,125,42,42,137,function,3,d526947f05890daa4447ea45486a0e6dd6ef8c4e3ddf56791b5b425bac779959,5,5,0,14,10
+图片与通用媒体,src/image-send-limits.js,src/core/image-send-limits.ts,true,4,100,50,24,17,4,4,32,function,0,8cb977e8a978dcba00db423e754b3f8717284c170ee3a5da38fffad1c3821ab0,0,0,0,6,6
+图片与通用媒体,src/imagegen-guard.js,src/core/imagegen-guard.ts,true,9,99,340,146,129,23,23,41,function,1,0fa06bd0d69d7199402fd1da4ab88e096adc4763f539c9be6e0614c73ac76165,0,0,0,15,3
+存档、配置与更新,src/install-manifest.js,src/core/install-manifest.ts,true,6,97,800,24,17,9,9,776,function,0,75a8f40a77375dd343fcafdd2b7ce28ea962286b4231cee975588b843421f4dd,4,4,0,3,3
+群聊增强、娱乐与内容,src/join-requests.js,src/core/join-requests.ts,true,7,97,887,146,120,38,38,717,top-level,2,ef71922071947199f1564de24245bd15aa2542eaa9ddca8f8ea42531fee80406,0,0,0,9,0
+群聊增强、娱乐与内容,src/kaomoji-lib.js,src/core/kaomoji-lib.ts,true,15,100,301,55,47,25,25,199,function,1,a01d743b6725387d770c11df03db8b998c193490233e7ee09818aa0c3e7739ec,0,0,0,6,2
+群聊增强、娱乐与内容,src/kaomoji.js,src/core/kaomoji.ts,true,9,96,840,20,22,12,12,764,function,0,300a5ea42b02e5a3e33ba04aedfa752975a4bf570195387a9236b5b2d5e14856,0,0,0,7,1
+基础设施、运行时与脚本,src/load-monitor.js,src/core/load-monitor.ts,true,2,100,126,109,117,8,8,60,function,0,55eb7769e8cbe324563905fd8987f1c1b50ac9831358e43931290b1e892ccc11,0,0,0,11,3
+记忆、画像与长期状态,src/lorebook.js,src/core/lorebook.ts,true,12,97,681,129,117,41,41,486,top-level,1,af4c267ff63257339d750023208413d3d0665c849a63b4534bb42cf3d4704cd6,5,5,0,21,0
+群聊增强、娱乐与内容,src/lunar-days.js,src/core/lunar-days.ts,true,18,99,515,52,51,16,16,325,function,0,b3ed7b6bd63aa90a52470f81b008734ff31969f76ec1b3c666b7a57aa03bc74b,0,0,0,23,12
+扩展、市场与插件,src/market-remote-import.js,src/core/market-remote-import.ts,true,4,99,549,130,112,44,44,419,function,3,83a732df95b2915dff1892fd6b45eb81692a7e7afc892344d4295d9636582935,0,0,0,10,7
+MCP、OneBot 与工具,src/mcp-console-app.js,src/core/mcp-console-app.ts,true,18,96,980,131,112,27,27,404,function,10,1cc1ff3f9cda77c2a0bf5c8b1cb8f2af54cb0c182a39ca669f04b8eae21a416e,10,10,0,22,1
+MCP、OneBot 与工具,src/mcp-console-compactor.js,src/core/mcp-console-compactor.ts,true,3,100,374,93,98,39,39,130,function,0,0b96dc0594fd76f1e6a2b85b442f46523e8b7dda6a94c6dd6fa19d48387f7044,0,0,0,11,8
+MCP、OneBot 与工具,src/mcp-host-server.js,src/core/mcp-host-server.ts,true,0,100,149,43,44,14,14,84,function,2,54ff42912d104792eec9fede69c4291e05ca765b7e833711f3e057df95aaa099,2,2,0,7,6
+MCP、OneBot 与工具,src/mcp-onebot-safe.js,src/core/mcp-onebot-safe.ts,true,3,96,947,83,88,37,37,585,unobserved,6,37c35dfddd57a5de517d09a8cfa730d4a42db0e6b889f3a052499875cee42da1,1,1,0,0,0
+MCP、OneBot 与工具,src/mcp-qq-file-bridge-shim.mjs,src/core/mcp-qq-file-bridge-shim.mts,true,3,99,488,87,80,29,29,250,function,1,da8a87e5c74e8d9bfe0f7ab2cfb9b4325a7b5557e97055808e320436728d000e,12,12,4,12,1
+MCP、OneBot 与工具,src/mcp-web-search-safe.js,src/core/mcp-web-search-safe.ts,true,2,100,190,18,20,7,7,78,unobserved,5,147d0f6130594c72dd2f855b0877ad6196d7b28f5f07a594600a49fd1cc07ea9,0,0,0,0,0
+基础设施、运行时与脚本,src/md-to-plain.js,src/core/md-to-plain.ts,true,6,100,151,55,49,13,13,59,function,0,3c178ca52ab3f907d29f6417375394281f036689aeac0ea7f3e75295ba8200d5,0,0,0,13,9
+图片与通用媒体,src/media-normalize.js,src/core/media-normalize.ts,true,11,97,796,126,123,28,28,293,function,4,c96eb6e6459437d10ccdba4193fb9ef455fcb2a5065ad531c88f4069a80db390,3,1,1,9,5
+基础设施、运行时与脚本,src/media/compact-preview-and-budget.js,src/core/media/compact-preview-and-budget.ts,true,11,99,446,137,127,22,22,366,unobserved,1,4bbbbd32778f66b384a4e4b216d60e1570bdcae125a40ad9a16275e7af55cf79,8,8,0,0,0
+群聊增强、娱乐与内容,src/meme-suspect.js,src/core/meme-suspect.ts,true,9,98,776,116,92,44,44,584,function,0,9eebe33942b46118ef559474a2cdd81e5b57c6bbf4c5174682d9ac2d5d4288a9,0,0,0,12,3
+群聊增强、娱乐与内容,src/meme-wiki-store.js,src/core/meme-wiki-store.ts,true,1,100,308,96,92,35,35,141,top-level,3,b180b025f13e4e6788832e5fd234b2701d07ffb4879a7588695527be9b9d4575,2,2,0,6,0
+记忆、画像与长期状态,src/memory-history-worker.js,src/core/memory-history-worker.ts,true,0,100,88,36,38,17,17,52,function,1,ea9090a58699f8b8ee50410110120a05c9733c68c364cfc034a85dce69ff9132,0,0,0,3,3
+记忆、画像与长期状态,src/memory-sqlite.js,src/core/memory-sqlite.ts,true,8,99,265,133,127,5,5,69,function,9,fdfad237223e7bae9d5f39a3b399fdc6919a7b4d6b25b7d32d328d6fac215960,0,0,0,10,4
+记忆、画像与长期状态,src/memory/affection-and-profiles.js,src/core/memory/affection-and-profiles.ts,true,1,98,801,147,115,44,44,688,function,2,7e4ed81617907af44fbae0b8210fd9d722001e9e83e66bd18155ed3446f77e93,0,0,0,16,4
+记忆、画像与长期状态,src/memory/affection-sync.js,src/core/memory/affection-sync.ts,true,2,100,265,105,99,23,23,205,function,2,f89029af183e1770a9cb2ceaf1833e6497691da8876c66b568f18c4f8dca4d3c,0,0,0,7,4
+记忆、画像与长期状态,src/memory/embedding-sync.js,src/core/memory/embedding-sync.ts,true,1,100,258,111,95,26,26,155,function,0,e04f3a3d2396b4316452d4cd0d153e186d55de8c37ce82f26c230f00181705b5,0,0,0,9,2
+记忆、画像与长期状态,src/memory/erasure-guards.js,src/core/memory/erasure-guards.ts,true,3,100,50,21,10,5,5,29,top-level,0,3c0e0653eace63faaf30d5acccb9e44db1d6e00ac7bd3fa383fe63240f80e68a,0,0,0,3,0
+记忆、画像与长期状态,src/memory/growth-store.js,src/core/memory/growth-store.ts,true,1,100,40,30,30,8,8,11,function,0,081f97f9e1f5a5c7bb7acff0fc96d4a03df948e822aedb1d74e887994a993a33,0,0,0,5,1
+记忆、画像与长期状态,src/memory/hakimi-heart-core.js,src/core/memory/hakimi-heart-core.ts,true,5,98,656,122,108,32,32,420,top-level,2,c551db5bc04c2ceba056856050d75676c6694281b9940ceac3aa42a5a5e068c2,6,6,1,17,0
+记忆、画像与长期状态,src/memory/hakimi-heart-engine.js,src/core/memory/hakimi-heart-engine.ts,true,9,100,435,81,75,39,39,354,top-level,0,61fb8833d6ee3b99e09e4d6270d739642a182bac0eb978f776362a82ae3a7ada,0,0,0,16,0
+记忆、画像与长期状态,src/memory/hybrid-recall.js,src/core/memory/hybrid-recall.ts,true,1,100,613,107,90,23,23,518,function,4,4a14c220537a215fa915cf543fa178063d0e3ea9fe3585195450d7edf7a5a0e9,0,0,0,22,13
+记忆、画像与长期状态,src/memory/lexical-recall.js,src/core/memory/lexical-recall.ts,true,1,99,636,130,121,31,31,472,function,3,3ea11eb7b3866bc210c67c16299dd967382ad2e66ff6ed75f604130b182ac91a,0,0,0,39,25
+记忆、画像与长期状态,src/memory/linked-groups.js,src/core/memory/linked-groups.ts,true,12,97,757,148,130,44,44,370,top-level,1,5328ca0f98928769136412804e47e4c36a2463df26f9146b5d868e529c560801,0,0,0,14,0
+记忆、画像与长期状态,src/memory/memory-v3-intelligence.js,src/core/memory/memory-v3-intelligence.ts,true,6,100,182,64,58,44,44,99,function,0,da734d6e9cdd4ae17912bd5944818ca20f64ad94575a2a0c12f884e7f39989eb,0,0,0,5,1
+记忆、画像与长期状态,src/memory/personality-growth.js,src/core/memory/personality-growth.ts,true,1,100,382,87,82,44,44,221,function,0,6b0bb52be0848fcdfc552109b0868c57aa53efd326252f11534b2a34b3df8bc4,0,0,0,22,6
+记忆、画像与长期状态,src/memory/profile-json.js,src/core/memory/profile-json.ts,true,2,100,17,8,9,6,6,9,top-level,0,f68d2b4d4434c0a289ed1344fc64736332447dd90164857f1512c56066c73eb0,0,0,0,2,0
+记忆、画像与长期状态,src/memory/prompt-injection.js,src/core/memory/prompt-injection.ts,true,1,99,695,107,80,30,30,430,function,9,d8150ef0d0136f6d367ac010887da488da4a7e9a07359394c8ebffee839f405b,0,0,0,15,3
+记忆、画像与长期状态,src/memory/recall-coalescer.js,src/core/memory/recall-coalescer.ts,true,1,99,169,144,128,14,14,43,function,0,a13298d4d2feeb6c4bd23fc03b05262688e48266a77db7a98c3cf3d1fe7e2351,0,0,0,14,9
+记忆、画像与长期状态,src/memory/recall-explainer.js,src/core/memory/recall-explainer.ts,true,1,100,451,86,87,25,25,288,function,4,3cbb7ecadfd74625849b2fe249c9d63898817bd8d41c38b72ad5f5d8b2f7c3bc,0,0,0,7,2
+记忆、画像与长期状态,src/memory/recall-scope.js,src/core/memory/recall-scope.ts,true,1,100,124,113,89,40,40,22,function,0,306ddb7b99bc8a8231eea7c979756aeecb4c19fa76d78c1b1c70ae6d10ab603d,0,0,0,5,3
+记忆、画像与长期状态,src/memory/recall-traces.js,src/core/memory/recall-traces.ts,true,1,100,107,85,80,11,11,44,function,1,dd8c35eba8660f736a2276ccc3f3c421ada6faa06dab6ea64b435230f7befd01,0,0,0,4,2
+记忆、画像与长期状态,src/memory/role-bond-diary.js,src/core/memory/role-bond-diary.ts,true,3,99,737,107,84,43,43,606,function,2,a61a3644ca099d9012b20d23909a55fbc83ac9ad24358f28e718eb2bccb9ea8d,0,0,0,30,16
+记忆、画像与长期状态,src/memory/schema-and-migrations.js,src/core/memory/schema-and-migrations.ts,true,2,97,673,147,140,33,33,526,function,1,85b381f2ccc633be7d68db077914019653852bb079e9a28ff4a2bc5ba7bd11dc,3,3,0,14,11
+记忆、画像与长期状态,src/memory/self-promises-and-history.js,src/core/memory/self-promises-and-history.ts,true,1,99,676,130,115,24,24,383,function,8,fadb4e9cd05c78ab5fadd42272b6d7baa2d97e1571ea92c6b1803f7e1346b8b3,0,0,0,28,15
+唤醒与调度,src/memory/sleep-consolidation.js,src/core/memory/sleep-consolidation.ts,true,4,100,111,80,64,8,8,83,function,6,efd8d3a334186d15cd05ef78fee1ee9354fda30939072424c98c0e056d471067,0,0,0,6,2
+记忆、画像与长期状态,src/memory/sqlite-identity-and-epochs.js,src/core/memory/sqlite-identity-and-epochs.ts,true,7,100,234,115,115,24,24,61,function,1,4e4c80e4f6547c348551f9151b03b50a03134b829824fe79efe87ad420fc32c2,0,0,0,20,9
+记忆、画像与长期状态,src/memory/star-map-and-backfill.js,src/core/memory/star-map-and-backfill.ts,true,4,99,611,122,119,46,46,159,top-level,4,b85f7359cebee25fd1afd981b6359f9f10351073da998d2083e47a97be32f7c0,0,0,0,6,0
+记忆、画像与长期状态,src/memory/text-and-member-heuristics.js,src/core/memory/text-and-member-heuristics.ts,true,20,96,818,82,80,29,29,662,function,2,fcb1651e86d74d882344a051b8a00916dae0e538caa2136736436174908e8d6b,0,0,0,20,3
+记忆、画像与长期状态,src/memory/vector-recall.js,src/core/memory/vector-recall.ts,true,1,99,195,144,143,10,10,12,function,1,1a48fdd03c361eccb98acdadf1ce708f284052643fa96f2b1bab5354d8ad218f,0,0,0,12,2
+记忆、画像与长期状态,src/memory/wiki-dlq-and-relations.js,src/core/memory/wiki-dlq-and-relations.ts,true,1,98,693,120,109,44,44,489,function,4,a707b86a73634dac4f0be441f4605144f292416f7f42ee4838f04a775e90fdb0,0,0,0,28,8
+QQ 消息与流式回复,src/message-merge.js,src/core/message-merge.ts,true,14,100,554,92,67,29,29,173,function,1,be87dcd4b6b2c094b34feb01eddc9fdfc6aefa0ee622e4acc1914bf7da209039,0,0,0,15,5
+AGY 与外部模型,src/model-fallback-guard.js,src/core/model-fallback-guard.ts,true,1,99,159,142,131,14,14,92,top-level,0,a709ecb8f8d38dd3f0ce6d61ec347fc0f6373f486866e1549bb4fb9b9ad01b42,0,0,0,1,0
+AGY 与外部模型,src/model-prices.js,src/core/model-prices.ts,true,18,98,721,41,43,34,34,518,function,0,c4401aed85fba02e779e8db5114bbdf389c42d96bf40314cde7ef46ac3a6795b,0,0,0,15,7
+语音与音乐,src/music-client.js,src/core/music-client.ts,true,7,98,622,122,109,23,23,275,function,7,fa39145286e548ae9ecc7e009d8a3de8a52017be9abfeacd41a5eb348579d8bc,7,7,0,16,6
+QQ 消息与流式回复,src/mux-queue.js,src/core/mux-queue.ts,true,1,100,126,85,88,14,14,18,top-level,2,18b67e54bb65fd42d650bc7889aa6b65d85b4fe181d2dcd38184c0147d866a40,0,0,0,2,0
+图片与通用媒体,src/native-media.js,src/core/native-media.ts,true,17,99,505,134,123,38,35,371,function,5,262a08c3cc3542e323bc372e1ef78afe8441aba9488af51313dbd0d8bf567bde,32,0,0,8,4
+语音与音乐,src/ncm-together.js,src/core/ncm-together.ts,true,12,97,762,124,113,19,19,301,function,7,0fd7f745ce7fa700f203eede856ce6b3263cdd973d39a24d8949e663bae68cbe,9,9,0,41,18
+MCP、OneBot 与工具,src/onebot-client.js,src/core/onebot-client.ts,true,20,96,848,134,127,41,41,545,function,8,42096f704a0884c4fadbaf2ea762cd0b7b77f783c5ef61bb8e828a8d912be2aa,0,0,0,47,13
+MCP、OneBot 与工具,src/onebot-launcher.js,src/core/onebot-launcher.ts,true,4,100,366,123,106,22,22,168,function,1,f94f061c3390537e5e5f66a2c5d3a1bb6f488a8cec058b67e7ea1ad409ccbf59,3,3,2,7,2
+MCP、OneBot 与工具,src/onebot-mcp/extended-agent-tools.js,src/core/onebot-mcp/extended-agent-tools.ts,true,2,97,992,90,83,36,36,153,unobserved,6,9bf3236dbe72660ad1f806d4030374aca36ed847cac67e14eb268d3cfdab7026,0,0,0,0,0
+MCP、OneBot 与工具,src/onebot-mcp/read-and-history-tools.js,src/core/onebot-mcp/read-and-history-tools.ts,true,2,98,986,105,75,13,13,469,unobserved,6,0a6d644f7be470b253dae92189910cabe3a481d149fb6b5ef84925c48b4c98e4,0,0,0,0,0
+MCP、OneBot 与工具,src/onebot-mcp/runtime-config-and-http.js,src/core/onebot-mcp/runtime-config-and-http.ts,true,4,96,996,123,104,20,20,926,function,2,bf9b19743b0a553872fe51d381055645d5ee29548f9d055392c5201d58744850,1,1,0,16,1
+MCP、OneBot 与工具,src/onebot-mcp/tool-contract.js,src/core/onebot-mcp/tool-contract.ts,false,0,100,56,22,24,8,8,10,function,1,731648128ab39e238ed9191769081b4c322a3123b2a17fb17deb98e183333552,0,0,0,8,8
+MCP、OneBot 与工具,src/onebot-mcp/tool-registry.js,src/core/onebot-mcp/tool-registry.ts,false,0,100,37,13,15,3,3,11,function,0,242aa14ca16e6d9c4d5e4575835880aefbaa8df26588ce9662151b58155e9937,0,0,0,5,5
+MCP、OneBot 与工具,src/onebot/group-send-recovery.js,src/core/onebot/group-send-recovery.ts,true,7,100,375,61,64,37,37,257,top-level,1,d843759335b6503918f3f175feeaabe4b7e117cc2cf95655c1578ca8f475163d,0,0,0,10,0
+MCP、OneBot 与工具,src/onebot/presets-and-local-discovery.js,src/core/onebot/presets-and-local-discovery.ts,true,3,97,774,133,123,41,41,375,function,2,c8465575ed71c9a19d4daa7c38214dddc63d92c2e186a964245369eb9fac805f,12,12,0,14,1
+MCP、OneBot 与工具,src/optional-chat-tool-intents.js,src/core/optional-chat-tool-intents.ts,true,1,100,30,16,12,9,9,14,function,1,7a01305089849e356dd9c2e0757a89b7fbb4036aff90eb15f15b30268326385a,0,0,0,1,1
+基础设施、运行时与脚本,src/owner-context.js,src/core/owner-context.ts,true,7,99,554,137,119,22,22,352,function,1,4e2ba4a8641439ef2f1965baaa4f4f916507363228db4336009158481c20838d,2,2,2,41,27
+唤醒与调度,src/owner-proactive.js,src/core/owner-proactive.ts,true,25,98,989,95,73,31,31,713,function,4,6ffa2159584e5bee7b124a2ae52f3fce1dc0cb375409c230762d6921d584b3d1,0,0,0,25,3
+基础设施、运行时与脚本,src/p2-enhancements.js,src/core/p2-enhancements.ts,true,10,100,382,80,75,29,29,171,function,1,2ce0ca244ece51a59fe9aba752b816a386da800b1db932df6a9d52d9810579c5,0,0,0,10,1
+桌宠及桌面壳,src/pet-art-store.js,src/core/pet-art-store.ts,true,7,99,615,106,92,28,28,310,function,7,43285ef443e7ef16f0a07ddb51d55f05017b18aa8aa02508b997f4098add61c1,29,29,8,16,9
+基础设施、运行时与脚本,src/platform-key.js,src/core/platform-key.ts,true,10,100,113,42,38,16,16,71,function,0,869d5a73033b471e8457d82556bac3ebb5f92351f5fc7ed406d347728d8d2935,0,0,0,12,11
+扩展、市场与插件,src/plugin-host-worker.mjs,src/core/plugin-host-worker.mts,true,2,99,505,76,81,33,33,347,function,6,3738e8e86c94d80d0ec1b96014f91d4fbe52e188a51022c98f42f540d4e242b9,0,0,0,14,1
+扩展、市场与插件,src/plugin-host.js,src/core/plugin-host.ts,true,9,99,452,115,119,18,18,191,function,4,ab096c022d8a4a6629d8eaa97bf961f1cb43f60e6cd20ce7aff771c3c427f302,8,8,0,34,20
+扩展、市场与插件,src/plugin-hosts.js,src/core/plugin-hosts.ts,true,2,99,315,135,139,26,26,94,function,1,653225dd36122de4a71b2ba0c2f7a4577cf7ec984f482539ba08b9263d72eaca,0,0,0,46,30
+唤醒与调度,src/proactive-topic-preview.js,src/core/proactive-topic-preview.ts,true,2,100,131,105,90,43,43,26,function,1,82fdf4db9919ba36d1e41ebd4088d299473105ffb138311d087e40fc766b878e,0,0,0,7,7
+基础设施、运行时与脚本,src/prompt-audit.js,src/core/prompt-audit.ts,true,4,100,464,124,104,45,45,203,function,1,4e21c745b36a666609aee0a635495143cc21a50b9309318ce4f6aace9d11c149,0,0,0,16,10
+基础设施、运行时与脚本,src/prompt-prefix-cache.js,src/core/prompt-prefix-cache.ts,true,2,100,98,84,80,11,11,44,unobserved,0,87381aca22c4458532ca8d7050d264240b3240a408b71b73dcb11f49d0c5ebd2,0,0,0,0,0
+基础设施、运行时与脚本,src/prompt-profile.js,src/core/prompt-profile.ts,true,9,100,180,36,36,19,19,120,function,0,14e3735bf54699094993d0e3825399976cb031cff8d6d61a45ab5e11b1207440,0,0,0,8,3
+QQ 消息与流式回复,src/qq-card-parser.js,src/core/qq-card-parser.ts,true,3,100,441,53,44,35,29,220,function,1,fb11a76846284b6db160762cfa9d95e6d367d99e28e8a8da581f21c6b35dfefa,0,0,0,23,20
+QQ 消息与流式回复,src/qq-faces.js,src/core/qq-faces.ts,true,12,100,422,95,91,27,27,278,function,0,6a6d7dc4bae08729267151e4334590bfa3ba1dc7e858fe14ffaee2a0018eb643,0,0,0,13,11
+QQ 消息与流式回复,src/qq-model-view.js,src/core/qq-model-view.ts,true,7,95,999,107,100,47,47,284,function,0,124162b662179cd90a15b4956279fe1bc952a4b519989c409869750c51abd84c,0,0,0,34,1
+基础设施、运行时与脚本,src/quota-sense-sync.js,src/core/quota-sense-sync.ts,true,4,100,294,91,69,26,26,149,top-level,2,be64b751777fda4b2f0b5e5e3725a3089dc609a076d73e7c54ed510d3b68297d,13,13,2,10,0
+群聊增强、娱乐与内容,src/qzone-browse-history.js,src/core/qzone-browse-history.ts,true,2,99,337,149,135,12,12,47,function,2,2d8cfed666d1452bd0379d373aa1653659c20f6ac8c02189dae5d577ce2a0ed5,7,7,0,22,2
+群聊增强、娱乐与内容,src/qzone-client.js,src/core/qzone-client.ts,true,15,100,107,73,61,15,15,57,function,4,4c26eae0d9fa6d1cd70c3dfe35d57bf6b666e48c847763332de77256cdceba83,0,0,0,2,1
+图片与通用媒体,src/ref-image-lib.js,src/core/ref-image-lib.ts,true,24,97,773,131,126,32,32,626,function,4,9eff74e13d88e414274654c0a380fe54b08959312f0ba843d7f0d210d7d66d98,23,20,0,43,37
+群聊增强、娱乐与内容,src/reminders.js,src/core/reminders.ts,true,7,97,669,118,123,37,37,138,top-level,2,59e61158125665b97a20bbb040090b12e4ff554f59f785d6dfedb9297b1bc8c8,7,7,0,14,0
+基础设施、运行时与脚本,src/remote-task-routing.js,src/core/remote-task-routing.ts,true,13,100,442,131,104,32,32,311,top-level,3,b9c326e97c98c937ec265eeececec1c4b3e123e65bd0f4fd18fce18a9ef52db9,0,0,0,14,0
+基础设施、运行时与脚本,src/remote-task-runner.js,src/core/remote-task-runner.ts,true,11,100,174,74,63,6,6,52,top-level,6,6d43e4151b7b6bed8d87075fed6fda6c96d22e108c8a14af6ab147c6bd026dda,0,0,0,2,0
+基础设施、运行时与脚本,src/remote-task/command-and-prompt.js,src/core/remote-task/command-and-prompt.ts,true,24,99,437,132,129,28,28,138,function,1,1e9933bc84b5a0252dc71778c66e6696885954430b26ebc4c71b0e3cea633320,0,0,0,15,2
+QQ 消息与流式回复,src/reply-completion.js,src/core/reply-completion.ts,true,2,100,155,90,74,46,46,65,function,1,b3bc066bd37b4b0f1e444df5e9a8c2f5fef4af70b8a2fd074fa5aa92be2335a6,0,0,0,2,1
+存档、配置与更新,src/role-card.js,src/core/role-card.ts,true,18,95,896,119,112,35,35,143,function,1,ddf1f25481e7dccabb76cf48a1253f26d9a8b494767cb5ebcf631fddf83ce8c7,8,8,0,41,30
+基础设施、运行时与脚本,src/role-cocreate-and-share.js,src/core/role-cocreate-and-share.ts,true,12,97,980,138,112,45,45,346,function,5,4d64aae60b94a7e9a79c27828a187391425edd8f59c51c3a1aed49b50728a821,0,0,0,35,21
+社交视频与链接提取,src/routes/bilibili.js,src/core/routes/bilibili.ts,true,1,99,573,94,87,25,25,139,top-level,4,29791204c4f687e372421bf535aef76d507e6fb7e982603f6169a4f04b6d161f,0,0,0,15,0
+控制台与 HTTP 路由,src/routes/console-admin-transports-and-roles.js,src/core/routes/console-admin-transports-and-roles.ts,true,1,99,628,128,114,47,47,145,function,10,4c4294e4750b33a3752ad6b7259fffbbbb42dd29e646563acd961bbd8615edb0,0,0,0,10,3
+控制台与 HTTP 路由,src/routes/console-admin-ui-prefs.js,src/core/routes/console-admin-ui-prefs.ts,true,11,100,14,0,0,0,0,0,top-level,1,691055620aca01fcffcc21157be60bd5d3afbba2c2c06d6cd22d42112c6c6abf,0,0,0,0,0
+控制台与 HTTP 路由,src/routes/console-admin.js,src/core/routes/console-admin.ts,true,5,97,651,125,126,35,35,316,top-level,15,2177e1b0edb841a2152a440f7c36cce73dcdaa1937c07fa1e815e586839a1211,2,2,0,10,0
+控制台与 HTTP 路由,src/routes/console-ops-hub.js,src/core/routes/console-ops-hub.ts,true,2,100,480,89,84,42,42,110,function,7,d5c3e4b3465a0c056b064b82ec87482c00b6cd81f2c6eeec33a5a2a77575f25f,4,2,0,13,7
+桌宠及桌面壳,src/routes/desktop-pet.js,src/core/routes/desktop-pet.ts,true,3,96,897,80,79,41,41,392,function,11,a8ce24b96656547ecf522986c6ca3c62fdacfa618da2822c3a58597b2552e294,11,11,4,26,1
+社交视频与链接提取,src/routes/douyin.js,src/core/routes/douyin.ts,true,1,96,820,118,130,48,48,296,top-level,1,ea092daf8534e4779de6783646001134f2f960f36c07bdebf6b48ddff12e1545,0,0,0,27,0
+扩展、市场与插件,src/routes/extensions-and-stickers.js,src/core/routes/extensions-and-stickers.ts,true,4,100,445,94,76,23,23,160,top-level,9,cfe07ccd0481241dbf56a18c056e999572f815b7554673c5d5fffb3109381b01,0,0,0,6,0
+控制台与 HTTP 路由,src/routes/fact-check.js,src/core/routes/fact-check.ts,true,1,100,110,82,74,29,29,40,top-level,1,356598221c2a9bee6c9ad4c1328f27a1383f531e7eb5bd50b00f70172b7b89a1,0,0,0,1,0
+控制台与 HTTP 路由,src/routes/http-abort-and-error-helpers.js,src/core/routes/http-abort-and-error-helpers.ts,true,4,100,7,0,0,0,0,0,unobserved,1,3c858f6b312c565db5fc871852aaada89895dfb045f03ebeffb834efc1141797,0,0,0,0,0
+控制台与 HTTP 路由,src/routes/idiom-analyzer.js,src/core/routes/idiom-analyzer.ts,true,1,99,209,138,128,41,41,54,top-level,1,921994e0d3efafbb0ccff99e5edd32d73df580c172c6c65e8c07e25160319f05,0,0,0,2,0
+图片与通用媒体,src/routes/image-response.js,src/core/routes/image-response.ts,true,4,100,7,0,0,0,0,0,top-level,1,8535b23a5b96f6a745257d9d5cf330928840287be75f2bfc946e3e09e37e92d3,0,0,0,0,0
+控制台与 HTTP 路由,src/routes/index.js,src/core/routes/index.ts,true,1,100,111,40,40,3,3,104,top-level,24,70847dc8010eda3aba380ffb82160c6b30bf53a2cce07cc83aa0498396cb38ad,0,0,0,1,0
+控制台与 HTTP 路由,src/routes/join-requests.js,src/core/routes/join-requests.ts,true,1,100,240,57,47,25,25,43,top-level,2,d30ed0eef3a336a97941f3626b7737e2c4edc9fdffe36eb77f412264a93b80b2,1,1,1,7,0
+记忆、画像与长期状态,src/routes/memory-v2.js,src/core/routes/memory-v2.ts,true,1,98,885,125,100,36,36,230,top-level,11,6c4a1b0e5888cd37db20bd7b4d8df468989f95717c57d13e1efa28d96182e4db,0,0,0,10,0
+语音与音乐,src/routes/music.js,src/core/routes/music.ts,true,1,100,384,91,84,31,31,202,top-level,6,7b8106b2dec9623e0a50d661aeb75ce8ff0d5ef3fbbf58007ebee061d2a80829,0,0,0,6,0
+语音与音乐,src/routes/ncm-together.js,src/core/routes/ncm-together.ts,true,1,100,451,88,82,47,47,288,top-level,7,32a3902ebeda12f23fe2e2c587e273d5802384b939a81d916363e3f00a240bb3,0,0,0,9,0
+控制台与 HTTP 路由,src/routes/qzone.js,src/core/routes/qzone.ts,true,1,99,490,128,118,46,46,228,top-level,4,960af57f439d52cf784d615d1d366a571b564a6119e110e1a1b8b2174b842d27,1,1,1,8,0
+控制台与 HTTP 路由,src/routes/reminders.js,src/core/routes/reminders.ts,true,1,100,225,88,76,31,31,96,top-level,1,096ae2ec0377638d63578deb4b320502be449627442b4eeb63553ec8e214d027,0,0,0,3,0
+控制台与 HTTP 路由,src/routes/remote-task.js,src/core/routes/remote-task.ts,true,1,100,285,53,48,25,25,126,top-level,3,2f6c6df378670ec768cda5875ab2f14e00a78c9faf78d9e2d601c2946ca7ba91,1,1,1,7,0
+控制台与 HTTP 路由,src/routes/route-guards.js,src/core/routes/route-guards.ts,true,8,100,12,0,0,0,0,0,top-level,1,616c2450a73f315a51197fcdfeb5d70a43c589c74ae3a5f415bec3f6f8c83777,0,0,0,0,0
+控制台与 HTTP 路由,src/routes/sessions-and-live.js,src/core/routes/sessions-and-live.ts,true,3,97,772,111,106,35,35,533,function,9,7c877e3450d127fcb04beec9ec960cd42b38daf5b7ceceb8bad09accdee0d8e6,0,0,0,23,12
+记忆、画像与长期状态,src/routes/shared-memory.js,src/core/routes/shared-memory.ts,true,1,99,680,118,96,41,41,113,top-level,2,bdcbaea1213047d7090c4350131ffcd83deee54a29ce15a6e3e306ee6e6918c3,0,0,0,9,0
+记忆、画像与长期状态,src/routes/slang-admin-routes.js,src/core/routes/slang-admin-routes.ts,true,1,98,674,95,78,39,39,31,top-level,4,abc5662349486458422bbe4a176959e95dff13db943d43f7a4d5ae71a6895798,0,0,0,18,0
+控制台与 HTTP 路由,src/routes/social-v2-core.js,src/core/routes/social-v2-core.ts,true,1,97,842,146,125,35,35,70,top-level,12,a0372686184b20204eab23288d57f1cc8ee0204d26193bbb041032494d14592a,0,0,0,13,0
+图片与通用媒体,src/routes/social-v2-media.js,src/core/routes/social-v2-media.ts,true,1,100,466,118,117,35,35,125,top-level,16,91ff6c401047e37b599ba745e25b37b6a3b9b6b7db16b7ea8d0ea13b70ef71b0,0,0,0,5,0
+控制台与 HTTP 路由,src/routes/social-v2-route-helpers.js,src/core/routes/social-v2-route-helpers.ts,true,12,100,16,0,0,0,0,0,top-level,1,c30b2c630fa9784120a575a00ef6ab21141ca56b5b35572e842f0109b6e41769,0,0,0,0,0
+控制台与 HTTP 路由,src/routes/social-v2-wait-and-inspect.js,src/core/routes/social-v2-wait-and-inspect.ts,true,3,99,539,113,109,32,32,83,function,12,6205ed15d27b819d0850976f87c42d43fafeae8812798ce47e93ad96bd1d5b9e,0,0,0,10,2
+唤醒与调度,src/routes/social-v2-wake-and-wait.js,src/core/routes/social-v2-wake-and-wait.ts,true,1,96,921,119,111,48,48,168,top-level,8,2768a8c6dce27bc7198c5454bc3bc48b95ca79d7cc9c00d836479ac0ad87e760,0,0,0,12,0
+微信与其他通道,src/routes/social-v2-wechat-file.js,src/core/routes/social-v2-wechat-file.ts,true,8,99,342,139,130,36,36,189,top-level,9,ddd8ab8045c1d26a37ad0de277153b8d922656ca80b6a61f46a60a891d7154c0,4,4,0,4,0
+扩展、市场与插件,src/routes/soul-market-routes.js,src/core/routes/soul-market-routes.ts,true,1,96,915,134,121,45,45,781,top-level,4,b6dc86dba0f5303f8ebcd84a9ba58149c6b733e4035b6d65899918779d3769a2,9,9,6,16,0
+控制台与 HTTP 路由,src/routes/tabletop.js,src/core/routes/tabletop.ts,true,1,99,176,145,131,49,49,43,top-level,1,56a093a33ee6f721f83354d382d7f35f1b47522f127aed0446a4c0d9c3a5a8b7,0,0,0,1,0
+控制台与 HTTP 路由,src/routes/trpg.js,src/core/routes/trpg.ts,true,1,96,784,145,137,41,41,639,top-level,2,59e7ec220967d6f3f8ac11f11c1430e62b735f1a05499f6a8843de82d94c7ea1,0,0,0,17,0
+控制台与 HTTP 路由,src/routes/usage-and-system.js,src/core/routes/usage-and-system.ts,true,1,97,734,131,120,38,38,115,function,5,5e03a8a69d5129510e03a2d40e39bf78038517f511a2a460068eb5ddf041b155,11,4,4,12,4
+图片与通用媒体,src/routes/wallpaper-routes.js,src/core/routes/wallpaper-routes.ts,true,1,100,325,102,102,25,25,190,top-level,3,cf666ae76453970d801ea261a8ce5aeac10451626f2611cdc0c8a383cd00405b,4,4,1,6,0
+微信与其他通道,src/routes/whale-wechat-routes.js,src/core/routes/whale-wechat-routes.ts,true,1,100,325,107,103,37,37,114,top-level,2,bc53123b816650a1788b08efa5ad021a61b858bb40c508f3870229d330c2c04b,0,0,0,5,0
+基础设施、运行时与脚本,src/runtime-db.js,src/core/runtime-db.ts,true,1,97,695,137,133,15,15,409,top-level,1,4bc84b3e8a996ec04ad5912a632d8c90efd6d5b5d481a0cce957c0c361f3bb0f,1,1,0,7,0
+基础设施、运行时与脚本,src/runtime-error-telemetry.js,src/core/runtime-error-telemetry.ts,true,3,100,134,35,33,12,12,40,function,0,4a32b1056fbcdc5af31759718189523d758b0ebb8257d22675446c86337f68ee,0,0,0,9,3
+基础设施、运行时与脚本,src/runtime-metrics.js,src/core/runtime-metrics.ts,true,5,99,628,125,116,44,44,308,function,3,63df5f150013d7ec54acb8265a9aebf394aacc95fc2cd40e701febc8a039c8e8,2,2,0,12,2
+存档、配置与更新,src/runtime-paths.js,src/core/runtime-paths.ts,true,5,96,838,120,109,47,47,169,function,0,7430ce156b92efde9315e30ffbb2aadca635f5727f4e064601134834a34702b6,60,60,0,23,4
+社交视频与链接提取,src/runtime-stability.js,src/core/runtime-stability.ts,true,4,100,298,78,71,14,14,50,top-level,1,9c2afede770da7104954dac9c4d3ed23b23e08219acbe31ba1df6c4fd390911f,0,0,0,5,0
+基础设施、运行时与脚本,src/safe-fetch.js,src/core/safe-fetch.ts,true,9,95,777,128,146,32,32,650,top-level,2,39a8cdc1da724bc18de0676416c809ae18a1fded43982f2bf8f95704c4fcd74e,0,0,0,18,0
+存档、配置与更新,src/self-updater.js,src/core/self-updater.ts,true,42,98,835,124,101,24,24,396,function,8,7132135724515cdf61a2659c12294cf57f6f907fa3eb51ad02b896201bdd4ef4,32,32,20,13,4
+基础设施、运行时与脚本,src/semantic-backend.js,src/core/semantic-backend.ts,true,10,100,404,81,72,44,44,130,function,6,179ce90ece57a2c92928c83a3730795f5f49f3e5cfd0707b6409fa810213d226,0,0,0,29,25
+QQ 消息与流式回复,src/send-limits.js,src/core/send-limits.ts,true,2,100,41,12,15,12,12,18,function,1,7e610bf237ca1ee4fae7134806ee19de639525bac6d641e77a6addaff69979b9,0,0,0,2,2
+语音与音乐,src/send-voice-lib.js,src/core/send-voice-lib.ts,true,22,100,31,0,0,0,0,0,top-level,1,2dd8539e535133089d65c8883fcff0515d4b85e807347380d9e3b6d8f41d0f8e,0,0,0,0,0
+基础设施、运行时与脚本,src/sensitive.js,src/core/sensitive.ts,true,5,96,942,149,118,40,40,474,function,0,7e8c03f6670a1ccc6d64d47d29fce1897953c882103ea4ad13b36d93a42e22b8,0,0,0,29,10
+记忆、画像与长期状态,src/shared-memory.js,src/core/shared-memory.ts,true,5,98,606,133,129,26,26,335,function,3,3a461fe851b69107018a03eabab8ddf2a8b2c418ca6d38e7d42e9c98daee9367,12,12,0,12,2
+基础设施、运行时与脚本,src/silence-judge.js,src/core/silence-judge.ts,true,3,100,464,128,104,28,28,163,function,3,50dc5ec901ffbc0baf4310d3290273e5f8cd1065cb874a82bc3094ff08c635d5,0,0,0,18,11
+记忆、画像与长期状态,src/slang-learner.js,src/core/slang-learner.ts,true,32,98,733,62,74,25,25,481,function,4,198cd1d795e37cf0bd512a9f358ebfe71baec503e54780991d4a717df2d1c150,8,8,0,42,30
+记忆、画像与长期状态,src/slang-packs.js,src/core/slang-packs.ts,true,7,96,763,117,122,48,48,546,top-level,3,801b724770f57ee0f96be3fef556191e6d7b3843e74b8b48494d59a32935b29b,0,0,0,7,0
+记忆、画像与长期状态,src/slang-vector-index.js,src/core/slang-vector-index.ts,true,1,100,143,105,101,13,13,55,top-level,2,eea42cf002c03c7b0f9af8e601053e132e1aa989365ef665f5d7069593c2e768,3,3,0,2,0
+基础设施、运行时与脚本,src/slow-worker-pool.js,src/core/slow-worker-pool.ts,true,1,99,185,148,137,6,6,140,top-level,1,15a540e819fc86a04802056dd6c1cd33cd0fc2664020b73eedb21f00746ef890,0,0,0,2,0
+社交视频与链接提取,src/social-video-extractor.js,src/core/social-video-extractor.ts,true,10,100,49,28,35,14,14,18,top-level,2,a150bdb2c5574a0928015de4e0379836998a57bfd432eb3e99266925ab28ca97,0,0,0,2,0
+扩展、市场与插件,src/soul-market.js,src/core/soul-market.ts,true,20,100,320,121,100,30,30,126,function,6,80279c73f5acf57b6efb29a5756b6c347242dbc873d8ec5905222edd44bdc3e7,3,3,1,6,5
+基础设施、运行时与脚本,src/startup-recovery.js,src/core/startup-recovery.ts,true,1,100,154,113,108,30,30,41,top-level,1,cbf9eccfe735dfd03ea775bd0181058cb7ab166d6af64e6d16504cac6ae24acf,0,0,0,1,0
+基础设施、运行时与脚本,src/state-acl.mjs,src/core/state-acl.mts,true,8,100,222,54,62,10,10,122,top-level,0,aef979781b9d26879dd23674ebf255bac1f48a4e0bf069dc83fde3bf87aa1ff6,3,3,0,10,0
+图片与通用媒体,src/sticker-lib.js,src/core/sticker-lib.ts,true,25,96,872,136,117,38,38,157,function,2,cb79d518a220fab598637ccc93c319943582f4bb0a77abc6c178e3c016f66cba,0,0,0,17,1
+图片与通用媒体,src/sticker-ops.js,src/core/sticker-ops.ts,true,10,98,669,89,89,40,40,580,function,4,51faf80649a192e83105e3f5c0f1c340bd48dc7b628a87096b643c3aafe36023,7,7,0,30,22
+图片与通用媒体,src/sticker-pack-store.js,src/core/sticker-pack-store.ts,true,8,97,753,148,124,31,31,489,function,5,87f02edc10d56517201e1521e2c99b1477a5204a546136a6bc18cb266d60b3c9,21,21,10,14,3
+图片与通用媒体,src/sticker-vector-index.js,src/core/sticker-vector-index.ts,true,1,99,196,149,147,17,17,64,top-level,2,4de7e9df541cd732b31b5497702b1c9892f2a4556142f0534066e8b480b75ebb,3,3,0,2,0
+基础设施、运行时与脚本,src/system-proxy.js,src/core/system-proxy.ts,true,13,97,863,120,113,38,38,743,top-level,2,2fe573e223132ea166a5a31c07a3248f18c2309bfe7de863efb59fb7b948bda9,0,0,0,17,0
+群聊增强、娱乐与内容,src/tabletop-builtin-bank.js,src/core/tabletop-builtin-bank.ts,true,2,100,188,7,6,1,1,180,function,2,2e9ae65f0da1e32a282e21c8e6347ae32d4158ec7a8e645482b92822424374a9,0,0,0,2,2
+群聊增强、娱乐与内容,src/tabletop-games.js,src/core/tabletop-games.ts,true,10,99,649,94,85,20,20,184,function,5,297d464212edff7ff8fb2f4689ea94bcea5207fb9460666228bcf00479badef9,2,2,0,40,21
+基础设施、运行时与脚本,src/token-ledger.js,src/core/token-ledger.ts,true,5,97,741,125,125,35,35,207,top-level,3,a82768333039fa00e0fcf8d9f6b887300032d7043cb06675d8950421f0f48a4b,10,10,0,10,0
+群聊增强、娱乐与内容,src/trpg-deck.js,src/core/trpg-deck.ts,true,4,97,739,142,128,34,34,145,top-level,1,6a1dc463b194681efe8b9f16e26c48ac24d4eaa2d621490c8f982a13c76c8fa0,8,8,0,10,0
+群聊增强、娱乐与内容,src/trpg-dice-pools-and-copy.js,src/core/trpg-dice-pools-and-copy.ts,true,14,96,928,120,103,30,30,294,top-level,0,748ca0514a6d90df09dbd3f74186bf9695dc2aff2cff660610dc68eded9eeca9,0,0,0,19,0
+群聊增强、娱乐与内容,src/trpg-dice.js,src/core/trpg-dice.ts,true,13,100,215,126,104,36,36,89,top-level,9,ce5edf996be027ea537cfba5b4604d7d19000b92e59f8514b863c99326224ea7,0,0,0,3,0
+群聊增强、娱乐与内容,src/trpg-helpdoc.js,src/core/trpg-helpdoc.ts,true,2,99,567,125,103,30,30,370,top-level,2,f1469e0be1c8b5eb6db62b83c129fbb3ae66c3485266c9b2652ecfe410ea9fc3,8,8,0,11,0
+群聊增强、娱乐与内容,src/trpg-log.js,src/core/trpg-log.ts,true,2,98,654,135,123,31,31,496,top-level,1,5000541e2ed575ad0132feff5972ffc5a7472d854eea2e2fe318e2971519403a,13,13,0,10,0
+群聊增强、娱乐与内容,src/trpg-team-and-names.js,src/core/trpg-team-and-names.ts,true,5,97,850,120,101,47,47,544,top-level,0,87f85e4caec1ec7047bab2438588d878036f01f940d3cb8fb5665e9152627599,0,0,0,9,0
+基础设施、运行时与脚本,src/trpg/store-and-sheets.js,src/core/trpg/store-and-sheets.ts,true,5,100,180,73,64,25,25,78,top-level,8,9ee048e4ad80957d7ff3a10fc5b7222e7d73a1a8e716e851b7ba1c7c00dc5c43,0,0,0,4,0
+语音与音乐,src/tts-engine.js,src/core/tts-engine.ts,true,33,98,833,116,99,30,30,357,function,7,3cdd2e4f717f33471cadeccd1663bcaae185923814f9e8791134ed3c0433bee3,0,0,0,30,16
+语音与音乐,src/tts-short-phrase-cache.js,src/core/tts-short-phrase-cache.ts,true,7,100,212,45,44,11,11,158,function,0,7dddd72489ddf565aaac30e1af1b2ed1ebcf942590fb8fadd34cb0ff8c8a322a,2,2,0,8,6
+QQ 消息与流式回复,src/turn-collector.js,src/core/turn-collector.ts,true,3,100,65,35,38,11,11,25,function,0,d4c72ff87095371453f2b256033ccf3592ca4715317ef8179f037a1d277cca66,0,0,0,6,3
+QQ 消息与流式回复,src/turn-micro-tactics.js,src/core/turn-micro-tactics.ts,true,7,100,281,90,76,19,19,210,function,0,aff58fc3c3b3afe30adc608aef84776d0d312b5fd2d3226d72682755190bf7bf,0,0,0,7,1
+QQ 消息与流式回复,src/turn-performance.js,src/core/turn-performance.ts,true,3,99,416,137,143,18,18,200,function,0,fac00a079f40df2311d58a4074a324a8a9d5599a8a046c9537eef265ab4cc4f9,0,0,0,11,3
+QQ 消息与流式回复,src/v2-hybrid-speedup.js,src/core/v2-hybrid-speedup.ts,true,28,100,61,0,0,0,0,0,top-level,6,4fbda326a8e4f6d140e8e9876381ff0d57990151103e52e0c9e7ee607f6f5bcc,0,0,0,0,0
+QQ 消息与流式回复,src/v2-wait.js,src/core/v2-wait.ts,true,4,100,29,8,12,6,6,14,function,0,a3e07d6b3471b39e574c8a395957976241d9cd33db8bfd00d785a05a8fd38479,0,0,0,1,1
+控制台与 HTTP 路由,src/v5/admin-appearance.js,src/core/v5/admin-appearance.ts,false,0,100,404,115,114,37,35,256,function,5,9a5f1f869f79ac36500e636904b74d8aeb604b2a6112494567f8d5370d115dce,8,8,8,15,4
+控制台与 HTTP 路由,src/v5/admin-restart.js,src/core/v5/admin-restart.ts,false,0,100,150,86,94,17,17,20,top-level,7,92d722c4690572422d33d3895ab871a6e5991bde6636ea803066236c2a18aa8f,0,0,0,2,0
+微信与其他通道,src/v5/admin-wechat.js,src/core/v5/admin-wechat.ts,false,0,100,311,70,70,33,33,187,top-level,4,2947ef76ac219dc32a5713fce590e0f0b644756e312eaf40dc3c0faf475c53ab,0,0,0,6,0
+记忆、画像与长期状态,src/v5/affection-records.js,src/core/v5/affection-records.ts,false,0,100,550,125,86,20,20,225,function,4,19c6b8d6a05b6df082f25298b07ee5d1bdb6e3f83a29c45287769b57d110dea2,0,0,0,16,7
+记忆、画像与长期状态,src/v5/affection-storage.js,src/core/v5/affection-storage.ts,false,0,100,525,136,105,45,45,242,function,3,52ab3d5f996ae0c1cb1787aa2e372f32c03727f31bccd07fa118d8420adcd781,0,0,0,8,1
+AGY 与外部模型,src/v5/agy-cli-print.js,src/core/v5/agy-cli-print.ts,false,0,99,280,142,123,27,27,61,top-level,3,201a2d27be1fffa9bc36de9587373f712616ca04a934bd5aad354d3ae9c28449,0,0,0,4,0
+AGY 与外部模型,src/v5/agy-cli-stream.js,src/core/v5/agy-cli-stream.ts,false,0,99,585,128,114,47,47,327,top-level,2,4ff6ee710b88f367001d2fdd5735f9e4f6836dc214f126dd31d877dc70c02769,0,0,0,6,0
+AGY 与外部模型,src/v5/agy-cli-types.js,src/core/v5/agy-cli-types.ts,false,0,100,51,0,0,1,1,23,unobserved,0,747e7cdb364f4c1605d19589ba7edcee86d487359fd8dc829813209cc28aa7a2,0,0,0,0,0
+AGY 与外部模型,src/v5/agy-client-models.js,src/core/v5/agy-client-models.ts,false,0,100,426,52,52,24,24,134,function,5,84468ed8edaaf550a2c9ea244eb61345390a60c8a47339c1de6239e6c090177a,0,0,0,30,9
+AGY 与外部模型,src/v5/agy-client-sessions.js,src/core/v5/agy-client-sessions.ts,false,0,98,618,106,105,47,47,32,function,7,fb6573446e7e54201725d53e81fbd1a2346774779ee0f0bb7663a0f1c5423018,0,0,0,24,1
+AGY 与外部模型,src/v5/agy-client-slots.js,src/core/v5/agy-client-slots.ts,false,0,100,380,43,46,22,22,151,function,6,cdb3cbb20f10d4bd3f2070bd52c3bddff0d4bf2bb8e7eeb9099559da95a3edf0,0,0,0,26,1
+AGY 与外部模型,src/v5/agy-client-turns.js,src/core/v5/agy-client-turns.ts,false,0,99,321,143,147,40,40,178,top-level,3,33adc0f30b58adc32614df45c4b63dc772161991482ee69fee5ea6d2a858ff89,0,0,0,8,0
+AGY 与外部模型,src/v5/agy-client-types.js,src/core/v5/agy-client-types.ts,false,0,100,344,0,0,1,1,31,unobserved,0,8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881,0,0,0,0,0
+AGY 与外部模型,src/v5/agy-client-warm.js,src/core/v5/agy-client-warm.ts,false,0,99,375,136,140,41,41,168,top-level,4,f9a779a4cdaa3d50bf90e3f06877e0b82b6561d92b82e9902febdaeaa53c64ca,0,0,0,5,0
+AGY 与外部模型,src/v5/agy-home-paths.js,src/core/v5/agy-home-paths.ts,false,0,100,107,46,42,19,19,65,function,0,cc8e752bec4ef6de72f26ad098cce798d0222fbe85fce6119ad49b1516f456e4,0,0,0,4,4
+AGY 与外部模型,src/v5/agy-home-runtime.js,src/core/v5/agy-home-runtime.ts,false,0,100,116,42,49,23,23,22,function,3,52da990dbfa969d58405b07d1d6867ec378911d009864b0234919ab897e68c64,1,1,0,5,1
+AGY 与外部模型,src/v5/agy-schedule-basics.js,src/core/v5/agy-schedule-basics.ts,false,0,100,476,95,83,12,12,183,top-level,1,3aa781e65db3ae939a371d29356e276b8c2af403ce5598861be7f582ab9872c0,5,5,0,15,0
+AGY 与外部模型,src/v5/agy-settings.js,src/core/v5/agy-settings.ts,false,0,100,510,141,118,47,47,47,top-level,2,7a90bdc26a9b409f97094549528a02f6becbd1bdb1419574c725bb5dec16792d,1,1,1,7,0
+AGY 与外部模型,src/v5/agy-turn-external.js,src/core/v5/agy-turn-external.ts,false,0,100,402,112,103,33,33,18,top-level,6,ce3c26d6474521043700dab8d066cb587d1395721101d595030a9d25e6aadb59,0,0,0,5,0
+AGY 与外部模型,src/v5/agy-turn-ls.js,src/core/v5/agy-turn-ls.ts,false,0,100,429,121,116,25,25,318,top-level,3,21e2e04f0c4c9f6fe5b738d9e57be59133fa9e0a1fa07b209df4c0525d387b16,0,0,0,5,0
+AGY 与外部模型,src/v5/agy-turn-types.js,src/core/v5/agy-turn-types.ts,false,0,100,103,0,0,1,1,6,unobserved,0,8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881,0,0,0,0,0
+桥接与会话组装,src/v5/assembly-state.js,src/core/v5/assembly-state.ts,false,0,100,75,71,70,1,1,4,top-level,1,408ceceee9d62086f8e214578cbab3d89b789bed0cbc49897d84fba2f0bf1ca8,0,0,0,1,0
+存档、配置与更新,src/v5/atomic-json-writer.js,src/core/v5/atomic-json-writer.ts,false,0,100,169,99,104,8,8,36,function,1,65286772a9942e057ded223907674b63f6e520faac18f636c863d2dea0b8fd77,5,5,0,20,18
+社交视频与链接提取,src/v5/bili-activity.js,src/core/v5/bili-activity.ts,false,0,100,444,146,116,42,42,104,function,3,319b4148e4071c190c441c63c0ab0b205782f6cfd6b7d06bb49f29875c57f236,0,0,0,13,5
+社交视频与链接提取,src/v5/bili-agent-routes.js,src/core/v5/bili-agent-routes.ts,false,0,100,494,116,97,45,45,265,top-level,0,9e7c5864e18fd236b85eb056566eca6a31b93301d74eed0a9c4b844d593fe827,0,0,0,10,0
+社交视频与链接提取,src/v5/bili-digest-delivery.js,src/core/v5/bili-digest-delivery.ts,false,0,98,694,146,121,35,35,183,top-level,6,3fdfb687e77a65701798dd7a663d4850e65a78600720440b03010921a5b5ac4c,2,2,2,10,0
+社交视频与链接提取,src/v5/bili-digest-route.js,src/core/v5/bili-digest-route.ts,false,0,100,364,97,87,32,32,44,top-level,3,8310543637463840e2de4f2d782402e415f22866c9297f51b706b47d332da5d4,0,0,0,6,0
+社交视频与链接提取,src/v5/bili-digest-validation.js,src/core/v5/bili-digest-validation.ts,false,0,100,343,82,70,31,31,186,top-level,6,5a7e5cc2752c7beb2d5d8d67b78bb93a7bdb34d5554773a7b3e21c0ef4c0282b,0,0,0,6,0
+社交视频与链接提取,src/v5/bili-download.js,src/core/v5/bili-download.ts,false,0,98,573,125,124,20,20,193,function,3,48579853ad14b408af9334eb4a3b7cbaf82adc127508666569f5d6f0d9975b4e,10,0,0,10,1
+社交视频与链接提取,src/v5/bili-inbox.js,src/core/v5/bili-inbox.ts,false,0,100,494,122,95,39,39,138,function,4,754cb16fd04b9e51c4028a69878c039d8b899ff8460d91fd2997cc17b40a037e,3,3,3,13,7
+社交视频与链接提取,src/v5/bili-media.js,src/core/v5/bili-media.ts,false,0,98,612,141,129,40,40,358,function,3,156893fe40bb65ae9539ffcc6ef777364356457a93a1d936e8952d1bbf4eac27,12,8,1,20,13
+社交视频与链接提取,src/v5/bili-video-reader.js,src/core/v5/bili-video-reader.ts,false,0,99,691,124,98,40,40,157,function,5,06fe9bdb731b249d69c9989c3ca78c27749fe7001bab7e053429d7f19df917a6,5,5,0,15,3
+基础设施、运行时与脚本,src/v5/clarity-labels.js,src/core/v5/clarity-labels.ts,false,0,100,8,0,0,0,0,0,top-level,0,c4d055a1604d0aebaf6594d812b26ee825ffb2ee85130840ae1e6de89b92244a,0,0,0,0,0
+AGY 与外部模型,src/v5/client-ls-runner-services.js,src/core/v5/client-ls-runner-services.ts,false,0,100,288,106,61,13,13,159,function,5,f7f56ded601c524fe26f30ccf216f5f9b585f48e1fb49802e2b3e3a6a56b50a3,0,0,0,3,3
+AGY 与外部模型,src/v5/client-models.js,src/core/v5/client-models.ts,false,0,100,270,45,41,24,24,86,function,1,7f17aa0e1b393d4b071ab78c2874116f49c6c80e400fca3b994a7d3ebd584139,0,0,0,17,9
+AGY 与外部模型,src/v5/client-session-catalog.js,src/core/v5/client-session-catalog.ts,false,0,100,315,109,106,38,38,155,function,3,855ceae3305e80091dc50498e964e7427b2ab405553f906dc51bd9db49dba161,0,0,0,32,20
+AGY 与外部模型,src/v5/client-session-conversation.js,src/core/v5/client-session-conversation.ts,false,0,100,348,145,111,37,37,98,function,4,6ae5b471c7188d3dbb910cfe0bac22b144250c696769b9412b58e880083eb4b1,0,0,0,12,5
+AGY 与外部模型,src/v5/client-session-probes.js,src/core/v5/client-session-probes.ts,false,0,100,355,127,98,18,18,236,function,4,15d070b2a7753950824ab15f2e7b891c43d28984649c879e51ccf1a7170aaf64,0,0,0,10,3
+AGY 与外部模型,src/v5/client-session-support.js,src/core/v5/client-session-support.ts,false,0,100,28,5,6,5,5,13,function,0,924832f0f9d8bcd175238a79daf6d76c1858211eb88df3519504cf17ee1a54c6,0,0,0,3,3
+AGY 与外部模型,src/v5/client-session.js,src/core/v5/client-session.ts,false,0,100,296,105,80,33,33,223,function,9,79a2a6bd3dc89cb70a766c4b38a1f2fbc004876141bbbba61a1b09cd87362b61,5,5,0,10,4
+AGY 与外部模型,src/v5/client-turn-guards.js,src/core/v5/client-turn-guards.ts,false,0,100,161,80,57,26,26,7,function,3,fc7583643203e727346bb1ab8eba0156b5261fe2a9f25e7ca16d161d77da4b3b,0,0,0,5,3
+AGY 与外部模型,src/v5/client-turn-lifecycle.js,src/core/v5/client-turn-lifecycle.ts,false,0,100,86,77,79,8,8,28,function,1,8af8081257eb6c3bf8bfc5d226a1eebae964892158fca20bca8995e91eacc229,0,0,0,11,11
+AGY 与外部模型,src/v5/client-turn-poll.js,src/core/v5/client-turn-poll.ts,false,0,100,331,102,88,41,41,147,function,2,f9224ed19d11b9c56e09d6bc4ff4a90b2a594603a6302b927ccf0e7dcac70338,0,0,0,16,9
+AGY 与外部模型,src/v5/client-turn-result.js,src/core/v5/client-turn-result.ts,false,0,100,154,107,78,36,36,47,function,2,f959c14c7e84b507c46ca68b0465acd37661b3545e30d87ac3ca8e60379d1527,0,0,0,5,3
+AGY 与外部模型,src/v5/client-turn-session.js,src/core/v5/client-turn-session.ts,false,0,100,294,97,70,15,15,141,function,6,87bd2a4fe81f6ceb546c2ec218b51843e3cd6912aa4f85bf34b793d3ea682a20,0,0,0,11,9
+AGY 与外部模型,src/v5/client-turn-transcript.js,src/core/v5/client-turn-transcript.ts,false,0,100,442,135,105,37,37,178,function,3,2e533487fe5152021f7a35a16b137d8782442a416c1c87742d73fbc7602bb39a,0,0,0,13,9
+基础设施、运行时与脚本,src/v5/command-catalog.js,src/core/v5/command-catalog.ts,false,0,100,459,116,104,34,34,300,function,1,c26ad3566564aed232c50c0a39a01a0b523a3c24debfb8f7500b0431c3816e98,0,0,0,32,25
+控制台与 HTTP 路由,src/v5/console-adapter.js,src/core/v5/console-adapter.ts,false,0,98,530,117,117,1,1,69,top-level,0,42ee638780f50b2195b9a30c7244f38689ba7d76aad2bb7a1b334a3761fcfe25,0,0,0,1,0
+控制台与 HTTP 路由,src/v5/console-browser.js,src/core/v5/console-browser.ts,false,0,100,169,76,57,20,20,44,top-level,1,cc31f639e410f2db80e8efed04826a52f918705ce31c822e39ad21807b4714b1,2,2,0,3,0
+控制台与 HTTP 路由,src/v5/console-config.js,src/core/v5/console-config.ts,false,0,100,112,42,45,12,12,13,function,2,2ad26930644b0ff957eb95f405ae1f4ce7d8e40eeb25120d1a4d0ad8a0bc4edc,9,9,0,6,1
+控制台与 HTTP 路由,src/v5/console-sections.js,src/core/v5/console-sections.ts,false,0,100,175,52,55,20,20,91,top-level,1,c2f1528062babe1380b378215d2e4ea8b294c256dc1f6d2e04efefeede893202,3,3,0,3,0
+控制台与 HTTP 路由,src/v5/console-tools.js,src/core/v5/console-tools.ts,false,0,100,244,98,74,10,10,117,top-level,1,b355416622f850b445b6fa71135eeb3d6eff4673886ab4b9181e9d595e6787bb,0,0,0,3,0
+QQ 消息与流式回复,src/v5/delivery-guards.js,src/core/v5/delivery-guards.ts,false,0,99,480,127,122,40,40,318,top-level,2,95255e08212224ecb43568478ab9ad44a5e42ebf044e5fdfb25892c8708a5296,0,0,0,12,0
+图片与通用媒体,src/v5/dhash-scan.js,src/core/v5/dhash-scan.ts,false,0,98,545,137,141,42,42,455,function,0,183a7235d0e2002a89229988994471f0ecdbcfc40a03acc320ed2dac1dda4dd2,0,0,0,21,14
+社交视频与链接提取,src/v5/douyin-cdp-services.js,src/core/v5/douyin-cdp-services.ts,false,0,100,386,143,116,23,23,195,top-level,2,98cd61b6049c1a4699576eca8833e0cf8f0a33fe7b0fb8704f85b43aead0ec47,0,0,0,4,0
+社交视频与链接提取,src/v5/douyin-history.js,src/core/v5/douyin-history.ts,false,0,99,423,129,121,15,15,191,top-level,4,06523c661f0553dd685e362730c4e0266c381818b69af77a61dc412219be0ed3,9,9,0,6,0
+社交视频与链接提取,src/v5/douyin-inbox.js,src/core/v5/douyin-inbox.ts,false,0,100,245,118,104,31,31,11,top-level,2,c0a3c628c14d2cf2c3031bda25e3344414fef671fdd60c0223996b434d3f0ae2,0,0,0,2,0
+社交视频与链接提取,src/v5/douyin-input.js,src/core/v5/douyin-input.ts,false,0,99,247,147,124,10,10,55,top-level,2,7730ed498260c1ef85dfd1675f72499c3739408291854b8e056c0149916b93d8,0,0,0,3,0
+社交视频与链接提取,src/v5/douyin-playback.js,src/core/v5/douyin-playback.ts,false,0,99,305,134,140,44,44,22,top-level,3,2aef8b67f95c0797465b3da56b112dcdc9fc1d73d6e83b7a3dda0400284244b8,0,0,0,4,0
+社交视频与链接提取,src/v5/douyin-policy.js,src/core/v5/douyin-policy.ts,false,0,100,256,40,39,7,7,154,function,1,c4d2413b558ba8348b94dd517540a451ea15db8e7bf47acf67c2668969ba89d8,0,0,0,8,4
+社交视频与链接提取,src/v5/douyin-poller.js,src/core/v5/douyin-poller.ts,false,0,99,399,135,130,41,41,206,top-level,3,20831115a45c159dcf5ce2c659f53d9618074cda526e914ce23248acdb3b05f0,0,0,0,5,0
+社交视频与链接提取,src/v5/douyin-social.js,src/core/v5/douyin-social.ts,false,0,98,523,142,133,27,27,264,top-level,2,f2e86361d54b9b7bb8f17124ca545a59939fc7e6df660ac104b5a8a69851dcbf,0,0,0,4,0
+社交视频与链接提取,src/v5/douyin-video.js,src/core/v5/douyin-video.ts,false,0,100,478,117,109,26,26,317,top-level,2,3f202d90df872f759f11bd5a1c9560535e620242598dbff2ba704aef473360af,0,0,0,5,0
+扩展、市场与插件,src/v5/extension-common.js,src/core/v5/extension-common.ts,false,0,100,14,3,3,2,2,6,top-level,2,ac6c16375dc7ea70dc1f73561331f8cadf41e7e0cb1adab5aa8f2e8901399267,0,0,0,3,0
+扩展、市场与插件,src/v5/extension-controls.js,src/core/v5/extension-controls.ts,false,0,100,248,91,78,21,21,8,top-level,1,129e0be6b40a23f98af2aa3ac8bfb076af0305e74758815c306fda5194927897,0,0,0,8,0
+扩展、市场与插件,src/v5/extension-definition.js,src/core/v5/extension-definition.ts,false,0,100,469,126,115,29,29,363,function,7,81ce44f1c2e672d89ff132b9046081057c053d1392fac4cb14c09fddd7d6f5ba,2,2,0,18,12
+扩展、市场与插件,src/v5/extension-discovery.js,src/core/v5/extension-discovery.ts,false,0,98,536,131,135,47,47,28,function,6,4f4a9444f33e93212a79615edf2e4be8dbf8f32f67514ac717d5202f0e2b9b74,5,3,0,11,7
+扩展、市场与插件,src/v5/extension-execution.js,src/core/v5/extension-execution.ts,false,0,97,759,135,122,49,49,505,function,5,e192f5575ef630c4f3ff5f965d079b5f7f395c2bfab47a659d0d83956763d6a8,0,0,0,32,24
+扩展、市场与插件,src/v5/extension-management.js,src/core/v5/extension-management.ts,false,0,98,613,139,141,32,32,527,function,5,32c66c1d4a7d0e5508b12122d0255fa1e3283bd302975e319a0e454e3642e380,8,4,4,31,17
+扩展、市场与插件,src/v5/extension-market-routes.js,src/core/v5/extension-market-routes.ts,false,0,100,326,39,39,32,32,23,top-level,4,9322cae89edd326e468bfc0d11bf985204ee721a924da850327fae6ba7a53c82,0,0,0,17,0
+扩展、市场与插件,src/v5/extension-package.js,src/core/v5/extension-package.ts,false,0,96,747,148,137,38,38,303,function,3,ac73bfc0bfd15a4072e67da5bc954288998cf22966ef1343c6e296d8b49f1457,4,4,0,31,26
+扩展、市场与插件,src/v5/extension-publish-git.js,src/core/v5/extension-publish-git.ts,false,0,100,462,111,88,15,15,88,function,0,b9267859e5a258e9189b4db26fc4b332f9076057902e2bec219d2c140202bfd9,0,0,0,6,2
+扩展、市场与插件,src/v5/extension-publish-settings.js,src/core/v5/extension-publish-settings.ts,false,0,99,174,138,131,14,14,90,function,1,506b54638aca805aa753f5c7e009a9bb574d6dd9be74b9360346192909b286a2,6,6,0,8,7
+AGY 与外部模型,src/v5/external-config.js,src/core/v5/external-config.ts,false,0,100,442,74,55,37,37,238,function,1,9a3d805e8405018eb97797ac7b9d7d024d54eefe97fa9218d579d7b2bd32647d,0,0,0,24,8
+AGY 与外部模型,src/v5/external-gemini.js,src/core/v5/external-gemini.ts,false,0,100,399,132,110,37,37,154,top-level,3,92609afbbb9139314ad8a24ffd483f137f97451a1de9c0f70ef54e3018438e18,0,0,0,4,0
+AGY 与外部模型,src/v5/external-history.js,src/core/v5/external-history.ts,false,0,100,391,52,58,26,26,317,function,3,c8973951b1bbfd1f79ad528098750dc5139b5b4da53798853389f354fa813191,3,3,0,19,2
+AGY 与外部模型,src/v5/external-openai.js,src/core/v5/external-openai.ts,false,0,100,407,129,102,32,32,299,top-level,4,9975eb3d2c479f03474ae828b8e1e3c26fa6eec71f9a8a126ba8d67f9061206d,0,0,0,4,0
+AGY 与外部模型,src/v5/external-protocol.js,src/core/v5/external-protocol.ts,false,0,100,238,49,51,22,22,52,top-level,0,166a54871456ebd805c84104d28c62321e81c7cbfb4b15a88eba3d8ecafd8298,0,0,0,9,0
+AGY 与外部模型,src/v5/external-tool-catalog.js,src/core/v5/external-tool-catalog.ts,false,0,100,254,80,73,3,3,72,top-level,0,0f473b9c29e75a9c9b30fbe7a53b37087d8377bc0aacf1348b477b92cc991874,0,0,0,4,0
+AGY 与外部模型,src/v5/external-types.js,src/core/v5/external-types.ts,false,0,100,93,0,0,1,1,21,unobserved,0,8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881,0,0,0,0,0
+QQ 消息与流式回复,src/v5/fast-envelope.js,src/core/v5/fast-envelope.ts,false,0,98,775,141,112,46,46,345,function,0,3804e0b37a62c11ebcdfa03d25137dcffa4e0f182fdf876f93471e573b2be8f1,0,0,0,20,18
+基础设施、运行时与脚本,src/v5/fetch-addresses.js,src/core/v5/fetch-addresses.ts,false,0,100,156,36,34,18,18,51,top-level,3,8aa52ce9075923a19b1ee5748137b2d33d59557318b26f43660651fa23fa8130,0,0,0,5,0
+群聊增强、娱乐与内容,src/v5/group-asr.js,src/core/v5/group-asr.ts,false,0,100,421,101,77,40,40,320,function,3,c8b2e025ec407ff13b2696918eede8544c0b2f711071944eacbb8b922f8565d5,0,0,0,15,7
+群聊增强、娱乐与内容,src/v5/group-defaults.js,src/core/v5/group-defaults.ts,false,0,100,54,0,0,0,0,0,top-level,0,d77c28a2c65c6a34afaf08e503a315c937d0f40cb52791ab411bfdf27cd85d1b,0,0,0,0,0
+群聊增强、娱乐与内容,src/v5/group-interactions.js,src/core/v5/group-interactions.ts,false,0,100,357,74,79,37,37,59,function,3,5c8d6e17dc76b0eaababa3b1f041129d87bf473396b4c8efe354e9a40cbcfce8,0,0,0,19,16
+基础设施、运行时与脚本,src/v5/host-lookup.js,src/core/v5/host-lookup.ts,false,0,100,374,118,106,47,47,63,function,3,6e6e176d7862e5866d538646482537af7686510c93ce220c1ea6363d0a1a17a2,0,0,0,5,3
+AGY 与外部模型,src/v5/host-rpc.js,src/core/v5/host-rpc.ts,false,0,98,528,130,132,37,37,212,function,3,55696a9dc37080e5274ed6d2b4eec37c1af56b053cde566a3bd5e7e12ca3b4c9,2,2,0,47,44
+群聊增强、娱乐与内容,src/v5/idiom-history.js,src/core/v5/idiom-history.ts,false,0,100,67,45,48,9,9,45,top-level,1,83f352e4aa7b402917ea3c02ea53845fc903a0f57651baeb4be7a8f84197739a,5,5,0,2,0
+群聊增强、娱乐与内容,src/v5/idiom-online.js,src/core/v5/idiom-online.ts,false,0,100,209,77,72,34,34,55,top-level,0,f90e0c3ae4f3b3fd2ed21d945e5dbfcd11fc5b2e415571e8a211310a5860d497,0,0,0,6,0
+图片与通用媒体,src/v5/image-decode.js,src/core/v5/image-decode.ts,false,0,98,469,122,134,38,38,156,function,1,7c3732d3e2b8064c9a05a26f10ffa9d9df62ace58e5c6b8447813797d26be276,0,0,0,11,11
+图片与通用媒体,src/v5/image-delivery.js,src/core/v5/image-delivery.ts,false,0,100,330,118,117,40,40,131,top-level,7,d106a57b16dec3116703051e78a14b60c06978e3a5ed51c63154fe01f7fdaf56,2,0,0,4,0
+图片与通用媒体,src/v5/image-generation.js,src/core/v5/image-generation.ts,false,0,99,377,122,125,44,44,259,top-level,9,fb286379e876cb683ed3543586ebb40a39025ac758d6de3a33cabe5ed0840abe,3,2,0,3,0
+图片与通用媒体,src/v5/image-plan.js,src/core/v5/image-plan.ts,false,0,100,389,68,63,23,23,261,function,0,dfabdf16de8e42c8273043c4d2e04a086d54ed8cff8bcd55a7a87dd20e4908eb,0,0,0,10,10
+图片与通用媒体,src/v5/image-quota-policy.js,src/core/v5/image-quota-policy.ts,false,0,100,132,37,32,15,15,41,function,1,7978495cced0adfdce64431cdbd7f4c4a7007eda21f554ba149fd16be5fe79a4,0,0,0,3,1
+图片与通用媒体,src/v5/image-response.js,src/core/v5/image-response.ts,false,0,100,183,76,61,23,23,107,top-level,0,cc1d2e17384cd978a6eff4e784cfc4dc121609ca2594918289d999a05d7d7975,0,0,0,4,0
+图片与通用媒体,src/v5/image-tools.js,src/core/v5/image-tools.ts,false,0,100,132,88,86,6,6,23,top-level,2,9c72e5554d6d4543f89a4aacd0df96d0202ee0b7697464f1fc9026e3ac147d5d,5,5,0,5,0
+图片与通用媒体,src/v5/imagegen-policy.js,src/core/v5/imagegen-policy.ts,false,0,100,579,81,63,32,32,430,function,2,aba94d60829471ae2776f7756a6a18edffbe3d62206b1b022be097455d5310db,0,0,0,17,7
+QQ 消息与流式回复,src/v5/incoming-reply.js,src/core/v5/incoming-reply.ts,false,0,100,43,24,26,21,21,19,function,0,b7245fce55372715bd2baf75364812d06dc8fa300de86754a73bc1bf9f499720,0,0,0,3,2
+基础设施、运行时与脚本,src/v5/injection-profile.js,src/core/v5/injection-profile.ts,false,0,100,257,87,74,35,35,160,function,4,5d91163a767d62c31a7eb47159086355bf0e2ba3d04895fc230ac33ff4df4a0f,0,0,0,5,1
+基础设施、运行时与脚本,src/v5/inspect-activity.js,src/core/v5/inspect-activity.ts,false,0,100,412,92,94,48,48,169,function,4,d6ef3ff3899569adfdd5e8b7d1951477aae2c3654ca1de301999e7ba7c4d20cd,1,1,1,12,1
+基础设施、运行时与脚本,src/v5/inspect-contracts.js,src/core/v5/inspect-contracts.ts,false,0,100,219,17,18,11,11,199,function,0,48cc42ebfc7e7be58c4f4dd138e8191d0e3a8fbe0a4d27c4f854ea99a3586ec9,0,0,0,3,1
+QQ 消息与流式回复,src/v5/inspect-delivery.js,src/core/v5/inspect-delivery.ts,false,0,100,300,94,88,45,45,9,top-level,7,4fd35aac9766509fc80a3f525404078386a367b22ea5abf1ef389354847d7e2a,0,0,0,4,0
+QQ 消息与流式回复,src/v5/inspect-forward.js,src/core/v5/inspect-forward.ts,false,0,98,520,147,132,46,46,93,top-level,5,d7627acdba62bd06e90c75d0e0c3cf14e5304a714e08965e46c8519176e98884,0,0,0,6,0
+图片与通用媒体,src/v5/inspect-media.js,src/core/v5/inspect-media.ts,false,0,100,275,110,102,33,33,111,top-level,4,ba4c2ba0de70ea23f738bc21e93ef0e2362b9a49468fe31a810ed041f4e2957d,0,0,0,4,0
+记忆、画像与长期状态,src/v5/inspect-memory.js,src/core/v5/inspect-memory.ts,false,0,99,289,130,130,32,32,52,top-level,2,455b56c3abd49dcecef769f84ebbd051c4c65a0871678d500e41c450e93b3b8a,0,0,0,4,0
+记忆、画像与长期状态,src/v5/inspect-slang.js,src/core/v5/inspect-slang.ts,false,0,100,209,91,93,26,26,118,top-level,4,12f09dacdfb71d576211f1a41252de89722a01ce38b1dc02c212fc1b3579d5e1,0,0,0,3,0
+基础设施、运行时与脚本,src/v5/inspect-wait.js,src/core/v5/inspect-wait.ts,false,0,100,376,104,87,32,32,292,top-level,4,4bd5840249eb131e0d7627778a9d2cae1d120e7ec3358b3d02b3e7633b5ef227,0,0,0,5,0
+基础设施、运行时与脚本,src/v5/ip-classification.js,src/core/v5/ip-classification.ts,false,0,100,177,48,66,48,48,81,function,0,a831b16e91bd86d0a47cdb1105ff98d5e810e781a02975b46776e698e4df86f8,0,0,0,5,1
+群聊增强、娱乐与内容,src/v5/join-policy.js,src/core/v5/join-policy.ts,false,0,99,519,129,123,41,41,261,function,2,cd18ceafaa8ebdf88a4cc5398790b6cde25fc801723c9866dada916455448fe2,0,0,0,8,3
+群聊增强、娱乐与内容,src/v5/join-storage.js,src/core/v5/join-storage.ts,false,0,100,346,144,104,28,28,177,top-level,1,5660ffaebc1dc0b235171210b1265c21736b47e302b62e8521a957eb34559e26,0,0,0,3,0
+基础设施、运行时与脚本,src/v5/ledger-reports.js,src/core/v5/ledger-reports.ts,false,0,99,530,118,115,29,29,161,top-level,1,3a498ea6c45cb8e7ae156ff2e899b85bd4c34b70993be85b1ad8a34c5d3707d6,0,0,0,9,0
+基础设施、运行时与脚本,src/v5/live-translation.js,src/core/v5/live-translation.ts,false,0,100,240,39,43,13,13,137,top-level,1,fcdeb57fc141a8c2b36aa89afdc21ffdaadfccc7d6f3f355900cd0ecd6a72abb,0,0,0,11,0
+基础设施、运行时与脚本,src/v5/local-video.js,src/core/v5/local-video.ts,false,0,99,686,124,110,31,31,252,function,4,fc85d713fee59017eb8845b67b479dddf98f7e34abee5d53ca144dfd3123c941,8,2,0,16,7
+扩展、市场与插件,src/v5/market-catalog.js,src/core/v5/market-catalog.ts,false,0,98,639,113,107,34,34,356,function,4,094647425b905b64b524dcfcc3f8534096cf0e335cc0a21d907a514085dc57cb,10,8,0,49,33
+扩展、市场与插件,src/v5/market-common.js,src/core/v5/market-common.ts,false,0,100,223,17,19,8,8,140,function,4,a7d3bda5f9f6383ac9d177b8873e079b5cda99661c2610284f8f8300316a1cbf,1,0,0,12,8
+扩展、市场与插件,src/v5/market-packages.js,src/core/v5/market-packages.ts,false,0,99,365,118,121,38,19,173,function,3,9e2cb58d9444e7d976a70f6aa320a927a60c33754cfd109a9da8c53516ecaa79,17,3,1,18,14
+图片与通用媒体,src/v5/media-codec.js,src/core/v5/media-codec.ts,false,0,99,520,99,95,27,27,422,function,2,25d5155a69bd426c52ef1ab0fac9ae13a6d2dd77736d941d40ea99b5e4fc9e1c,8,4,0,20,15
+图片与通用媒体,src/v5/media-formats.js,src/core/v5/media-formats.ts,false,0,100,375,53,56,31,31,173,function,1,d66ae936b9ad114524fa45e61f8deda8478b48510faec00361e4d0adc36e10c9,0,0,0,12,3
+图片与通用媒体,src/v5/media-request.js,src/core/v5/media-request.ts,false,0,100,16,15,17,18,18,1,top-level,0,441c3be3cc04a6f347c82ead54aacfd5eab6a8b2d657ad183657706cdb877f65,0,0,0,1,0
+记忆、画像与长期状态,src/v5/memory-archives.js,src/core/v5/memory-archives.ts,false,0,100,130,111,108,13,13,51,function,2,223bfdd54e916f2ca5b9be51bba9f3501d8df51453d523adb11c07ed9fc36b39,0,0,0,5,1
+记忆、画像与长期状态,src/v5/memory-clarity.js,src/core/v5/memory-clarity.ts,false,0,100,327,76,71,29,29,251,function,2,48a047ca1b9e5417e2dc7673b3739f6123ddb3a4a7868c5a055967c5a24ca53d,0,0,0,12,5
+记忆、画像与长期状态,src/v5/memory-contact-routes.js,src/core/v5/memory-contact-routes.ts,false,0,100,511,107,94,48,48,321,top-level,4,cd1c8414d1cb2d8098226da84bed63089da64cfddd7e0e1ec5441507cba3187f,0,0,0,13,0
+记忆、画像与长期状态,src/v5/memory-edits.js,src/core/v5/memory-edits.ts,false,0,100,327,86,77,28,28,119,top-level,2,5d89e1193fd9fb79518fdee3117026e294fda2986a1654f9f418d521194810f2,0,0,0,12,0
+记忆、画像与长期状态,src/v5/memory-event-writes.js,src/core/v5/memory-event-writes.ts,false,0,100,536,126,89,32,32,394,function,6,8728372cc21651dfb032874767a0dea902aef30b28c65b3e29f5266c1cb94160,0,0,0,8,8
+记忆、画像与长期状态,src/v5/memory-fact-writes.js,src/core/v5/memory-fact-writes.ts,false,0,100,541,141,104,41,41,94,function,6,9fca8cf712eb4749ddb9fd5426384c9cc8f37205d42808382e23bc0c70ce9219,0,0,0,15,10
+记忆、画像与长期状态,src/v5/memory-first-era.js,src/core/v5/memory-first-era.ts,false,0,100,203,103,98,18,18,31,function,2,76d3446d3f0d6bc5f6ee31363b8d1a2eeac77983d6d693f0eb511cc92455d9f5,0,0,0,6,4
+记忆、画像与长期状态,src/v5/memory-housekeeping.js,src/core/v5/memory-housekeeping.ts,false,0,100,277,145,92,3,3,79,function,7,a7cfb484fdd479c013ea3f8026350f2b3bcd1492801807e032629b59e9fdc10e,0,0,0,12,2
+记忆、画像与长期状态,src/v5/memory-link-routes.js,src/core/v5/memory-link-routes.ts,false,0,100,500,123,108,45,45,68,top-level,3,4e2eab6342cab21d6d0d1976e0ec0746efcb4342981ea882257a11edd69fe1b2,0,0,0,5,0
+记忆、画像与长期状态,src/v5/memory-model-routes.js,src/core/v5/memory-model-routes.ts,false,0,100,364,140,119,36,36,224,top-level,4,4afd7b6e6732c7499366dde4812190323805d366651a2e0e4ab248d18494a386,0,0,0,4,0
+记忆、画像与长期状态,src/v5/memory-private-topics.js,src/core/v5/memory-private-topics.ts,false,0,99,181,146,123,21,21,67,function,1,708a6987b023efc219718ab36efa9087d26f636e86dc7106420a96eca505b965,0,0,0,8,1
+记忆、画像与长期状态,src/v5/memory-recall-tools.js,src/core/v5/memory-recall-tools.ts,false,0,100,370,70,65,25,25,281,top-level,2,772648d52d59874373c0fe989ae659e5d250aa3457fbd9a36bc294a5c3fad54c,0,0,0,11,0
+记忆、画像与长期状态,src/v5/memory-records.js,src/core/v5/memory-records.ts,false,0,100,365,109,80,4,4,117,function,18,8607d00e303f28bea0b170cabd0e0fce48131b86a3027ddc524f822fab1b8704,0,0,0,24,12
+记忆、画像与长期状态,src/v5/memory-search.js,src/core/v5/memory-search.ts,false,0,100,137,125,90,6,6,68,function,3,6cd76a230b93206e54d74f93b7a23484f2eb190774fdc9722ad4a4790855da61,0,0,0,6,1
+记忆、画像与长期状态,src/v5/memory-sqlite-services.js,src/core/v5/memory-sqlite-services.ts,false,0,100,296,97,84,5,5,204,function,11,fb6efb92fcd5ca53aadb393feaa61664765594db7cea48f218b8df48f284f868,1,1,0,13,10
+记忆、画像与长期状态,src/v5/memory-storage.js,src/core/v5/memory-storage.ts,false,0,99,190,131,126,12,12,7,function,3,e19921b661c642d8d294a5499a80ba52248b306b4556cd00aaf6fc65ef6ec395,0,0,0,10,7
+记忆、画像与长期状态,src/v5/memory-tokens.js,src/core/v5/memory-tokens.ts,false,0,100,229,63,63,22,22,109,function,0,c0061f3ac658d8fa31c8a9278ce4bdb1f5d6571702ef3ac2f7adaae37d2cc2a3,0,0,0,7,6
+QQ 消息与流式回复,src/v5/message-actions.js,src/core/v5/message-actions.ts,false,0,98,543,141,130,49,49,7,top-level,4,31575dd33e0a39e029af885dbfb490c143858243c7155b29c1d9860119d52d3c,0,0,0,5,0
+QQ 消息与流式回复,src/v5/message-history.js,src/core/v5/message-history.ts,false,0,100,85,46,38,18,18,3,top-level,0,3f9fcc6ed996aa6355e3ea56eaede686ef9d689cbdd02c4b814f0d9f1ae7fc9e,0,0,0,2,0
+QQ 消息与流式回复,src/v5/message-intake.js,src/core/v5/message-intake.ts,false,0,100,155,40,43,16,16,91,function,0,82f440fde1fcfb6669fce85e5f4f8f26228228c26d963f4eeedd05c38ad50b33,0,0,0,12,2
+存档、配置与更新,src/v5/migration-files.js,src/core/v5/migration-files.ts,false,0,100,284,42,44,17,17,173,function,1,91a5b37e8b1c095cc4c3acfeca744217979d886b8c2d0ee6a8a623ac58fb76d4,23,23,0,28,28
+存档、配置与更新,src/v5/migration-plan.js,src/core/v5/migration-plan.ts,false,0,100,51,41,42,20,20,10,function,1,95bb621fca397fb2511324159d1e37243c4bec2f58fa9adb2041ff1a6f942812,0,0,0,2,2
+语音与音乐,src/v5/music-listen.js,src/core/v5/music-listen.ts,false,0,100,282,141,116,39,39,143,top-level,2,927e917aec090e81584c09a64e08762d8966bf681e98725fb6c95aecf0c2e24e,0,0,0,3,0
+语音与音乐,src/v5/music-services.js,src/core/v5/music-services.ts,false,0,98,642,115,110,22,22,339,top-level,3,ff6daab7732cc88d7f269200d62392aff3b98ab5a38a56e96d1c98d50d6213d6,0,0,0,7,0
+QQ 消息与流式回复,src/v5/mux-contracts.js,src/core/v5/mux-contracts.ts,false,0,100,398,7,3,4,4,384,function,6,3e4fad17180e74836cd97adfda7ddbdb445a43ad99072a1b21f31d34e516b021,0,0,0,3,2
+QQ 消息与流式回复,src/v5/mux-session-state.js,src/core/v5/mux-session-state.ts,false,0,100,141,67,49,22,22,93,function,4,eb27557b57277b08526bd628e1e771c7a2a39b79edc32e3556be3bdd334e5bb2,0,0,0,7,4
+QQ 消息与流式回复,src/v5/mux-stream.js,src/core/v5/mux-stream.ts,false,0,100,265,109,100,14,14,25,function,5,0cea88c411aa72d6cdd113697cd6bb70d8a074ca49c56a1d5f5bb0c168a784a0,0,0,0,13,8
+QQ 消息与流式回复,src/v5/mux-streaming.js,src/core/v5/mux-streaming.ts,false,0,100,586,149,110,41,41,170,function,13,95191c10f7d357cdb785ff77f896f13e481360a6084536337e32926e788c1e42,0,0,0,10,5
+语音与音乐,src/v5/ncm-library.js,src/core/v5/ncm-library.ts,false,0,99,548,120,107,40,40,71,function,1,afce7f6274309e4ea6ce49e59724f10fc54734a98f926139adda82a749be3ad9,0,0,0,23,11
+语音与音乐,src/v5/ncm-playback.js,src/core/v5/ncm-playback.ts,false,0,99,144,140,146,11,11,40,function,1,bdf0121cf2d7334977f5f3284e488c42c6448b3e8b831a06127b9ca66ece7e6a,0,0,0,8,1
+语音与音乐,src/v5/ncm-queue.js,src/core/v5/ncm-queue.ts,false,0,99,335,125,121,41,41,213,function,2,2eb2acb95410906c2d3eec60a1f58260ee01df6fa0139dcfb778d22de0c9db8b,0,0,0,7,1
+语音与音乐,src/v5/ncm-room.js,src/core/v5/ncm-room.ts,false,0,99,332,141,137,32,32,102,function,2,b78b82db8210569be57e9fbc545aa268f31b095d4de2e16d8efa5dbfd3c489ed,0,0,0,10,4
+语音与音乐,src/v5/ncm-track.js,src/core/v5/ncm-track.ts,false,0,100,228,96,96,25,25,57,function,3,b12bb404edaf3cf1c7a60f0c5811761c665e39a57e76a7460afbee85c6d5769d,9,9,7,4,1
+语音与音乐,src/v5/ncm-types.js,src/core/v5/ncm-types.ts,false,0,100,128,3,3,2,2,122,function,0,a614b1f299177a423e851044077dd5cadbd958afd2eae22883633726760a56d4,0,0,0,2,1
+MCP、OneBot 与工具,src/v5/onebot-actions.js,src/core/v5/onebot-actions.ts,false,0,100,215,25,22,11,11,25,top-level,1,c76dad343cc39769ab3d972f25fd9c912162129d5a8fa3e2b67a2ea18227999e,0,0,0,22,0
+社交视频与链接提取,src/v5/onebot-bili.js,src/core/v5/onebot-bili.ts,false,0,100,344,105,71,19,19,63,unobserved,1,5166616eb0b0d6fb6fdf99b654693809f5c91dd331e8b76340a42e4fab9640f6,0,0,0,0,0
+MCP、OneBot 与工具,src/v5/onebot-contacts.js,src/core/v5/onebot-contacts.ts,false,0,99,498,148,135,41,41,149,top-level,4,7d7cc596272ed54e8d320683667dc4da8a504a4a0ad3d426b39abd5e2e2d09be,0,0,0,10,0
+MCP、OneBot 与工具,src/v5/onebot-conversation.js,src/core/v5/onebot-conversation.ts,false,0,100,347,49,39,9,9,82,unobserved,0,d63251ca3e5aa75c7711800011db6e9884340682551b744b00bc1b113c03a3b8,0,0,0,0,0
+社交视频与链接提取,src/v5/onebot-douyin.js,src/core/v5/onebot-douyin.ts,false,0,100,398,39,33,11,11,237,unobserved,0,6ff7103a8f91ace0e29b37acb9be87cc4c746714220126bc6db5c56e9118f5fa,0,0,0,0,0
+MCP、OneBot 与工具,src/v5/onebot-frames.js,src/core/v5/onebot-frames.ts,false,0,99,321,139,140,33,33,173,top-level,1,ce8d65e1098832cc51c6e7fc39f9aebf30b8e00686397f171ab6fa7dcf7c98f9,0,0,0,10,0
+MCP、OneBot 与工具,src/v5/onebot-lifecycle.js,src/core/v5/onebot-lifecycle.ts,false,0,99,444,118,116,26,26,17,function,4,a05d55ad54e1078a1ddf481e8b2155dfc75b600957dd276f76b1df68d09a1248,0,0,0,9,1
+图片与通用媒体,src/v5/onebot-media.js,src/core/v5/onebot-media.ts,false,0,100,402,81,59,26,26,146,unobserved,0,04dfa11c03b3e1120b91635abc565336f9eb19d9fe4b3a8ae42e8697310961b9,0,0,0,0,0
+记忆、画像与长期状态,src/v5/onebot-memory.js,src/core/v5/onebot-memory.ts,false,0,100,163,39,17,5,5,111,unobserved,0,1fa2e910fea659d4ee78e410dcee33645ae536550ad4e468b9c3c1b25e355394,0,0,0,0,0
+MCP、OneBot 与工具,src/v5/onebot-messages.js,src/core/v5/onebot-messages.ts,false,0,100,388,78,73,47,28,139,function,1,315b6bbfb4a353b2421e7cfa625bc1ef5dac8d074f8385ef42b131060a19c5a3,0,0,0,21,10
+MCP、OneBot 与工具,src/v5/onebot-ncm.js,src/core/v5/onebot-ncm.ts,false,0,100,211,56,37,20,20,155,unobserved,0,995d4d0d167075ffbb542cf74d78ee4f8fda7d28e2492b59c91d65f0ba6f7e5e,0,0,0,0,0
+MCP、OneBot 与工具,src/v5/onebot-presets.js,src/core/v5/onebot-presets.ts,false,0,100,214,28,30,18,18,186,function,0,2e0146a9651d6677f7da81203a60e184981111ec8ab828e9accf4825e0e2b0bf,0,0,0,1,1
+MCP、OneBot 与工具,src/v5/onebot-requests.js,src/core/v5/onebot-requests.ts,false,0,100,435,110,100,45,45,254,function,2,376ba83226da2c7ca33f3b4bf25a31378fa66de37fe520f88350b3eb9d34dca5,0,0,0,20,8
+MCP、OneBot 与工具,src/v5/onebot-schedule.js,src/core/v5/onebot-schedule.ts,false,0,100,203,55,35,13,13,148,unobserved,0,9ec9ddb5d5a3acc36999c68ee5a8151fc47d6fceb091b3c172e10b379faebb46,0,0,0,0,0
+记忆、画像与长期状态,src/v5/onebot-shared-memory.js,src/core/v5/onebot-shared-memory.ts,false,0,100,153,40,24,6,6,16,unobserved,0,a51452d3e4d521e58f1c2ab7dc75b272b53ec464c1070485594311c39306c205,0,0,0,0,0
+QQ 消息与流式回复,src/v5/outbound-reply-pipeline.js,src/core/v5/outbound-reply-pipeline.ts,false,0,100,487,117,110,31,31,135,function,7,c9b996b9ddba853aa2bcc5838be6e11128b82fe7159572eaf7f235cdec4dda86,0,0,0,20,10
+基础设施、运行时与脚本,src/v5/owner-schedule.js,src/core/v5/owner-schedule.ts,false,0,100,322,113,92,45,45,101,function,0,4077c10a2c74bae69fe415ae5371ba0ae8890105cbecda2b1ca5c0d07d51cc80,0,0,0,16,8
+基础设施、运行时与脚本,src/v5/pack-archive.js,src/core/v5/pack-archive.ts,false,0,100,89,35,24,4,4,23,function,0,5ed339ac82532fea86aea04ad341b692c9727285cd01b56433792ae4a8bc5cfc,0,0,0,6,6
+桌宠及桌面壳,src/v5/pet-chat-routes.js,src/core/v5/pet-chat-routes.ts,false,0,100,486,110,106,29,29,210,top-level,5,bc9f1958deb8731521ae7305eaf229a73bd424f56cabf857809508789c138df2,0,0,0,6,0
+桌宠及桌面壳,src/v5/pet-context.js,src/core/v5/pet-context.ts,false,0,100,127,82,82,46,46,45,function,0,8075d9c01214cba369774ddcdf04fb9518e88e955d91c3c9b2bd3ac8583f9245,0,0,0,6,4
+扩展、市场与插件,src/v5/plugin-assets.js,src/core/v5/plugin-assets.ts,false,0,100,292,119,107,32,32,65,top-level,2,b8279b08c9a0de1b74beccc75a26b084963593393ae77a7777f4290d9bb9c284,3,3,1,5,0
+扩展、市场与插件,src/v5/plugin-host-types.js,src/core/v5/plugin-host-types.ts,false,0,100,156,0,0,1,1,22,unobserved,0,8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881,0,0,0,0,0
+扩展、市场与插件,src/v5/plugin-registry.js,src/core/v5/plugin-registry.ts,false,0,99,441,130,124,32,32,96,function,2,b342075fd9cec216a7f77d622ca71dd70c59303c4153c5e4bc3a79810ac11c6e,8,5,3,17,8
+扩展、市场与插件,src/v5/plugin-transport.js,src/core/v5/plugin-transport.ts,false,0,99,518,104,110,23,23,336,function,4,fe64bb7bda09d33a571b498b24b4027c0c78bc83011cb5a1b3cd37b0792a89e7,3,3,0,34,23
+扩展、市场与插件,src/v5/plugin-worker-channel.js,src/core/v5/plugin-worker-channel.ts,false,0,100,167,105,109,12,12,18,top-level,2,c9e5dad135f153981530f1427c82023bd48f856e0bc986caba3731cc0fa290eb,3,3,0,5,0
+唤醒与调度,src/v5/proactive-actions.js,src/core/v5/proactive-actions.ts,false,0,100,370,115,107,39,39,255,top-level,3,15bbe07e8ac9478916a4717936bc590cf27dc0f4125d65e6b4cd6c89e3d33cbf,0,0,0,5,0
+基础设施、运行时与脚本,src/v5/promise-history.js,src/core/v5/promise-history.ts,false,0,100,348,100,87,17,17,154,function,3,ff3e18bcf7f8cd09beaef8c0c822485223a0adfac2c798b7486b52627cd612e2,0,0,0,20,19
+基础设施、运行时与脚本,src/v5/prompt-scheduler.js,src/core/v5/prompt-scheduler.ts,false,0,100,18,15,17,5,5,4,function,0,f7b5b4d943801cf15c20e2653a3fa815cfae5ee30d79fa0157ffd5fddc50fd4e,0,0,0,3,3
+基础设施、运行时与脚本,src/v5/proxy-discovery.js,src/core/v5/proxy-discovery.ts,false,0,100,409,55,41,24,24,119,function,1,1b78c671c038cfec641eca74fc9efadb8346829f0ebd5b9a8edb5c834576c48b,0,0,0,14,8
+基础设施、运行时与脚本,src/v5/proxy-pool.js,src/core/v5/proxy-pool.ts,false,0,100,219,56,60,16,16,132,top-level,1,67d896f670745407ee153303c9b818eaa5bfa0d5412383d43e1a7b3b16ac91b4,0,0,0,7,0
+社交视频与链接提取,src/v5/public-video-engine.js,src/core/v5/public-video-engine.ts,false,0,96,907,73,78,31,31,809,function,5,447a91fc59f9e9049a701b969b1540752c7105ae3824d1b02c867c1d90a9bf99,13,3,0,45,33
+社交视频与链接提取,src/v5/public-video-fallback.js,src/core/v5/public-video-fallback.ts,false,0,100,141,27,32,16,16,26,function,2,5c44d216cacf08224b2066947419d1bfa09639b2f794de16cd556acc5ba85632,0,0,0,8,3
+社交视频与链接提取,src/v5/public-video-request.js,src/core/v5/public-video-request.ts,false,0,100,253,57,49,21,21,42,function,2,5cbd1ed66e0b6ad62870948936d4f06527e3db117981fc5a8859702ce32c2f1e,0,0,0,13,7
+社交视频与链接提取,src/v5/public-video.js,src/core/v5/public-video.ts,false,0,100,35,18,13,9,9,17,top-level,2,d2d9c11265134f5b2cd674c09d0222ae52f842d0227dc0b0010e578f889ef01c,1,1,1,1,0
+社交视频与链接提取,src/v5/public-weibo.js,src/core/v5/public-weibo.ts,false,0,100,105,28,30,16,16,18,function,2,4719aae98f70e5079c464c0eaed0648405d3f0141a04b9ac933f8326631221da,0,0,0,11,11
+QQ 消息与流式回复,src/v5/qq-context.js,src/core/v5/qq-context.ts,false,0,100,144,99,96,5,5,43,function,0,2fa4c191e7a8656a1124f0a0e58f813e33ec8ad07a35c54244772f8fb0484d4b,0,0,0,2,1
+QQ 消息与流式回复,src/v5/qq-inputs.js,src/core/v5/qq-inputs.ts,false,0,100,307,115,83,20,20,46,function,6,600fceccabcdc0c718294a422b72e2c4887586980ba034ca600f544a2de09013,0,0,0,20,12
+QQ 消息与流式回复,src/v5/qq-prompt.js,src/core/v5/qq-prompt.ts,false,0,100,303,79,61,40,40,202,function,7,e24f4cb954da5378e9a394157e44f1d7b93725c8a3f5b5697bb37236b224e5ed,0,0,0,10,6
+QQ 消息与流式回复,src/v5/qq-turn.js,src/core/v5/qq-turn.ts,false,0,100,331,92,77,32,32,110,function,6,e97e78b6a1ed56dcbba7fbe0f3c9a62bd69dfa6324e1ddd43ee57ee694dac1e1,0,0,0,12,9
+QQ 消息与流式回复,src/v5/qq-types.js,src/core/v5/qq-types.ts,false,0,100,468,0,0,1,1,57,unobserved,0,8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881,0,0,0,0,0
+唤醒与调度,src/v5/qq-wake.js,src/core/v5/qq-wake.ts,false,0,100,401,106,91,45,45,235,function,9,993108304be3107d424b7380d27d9e408c2af0654a911eb9d5a680f14709c7d9,0,0,0,16,13
+基础设施、运行时与脚本,src/v5/qr-blocks.js,src/core/v5/qr-blocks.ts,false,0,100,448,61,48,5,5,116,function,0,755b1e4438d92c6ef67e53037ff00624662095087f03e8e4474f34af9300710f,0,0,0,8,2
+基础设施、运行时与脚本,src/v5/qr-encoding.js,src/core/v5/qr-encoding.ts,false,0,100,510,104,86,42,42,225,top-level,1,b7566438b93b581f4285b0f98d71dba1c850d976e36ad3b53d1a5350ce981430,0,0,0,11,0
+基础设施、运行时与脚本,src/v5/qr-output.js,src/core/v5/qr-output.ts,false,0,98,749,111,86,22,22,83,top-level,0,b7504db2b4eb5fc98f650f948dd611ace5b845325aed516b61f7463178fd3654,0,0,0,13,0
+基础设施、运行时与脚本,src/v5/quota-brake.js,src/core/v5/quota-brake.ts,false,0,100,122,44,41,13,13,49,function,0,ed9f3f164d41119ef2b99ffc8132d9a502a541294066158bbfa4bb89edf6b684,3,3,0,4,4
+群聊增强、娱乐与内容,src/v5/qzone-actions.js,src/core/v5/qzone-actions.ts,false,0,99,562,143,117,36,36,98,function,1,9e53482f6ebd1c2d974b15fe60f90a0328813e7f8bb88cc75829f5760407d30e,0,0,0,12,5
+群聊增强、娱乐与内容,src/v5/qzone-client-services.js,src/core/v5/qzone-client-services.ts,false,0,98,671,141,135,28,28,364,function,6,7d2ce1ae09f6e1d211a76f365dc93053c287a543b15c619722b2d401a1eeaac4,1,0,0,31,18
+群聊增强、娱乐与内容,src/v5/qzone-content.js,src/core/v5/qzone-content.ts,false,0,98,617,132,118,43,43,382,function,5,2b9a7ade0e2747ac636248b663fc244194811dbb93a8d8af8848a3e06282ef52,2,2,0,25,12
+群聊增强、娱乐与内容,src/v5/qzone-feed-reader.js,src/core/v5/qzone-feed-reader.ts,false,0,99,422,142,126,44,44,308,function,1,9368d325689d0e17d5a3e615810916303cb63fdc05b684bb2d505add40d6b64e,0,0,0,9,4
+群聊增强、娱乐与内容,src/v5/qzone-ledger.js,src/core/v5/qzone-ledger.ts,false,0,99,495,144,127,14,14,56,function,3,d65fcba10d78631d5c4cc210266146500a5418af7aefef48bccca85182266205,5,5,0,33,18
+AGY 与外部模型,src/v5/reasoning-policy.js,src/core/v5/reasoning-policy.ts,false,0,99,162,119,135,34,34,86,function,0,02700295175b2139d1ef07c2bedeab1847ad324145ec4d4cba61578dd8a1c76c,0,0,0,7,5
+图片与通用媒体,src/v5/ref-image-routes.js,src/core/v5/ref-image-routes.ts,false,0,99,482,86,82,26,26,24,top-level,4,85577f958d0d2851c7e6e03ede78f8025a771605ec2929f6975a9a832a56364c,3,1,1,15,0
+图片与通用媒体,src/v5/ref-image-settings.js,src/core/v5/ref-image-settings.ts,false,0,100,344,115,88,44,44,191,function,2,6a70d3095b5c5e1fd156ae48112f912961b357000f6e9b14f867dc5687d3c905,5,5,0,14,13
+图片与通用媒体,src/v5/ref-image-studio.js,src/core/v5/ref-image-studio.ts,false,0,97,859,131,105,33,33,519,function,4,37e1466724cba467ace2da21b27181747035ee7659964ef6262eff6e32dc14ff,4,0,0,21,11
+基础设施、运行时与脚本,src/v5/remote-runner-context.js,src/core/v5/remote-runner-context.ts,false,0,100,244,45,24,1,1,10,top-level,4,42f7d5a83c3e6dbd36e110a812e3c9f27e7836f97ed80972d8f112441fade2f5,0,0,0,1,0
+基础设施、运行时与脚本,src/v5/remote-runner-decisions.js,src/core/v5/remote-runner-decisions.ts,false,0,98,552,126,120,43,43,55,top-level,3,8f709f182d69d6c63d292a573cc40708069b151fa61837f4d3ea9c294d8a1f9f,2,2,0,6,0
+基础设施、运行时与脚本,src/v5/remote-runner-inbox.js,src/core/v5/remote-runner-inbox.ts,false,0,99,586,120,95,42,42,477,top-level,4,ef3c1b64bf0c7d15b58c09b8d848d50d5da0e35dac5d359d198a701022f93b83,0,0,0,7,0
+基础设施、运行时与脚本,src/v5/remote-runner-lifecycle.js,src/core/v5/remote-runner-lifecycle.ts,false,0,99,567,127,123,34,34,352,top-level,5,a370d97aee956d205d971ad54477867c73067f512e50db3cb1a540e20fb8f458,0,0,0,6,0
+基础设施、运行时与脚本,src/v5/remote-runner-owner.js,src/core/v5/remote-runner-owner.ts,false,0,100,149,137,105,20,20,37,top-level,3,fcc12e9a9b476649ec8dd0f607ec90012e24c0a89488ac607373e4b4babc24ad,0,0,0,1,0
+基础设施、运行时与脚本,src/v5/remote-runner-store.js,src/core/v5/remote-runner-store.ts,false,0,100,353,98,104,33,33,151,top-level,4,58d5e1c558c44bf6cd93f5ae235851d1ed6c3050d3550aa0e9695d87a134687c,5,5,0,6,0
+基础设施、运行时与脚本,src/v5/remote-task-runner-services.js,src/core/v5/remote-task-runner-services.ts,false,0,99,494,149,130,23,23,192,top-level,5,32acc4ec3dd1a12653cca6770c9851d91cbbcce8c40f87472522e9daa22f2c09,0,0,0,4,0
+QQ 消息与流式回复,src/v5/reply-delivery.js,src/core/v5/reply-delivery.ts,false,0,100,153,53,59,22,22,31,top-level,2,e26d004db85e2be900983abe1bb8bd7c5a793f5f8a4c23ffeb58be3bb9aa558d,0,0,0,4,0
+QQ 消息与流式回复,src/v5/reply-output-guard.js,src/core/v5/reply-output-guard.ts,false,0,100,298,63,51,27,27,177,function,3,0f222890efafcedc9d67c374ca6fc685bf31d0b20b013467ad253f8472b63d5d,0,0,0,6,1
+QQ 消息与流式回复,src/v5/reply-ticket.js,src/core/v5/reply-ticket.ts,false,0,100,165,30,28,18,18,82,function,1,ba98a032b8b1b8328587cca45bfb66bf28b28db3bd289e4b161a42d318989f8a,0,0,0,6,1
+基础设施、运行时与脚本,src/v5/role-archive.js,src/core/v5/role-archive.ts,false,0,100,161,76,68,12,12,31,function,0,98152c0275cc779d2f83d424a6f32c691bb7a13e87ede877bfa5d76a28b1e189,0,0,0,5,4
+基础设施、运行时与脚本,src/v5/role-import-and-prompts.js,src/core/v5/role-import-and-prompts.ts,false,0,99,352,144,127,43,43,15,top-level,4,cf349bbf337affda3387190b185c4e1b7518b0f69f26f388bebbc478caac30f6,2,1,1,7,0
+基础设施、运行时与脚本,src/v5/role-management.js,src/core/v5/role-management.ts,false,0,100,482,76,65,17,17,215,function,3,edc257a2487572e824d4dd89364913a8d34cfdeddf7ec809ec26aa8c739d9417,11,11,11,13,1
+社交视频与链接提取,src/v5/routes-bilibili-services.js,src/core/v5/routes-bilibili-services.ts,false,0,100,158,69,41,3,3,106,top-level,2,7e24ef5d178b79b00f94724cb5a70ab678a29feaaf4c883db17fb62a2bdb2f4b,0,0,0,1,0
+扩展、市场与插件,src/v5/routes-extensions-and-stickers-services.js,src/core/v5/routes-extensions-and-stickers-services.ts,false,0,100,282,140,114,11,11,178,top-level,4,a318e66a8e63c5c3e04e3d9b1be044a9263b334decc0ae70912b920be082ea1e,2,2,0,2,0
+控制台与 HTTP 路由,src/v5/routes-sessions-and-live-services.js,src/core/v5/routes-sessions-and-live-services.ts,false,0,100,93,31,31,1,1,8,function,0,96f37bc0e09b949b3d7ff4d9017fe5a066a46d0e85f959573b8410c209481061,0,0,0,1,1
+控制台与 HTTP 路由,src/v5/routes-social-v2-route-helpers-services.js,src/core/v5/routes-social-v2-route-helpers-services.ts,false,0,99,513,118,111,35,35,117,top-level,6,ed87493a930187e166f2499b3595d3c97a96186c61caceff9efe255ffc55d00f,0,0,0,14,0
+微信与其他通道,src/v5/routes-social-v2-wechat-file-services.js,src/core/v5/routes-social-v2-wechat-file-services.ts,false,0,100,157,38,35,7,7,7,function,2,54b6d347db9267739beebef28bca238de0f4d84ff322c2f26d6e13e8aa1c92a2,0,0,0,1,1
+控制台与 HTTP 路由,src/v5/routes-usage-and-system-services.js,src/core/v5/routes-usage-and-system-services.ts,false,0,100,216,125,97,13,13,119,function,4,3883c23a2ee390e66d23884cc5df5002263aef92c7fe060102ea2c33c042c386,0,0,0,5,1
+图片与通用媒体,src/v5/routes-wallpaper-routes-services.js,src/core/v5/routes-wallpaper-routes-services.ts,false,0,99,282,130,124,31,31,31,top-level,2,98194d09c58cfee76a1cb6d24a27b48dacaced56b2a7a8a211cbae560d1ea3b8,3,3,0,2,0
+唤醒与调度,src/v5/scheduler-contracts.js,src/core/v5/scheduler-contracts.ts,false,0,100,352,76,59,1,1,25,function,7,812a37cb964f5586856acf46c4dc4d4e29c415e2317e9e987b8b692773ef7b9b,0,0,0,1,1
+基础设施、运行时与脚本,src/v5/search-results.js,src/core/v5/search-results.ts,false,0,100,345,63,52,26,26,299,top-level,1,5b6ec5321f267f3e9fb077c1904e1f0a692846e1f08ceb1957ba5e8cfc2fb2e5,0,0,0,11,0
+基础设施、运行时与脚本,src/v5/semantic-embedding.js,src/core/v5/semantic-embedding.ts,false,0,100,195,69,64,21,21,80,function,2,0d7066e04c2ed278e87ca529be2228640d07021516f5747e85ed22272b4b427f,0,0,0,10,8
+基础设施、运行时与脚本,src/v5/semantic-json.js,src/core/v5/semantic-json.ts,false,0,100,52,21,24,13,13,8,function,1,f0ebf659be8db1f00dc15cc53c951fd8ef65d5c477ddc6d749c494405b4dbd60,0,0,0,5,5
+记忆、画像与长期状态,src/v5/semantic-memory.js,src/core/v5/semantic-memory.ts,false,0,100,490,111,98,20,20,277,function,1,27885240de8c084f2231faf5f73c1eb4cb4bb5f8818b0e254e916531bd8aa944,0,0,0,31,23
+基础设施、运行时与脚本,src/v5/semantic-provider.js,src/core/v5/semantic-provider.ts,false,0,100,335,77,80,17,17,140,function,2,af1f58eccdb4809b249b223652534ef0ccbea4d37d3a52dabaac7837de224291,0,0,0,26,22
+QQ 消息与流式回复,src/v5/send-chain-utils.js,src/core/v5/send-chain-utils.ts,false,0,100,182,38,31,14,14,53,function,2,4e6b9d38b217c389e6f425968acee86d028efc60194bf7e5bd9cc659bb12ba39,0,0,0,14,5
+桥接与会话组装,src/v5/session-activity.js,src/core/v5/session-activity.ts,false,0,100,171,72,71,14,14,153,function,1,8354121258d7f37d1248bdb0247fb24cd5d475b20e16ffd879cf95e17c3f9a6f,0,0,0,4,1
+桥接与会话组装,src/v5/session-catalog.js,src/core/v5/session-catalog.ts,false,0,99,458,138,131,41,41,247,function,4,c76c5127fab6c26cf0e312489d025568f2eb1883509cc261105525fd27dd73b8,1,1,1,10,4
+桥接与会话组装,src/v5/session-controls.js,src/core/v5/session-controls.ts,false,0,100,355,117,101,30,30,238,top-level,2,2b2eb37a3ca22dec4d265a5e39524188762bf55ee6462520893f85459241ef35,0,0,0,5,0
+桥接与会话组装,src/v5/session-model-settings.js,src/core/v5/session-model-settings.ts,false,0,99,397,147,129,41,41,250,function,3,2133c0901b76c4244cb49ebf42cda72f9857efd2d06a6182f9353ba56e41a161,0,0,0,4,2
+桥接与会话组装,src/v5/session-presets.js,src/core/v5/session-presets.ts,false,0,100,321,73,64,38,38,89,function,3,e85be28ed6474eec8b3b0967b44e3ee42cb9dce94348eb6a2e9bd2ed19f61923,0,0,0,11,9
+基础设施、运行时与脚本,src/v5/simple-question-budget.js,src/core/v5/simple-question-budget.ts,false,0,100,257,75,75,40,40,109,top-level,1,72060929a255497b2595a8b1b7d688cb27c77db14e09bd750551edbebb80a9d4,0,0,0,3,0
+记忆、画像与长期状态,src/v5/slang-matching.js,src/core/v5/slang-matching.ts,false,0,99,432,139,127,42,42,251,function,2,46b0a9c02cde6323e9e6ffe02d87b46854c81acc896d6b50516729baaaba40d3,0,0,0,29,11
+记忆、画像与长期状态,src/v5/slang-scope.js,src/core/v5/slang-scope.ts,false,0,100,79,15,18,8,8,37,function,0,0a81a70eeb34da16138cfe83e7b5475b5d2e25fe88b1fdc635816fe3cb545f3e,0,0,0,5,4
+唤醒与调度,src/v5/sleep-async-member.js,src/core/v5/sleep-async-member.ts,false,0,100,413,106,89,29,29,273,function,3,eae03cad78c2d07b2eff94f7ad6fa23adfa6686ff84065551551859830116275,0,0,0,7,1
+唤醒与调度,src/v5/sleep-batches.js,src/core/v5/sleep-batches.ts,false,0,100,339,109,99,30,30,37,function,5,49127b956901f4cfa4560e1528e1354eda7d97d5e8c5e2e279ba5492ff5b7381,0,0,0,5,1
+唤醒与调度,src/v5/sleep-cursors.js,src/core/v5/sleep-cursors.ts,false,0,100,316,96,71,26,26,107,function,2,e01d42edf93b53fb1cb9ae496383acab94d637efedfcb1f68b92164ba6e64417,0,0,0,11,4
+唤醒与调度,src/v5/sleep-nightly.js,src/core/v5/sleep-nightly.ts,false,0,99,582,107,96,22,22,403,function,6,7dd92ae4bcac199841789220c38db4e5db351a34cb079ad944fc17e52432aec0,0,0,0,11,1
+唤醒与调度,src/v5/sleep-profile.js,src/core/v5/sleep-profile.ts,false,0,99,655,127,97,32,32,285,function,3,918b3497c36226d8a4b558657be2cd3c3398cc06475f321485ca7a45c2c738d4,0,0,0,8,1
+唤醒与调度,src/v5/sleep-queries.js,src/core/v5/sleep-queries.ts,false,0,99,484,146,128,33,33,348,function,2,b76babcf5ff359e731e310dd0885b3013005ebf1f8c70262d6d54de686c7e6bb,0,0,0,10,3
+唤醒与调度,src/v5/sleep-types.js,src/core/v5/sleep-types.ts,false,0,100,223,0,0,1,1,102,unobserved,1,c66beb3b7bfa7477539e1c14907e3cbec1139c103a8b9572b56daea259750231,0,0,0,0,0
+基础设施、运行时与脚本,src/v5/slow-tasks.js,src/core/v5/slow-tasks.ts,false,0,100,140,32,35,14,14,62,unobserved,0,fa87277f94915132a731878e94123b5d2c50d37b72747bfc22142f240b666835,0,0,0,0,0
+基础设施、运行时与脚本,src/v5/smart-chime-config.js,src/core/v5/smart-chime-config.ts,false,0,100,67,42,39,33,10,25,function,1,214ed2833543ff1a30de2a469a60cdeaaac657640f20683a50d93287bf5c0b52,0,0,0,6,6
+记忆、画像与长期状态,src/v5/social-affection-resolver.js,src/core/v5/social-affection-resolver.ts,false,0,100,375,95,83,38,38,67,top-level,2,b4483a9c105dc75507037fe02b5bd126c025e47a7721222a41416339b3e37758,0,0,0,6,0
+QQ 消息与流式回复,src/v5/social-composition.js,src/core/v5/social-composition.ts,false,0,100,224,116,97,37,37,108,top-level,8,da5cdb3f6eeaa9d34efa15ebe25d1b20e941f437812db6ed24df1fdf4fa0241b,0,0,0,2,0
+QQ 消息与流式回复,src/v5/social-preset-actions.js,src/core/v5/social-preset-actions.ts,false,0,100,446,128,102,42,42,229,top-level,7,25ebe2311a28b2a507f46c383610fa5e6baae348322f4644398b9c60cde919fc,0,0,0,7,0
+QQ 消息与流式回复,src/v5/social-prompt.js,src/core/v5/social-prompt.ts,false,0,100,360,136,118,34,34,30,top-level,6,e517e0b21906c341111b1ff523bdb65d86d0263c5759ac6e980389fc72e68e97,0,0,0,4,0
+QQ 消息与流式回复,src/v5/social-send-preparation.js,src/core/v5/social-send-preparation.ts,false,0,100,494,92,88,32,32,161,top-level,7,eb43526585e52236032ad3a6b2fffcee54184b6ad4882dc2a0b371d53c741ec2,0,0,0,6,0
+QQ 消息与流式回复,src/v5/social-settings.js,src/core/v5/social-settings.ts,false,0,97,751,102,97,44,44,332,top-level,22,c0cb86ce78d3c886eba645e126613e5b24cd6fa9595c605efc33416494ce3ce8,0,0,0,8,0
+QQ 消息与流式回复,src/v5/social-state-storage.js,src/core/v5/social-state-storage.ts,false,0,100,475,90,74,30,30,196,function,1,2539e086cc420eb3ccda9f876c58a0137f560ce13b8938f8e70a88b036b98877,0,0,0,24,18
+图片与通用媒体,src/v5/social-sticker-admin.js,src/core/v5/social-sticker-admin.ts,false,0,100,102,98,91,40,40,4,top-level,1,aeb81f42db1ade17f08c26fb040e4b090b3f8fdc0c025c38c8f12e4d2d948c31,0,0,0,1,0
+社交视频与链接提取,src/v5/social-video-format.js,src/core/v5/social-video-format.ts,false,0,100,224,37,45,27,27,179,function,0,f330852c48660b9f37dc23cab738efe2604014884640e36026dbdcc055e423e4,0,0,0,16,13
+社交视频与链接提取,src/v5/social-video-route.js,src/core/v5/social-video-route.ts,false,0,99,451,144,121,42,42,307,top-level,9,34c99025e43d6e2f7172bd64670d1a4c386630277ac1f1258899e208a6e170de,1,0,0,5,0
+语音与音乐,src/v5/social-voice.js,src/core/v5/social-voice.ts,false,0,97,683,136,135,44,44,197,top-level,7,d59c5d70f7fe1612d3ae0adbd77409fca6bc0ea01fc06530356bc97ef9480afd,2,2,2,7,0
+扩展、市场与插件,src/v5/soul-market-assets.js,src/core/v5/soul-market-assets.ts,false,0,100,391,113,95,23,23,231,function,4,8b594564da675802e5aba677568e32882eda5bfe985f504e2e5ac6152a119663,8,8,0,11,9
+扩展、市场与插件,src/v5/soul-market-catalog.js,src/core/v5/soul-market-catalog.ts,false,0,99,629,98,89,45,45,384,function,3,7bba9cf1ae8afa59499b2fd3d9c25448ceb1a19639a1a9d0a1ca396f5272c1dc,1,1,1,24,16
+扩展、市场与插件,src/v5/soul-market-policy.js,src/core/v5/soul-market-policy.ts,false,0,100,423,86,78,21,21,175,function,1,200382e7834f9bc47ccd9d8250afff838d2032bd31537e380be3be17d4400c98,5,5,0,19,14
+扩展、市场与插件,src/v5/soul-market-services.js,src/core/v5/soul-market-services.ts,false,0,100,98,59,58,13,13,50,function,3,6dd1365413143a6ce4c88eb3a763cab7779f77e2df03fc94f03efce66c598c40,0,0,0,5,5
+基础设施、运行时与脚本,src/v5/star-map-graph.js,src/core/v5/star-map-graph.ts,false,0,99,592,97,86,37,37,182,top-level,2,8cc417145608f25cd83d25e04b84e6b978f5815ebd9522e13f2b2f1de162be28,0,0,0,11,0
+图片与通用媒体,src/v5/sticker-delivery.js,src/core/v5/sticker-delivery.ts,false,0,99,551,132,115,38,38,107,top-level,5,87d2fcb8f6d244230b8d488144c2d1616c89775b1acc4eaedee257253e4c8e83,0,0,0,6,0
+图片与通用媒体,src/v5/sticker-official-packs.js,src/core/v5/sticker-official-packs.ts,false,0,100,269,104,72,21,21,84,top-level,3,dd76c6a1bcd7a9930563171a54684e1bf81fc5437bb1ffeb9bd382e79ce4e0e0,0,0,0,4,0
+图片与通用媒体,src/v5/sticker-operations.js,src/core/v5/sticker-operations.ts,false,0,98,715,133,128,43,43,420,top-level,3,f35f855243b3ce6bf192cdde60edfc226f238f3270f675f9bce4e32a907ebd96,0,0,0,10,0
+图片与通用媒体,src/v5/sticker-records.js,src/core/v5/sticker-records.ts,false,0,100,404,57,57,29,29,205,function,2,2c1c8b5d497aec94f6fafd663a8c018e0bd831ad7468bd738f2ef9775c2025b1,5,5,0,18,8
+群聊增强、娱乐与内容,src/v5/tabletop-packs.js,src/core/v5/tabletop-packs.ts,false,0,100,149,56,51,32,32,21,function,0,d6840825c9c43a2ee980923d17a2b82b200c591c54e99365e200667a55eec4a4,0,0,0,8,5
+群聊增强、娱乐与内容,src/v5/tabletop-soups-first.js,src/core/v5/tabletop-soups-first.ts,false,0,99,570,0,0,0,0,0,top-level,0,abf47290a526805d6ab56689e7d73d8da4838b5841a77c0340728ebfef22a5d3,0,0,0,0,0
+群聊增强、娱乐与内容,src/v5/tabletop-soups-second.js,src/core/v5/tabletop-soups-second.ts,false,0,99,507,0,0,0,0,0,top-level,0,1f66e7e2871a200dcc67bf73537dbe545f7450280aab718374e80ca0a47a5db0,0,0,0,0,0
+群聊增强、娱乐与内容,src/v5/tabletop-storage.js,src/core/v5/tabletop-storage.ts,false,0,100,294,118,107,10,10,187,function,3,c1280b37161156da763675d1b98db24b9ae3cb9fd804e85384eaeb15b5afaf02,13,13,0,21,16
+群聊增强、娱乐与内容,src/v5/tabletop-turns.js,src/core/v5/tabletop-turns.ts,false,0,98,754,104,90,24,24,415,top-level,1,0bffff12a4dfc9b273cfb24f4e49afbe023971fea85ca70686863de15f19b8d3,0,0,0,13,0
+群聊增强、娱乐与内容,src/v5/tabletop-undercover.js,src/core/v5/tabletop-undercover.ts,false,0,99,591,93,81,22,22,170,function,0,d11e60b7f3ffbe1bffcaadab9167854d82c6a90dc58c2541e867f07f88607b6b,0,0,0,12,3
+群聊增强、娱乐与内容,src/v5/trpg-builtins.js,src/core/v5/trpg-builtins.ts,false,0,100,445,0,0,0,0,0,top-level,0,46451a2252bc0582d216473e07239f676870ab1ad78f9d2357d152a520ca1146,0,0,0,0,0
+群聊增强、娱乐与内容,src/v5/trpg-characters.js,src/core/v5/trpg-characters.ts,false,0,100,372,121,104,35,35,12,top-level,2,659aea3c0f38b3fdfe6f73922005e8a0246cd7af1c4844def7a97ec57a505e92,0,0,0,4,0
+群聊增强、娱乐与内容,src/v5/trpg-checks.js,src/core/v5/trpg-checks.ts,false,0,99,500,134,118,33,33,255,function,4,f02d17a9115243ac7d3198dc6a0e78f9cf14218a3208c8113c12a32bb8f55c12,0,0,0,8,2
+群聊增强、娱乐与内容,src/v5/trpg-dice-services.js,src/core/v5/trpg-dice-services.ts,false,0,100,174,58,49,24,24,73,function,4,b01fbb0f9509d1e4f754689534a114fa7f3aa93520cb93c09404962495247ad1,0,0,0,6,2
+群聊增强、娱乐与内容,src/v5/trpg-parser.js,src/core/v5/trpg-parser.ts,false,0,99,336,136,132,47,47,84,top-level,0,f14f2283978159143ab3d33ab3c8c9a12b7ccf7005823cfbd740fe429dccdf56,0,0,0,3,0
+群聊增强、娱乐与内容,src/v5/trpg-pc-cards.js,src/core/v5/trpg-pc-cards.ts,false,0,99,229,133,123,37,37,143,top-level,1,39fd2fb92d676f0cb10b1028b2c1f844e56d87fc1f6d03709d2394cdc73c7f02,0,0,0,2,0
+群聊增强、娱乐与内容,src/v5/trpg-roll-commands.js,src/core/v5/trpg-roll-commands.ts,false,0,99,567,138,117,40,40,151,top-level,6,8fc06fd7f8c5bb9df93b2ce997f904932f79bf2fdbd1dbb71263cbbd856d0796,0,0,0,5,0
+群聊增强、娱乐与内容,src/v5/trpg-roll.js,src/core/v5/trpg-roll.ts,false,0,100,330,123,113,23,23,58,top-level,1,aabf2c336e8c2c339c3b609d5d7b3c5d362eeb48be99ba43cf3861fdb3d7054b,0,0,0,9,0
+群聊增强、娱乐与内容,src/v5/trpg-room-commands.js,src/core/v5/trpg-room-commands.ts,false,0,99,460,135,120,35,35,325,top-level,7,e08a55f3766cef47398f67ca011b67e33d0b2f1ff39e5f33068990120410aa3a,0,0,0,5,0
+群聊增强、娱乐与内容,src/v5/trpg-sessions.js,src/core/v5/trpg-sessions.ts,false,0,99,244,138,140,11,11,157,top-level,1,7f64b321591d68653a5f24c3dee5cb941e3b5db78d73a666fab6082662019322,0,0,0,2,0
+群聊增强、娱乐与内容,src/v5/trpg-sheet-records.js,src/core/v5/trpg-sheet-records.ts,false,0,100,404,111,105,19,19,363,top-level,0,2b79773304e3bde3129f3dac4fd5fe8488cdc346ea1b5745e56c207aa1c030a5,0,0,0,5,0
+群聊增强、娱乐与内容,src/v5/trpg-store-and-sheets-services.js,src/core/v5/trpg-store-and-sheets-services.ts,false,0,100,288,60,55,27,27,242,top-level,1,9488faf46191e77dcc9f5c5425452ede9b085c2d81de17763f21655e139f9c11,5,5,0,5,0
+语音与音乐,src/v5/tts-config.js,src/core/v5/tts-config.ts,false,0,99,516,132,102,25,25,208,function,0,4ba3a7e2d397710b5922a1d412b7d7ead7c1fa3d152289c8f12a32785f538f13,0,0,0,17,16
+语音与音乐,src/v5/tts-core.js,src/core/v5/tts-core.ts,false,0,100,2,0,0,0,0,0,top-level,1,3d5f8099119acd2aa2a4ef21641c9a28ec5472a6d698948d0ec3d2fd52bedee5,0,0,0,0,0
+语音与音乐,src/v5/tts-platforms.js,src/core/v5/tts-platforms.ts,false,0,100,456,91,83,34,34,274,function,4,4a4668334401b2058704d253e0d9bd4c27c935094eafd52cb527161187a2a906,10,0,0,10,3
+语音与音乐,src/v5/tts-providers.js,src/core/v5/tts-providers.ts,false,0,100,408,129,116,41,41,234,top-level,4,8b8e5a13dfab9ea167c05945cf5e1e0b47c76e219a73112499e6eca3a201e31f,0,0,0,6,0
+语音与音乐,src/v5/tts-runtime.js,src/core/v5/tts-runtime.ts,false,0,100,367,71,74,20,20,93,function,2,88353e61ade4bed6fce9cc3076f140384bd93f0593c975a864cad4ec1458b55e,0,0,0,22,18
+QQ 消息与流式回复,src/v5/turn-access-policy.js,src/core/v5/turn-access-policy.ts,false,0,100,265,74,74,29,29,117,function,1,939b8562a9653e13fd9fae13a07651f1aff05e6d73c14602cd6e3e8862f65fcf,0,0,0,5,1
+QQ 消息与流式回复,src/v5/turn-rollover.js,src/core/v5/turn-rollover.ts,false,0,100,369,147,117,26,26,41,function,3,1bbce51b397d54705677823077e6270f022be936441baa144551d8df9b702786,0,0,0,20,12
+控制台与 HTTP 路由,src/v5/ui-preferences.js,src/core/v5/ui-preferences.ts,false,0,100,351,77,50,27,27,192,function,1,24bcfa4a66fe165ff3f45d9988f91461d59441a20dfc5d908682a4704ae48a52,7,7,0,15,13
+基础设施、运行时与脚本,src/v5/update-base.js,src/core/v5/update-base.ts,false,0,99,666,92,89,25,25,410,function,4,66f7cc5c444eca2fabde837f4db06b833d788297e4fd7c52bfc8caf5f4bd3035,17,17,0,23,21
+基础设施、运行时与脚本,src/v5/update-console.js,src/core/v5/update-console.ts,false,0,100,167,86,70,15,15,81,top-level,1,db48e9fac726061e6093c23505de27df115c09c87aa5f1bc412e6e6a889a522d,8,8,0,3,0
+基础设施、运行时与脚本,src/v5/update-incremental.js,src/core/v5/update-incremental.ts,false,0,98,543,149,139,31,32,394,function,3,df158c11005a0891b50a447aac964947332ab449e7b3b12f32d2b9a73d190fca,8,3,3,23,17
+存档、配置与更新,src/v5/update-io.js,src/core/v5/update-io.ts,false,0,99,551,114,112,30,30,444,function,3,dcc93a302dcb7ed6064bd0a4964cc52b6c066e2f7fbee3ee2183e3f796259bc8,28,28,6,23,15
+基础设施、运行时与脚本,src/v5/update-remote.js,src/core/v5/update-remote.ts,false,0,100,327,124,107,38,38,212,function,4,fe66d1b065642333ca214386c723161bbbadbef14ab2c8e8e96b6717ce39690a,0,0,0,3,3
+基础设施、运行时与脚本,src/v5/update-tar.js,src/core/v5/update-tar.ts,false,0,100,142,94,84,32,32,48,top-level,0,24c6f50dae5d8518382356960d86a9647d68410ba57dcaf492ebbd1d96ddb4d5,4,4,0,4,0
+基础设施、运行时与脚本,src/v5/usage-diagnostics.js,src/core/v5/usage-diagnostics.ts,false,0,100,328,114,101,29,29,66,top-level,6,17a473575c562f394f9f1ae62d3687733d64f6854036ff88b394a82e01b70804,0,0,0,4,0
+记忆、画像与长期状态,src/v5/vector-index.js,src/core/v5/vector-index.ts,false,0,100,224,115,112,29,30,126,function,2,3051c2bd5ae6e0ad7fc59506271ec6db09b193af37f04a5221856d0d09a709e2,7,0,0,7,5
+记忆、画像与长期状态,src/v5/vector-math.js,src/core/v5/vector-math.ts,false,0,100,76,15,19,7,7,35,function,0,a75730d26894f0d2eb441e14f4a0e744a22dbdbf503978edbb9f96f63191321b,0,0,0,6,4
+基础设施、运行时与脚本,src/v5/video-cache.js,src/core/v5/video-cache.ts,false,0,99,580,122,113,44,44,156,function,2,0b410d9ede3392b7399c85be5c618dcd71fb3194b74dfd21978e9a81c7bae040,13,13,0,24,22
+语音与音乐,src/v5/voice-ffmpeg.js,src/core/v5/voice-ffmpeg.ts,false,0,99,454,112,121,44,44,151,function,1,818ec6ac902acf06f02b9f4c42a5d52cc9b69aa4a3235056156c21adc7cb5ebd,22,22,0,8,1
+唤醒与调度,src/v5/wake-delivery.js,src/core/v5/wake-delivery.ts,false,0,100,475,139,116,25,25,191,function,9,5c9e7b27e9934df6a766dcff5531e9fe4cf08f140fc01d3bb85a29ef200bcf1c,0,0,0,13,7
+唤醒与调度,src/v5/wake-intents.js,src/core/v5/wake-intents.ts,false,0,99,480,147,121,42,42,260,top-level,3,dd47cce715701e185b42713a130b6102633295fc6aac517c1e83aca1df6fbed8,0,0,0,10,0
+唤醒与调度,src/v5/wake-ownership.js,src/core/v5/wake-ownership.ts,false,0,100,72,10,12,4,4,47,function,0,c92795b65b68c9a6185adee502c1dc74ce1d754f0d9498829297dee3b79aeee2,0,0,0,14,13
+唤醒与调度,src/v5/wake-policy.js,src/core/v5/wake-policy.ts,false,0,100,28,6,9,7,7,22,function,0,80ebdf844f327be64cfb95898377f770066423601d7fd87efbbc5994696acb9a,0,0,0,3,3
+唤醒与调度,src/v5/wake-scheduler-helpers.js,src/core/v5/wake-scheduler-helpers.ts,false,0,98,838,104,88,47,47,464,function,10,9773426c2ad0ad4ad1a25ca4bf80bfed11cd29e95ed0e284700e60090e7c03b0,0,0,0,25,16
+唤醒与调度,src/v5/wake-settings.js,src/core/v5/wake-settings.ts,false,0,99,530,150,132,35,35,157,top-level,1,ca4c85c74791caba6dd6b20d158d46ce0e90dc6eaad32deb8f614239d70a0a4a,0,0,0,6,0
+图片与通用媒体,src/v5/wallpaper-projects.js,src/core/v5/wallpaper-projects.ts,false,0,98,557,130,137,36,36,123,top-level,2,ffc2a029a90864e99f0426439c85d8b4afc5b7307df8670ae7826a08532d4d99,11,11,0,10,0
+图片与通用媒体,src/v5/wallpaper-sources.js,src/core/v5/wallpaper-sources.ts,false,0,100,487,87,86,36,36,111,function,1,32e756647d14c93f9e145a56717d2d8bb975a01cb862b13fe0fb03f83476858d,16,16,0,10,2
+图片与通用媒体,src/v5/wallpaper-texture-codec.js,src/core/v5/wallpaper-texture-codec.ts,false,0,96,670,132,138,47,47,361,function,0,e2a050a5deac14debc813b1f9829ac15578e500c1ecc1f0332dd54b85313b939,0,0,0,25,1
+图片与通用媒体,src/v5/wallpaper-textures.js,src/core/v5/wallpaper-textures.ts,false,0,99,315,117,122,47,47,123,top-level,1,0d5f311884a25ed395a4b9af38a05112a22a4b2a8d969b0032d0aea9c9a3fdaf,0,0,0,5,0
+图片与通用媒体,src/v5/wallpaper-web-shim.js,src/core/v5/wallpaper-web-shim.ts,false,0,99,525,117,112,20,20,426,top-level,2,d4de2f069dde588a2e738140e31db093736211d6afb8961db9b6e74e7dc72314,5,5,0,7,0
+图片与通用媒体,src/v5/wallpaper-web.js,src/core/v5/wallpaper-web.ts,false,0,99,493,121,119,35,35,278,top-level,2,b7c6d2d701685208c61ddacd0c476fe59223401b8599634eacfa5851343b98be,9,9,0,8,0
+微信与其他通道,src/v5/wechat-bridge.js,src/core/v5/wechat-bridge.ts,false,0,100,25,9,12,4,4,8,unobserved,1,edd6e09db164bd239243ff4ffbf231dc3caac2918a2f002430501a0843e80528,0,0,0,0,0
+微信与其他通道,src/v5/wechat-config.js,src/core/v5/wechat-config.ts,false,0,100,80,33,28,27,27,47,function,2,50aa04c123652f20d172279696dd94812fffa8b2b804417a7f3c4d8f97f789d2,1,1,0,2,2
+微信与其他通道,src/v5/whale-bootstrap.js,src/core/v5/whale-bootstrap.ts,false,0,98,618,3,3,1,1,7,function,0,9d8fd3dc7acaced24624a355152cd8b7f708058c58aed6bf882e316fb25845c4,0,0,0,1,1
+微信与其他通道,src/v5/whale-context.js,src/core/v5/whale-context.ts,false,0,100,500,104,84,33,33,241,top-level,8,97f89bd609c1c433ba2bbb8144101eb2e7d170fed5a2f08eaaa161fc778583b3,0,0,0,7,0
+微信与其他通道,src/v5/whale-games.js,src/core/v5/whale-games.ts,false,0,99,460,147,126,37,37,139,top-level,5,4139e0782b45cd3fdba9142029ba0171bcff15ef078d592d4126a62d16a292bd,0,0,0,5,0
+微信与其他通道,src/v5/whale-input.js,src/core/v5/whale-input.ts,false,0,100,355,87,79,35,35,31,top-level,4,0a1e0aea8fa30795e8c66ad86899e2b5301103ebbb27fc5c0c4bb9eea7fcfaa1,0,0,0,5,0
+微信与其他通道,src/v5/whale-installations.js,src/core/v5/whale-installations.ts,false,0,100,357,117,108,36,36,101,top-level,1,2f4afd399355e0bcdb7fe362c79b020585084ffe2f55fda890c5fd9f3ae110a7,33,33,0,7,0
+微信与其他通道,src/v5/whale-learner.js,src/core/v5/whale-learner.ts,false,0,100,126,109,106,17,17,21,top-level,2,0afa22a498d6978594d5ef1c04925c75201550e63957887664d48894dfdd3840,0,0,0,1,0
+微信与其他通道,src/v5/whale-onebot.js,src/core/v5/whale-onebot.ts,false,0,100,343,111,102,45,45,81,top-level,1,798d9fdd51e90a725996963acc38adb425a3ce55dfc682953b92b6bde3348547,0,0,0,5,0
+微信与其他通道,src/v5/whale-outbox-http.js,src/core/v5/whale-outbox-http.ts,false,0,98,629,132,118,36,36,373,top-level,2,ba73c9ce93cf6b75cb7ad0140f42a1372d3009c7bb76cf22e3e6285930b01092,0,0,0,7,0
+微信与其他通道,src/v5/whale-outbox-media.js,src/core/v5/whale-outbox-media.ts,false,0,99,637,132,113,32,32,497,top-level,2,cd566d6081719223dda330872f36e5ce96c286ca2b1cb440db3d141d401b6bb8,10,7,0,10,0
+微信与其他通道,src/v5/whale-reply.js,src/core/v5/whale-reply.ts,false,0,100,608,148,107,41,41,460,top-level,10,a30aa7430b0dcae06cc81d4b0b75dc83b1f2b1bd3de78877577d0a7888035c99,0,0,0,8,0
+微信与其他通道,src/v5/whale-webhook.js,src/core/v5/whale-webhook.ts,false,0,100,538,127,103,32,32,37,top-level,5,265d9d12c75e5b56bd6bbeb944f66f8db5b4f4c1acaa6394029dbfdc0b487a2b,0,0,0,5,0
+基础设施、运行时与脚本,src/v5/whitelist-settings.js,src/core/v5/whitelist-settings.ts,false,0,100,144,53,36,11,11,42,top-level,1,de08770018c2c196d723afed0b1ef830884c76975c41f89e7c2cb200a0f9e7eb,0,0,0,4,0
+记忆、画像与长期状态,src/v5/wiki-pages.js,src/core/v5/wiki-pages.ts,false,0,100,495,101,89,24,24,124,function,4,b568f019421344671c941d8625375de90c152ee25b3dae36d12fcc290d14dc9c,0,0,0,10,2
+基础设施、运行时与脚本,src/v5/workspace-settings.js,src/core/v5/workspace-settings.ts,false,0,99,568,110,109,35,35,54,top-level,4,a3ec52bf05d28ec7a96d151740c6c547258fec1fb5e769f211fd464731c41b64,1,1,1,13,0
+基础设施、运行时与脚本,src/vendor/qrcode.js,src/core/vendor/qrcode.ts,true,3,99,616,130,107,19,19,32,top-level,3,1daca45d9568e90374b0530d8d1f188b8bcf948722c45a5c56f3a46fb54f13d6,0,0,0,13,0
+语音与音乐,src/voice-core.js,src/core/voice-core.ts,true,27,96,818,125,124,30,25,139,function,2,a702630fc9f2f0ede99597427a85e8d6d09f6a5ca56c781e5a7bef49116501f5,17,8,4,19,6
+语音与音乐,src/voice/tts-pool-and-safety.js,src/core/voice/tts-pool-and-safety.ts,true,5,100,263,85,76,24,24,221,top-level,1,3d6f1e6e16dc2f47c9e809c7916b8c3443c5ce1cbab0f35494656c6d887c2f8b,0,0,0,5,0
+图片与通用媒体,src/wallpaper-engine.js,src/core/wallpaper-engine.ts,true,29,97,679,134,128,46,46,316,top-level,6,3717cf99ab3166e6e3c949d7ea6ba8cd96e0302b9d51f8d43876b351e73f0615,20,20,0,11,0
+基础设施、运行时与脚本,src/wallpaper/jpeg-decoder.js,src/core/wallpaper/jpeg-decoder.ts,true,1,96,838,124,118,42,42,611,function,0,2cdc71f4ec6d9d1c0fd633b6b04e0917b236b5a6f430bea0800521fa6f7f333e,0,0,0,14,1
+基础设施、运行时与脚本,src/wallpaper/scene-compositor.js,src/core/wallpaper/scene-compositor.ts,true,3,97,912,145,115,42,42,610,top-level,2,37fecad80555a41cb5dfc8250ef69dca135dc193c2feadabc10bdc5b30887791,0,0,0,15,0
+基础设施、运行时与脚本,src/web-search.js,src/core/web-search.ts,true,19,97,754,138,118,44,44,594,top-level,4,62f3bc182a5583d88ea00d5114c95f4e2d665de706815b7fbfc89b53f9f67b5a,2,2,0,19,0
+微信与其他通道,src/whale-bridge-launcher.js,src/core/whale-bridge-launcher.ts,true,6,98,667,98,87,23,23,360,function,3,bc4be7629ffefbab3307b1046bc6d2484d6652e226885478a7398ed3d19da622,5,5,0,21,4
+微信与其他通道,src/whale-wechat-adapter.js,src/core/whale-wechat-adapter.ts,true,10,98,972,133,98,31,31,659,top-level,13,f35241af04048733ef80cecf25c2b6b42ca47243444a8ee0ab11385dd8ff4721,0,0,0,12,0
+扩展、市场与插件,src/whale/extension-and-admin-dispatch.js,src/core/whale/extension-and-admin-dispatch.ts,true,6,97,932,121,107,39,39,232,top-level,3,448d7d070efb51177c9bb67ff4e9e73faa49221c403c91afadf031fe1c5144cd,2,2,0,10,0
+基础设施、运行时与脚本,src/whale/id-store-and-config.js,src/core/whale/id-store-and-config.ts,true,22,98,668,135,125,38,38,342,function,3,5c7a718bbc3a6055d742ab2fe3504fc284e3ebef2bd67036ab38edd1c127946f,6,6,0,27,18
+基础设施、运行时与脚本,src/whale/outbox-and-transport.js,src/core/whale/outbox-and-transport.ts,true,1,100,504,122,110,21,21,71,top-level,4,3cb4ab5dabbc10148eb66f48d957442c4d1ccda368dfa65f058eef77fcdfb246,0,0,0,7,0
+基础设施、运行时与脚本,src/whale/parity-helpers.js,src/core/whale/parity-helpers.ts,true,13,96,901,135,122,46,46,536,top-level,1,e92038115a2628af62e39e570feeb3cdef0b14e4646f562ede4e1f58ad66035e,6,6,0,18,0
+QQ 消息与流式回复,src/whale/send-permission-and-status.js,src/core/whale/send-permission-and-status.ts,true,2,100,409,119,95,39,39,213,top-level,0,97d91efd5754cb4011d2cbf399a792b6c7ff5b6ca12d926b0697b3f0dddca87b,0,0,0,4,0
+群聊增强、娱乐与内容,src/word-graph.js,src/core/word-graph.ts,true,11,99,489,121,119,47,47,244,function,1,130994217425f68ffd2edefd208cd4cd80bd3ea59e9b97e98b4e13a6b0deaa2b,0,0,0,16,1

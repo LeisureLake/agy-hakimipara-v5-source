@@ -1,11 +1,11 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import os from 'node:os';
-import type { Endpoint } from '../client-ls/model-catalog-and-bootstrap-contracts.js';
+import type { Endpoint, QuotaResponse } from '../client-ls/model-catalog-and-bootstrap-contracts.js';
 import { filterAccessibleClientModels, formatClientModelDisplayName } from './client-models.js';
 import { type Log, type BaseOptions, type RpcFailure, type SessionTransport, DEFAULT_ONEBOT_SERVER } from './client-session-support.js';
 type ProbeOptions = BaseOptions & { force?: boolean };
 type Model = { id: string; name: string; modelOrAlias: object | null };
-type Catalog = { models: Model[]; defaultModelOrAlias: object | null };
+type Catalog = { models: Model[]; defaultModelOrAlias: object | null; failed?: boolean };
 type CascadeConfig = {
   resolvedModelId: string;
   cascadeConfig: { plannerConfig: { conversational: { agenticMode: boolean }; requestedModel: object } };
@@ -34,6 +34,29 @@ function shareStartupProbe<T>(pending: Pending<T>, endpoint: Endpoint, fetchImpl
   return promise;
 }
 
+function catalogLabels(cfg: QuotaResponse) {
+  const allowedSortLabels = new Set<string>();
+  for (const sort of Array.isArray(cfg.clientModelSorts) ? cfg.clientModelSorts : []) {
+    for (const group of Array.isArray(sort?.groups) ? sort.groups : []) {
+      for (const label of Array.isArray(group?.modelLabels) ? group.modelLabels : []) {
+        if (typeof label === 'string' && label.trim()) allowedSortLabels.add(label.trim());
+      }
+    }
+  }
+  return allowedSortLabels;
+}
+
+function catalogCandidates(cfg: QuotaResponse, user: QuotaResponse | null) {
+  const status = user?.response ?? user;
+  const userTeamsTier = String(status?.userStatus?.planStatus?.planInfo?.teamsTier || status?.planStatus?.planInfo?.teamsTier || '').trim();
+  const configured = Array.isArray(cfg.clientModelConfigs) ? cfg.clientModelConfigs : [];
+  const fallback = cfg.defaultOverrideModelConfig;
+  // A server-declared default can supply its own ID when a host omits the
+  // directory. Never guess an ID from an opaque modelOrAlias placeholder.
+  const entries = !configured.length && fallback?.modelId ? [fallback] : configured;
+  return filterAccessibleClientModels(entries, { userTeamsTier, allowedSortLabels: catalogLabels(cfg), allowUnfilteredFallback: false });
+}
+
 function createCatalogCache(callClientLsRpc: SessionTransport['callClientLsRpc']) {
   let cachedProbedModels: Model[] | null = null;
   let cachedDefaultModelOrAlias: object | null = null;
@@ -58,30 +81,13 @@ function createCatalogCache(callClientLsRpc: SessionTransport['callClientLsRpc']
 
   async function readModelCatalog(endpoint: Endpoint, fetchImpl: typeof fetch): Promise<Catalog> {
     try {
-      const [cfg, userRes] = await Promise.all([
+      const [response, userRes] = await Promise.all([
         callClientLsRpc(endpoint, 'exa.language_server_pb.LanguageServerService/GetCascadeModelConfigData', {}, 4000, fetchImpl),
         callClientLsRpc(endpoint, 'exa.language_server_pb.LanguageServerService/GetUserStatus', {}, 2500, fetchImpl).catch(() => null),
       ]);
 
-      const rawList = Array.isArray(cfg?.clientModelConfigs) ? cfg.clientModelConfigs : [];
-      const userTeamsTier = String(userRes?.userStatus?.planStatus?.planInfo?.teamsTier || userRes?.planStatus?.planInfo?.teamsTier || '').trim();
-
-      const sortLabels = new Set<string>();
-      if (Array.isArray(cfg?.clientModelSorts)) {
-        for (const s of cfg.clientModelSorts) {
-          for (const g of Array.isArray(s?.groups) ? s.groups : []) {
-            for (const lbl of Array.isArray(g?.modelLabels) ? g.modelLabels : []) {
-              const cleanLbl = String(lbl || '').trim();
-              if (cleanLbl) sortLabels.add(cleanLbl);
-            }
-          }
-        }
-      }
-
-      const list = filterAccessibleClientModels(rawList, {
-        userTeamsTier,
-        allowedSortLabels: sortLabels.size > 0 ? sortLabels : null,
-      });
+      const cfg = response?.response ?? response ?? {};
+      const list = catalogCandidates(cfg, userRes);
       const defaultMoa =
         cfg?.defaultOverrideModelConfig?.modelOrAlias && typeof cfg.defaultOverrideModelConfig.modelOrAlias === 'object'
           ? cfg.defaultOverrideModelConfig.modelOrAlias
@@ -112,6 +118,7 @@ function createCatalogCache(callClientLsRpc: SessionTransport['callClientLsRpc']
       }
     } catch (cause) {
       fallbackChannel.publish('v5.client-session:fallback:readModelCatalog.all', cause);
+      return { models: [], defaultModelOrAlias: null, failed: true };
     }
     return { models: [], defaultModelOrAlias: null };
   }
@@ -177,7 +184,7 @@ export function createSessionCatalog({
     if (!preferDefault && models.length > 0) {
       chosen = models.find((m) => m.id.toLowerCase() === req || slugifyModelLabel(m.name) === req) || null;
 
-      if (!chosen && (req === 'flash' || req.includes('flash'))) {
+      if (!chosen && req.includes('flash')) {
         chosen =
           models.find((m) => /flash/i.test(m.id) && !/lite/i.test(m.id) && m.modelOrAlias) ||
           models.find((m) => /flash/i.test(m.id) && m.modelOrAlias) ||
@@ -191,9 +198,9 @@ export function createSessionCatalog({
       }
       if (!chosen && /(?:pro|neon|carbon|hydrogen|orchestrator)/i.test(req)) {
         const effMatch = req.match(/-(low|medium|high|xhigh|max)$/);
-        const wantEff = effMatch ? effMatch[1] : 'medium';
+        const suffix = '-' + (effMatch?.[1] ?? 'medium');
         chosen =
-          models.find((m) => m.id.toLowerCase().endsWith(`-${wantEff}`) && /gemini/i.test(m.id) && m.modelOrAlias) ||
+          models.find((m) => m.id.toLowerCase().endsWith(suffix) && /gemini/i.test(m.id) && m.modelOrAlias) ||
           models.find((m) => /(?:pro|neon|carbon|hydrogen)/i.test(m.id) && m.modelOrAlias) ||
           null;
       }
@@ -225,10 +232,15 @@ export function createSessionCatalog({
     return resolvedValue;
   }
 
-  async function probeClientLsAvailableModels({ force = false, fetchImpl = fetch, homeDir = os.homedir() }: ProbeOptions = {}) {
+  async function probeClientLsAvailableModels({ force = false, fetchImpl = fetch, homeDir = os.homedir(), log }: ProbeOptions = {}) {
     const endpoint = await discoverClientLanguageServer({ force, fetchImpl, homeDir });
-    if (!endpoint) return [];
-    const { models } = await fetchClientCascadeModelCatalog(endpoint, { force, fetchImpl });
+    if (!endpoint) {
+      log?.('[client-ls] models unavailable');
+      return [];
+    }
+    const { models, failed } = await fetchClientCascadeModelCatalog(endpoint, { force, fetchImpl });
+    const stage = failed ? 'rpc_failed' : models.length ? 'ready' : 'empty';
+    log?.(`[client-ls] models ${stage} count=${models.length}`);
     return models.map(({ id, name }) => ({ id, name }));
   }
 

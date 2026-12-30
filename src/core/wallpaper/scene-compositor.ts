@@ -688,11 +688,13 @@ function planLayers(
       continue;
     }
 
+    const modelWidth = Number(modelJson.width);
+    const modelHeight = Number(modelJson.height);
     const declaredSize: Pair =
       obj.size !== undefined
         ? parseVecFloats(obj.size, [texData.width, texData.height])
-        : Number(modelJson.width) > 0 && Number(modelJson.height) > 0
-          ? [Number(modelJson.width), Number(modelJson.height)]
+        : modelWidth > 0 && modelHeight > 0
+          ? [modelWidth, modelHeight]
           : [texData.width, texData.height];
     const baseW = declaredSize[0] > 0 ? declaredSize[0] : texData.width;
     const baseH = declaredSize[1] > 0 ? declaredSize[1] : texData.height;

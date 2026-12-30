@@ -5,7 +5,7 @@ import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { extractVideoFromSocialUrl } from './public-video.js';
 import { probeVideoDurationSecViaFfprobe } from './social-video-format.js';
 import { resolveFfmpeg, syncLiveFfmpegPathFromDisk } from '../voice-core.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import type { FileContext, Quota, RouteError } from './routes-social-v2-wechat-file-services.js';
 import type { DigestJob, Target, TaskResult } from './bili-digest-validation.js';
 function formatDurationClock(secRaw: unknown) {
@@ -177,13 +177,10 @@ async function prepareDigestVideo(input: Awaited<ReturnType<typeof readDigestMet
   if (wantVideo && maxVideoSec > 0 && durationSec > maxVideoSec) {
     videoSkippedReason = `视频时长 ${formatDurationClock(durationSec)} (${durationSec}s) 超过省流搬运上限 ${maxVideoSec}s，已仅打包链接与省流总结`;
   } else if (wantVideo) {
-    const cachedFileExists = Boolean(cachedEntry?.filePath && fs.existsSync(cachedEntry.filePath));
+    const cachedFileExists = Boolean(cachedEntry?.filePath && await fs.promises.access(cachedEntry.filePath).then(() => true, () => false));
     const cachedDurationAllowed = !(maxVideoSec > 0 && (durationSec <= 0 || durationSec > maxVideoSec));
     const cachedIsNative = cachedFileExists && cachedEntry!.transcoded !== true && cachedDurationAllowed;
-    if (cachedIsNative) {
-      videoFilePath = String(cachedEntry!.filePath);
-      videoReusedFromCache = true;
-    } else {
+    const prepareLiveVideo = async () => {
       try {
         const liveFfmpegPath = syncLiveFfmpegPathFromDisk(ctx.cfg, ctx.ROOT);
         const extraRoot = String(ctx.cfg?.wechat?.whaleWebhook?.managedLauncher?.installDir || '').trim();
@@ -212,7 +209,7 @@ async function prepareDigestVideo(input: Awaited<ReturnType<typeof readDigestMet
         } else if (maxVideoSec > 0 && durationSec <= 0) {
           videoFilePath = '';
           videoSkippedReason = `无法确认视频真实时长（需不超过 ${maxVideoSec}s 上限），已仅打包链接与省流总结`;
-        } else if (extracted?.filePath && fs.existsSync(extracted.filePath)) {
+        } else if (extracted?.filePath && await fs.promises.access(extracted.filePath).then(() => true, () => false)) {
           videoFilePath = String(extracted.filePath);
         }
       } catch (errValue) {
@@ -233,7 +230,11 @@ async function prepareDigestVideo(input: Awaited<ReturnType<typeof readDigestMet
           videoSkippedReason = String(err?.message ?? err).slice(0, 160);
         }
       }
-    }
+    };
+    if (cachedIsNative) {
+      videoFilePath = String(cachedEntry!.filePath);
+      videoReusedFromCache = true;
+    } else { await prepareLiveVideo(); }
   }
 
   if (wantVideo && videoFilePath && maxVideoSec > 0) {

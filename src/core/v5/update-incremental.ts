@@ -8,10 +8,12 @@ import {
   type Single,
   type Fields,
   type Incremental,
+  compareVersions,
   createRelativeSyncFilter,
 } from './update-base.js';
 import { proxyAwareFetch } from '../system-proxy.js';
-import { verifyStagingIntegrity, copyTreeSafeSync } from './update-io.js';
+import { copyToStage } from './update-io.js';
+import { MINIMAL_CORE_VERIFY_FILES, REQUIRED_RUNTIME_FILES } from '../install-manifest.js';
 
 function parseByteToken(numStr: string | undefined, unitStr: string | undefined) {
   const num = Number(numStr);
@@ -391,6 +393,58 @@ function planIncrementalFiles(files: Fields[], items: readonly string[]) {
   return { pathsToRemoveInStage, trackedRemovedForProd, filesToDownload };
 }
 
+async function compareRelease(
+  { slug, baseSha, headSha, fetchImpl }: Required<Pick<Incremental, 'slug' | 'baseSha' | 'headSha' | 'fetchImpl'>>,
+) {
+  const cmpRes = await fetchImpl(
+    `https://api.github.com/repos/${slug}/compare/${encodeURIComponent(baseSha)}...${encodeURIComponent(headSha)}`,
+    {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agy-hakimipara-updater' },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!cmpRes || !cmpRes.ok) return null;
+  const cmpJson: Fields & { merge_base_commit?: Fields; files?: Fields[] } = await cmpRes.json();
+  if (!cmpJson || cmpJson.status !== 'ahead' || Number(cmpJson.behind_by || 0) !== 0) return null;
+  if (
+    cmpJson.merge_base_commit?.sha &&
+    String(cmpJson.merge_base_commit.sha).toLowerCase() !== String(baseSha).toLowerCase()
+  ) {
+    return null;
+  }
+  // GitHub Compare API 单页最多返回 300 个变更项；纯删除项无需下载，允许最多 280 个比较项且实际需下载文件 <= 120
+  if (!Array.isArray(cmpJson.files) || cmpJson.files.length > 280) return null;
+
+  return cmpJson.files;
+}
+
+// Incremental staging can yield between probes. The synchronous final commit
+// verifier uses the same manifests but must not yield between check and swap.
+export async function verifyStagedFiles(root: string) {
+  const pkg = path.join(root, 'package.json');
+  let version = '0.0.0';
+  try {
+    const parsed: Fields = JSON.parse(await fs.promises.readFile(pkg, 'utf8'));
+    version = String(parsed?.version || version);
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    fallbackChannel.publish('self-updater:lookup:verifyStagingIntegrity.parse', cause);
+  }
+  const full = compareVersions(version, '4.5.0') >= 0 ||
+    await fs.promises.access(path.join(root, 'public', 'partials')).then(() => true, () => false);
+  const manifest = full ? REQUIRED_RUNTIME_FILES : MINIMAL_CORE_VERIFY_FILES;
+  const batch = 16;
+  for (let start = 0; start < manifest.length; start += batch) {
+    const results = await Promise.all(manifest.slice(start, start + batch).map(parts =>
+      fs.promises.stat(path.join(root, ...parts)).then(stat => stat.size !== 0, () => false),
+    ));
+    const missing = results.indexOf(false);
+    if (missing >= 0) {
+      throw new Error(`下载的更新包不完整：缺失或空文件 ${manifest[start + missing]!.join('/')}`);
+    }
+  }
+}
+
 export async function tryIncrementalPatchToStaging(
   {
     slug,
@@ -403,49 +457,32 @@ export async function tryIncrementalPatchToStaging(
   }: Incremental,
   items: readonly string[],
 ) {
-  if (!baseDir || !fs.existsSync(path.join(baseDir, 'package.json'))) return null;
+  if (!baseDir) return null;
   if (!/^[0-9a-f]{40}$/i.test(String(baseSha || '')) || !/^[0-9a-f]{40}$/i.test(String(headSha || '')))
     return null;
   if (String(baseSha).toLowerCase() === String(headSha).toLowerCase()) return null;
   try {
-    verifyStagingIntegrity(baseDir);
+    await verifyStagedFiles(baseDir);
   } catch {
     return null;
   }
 
   const incStagingDir = path.join(tmpBase, 'staging-incremental');
   try {
-    const cmpRes = await fetchImpl(
-      `https://api.github.com/repos/${slug}/compare/${encodeURIComponent(baseSha)}...${encodeURIComponent(headSha)}`,
-      {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agy-hakimipara-updater' },
-        signal: AbortSignal.timeout(15_000),
-      },
-    );
-    if (!cmpRes || !cmpRes.ok) return null;
-    const cmpJson: Fields & { merge_base_commit?: Fields; files?: Fields[] } = await cmpRes.json();
-    if (!cmpJson || cmpJson.status !== 'ahead' || Number(cmpJson.behind_by || 0) !== 0) return null;
-    if (
-      cmpJson.merge_base_commit?.sha &&
-      String(cmpJson.merge_base_commit.sha).toLowerCase() !== String(baseSha).toLowerCase()
-    ) {
-      return null;
-    }
-    // GitHub Compare API 单页最多返回 300 个变更项；纯删除项无需下载，允许最多 280 个比较项且实际需下载文件 <= 120
-    if (!Array.isArray(cmpJson.files) || cmpJson.files.length > 280) return null;
-
-    const plan = planIncrementalFiles(cmpJson.files, items);
+    const files = await compareRelease({ slug, baseSha, headSha, fetchImpl });
+    if (!files) return null;
+    const plan = planIncrementalFiles(files, items);
     if (!plan) return null;
     const { pathsToRemoveInStage, trackedRemovedForProd, filesToDownload } = plan;
-    fs.mkdirSync(incStagingDir, { recursive: true });
+    await fs.promises.mkdir(incStagingDir, { recursive: true });
     const copyFilter = createRelativeSyncFilter(baseDir);
     for (const rel of items) {
       const srcItem = path.join(baseDir, rel);
-      if (!fs.existsSync(srcItem)) continue;
-      copyTreeSafeSync(srcItem, path.join(incStagingDir, rel), {
-        filter: copyFilter,
-        guardRoot: incStagingDir,
+      const found = await fs.promises.lstat(srcItem).catch((cause: NodeJS.ErrnoException) => {
+        if (cause.code !== 'ENOENT') throw cause;
+        return null;
       });
+      if (found) await copyToStage(srcItem, path.join(incStagingDir, rel), incStagingDir, copyFilter);
     }
 
     const rootResolved = path.resolve(incStagingDir);
@@ -454,7 +491,7 @@ export async function tryIncrementalPatchToStaging(
       const relChk = path.relative(rootResolved, target);
       if (!relChk || relChk.startsWith('..') || path.isAbsolute(relChk)) continue;
       try {
-        fs.rmSync(target, { recursive: true, force: true });
+        await fs.promises.rm(target, { recursive: true, force: true });
       } catch (cause) {
         fallbackChannel.publish('self-updater:cleanup:tryIncrementalPatchToStaging.rmSync', cause);
       }
@@ -476,48 +513,54 @@ export async function tryIncrementalPatchToStaging(
 
     let cursor = 0;
     const workerCount = Math.min(INCREMENTAL_CONCURRENCY, Math.max(1, filesToDownload.length));
-    await Promise.all(
-      Array.from({ length: workerCount }, async () => {
-        while (cursor < filesToDownload.length) {
-          const idx = cursor;
-          cursor += 1;
-          const item = filesToDownload[idx]!;
-          const buf = await fetchSingleIncrementalFile({
-            slug,
-            headSha,
-            relPosix: item.filename,
-            expectedBlobSha: item.sha,
-            fetchImpl,
-          });
-          const dstPath = path.resolve(rootResolved, ...item.filename.split('/'));
-          const relChk = path.relative(rootResolved, dstPath);
-          if (!relChk || relChk.startsWith('..') || path.isAbsolute(relChk)) {
-            throw new Error(`拒绝越界增量路径: ${item.filename}`);
-          }
-          fs.mkdirSync(path.dirname(dstPath), { recursive: true });
-          fs.writeFileSync(dstPath, buf);
-          trackedRemovedForProd.delete(item.filename);
-          completedCount += 1;
-          downloadedBytes += buf.byteLength;
-          if (typeof onDownloadProgress === 'function') {
-            const now = Date.now();
-            const speedBps = Math.round((downloadedBytes * 1000) / Math.max(100, now - startedAt));
-            const pct = 26 + Math.round((completedCount / Math.max(1, filesToDownload.length)) * 35);
-            onDownloadProgress({
-              percent: Math.min(61, pct),
-              downloadedBytes,
-              totalBytes: 0,
-              speedBps,
-              detail: `正在增量同步变更文件 (${completedCount}/${filesToDownload.length})…`,
-              lastDataAt: now,
-            });
-          }
+    // Stop assigning work on failure. In-flight writes must finish before cleanup.
+    async function worker() {
+      while (cursor < filesToDownload.length) {
+        const idx = cursor;
+        cursor += 1;
+        const item = filesToDownload[idx]!;
+        const buf = await fetchSingleIncrementalFile({
+          slug,
+          headSha,
+          relPosix: item.filename,
+          expectedBlobSha: item.sha,
+          fetchImpl,
+        });
+        const dstPath = path.resolve(rootResolved, ...item.filename.split('/'));
+        const relChk = path.relative(rootResolved, dstPath);
+        if (!relChk || relChk.startsWith('..') || path.isAbsolute(relChk)) {
+          throw new Error(`拒绝越界增量路径: ${item.filename}`);
         }
+        await fs.promises.mkdir(path.dirname(dstPath), { recursive: true });
+        await fs.promises.writeFile(dstPath, buf);
+        trackedRemovedForProd.delete(item.filename);
+        completedCount += 1;
+        downloadedBytes += buf.byteLength;
+        if (typeof onDownloadProgress === 'function') {
+          const now = Date.now();
+          const speedBps = Math.round((downloadedBytes * 1000) / Math.max(100, now - startedAt));
+          const pct = 26 + Math.round((completedCount / Math.max(1, filesToDownload.length)) * 35);
+          onDownloadProgress({
+            percent: Math.min(61, pct),
+            downloadedBytes,
+            totalBytes: 0,
+            speedBps,
+            detail: `正在增量同步变更文件 (${completedCount}/${filesToDownload.length})…`,
+            lastDataAt: now,
+          });
+        }
+      }
+    }
+    const outcomes = await Promise.allSettled(Array.from({ length: workerCount }, () =>
+      worker().catch((error) => {
+        cursor = filesToDownload.length;
+        throw error;
       }),
-    );
+    ));
+    const failure = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (failure) throw failure.reason;
 
-    verifyStagingIntegrity(incStagingDir);
-    if (!fs.existsSync(path.join(incStagingDir, 'package.json'))) return null;
+    await verifyStagedFiles(incStagingDir);
     return {
       method: 'incremental-patch',
       stagingDir: incStagingDir,
@@ -526,7 +569,7 @@ export async function tryIncrementalPatchToStaging(
     };
   } catch {
     try {
-      fs.rmSync(incStagingDir, { recursive: true, force: true });
+      await fs.promises.rm(incStagingDir, { recursive: true, force: true });
     } catch (cause) {
       fallbackChannel.publish('self-updater:cleanup:tryIncrementalPatchToStaging.rmSync', cause);
     }

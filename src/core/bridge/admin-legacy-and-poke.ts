@@ -1,3 +1,4 @@
+import { createMentionFilter } from '../v5/mention-guard.js';
 import { releaseWake } from '../v5/wake-ownership.js';
 type Id = string | number;
 type Role = { role: string | null; mode: string };
@@ -56,6 +57,7 @@ type LegacyInput = {
 type Delivery = { eventId?: string; userText?: string; selfUserId?: string; media?: unknown[] };
 type State = { phase: string; lastActiveMessageAt: number; probeDeadline: number };
 interface Dependencies {
+  rejectPoke?: ReturnType<typeof createPokeFilter>;
   ROOT: string;
   DSH_CONTROL_TIMEOUT_MS: number;
   SILENT_MARKER: string;
@@ -120,7 +122,7 @@ interface Dependencies {
   sanitizeRoleName(raw: string): string;
   allowed(kind: string, id: Id, cfg: Config, channel: string): boolean;
   agyDailySchedule: {
-    setSessionEnabled(key: string, enabled: boolean): void;
+    setSessionEnabled: ((key: string, enabled: boolean) => void) & { async?: (key: string, enabled: boolean) => Promise<unknown> };
     isSessionEnabled(key: string): boolean;
     getCurrentSlot(): { current?: { start: string; end: string; activity: string } };
   };
@@ -309,6 +311,7 @@ type HandlerGroups = {
   >;
   poke: Pick<
     Dependencies,
+    | 'rejectPoke'
     | 'getSocialV2State'
     | 'isOwnerUser'
     | 'getCurrentMode'
@@ -493,7 +496,7 @@ function createAdminHandler(input: HandlerGroups['commands'], reset: ResetServic
         await sendToQQ(key, '已清除角色，恢复正常人格。');
       } else {
         const roleFile = path.join(ROOT, 'roles', name + '.md');
-        if (!fs.existsSync(roleFile)) {
+        if (!await roleAvailable(roleFile)) {
           await sendToQQ(key, `角色「${name}」不存在。请将角色文件放入数据目录 roles/ 下。`);
         } else {
           writeRoleState(name, roleState.mode);
@@ -513,12 +516,20 @@ function createAdminHandler(input: HandlerGroups['commands'], reset: ResetServic
       return true;
     }
     if (plainContent === '/life' || plainContent === '/life on' || plainContent === '/life off') {
-      if (plainContent === '/life on') {
-        agyDailySchedule.setSessionEnabled(key, true);
-        await sendToQQ(key, '✅ 已在本会话开启「AGY 每日日程」生活注入');
-      } else if (plainContent === '/life off') {
-        agyDailySchedule.setSessionEnabled(key, false);
-        await sendToQQ(key, '⏸ 已在本会话关闭「AGY 每日日程」注入（其他会话不受影响）');
+      if (plainContent !== '/life') {
+        const enable = plainContent === '/life on';
+        try {
+          const set = agyDailySchedule.setSessionEnabled;
+          if (set.async) await set.async(key, enable);
+          else agyDailySchedule.setSessionEnabled(key, enable);
+        } catch (cause) {
+          fallbackChannel.publish('bridge:daily-schedule-switch-failed', cause);
+          await sendToQQ(key, '日程开关未保存，请检查原文件和写入权限后重试。');
+          return true;
+        }
+        await sendToQQ(key, enable
+          ? '✅ 已在本会话开启「AGY 每日日程」生活注入'
+          : '⏸ 已在本会话关闭「AGY 每日日程」注入（其他会话不受影响）');
       } else {
         const on = agyDailySchedule.isSessionEnabled(key);
         const snap = agyDailySchedule.getCurrentSlot();
@@ -643,13 +654,15 @@ function createLegacyHandler(input: Pick<Services,
       senderDisplay,
       promptText,
     } = previewLegacyMessage(input, args);
-    if (kind === 'group' && isGroupMutedNow(key)) {
-      log(`[mute-guard] ${key} 处于禁言退避期，跳过非二代模式投递`);
-      return;
-    }
-    if (kind === 'group' && hasAtAllWithoutExplicitSelf(event?.message, event?.self_id ?? getSelfUserId())) {
-      log(`[guard] ${key} 忽略 @全体成员 群公告`);
-      return;
+    if (kind === 'group') {
+      if (isGroupMutedNow(key)) {
+        log(`[mute-guard] ${key} 处于禁言退避期，跳过非二代模式投递`);
+        return;
+      }
+      if (hasAtAllWithoutExplicitSelf(event?.message, event?.self_id ?? getSelfUserId())) {
+        log(`[guard] ${key} 忽略 @全体成员 群公告`);
+        return;
+      }
     }
 
     if (isSocialEnabled()) {
@@ -657,15 +670,11 @@ function createLegacyHandler(input: Pick<Services,
       appendRecentMessage(key, sender, textContent, plainContent, quoteTargetIsSelf, isOwner, mediaList, messageRef);
       const st = socialState(key);
 
-      if (st.phase === 'exiting') {
+      const exitReason = st.phase === 'exiting' ? '退场中'
+        : st.phase === 'active' && triggerActiveDurationExit(key, st, Date.now()) ? '活跃超时退场中' : '';
+      if (exitReason) {
         appendSummary(key, sender, textContent, plainContent, isOwner, mediaList, messageRef);
-        log(`社交模式：${key} 退场中，新消息转入摘要`);
-        return;
-      }
-
-      if (st.phase === 'active' && triggerActiveDurationExit(key, st, Date.now())) {
-        appendSummary(key, sender, textContent, plainContent, isOwner, mediaList, messageRef);
-        log(`社交模式：${key} 活跃超时退场中，新消息转入摘要`);
+        log(`社交模式：${key} ${exitReason}，新消息转入摘要`);
         return;
       }
 
@@ -743,7 +752,18 @@ function createLegacyHandler(input: Pick<Services,
   }
   return routeNonV2IncomingMessage;
 }
+export function createPokeFilter(...ports: Parameters<typeof createMentionFilter>) {
+  const reject = createMentionFilter(...ports);
+  return (key: string, event: Poke, userId: string, groupId: string, owner: boolean) => {
+    if (event._channel && event._channel !== 'qq') return false;
+    const mention = { self_id: event.self_id, group_id: groupId, user_id: userId, sender: event.sender,
+      message: [{ type: 'at', data: { qq: event.self_id } }] };
+    return reject(key, mention, owner, Date.now(), null);
+  };
+}
+
 function createPokeHandler(input: Pick<Services,
+  | 'rejectPoke'
   | 'ignoredSender' | 'convKey' | 'getCurrentMode' | 'modeAllowed'
   | 'appendActivity' | 'resolveGroupMemberName' | 'isOwnerUser' | 'appendSocialV2Poke'
   | 'getSocialV2' | 'isPokeBlockedByOverride' | 'getSocialV2State' | 'saveSocialV2State'
@@ -764,15 +784,23 @@ function createPokeHandler(input: Pick<Services,
     saveSocialV2State,
     scheduleWakeV2,
   } = input;
+  function pokeParticipants(event: Poke) {
+    return {
+      groupId: event.group_id ?? event.groupId ?? null,
+      senderId: String(event.sender_id ?? event.user_id ?? event.sender?.user_id ?? ''),
+      targetId: String(event.target_id ?? event.targetId ?? ''),
+    };
+  }
+  function isPokeOwner(senderId: string, channel: 'wechat' | 'qq', cfg: Config) {
+    if (typeof isOwnerUser === 'function') return Boolean(isOwnerUser(senderId, channel));
+    const owner = String(cfg.ownerQQ ?? '').trim();
+    return channel === 'qq' && !!owner && senderId === owner;
+  }
   async function handlePokeNoticeImpl(event: Poke, cfg: Config) {
     if (!event || event.sub_type !== 'poke') return;
     const selfId = event.self_id;
-    const groupId = event.group_id ?? event.groupId ?? null;
-    const senderIdRaw = event.sender_id ?? event.user_id ?? event.sender?.user_id ?? null;
-    const targetIdRaw = event.target_id ?? event.targetId ?? null;
-    const senderId = senderIdRaw != null ? String(senderIdRaw) : '';
+    const { groupId, senderId, targetId } = pokeParticipants(event);
     if (ignoredSender(senderId, cfg)) return;
-    const targetId = targetIdRaw != null ? String(targetIdRaw) : '';
     if (senderId && selfId != null && String(senderId) === String(selfId)) return;
     const pokeChannel = event?._channel === 'wechat' ? 'wechat' : 'qq';
     let key;
@@ -795,6 +823,9 @@ function createPokeHandler(input: Pick<Services,
       appendActivity(`${key} 收到拍一拍事件（非 reserved2，仅记录）：${senderId} -> ${targetId}`);
       return;
     }
+    const targetIsSelf = !!targetId && selfId != null && String(targetId) === String(selfId);
+    const isOwner = isPokeOwner(senderId, pokeChannel, cfg);
+    if (targetIsSelf && kind === 'group' && await input.rejectPoke?.(key, event, senderId, id, isOwner)) return;
     const POKE_MEMBER_NAME_BUDGET_MS = 450;
     let sender = senderId;
     if (kind === 'group' && senderId) {
@@ -813,11 +844,6 @@ function createPokeHandler(input: Pick<Services,
         if (pokeTimer) clearTimeout(pokeTimer);
       }
     }
-    const targetIsSelf = !!targetId && selfId != null && String(targetId) === String(selfId);
-    const isOwner =
-      typeof isOwnerUser === 'function'
-        ? Boolean(isOwnerUser(senderId, pokeChannel))
-        : pokeChannel === 'qq' && cfg.ownerQQ != null && String(cfg.ownerQQ).trim() !== '' && String(senderId) === String(cfg.ownerQQ).trim();
     const msg = appendSocialV2Poke(key, {
       sender,
       userId: senderId || null,
@@ -876,7 +902,7 @@ export function createAdminLegacyAndPokeHandlers(options: Dependencies) {
       'appendActivity', 'isSocialEnabled', 'appendRecentMessage', 'socialState',
       'appendSummary', 'triggerActiveDurationExit', 'scheduleSocialReply', 'isDirectAddress',
       'enterActive', 'buildContextBlock', 'deliverPrompt', 'sendQueueHintOnce'),
-    poke: pickInbound(options,
+    poke: pickInbound(options, 'rejectPoke',
       'getSocialV2State', 'isOwnerUser', 'getCurrentMode', 'saveSocialV2State',
       'getSocialV2', 'appendActivity', 'ignoredSender', 'convKey',
       'modeAllowed', 'resolveGroupMemberName', 'appendSocialV2Poke', 'isPokeBlockedByOverride',
@@ -891,4 +917,12 @@ export function assembleAdminHandlers(groups: HandlerGroups) {
     routeNonV2IncomingMessage: createLegacyHandler(legacy),
     handlePokeNoticeImpl: createPokeHandler(poke),
   };
+}
+
+async function roleAvailable(file:string) {
+  try { return (await fs.promises.stat(file)).isFile(); }
+  catch (err) {
+    if ((err as NodeJS.ErrnoException).code==='ENOENT') return false;
+    throw err;
+  }
 }

@@ -18,10 +18,42 @@ interface CliOptions {
   injectSystemProxy?: boolean;
 }
 
+function childProfile(home: CliOptions['botAgyHome'], env:NodeJS.ProcessEnv) {
+  const profile = typeof home === 'string' ? home : home?.enabled ? home.effectiveHome : '';
+  return (profile || env.BOT_AGY_HOME || '').trim();
+}
+
+// Windows resolves environment names case-insensitively. Keep inherited
+// per-user configuration directories inside the same isolated bot profile.
+function isolateWindowsProfile(env: NodeJS.ProcessEnv, root:string) {
+  const paths:Record<string,string>={
+    APPDATA:join(root,'AppData','Roaming'),
+    LOCALAPPDATA:join(root,'AppData','Local'),
+    HOME:root, USERPROFILE:root, AGY_HOME:root, BOT_AGY_HOME:root,
+    XDG_CACHE_HOME:join(root,'.cache'), XDG_STATE_HOME:join(root,'.local','state'),
+    XDG_CONFIG_HOME:join(root,'.config'), XDG_DATA_HOME:join(root,'.local','share'),
+  };
+  for (const name of Object.keys(env)) {
+    const key=name.toUpperCase();
+    if (!Object.hasOwn(paths,key)) continue;
+    delete env[name];
+    env[key]=paths[key];
+  }
+}
+
+// Absent overrides already follow HOME; rewrite only explicit desktop overrides.
+function isolateInheritedXdg(env: NodeJS.ProcessEnv, root: string) {
+  return {
+    ...(env.XDG_CACHE_HOME !== undefined && {XDG_CACHE_HOME:join(root,'.cache')}),
+    ...(env.XDG_STATE_HOME !== undefined && {XDG_STATE_HOME:join(root,'.local','state')}),
+  };
+}
+
 /** Create a new process environment. Never modify the running bridge's environment. */
 export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...(options.baseEnv ?? process.env) };
-  if ((options.platform ?? process.platform) === 'win32') {
+  const windows = (options.platform ?? process.platform) === 'win32';
+  if (windows) {
     const disable = 'AGY_CLI_DISABLE_AUTO_UPDATE';
     for (const key of Object.keys(env)) {
       if (key.toUpperCase() === disable && key !== disable) delete env[key];
@@ -31,9 +63,7 @@ export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
   if (options.dataDir) env.QQ_CAT_DATA_DIR ||= resolve(options.dataDir);
   env.QQ_CAT_CODE_DIR ||= CODE_ROOT;
 
-  const home = options.botAgyHome;
-  const profile = typeof home === 'string' ? home : home?.enabled ? home.effectiveHome : '';
-  const target = (profile || env.BOT_AGY_HOME || '').trim();
+  const target = childProfile(options.botAgyHome,env);
   if (target) {
     const root = resolve(target);
     const desktop = (env.HOME || env.USERPROFILE || homedir()).trim();
@@ -45,6 +75,7 @@ export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
     
       fallbackChannel.publish('v5.agy-home-runtime:write:buildAgyCliEnv.mkdirSync', cause);
     }
+    if (windows) isolateWindowsProfile(env,root);
     Object.assign(env, {
       HOME: root,
       USERPROFILE: root,
@@ -52,6 +83,7 @@ export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
       BOT_AGY_HOME: root,
       XDG_CONFIG_HOME: join(root, '.config'),
       XDG_DATA_HOME: join(root, '.local', 'share'),
+      ...isolateInheritedXdg(env,root),
     });
   }
   if (options.boundKey) env.QQ_BRIDGE_SELF_KEY = options.boundKey;

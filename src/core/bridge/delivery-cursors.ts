@@ -1,3 +1,4 @@
+import { inOrder, writeJsonAsync } from '../v5/atomic-json-writer.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 interface Cursor {
   deliveredTurn: string;
@@ -116,18 +117,15 @@ function setupDelivery({
     pendingDeliveryReplays,
   };
 }
-function createCursorState({
-  deliveryLocks,
-  readJsonSafe,
-  DELIVERY_CURSOR_FILE,
-  deliveryCursors,
-  reverse,
-  atomicWriteJson,
-  log,
-}: Pick<
+type CursorStorage = Pick<
   ReturnType<typeof setupDelivery>,
   'deliveryLocks' | 'readJsonSafe' | 'DELIVERY_CURSOR_FILE' | 'deliveryCursors' | 'reverse' | 'atomicWriteJson' | 'log'
->) {
+>;
+
+function createCursorState({
+  deliveryLocks, readJsonSafe, DELIVERY_CURSOR_FILE,
+  deliveryCursors, reverse, atomicWriteJson, log,
+}: CursorStorage) {
   const eventSeq = (value: unknown) => {
     if (value === null || value === undefined || value === '') return -1;
     const parsed = Number(value);
@@ -166,9 +164,9 @@ function createCursorState({
     }
   }
 
-  function saveDeliveryCursors() {
+  function cursorPayload(rows: Map<string, Cursor>) {
     const sessions: Record<string, Partial<Cursor>> = {};
-    for (const [sessionId, value] of deliveryCursors) {
+    for (const [sessionId, value] of rows) {
       if (!reverse.has(sessionId)) continue;
       if (!value?.deliveredTurn && !value?.inflightTurn && !(value?.deliveredSeq >= 0) && !(value?.inflightSeq >= 0)) continue;
       sessions[sessionId] = {
@@ -178,60 +176,98 @@ function createCursorState({
         ...(value.inflightSeq >= 0 ? { inflightSeq: value.inflightSeq } : {}),
       };
     }
+
+    return { version: 1 as const, sessions };
+  }
+
+  let writing = false;
+  let retired = 0;
+  const uncommitted = new Map<string, Cursor>();
+
+  function saveDeliveryCursors() {
+    atomicWriteJson(DELIVERY_CURSOR_FILE, cursorPayload(deliveryCursors));
+  }
+
+  async function commit(id: string, next: Cursor) {
+    const rows = new Map(deliveryCursors);
+    rows.set(id, next);
+    writing = true;
     try {
-      atomicWriteJson(DELIVERY_CURSOR_FILE, { version: 1, sessions });
+      let generation;
+      do {
+        generation = retired;
+        await writeJsonAsync(atomicWriteJson, DELIVERY_CURSOR_FILE, cursorPayload(rows));
+      } while (generation !== retired);
+      if (reverse.has(id)) deliveryCursors.set(id, next);
+      uncommitted.delete(id);
     } catch (error) {
-      log(`交付游标写入失败（重连补发可能重复一次）：${error instanceof Error ? error.message : error}`);
+      if (reverse.has(id)) uncommitted.set(id, next);
+      log('交付游标未写入，待重试');
+      throw error;
+    } finally {
+      writing = false;
     }
   }
 
-  function markTurnStarted(sessionId: string, turn: string | number, seq: unknown) {
-    if (!sessionId || !turn) return;
-    const value = String(turn);
-    const seqValue = eventSeq(seq);
-    const current = deliveryCursors.get(sessionId) ?? {
-      deliveredTurn: '',
-      deliveredSeq: -1,
-      inflightTurn: '',
-      inflightSeq: -1,
-    };
-    if (current.inflightTurn === value && current.inflightSeq === seqValue) return;
-    current.inflightTurn = value;
-    if (seqValue >= 0) current.inflightSeq = seqValue;
-    deliveryCursors.set(sessionId, current);
-    saveDeliveryCursors();
+  function unchanged(old: Cursor | undefined, next: Cursor) {
+    return old && old.deliveredTurn === next.deliveredTurn && old.deliveredSeq === next.deliveredSeq &&
+      old.inflightTurn === next.inflightTurn && old.inflightSeq === next.inflightSeq;
   }
 
-  function markTurnDelivered(sessionId: string, turn: string | number, seq: unknown) {
-    if (!sessionId || !turn) return;
-    const value = String(turn);
-    const seqValue = eventSeq(seq);
-    const current = deliveryCursors.get(sessionId) ?? {
-      deliveredTurn: '',
-      deliveredSeq: -1,
-      inflightTurn: '',
-      inflightSeq: -1,
-    };
-    const currentSeq = eventSeq(current.deliveredSeq);
-    const nextSeq = Math.max(currentSeq, seqValue);
-    const advanceTurn = currentSeq < 0 || seqValue >= currentSeq;
-    const changed = (advanceTurn && current.deliveredTurn !== value) || nextSeq !== currentSeq || current.inflightTurn === value;
-    if (!changed) return;
-    if (advanceTurn) current.deliveredTurn = value;
-    current.deliveredSeq = nextSeq;
-    if (current.inflightTurn === value) current.inflightTurn = '';
-    deliveryCursors.set(sessionId, current);
-    saveDeliveryCursors();
+  function advance(id: string, turn: string | number, seq: unknown, delivered: boolean) {
+    if (!id || !turn) return;
+    return inOrder(DELIVERY_CURSOR_FILE, async () => {
+      if (!reverse.has(id)) return;
+      const old = uncommitted.get(id) ?? deliveryCursors.get(id);
+      const current = old ? { ...old } : { deliveredTurn: '', deliveredSeq: -1, inflightTurn: '', inflightSeq: -1 };
+      const value = String(turn);
+      const n = eventSeq(seq);
+      if (delivered) {
+        if (current.deliveredSeq < 0 || n >= current.deliveredSeq) current.deliveredTurn = value;
+        current.deliveredSeq = Math.max(current.deliveredSeq, n);
+        if (current.inflightTurn === value) current.inflightTurn = '';
+      } else {
+        current.inflightTurn = value;
+        if (n >= 0) current.inflightSeq = n;
+      }
+      if (!uncommitted.has(id) && unchanged(old, current)) return;
+      await commit(id, current);
+    });
+  }
+
+  function markTurnStarted(id: string, turn: string | number, seq: unknown) {
+    return advance(id, turn, seq, false);
+  }
+
+  function markTurnDelivered(id: string, turn: string | number, seq: unknown) {
+    return advance(id, turn, seq, true);
+  }
+
+  function flushSession(id: string) {
+    return inOrder(DELIVERY_CURSOR_FILE, async () => {
+      const row = uncommitted.get(id);
+      if (row && reverse.has(id)) await commit(id, row);
+    });
   }
 
   function forgetDeliveryCursor(sessionId: string) {
-    if (!sessionId || !deliveryCursors.delete(sessionId)) return;
-    saveDeliveryCursors();
+    if (!sessionId) return;
+    uncommitted.delete(sessionId);
+    const removed = deliveryCursors.delete(sessionId);
+    retired++;
+    if (!writing && removed) {
+      try {
+        saveDeliveryCursors();
+      } catch (error) {
+        log('注销交付游标写入失败，重启后按有效会话过滤');
+        fallbackChannel.publish('bridge.delivery-cursors:forget', error);
+      }
+    }
   }
 
   loadDeliveryCursors();
 
-  return { eventSeq, markTurnDelivered, runWithDeliveryLock, loadDeliveryCursors, saveDeliveryCursors, markTurnStarted, forgetDeliveryCursor };
+  return { eventSeq, flushSession, markTurnDelivered, runWithDeliveryLock, loadDeliveryCursors, saveDeliveryCursors, markTurnStarted, forgetDeliveryCursor };
 }
 function createTurnReader(
   { isSendToolName }: Pick<ReturnType<typeof setupDelivery>, 'isSendToolName'>,
@@ -267,14 +303,17 @@ function createTurnReader(
           callNames.set(String(callId), isSuppressedSendToolArgs(rawArgs) ? '' : String(event.data?.name ?? ''));
         }
       } else if (event.type === 'tool/result') {
-        const callId = event.data?.message?.source?.callId;
-        const toolName = callId != null ? (callNames.get(String(callId)) ?? '') : '';
-        const resultBlock = event.data?.message?.content?.[0];
-        const isError = event.data?.message?.isError === true || resultBlock?.isError === true;
+        const message = event.data?.message;
+        const callId = message?.source?.callId;
+        if (callId == null) continue;
+        const toolId = String(callId);
+        const toolName = callNames.get(toolId) ?? '';
+        callNames.delete(toolId);
+        const resultBlock = message?.content?.[0];
+        const isError = message?.isError === true || resultBlock?.isError === true;
         if (!isError && isSendToolName(toolName) && !isSuppressedSendToolResult(resultBlock?.text, toolName)) {
           current.sendToolSucceeded = true;
         }
-        if (callId != null) callNames.delete(String(callId));
       } else if (event.type === 'turn/end') {
         if (String(event.data?.turn ?? '') !== current.turn) continue;
         current.reasonKind = String(event.data?.reason?.kind ?? '');
@@ -287,6 +326,22 @@ function createTurnReader(
   }
   return { completedTurnsFromRecords };
 }
+function selectMissedTurns(completed: Turn[], cursor: Cursor | undefined) {
+  if (!cursor) return null;
+  const sequenced = completed.every(turn => turn.endSeq >= 0);
+  if (cursor.deliveredSeq >= 0 && sequenced) return completed.filter(turn => turn.endSeq > cursor.deliveredSeq);
+  if (cursor.deliveredTurn) {
+    const end = completed.findIndex(turn => turn.turn === cursor.deliveredTurn);
+    if (end >= 0) return completed.slice(end + 1);
+  }
+  if (cursor.inflightTurn) {
+    const start = completed.findIndex(turn => turn.turn === cursor.inflightTurn);
+    if (start >= 0) return completed.slice(start);
+  }
+  if (cursor.inflightSeq >= 0 && sequenced) return completed.filter(turn => turn.endSeq >= cursor.inflightSeq);
+  return null;
+}
+
 function createReplay(
   {
     getCurrentMode,
@@ -320,7 +375,7 @@ function createReplay(
     | 'sendToQQ'
     | 'lastSendSucceeded'
   >,
-  { markTurnDelivered }: Pick<ReturnType<typeof createCursorState>, 'markTurnDelivered'>,
+  { markTurnDelivered, flushSession }: Pick<ReturnType<typeof createCursorState>, 'markTurnDelivered' | 'flushSession'>,
   { completedTurnsFromRecords }: ReturnType<typeof createTurnReader>,
 ) {
   async function replayCompletedTurns(sessionId: string, records: Frame[] | undefined) {
@@ -331,71 +386,57 @@ function createReplay(
     const completed = completedTurnsFromRecords(records);
     if (completed.length === 0) return;
 
+    await flushSession(sessionId);
+    const current = () => reverse.get(sessionId) === key && isCurrentSession(key, sessionId) && getCurrentMode() === currentMode;
+    if (!current()) return;
     const cursor = deliveryCursors.get(sessionId);
-    const watermark = cursor && cursor.deliveredSeq >= 0 ? cursor.deliveredSeq : null;
-    const hasAllSeqs = completed.every((turn) => turn.endSeq >= 0);
-    let missed = null;
-    if (watermark != null && hasAllSeqs) {
-      missed = completed.filter((turn) => turn.endSeq > watermark);
-    } else {
-      if (cursor?.deliveredTurn) {
-        const index = completed.findIndex((turn) => turn.turn === cursor.deliveredTurn);
-        if (index >= 0) missed = completed.slice(index + 1);
-      }
-      if (missed == null && cursor && (cursor.inflightTurn || cursor.inflightSeq >= 0)) {
-        if (cursor.inflightTurn) {
-          const index = completed.findIndex((turn) => turn.turn === cursor.inflightTurn);
-          if (index >= 0) missed = completed.slice(index);
-        }
-        if (!missed && cursor.inflightSeq >= 0 && hasAllSeqs) {
-          missed = completed.filter((turn) => turn.endSeq >= cursor.inflightSeq);
-        }
-      }
-    }
+    const missed = selectMissedTurns(completed, cursor);
     if (missed == null) {
-      if (!cursor?.deliveredTurn && watermark == null) {
+      if (!cursor?.deliveredTurn && !(cursor && cursor.deliveredSeq >= 0)) {
         const last = completed[completed.length - 1]!;
-        markTurnDelivered(sessionId, last.turn, last.endSeq);
+        await markTurnDelivered(sessionId, last.turn, last.endSeq);
         log(`重连快照：初始化 ${key} 的交付游标（跳过窗口内 ${completed.length} 个历史回合）`);
       }
       return;
     }
 
     for (const turn of missed) {
+      if (!current()) return;
       if (turn.reasonKind !== 'completed' || !turn.text.trim()) {
-        markTurnDelivered(sessionId, turn.turn, turn.endSeq);
+        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
         continue;
       }
       const plain = mdToPlain(turn.text);
       if (!plain.trim() || isSilentMarker(plain)) {
         if (isSilentMarker(plain)) log(`重连补发跳过 ${key} turn ${turn.turn}：模型选择了静默标记`);
-        markTurnDelivered(sessionId, turn.turn, turn.endSeq);
+        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
         continue;
       }
       if (turn.sendToolSucceeded) {
         log(`重连补发跳过 ${key} turn ${turn.turn}：该回合已通过 MCP 发送工具发出`);
-        markTurnDelivered(sessionId, turn.turn, turn.endSeq);
+        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
         continue;
       }
       if (shouldBlockSilentReply(key)) {
         log(`静默模式，重连补发跳过在途回复 (${key})`);
-        markTurnDelivered(sessionId, turn.turn, turn.endSeq);
+        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
         continue;
       }
       if (shouldAuditKey(key) && (sensitiveRe.test(plain) || hasKnownTokenFragment(plain))) {
         log(`⚠️ 断线期间的回复被安全策略拦截 (${key})，未补发`);
         appendActivity(`${key} 断线期间 agent 回复被拦截（疑似敏感信息/会话令牌）`);
-        markTurnDelivered(sessionId, turn.turn, turn.endSeq);
+        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
         continue;
       }
       log(`重连补发断线期间完成的回复 (${key}, turn ${turn.turn}, seq ${turn.endSeq}, ${plain.length} 字)`);
-      await sendToQQ(key, plain, { ai: true });
-      if (!lastSendSucceeded(key)) {
+      const receipt = await sendToQQ(key, plain, { ai: true });
+      const delivered = typeof receipt === 'boolean' ? receipt : lastSendSucceeded(key);
+      if (!delivered) {
         log(`重连补发发送失败，保留游标以便下次重连重试 (${key}, turn ${turn.turn})`);
         return;
       }
       appendActivity(`${key} 重连补发 agent 回复：${plain.slice(0, 80)}${plain.length > 80 ? '…' : ''}`);
-      markTurnDelivered(sessionId, turn.turn, turn.endSeq);
+      await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
     }
   }
   return { replayCompletedTurns };

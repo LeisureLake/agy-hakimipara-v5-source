@@ -131,15 +131,14 @@ export function importCuratedExtensionsFromDir(importRoot: string, destSrcRoot: 
     : fs
         .readdirSync(candidatesRoot, { withFileTypes: true })
         .filter((e) => e.isDirectory())
+        .sort((a, b) => a.name.localeCompare(b.name))
         .map((e) => path.join(candidatesRoot, e.name));
 
   fs.mkdirSync(destSrcRoot, { recursive: true });
   const imported = [];
   const skipped = [];
 
-  for (const dir of candidateDirs.sort((a, b) =>
-    path.basename(a).localeCompare(path.basename(b)),
-  )) {
+  for (const dir of candidateDirs) {
     const dirName = path.basename(dir);
     const mfPath = path.join(dir, 'extension.json');
     if (!fs.existsSync(mfPath)) continue;

@@ -7,7 +7,7 @@ export type Meta = {
   buckets: Buckets;
 };
 export type Base = Meta & { seq: number; t: number };
-export type Axis = { turn: number; step: number; retry: number; seq: number };
+export type Axis = { billCost?: number | undefined; turn: number; step: number; retry: number; seq: number };
 export type Costs = { peak: number; off: number };
 export type Tier = keyof Costs | 'mixed' | null;
 export type Eviction = Pick<Meta, 'sessionId' | 'key' | 'buckets'> & {

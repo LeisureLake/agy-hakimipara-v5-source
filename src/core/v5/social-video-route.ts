@@ -3,13 +3,13 @@ import { recordReplySuccess } from '../reply-completion.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
 import { extractVideoFromSocialUrl } from './public-video.js';
 import { isSsrfBlockedError, probeVideoDurationSecViaFfprobe } from './social-video-format.js';
 import { LOCAL_VIDEO_POLICY_DEFAULTS, prepareLocalVideoWithCache } from '../native-media.js';
 import { resolveFfmpeg, syncLiveFfmpegPathFromDisk } from '../voice-core.js';
-import type { Request, Send } from '../routes/http.js';
+import type { Request, Send } from '../contracts/http.js';
 import type { FileContext, FileTools, Quota, Body, RouteError } from './routes-social-v2-wechat-file-services.js';
 type Prepared = {
   ok: boolean;
@@ -252,7 +252,7 @@ async function prepareVideoForDelivery(input: ExtractedVideo) {
   if (platform === 'wechat') {
     if (!wechatVideoBytes && wechatVideoPath) {
       try {
-        wechatVideoBytes = fs.statSync(wechatVideoPath).size;
+        wechatVideoBytes = (await fs.promises.stat(wechatVideoPath)).size;
       } catch (cause) {
         fallbackChannel.publish(
           'routes.social-v2-wechat-file:lookup:handleExtractAndSendVideoRoute.statSync', cause,
@@ -348,15 +348,11 @@ async function sendExtractedVideo(input: ExtractedVideo, wechatVideoPath: string
       if (caption) ctx.whaleWechatAdapter.enqueueAsyncTextMessage(canonicalKey, caption);
     } else {
       let actualReplyId = body?.replyToMessageId;
-      if (
-        actualReplyId !== undefined &&
-        actualReplyId !== null &&
-        String(actualReplyId).trim() !== '' &&
-        typeof ctx.resolveReplyTargetV2 === 'function'
-      ) {
+      const replyId = String(actualReplyId ?? '').trim();
+      if (replyId && typeof ctx.resolveReplyTargetV2 === 'function') {
         const stForReply = ctx.getSocialV2State?.(canonicalKey);
         const resolved = await ctx
-          .resolveReplyTargetV2(stForReply, kind, id, String(actualReplyId).trim())
+          .resolveReplyTargetV2(stForReply, kind, id, replyId)
           .catch(() => null);
         if (resolved?.messageId != null) actualReplyId = resolved.messageId;
       }

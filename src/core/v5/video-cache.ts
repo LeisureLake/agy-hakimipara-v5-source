@@ -180,8 +180,9 @@ export function loadAndPruneLocalVideoCache({
   const unlinkCachedVideo = (fp?: string) => {
     if (fp && LOCAL_VIDEO_FILE_RE.test(path.basename(fp))) {
       try {
-        if (fs.existsSync(fp)) fs.unlinkSync(fp);
+        fs.unlinkSync(fp);
       } catch (cause) {
+        if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return;
         fallbackChannel.publish('native-media:cleanup:unlinkCachedVideo.unlinkSync', cause);
       }
     }
@@ -210,9 +211,10 @@ export function loadAndPruneLocalVideoCache({
       const fileExp =
         Number(nextItem.fileExpiresAt) ||
         (Number(nextItem.fileCreatedAt || nextItem.createdAt) || 0) + fileTtlMs;
-      if (!fileExp || fileExp <= nowMs || !fs.existsSync(nextItem.filePath)) {
+      const expired = !fileExp || fileExp <= nowMs;
+      if (expired || !fs.existsSync(nextItem.filePath)) {
         dirty = true;
-        unlinkCachedVideo(nextItem.filePath);
+        if (expired) unlinkCachedVideo(nextItem.filePath);
         nextItem.filePath = '';
         nextItem.bytes = 0;
         nextItem.fileExpiresAt = 0;
@@ -238,7 +240,7 @@ export function loadAndPruneLocalVideoCache({
       continue;
     }
     const fileSize = item.filePath ? Number(item.bytes) || 0 : 0;
-    if (item.filePath && fileSize > 0 && totalBytes + fileSize > LOCAL_VIDEO_POLICY_DEFAULTS.cacheMaxBytes) {
+    if (fileSize > 0 && totalBytes + fileSize > LOCAL_VIDEO_POLICY_DEFAULTS.cacheMaxBytes) {
       // 超出本地视频容量上限时仅清理较旧视频文件，保留 3 天看片笔记
       dirty = true;
       unlinkCachedVideo(item.filePath);
@@ -307,6 +309,101 @@ export function mergeAndSaveLocalVideoCache(
   return latest;
 }
 
+type MatchedClip = {
+  entry: CacheEntry;
+  videoKey: string;
+  durationSec: number;
+  fullLimitSec: number;
+  noteExp: number;
+  nowMs: number;
+};
+
+function cachedVideoSize(entry: CacheEntry, nowMs: number, targetMaxBytes: number) {
+  if (!entry.filePath || !(Number(entry.fileExpiresAt) > nowMs)) return 0;
+  try {
+    const st = fs.lstatSync(entry.filePath, { throwIfNoEntry: false });
+    if (!st?.isFile() || (targetMaxBytes && st.size > targetMaxBytes)) return 0;
+    return st.size;
+  } catch (cause) {
+    fallbackChannel.publish('native-media:lookup:cachedVideoSize', cause);
+    return 0;
+  }
+}
+
+function needsForwardPreview(entry: CacheEntry, messageId: string | number) {
+  return /^fwd_/i.test(String(messageId || '')) &&
+    !entry.watchNote && Array.isArray(entry.messageRefs) &&
+    entry.messageRefs.length > 0 && entry.messageRefs.every(ref => /#fwd[:_]/i.test(String(ref)));
+}
+
+function watchedResponse({ entry, videoKey, durationSec, fullLimitSec, nowMs, noteExp }: MatchedClip, hasFreshFile: boolean) {
+  const fileExp = hasFreshFile ? Number(entry.fileExpiresAt) : 0;
+  return {
+    ok: true,
+    mode: 'cached-watched',
+    videoKey,
+    clipMode: entry.clipMode || 'full',
+    durationSec,
+    fullLimitSec,
+    alreadyWatched: true,
+    cached: true,
+    fileCached: hasFreshFile,
+    watchCount: Number(entry.watchCount) || 1,
+    watchedAt: new Date(Number(entry.lastWatchedAt || entry.createdAt || nowMs)).toISOString(),
+    noteExpiresAt: new Date(noteExp).toISOString(),
+    expiresAt: new Date(noteExp).toISOString(),
+    ...(fileExp ? { fileExpiresAt: new Date(fileExp).toISOString() } : {}),
+    bytes: hasFreshFile ? Number(entry.bytes) || 0 : 0,
+    watchNote: String(entry.watchNote || ''),
+    noteUpdatedAt: entry.noteUpdatedAt ? new Date(Number(entry.noteUpdatedAt)).toISOString() : '',
+    note: entry.watchNote
+      ? '命中3天看片笔记缓存：该视频近期已看过，直接参考 watchNote 看片笔记互动即可，无需重复调用 read_file 观看'
+      : '命中3天观看记录缓存：该视频近期已看过，无需重复调用 read_file 观看；仅当明确要求重看画面细节时传 forceRewatch=true',
+  };
+}
+
+function rewatchResponse(
+  { entry, videoKey, durationSec, fullLimitSec, nowMs }: MatchedClip,
+  bytes: number, noteTtlMs: number, sessionKey: string, cacheObj: Snapshot | null, stateDir: string,
+) {
+  const nextNoteExp = nowMs + noteTtlMs;
+  entry.watchCount = (Number(entry.watchCount) || 1) + 1;
+  entry.lastWatchedAt = nowMs;
+  entry.noteExpiresAt = nextNoteExp;
+  entry.expiresAt = nextNoteExp;
+  if (sessionKey) {
+    entry.watchedBySessions = { ...(entry.watchedBySessions || {}), [String(sessionKey)]: nowMs };
+  }
+  if (cacheObj && stateDir) saveLocalVideoCache(stateDir, cacheObj);
+  return {
+    ok: true,
+    mode: 'native',
+    videoKey,
+    clipMode: entry.clipMode || 'full',
+    durationSec,
+    fullLimitSec,
+    filePath: entry.filePath,
+    mimeType: entry.mimeType || 'video/mp4',
+    bytes,
+    cached: true,
+    fromCache: true,
+    fileCached: true,
+    alreadyWatched: true,
+    rewatching: true,
+    transcoded: Boolean(entry.transcoded),
+    watchCount: entry.watchCount,
+    watchNote: String(entry.watchNote || ''),
+    fileExpiresAt: new Date(Number(entry.fileExpiresAt)).toISOString(),
+    noteExpiresAt: new Date(nextNoteExp).toISOString(),
+    expiresAt: new Date(nextNoteExp).toISOString(),
+    note: '命中1天本地视频缓存（免重复拉取），可直接调用 read_file 原生重看',
+  };
+}
+
+type CacheHit =
+  | (ReturnType<typeof watchedResponse> & { rewatching?: never })
+  | ReturnType<typeof rewatchResponse>;
+
 export function evaluateCachedEntryHit({
   entry,
   videoKey,
@@ -321,102 +418,19 @@ export function evaluateCachedEntryHit({
   nowMs = Date.now(),
   cacheObj = null,
   stateDir = '',
-}: Hit) {
+}: Hit): CacheHit | null {
   if (!entry || typeof entry !== 'object') return null;
+  const noteExp = Number(entry.noteExpiresAt || entry.expiresAt) || 0;
+  if (!(noteExp > nowMs && Number(entry.watchCount) >= 1)) return null;
   const fullLimitSec = isOwner ? ownerFullMaxSec : groupFullMaxSec;
   const durationSec = Math.max(0, Number(entry.durationSec) || 0);
-  const requestedClipMode =
-    durationSec > fullLimitSec ? (isOwner ? 'head-tail-15m' : 'head-tail-5m') : 'full';
-  const noteExp = Number(entry.noteExpiresAt || entry.expiresAt) || 0;
-  const isFreshWatched = noteExp > nowMs && Number(entry.watchCount || 0) >= 1;
-  const cacheSatisfiesClip =
-    isFreshWatched &&
-    localVideoClipModeRank(entry.clipMode || 'full') >= localVideoClipModeRank(requestedClipMode);
-  let cachedFileSize = 0;
-  if (entry.filePath && Number(entry.fileExpiresAt) > nowMs && fs.existsSync(entry.filePath)) {
-    try {
-      cachedFileSize = fs.statSync(entry.filePath).size;
-    } catch {
-      cachedFileSize = 0;
-    }
-  }
-  const hasFreshFile = Boolean(
-    cachedFileSize > 0 &&
-    (!targetMaxBytes || cachedFileSize <= targetMaxBytes) &&
-    localVideoClipModeRank(entry.clipMode || 'full') >= localVideoClipModeRank(requestedClipMode),
-  );
-
-  const isStagedForwardNodeLookup =
-    /^fwd_/i.test(String(messageId || '')) &&
-    !entry.watchNote &&
-    hasFreshFile &&
-    Array.isArray(entry.messageRefs) &&
-    entry.messageRefs.length > 0 &&
-    entry.messageRefs.every((r) => /#fwd[:_]/i.test(String(r)));
-
-  if (cacheSatisfiesClip && !forceRewatch && !isStagedForwardNodeLookup) {
-    const fileExp = hasFreshFile ? Number(entry.fileExpiresAt) : 0;
-    return {
-      ok: true,
-      mode: 'cached-watched',
-      videoKey,
-      clipMode: entry.clipMode || 'full',
-      durationSec,
-      fullLimitSec,
-      alreadyWatched: true,
-      cached: true,
-      fileCached: hasFreshFile,
-      watchCount: Number(entry.watchCount) || 1,
-      watchedAt: new Date(Number(entry.lastWatchedAt || entry.createdAt || nowMs)).toISOString(),
-      noteExpiresAt: new Date(noteExp).toISOString(),
-      expiresAt: new Date(noteExp).toISOString(),
-      ...(fileExp ? { fileExpiresAt: new Date(fileExp).toISOString() } : {}),
-      bytes: hasFreshFile ? Number(entry.bytes) || 0 : 0,
-      watchNote: String(entry.watchNote || ''),
-      noteUpdatedAt: entry.noteUpdatedAt ? new Date(Number(entry.noteUpdatedAt)).toISOString() : '',
-      note: entry.watchNote
-        ? '命中3天看片笔记缓存：该视频近期已看过，直接参考 watchNote 看片笔记互动即可，无需重复调用 read_file 观看'
-        : '命中3天观看记录缓存：该视频近期已看过，无需重复调用 read_file 观看；仅当明确要求重看画面细节时传 forceRewatch=true',
-    };
-  }
-
-  if (cacheSatisfiesClip && (forceRewatch || isStagedForwardNodeLookup) && hasFreshFile) {
-    const st = fs.statSync(entry.filePath!);
-    const nextNoteExp = nowMs + noteTtlMs;
-    entry.watchCount = (Number(entry.watchCount) || 1) + 1;
-    entry.lastWatchedAt = nowMs;
-    entry.noteExpiresAt = nextNoteExp;
-    entry.expiresAt = nextNoteExp;
-    if (sessionKey) {
-      entry.watchedBySessions = { ...(entry.watchedBySessions || {}), [String(sessionKey)]: nowMs };
-    }
-    if (cacheObj && stateDir) saveLocalVideoCache(stateDir, cacheObj);
-    return {
-      ok: true,
-      mode: 'native',
-      videoKey,
-      clipMode: entry.clipMode || 'full',
-      durationSec,
-      fullLimitSec,
-      filePath: entry.filePath,
-      mimeType: entry.mimeType || 'video/mp4',
-      bytes: st.size,
-      cached: true,
-      fromCache: true,
-      fileCached: true,
-      alreadyWatched: true,
-      rewatching: true,
-      transcoded: Boolean(entry.transcoded),
-      watchCount: entry.watchCount,
-      watchNote: String(entry.watchNote || ''),
-      fileExpiresAt: new Date(Number(entry.fileExpiresAt)).toISOString(),
-      noteExpiresAt: new Date(nextNoteExp).toISOString(),
-      expiresAt: new Date(nextNoteExp).toISOString(),
-      note: '命中1天本地视频缓存（免重复拉取），可直接调用 read_file 原生重看',
-    };
-  }
-
-  return null;
+  const requested = durationSec > fullLimitSec ? (isOwner ? 'head-tail-15m' : 'head-tail-5m') : 'full';
+  if (localVideoClipModeRank(entry.clipMode || 'full') < localVideoClipModeRank(requested)) return null;
+  const bytes = cachedVideoSize(entry, nowMs, targetMaxBytes);
+  const clip = { entry, videoKey, durationSec, fullLimitSec, noteExp, nowMs };
+  if (!forceRewatch && !(bytes && needsForwardPreview(entry, messageId))) return watchedResponse(clip, bytes > 0);
+  if (!bytes) return null;
+  return rewatchResponse(clip, bytes, noteTtlMs, sessionKey, cacheObj, stateDir);
 }
 
 /**

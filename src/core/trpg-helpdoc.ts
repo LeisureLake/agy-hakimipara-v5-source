@@ -358,8 +358,12 @@ function createHelpPacks({ docsDir, reload }: ReturnType<typeof createHelpIndex>
     }
     const safeName = sanitizeDocFileName(raw);
     const target = path.join(docsDir, safeName);
-    if (!fs.existsSync(target)) return false;
-    fs.unlinkSync(target);
+    try {
+      fs.unlinkSync(target);
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw cause;
+    }
     reload();
     return true;
   }

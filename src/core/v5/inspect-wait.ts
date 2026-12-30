@@ -1,5 +1,5 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { attachRequestDisconnectGuard, waitForSessionActivityOrBudget } from '../routes/http-abort-and-error-helpers.js';
+import { attachRequestDisconnectGuard, waitForSessionActivityOrBudget } from './session-activity.js';
 import { looksLikeUnfinished } from '../v2-wait.js';
 import { type InspectCall, type Body, type InspectContext, limitMcpWait } from '../v5/inspect-contracts.js';
 
@@ -307,13 +307,15 @@ export async function postSocialV2Wait(call: InspectCall) {
     lastNewAt = incomingAt();
     let observedSeq = st.lastUnreadSeq || 0;
     while (!lease.aborted && Date.now() - start < timeoutMs) {
-      if ((st.lastUnreadSeq || 0) !== observedSeq) {
-        observedSeq = st.lastUnreadSeq || 0;
+      const currentSeq = st.lastUnreadSeq || 0;
+      if (currentSeq !== observedSeq) {
+        observedSeq = currentSeq;
         lastNewAt = incomingAt();
       }
-      const remaining = quietMs - (Date.now() - lastNewAt);
+      const now = Date.now();
+      const remaining = quietMs - (now - lastNewAt);
       if (remaining <= 0) break;
-      const budgetLeft = Math.max(1, Math.min(remaining, timeoutMs - (Date.now() - start)));
+      const budgetLeft = Math.max(1, Math.min(remaining, timeoutMs - (now - start)));
       await waitForSessionActivityOrBudget(st, budgetLeft, {
         sleepFn: ctx.sleep,
         fallbackTickMs: 200,
@@ -329,8 +331,9 @@ export async function postSocialV2Wait(call: InspectCall) {
         arrived = true;
         lastNewAt = Date.now();
         while (Date.now() - lastNewAt < quietMs && Date.now() - start < timeoutMs + maxQuietMs + 5000 && !lease.aborted) {
-          if ((st.lastUnreadSeq || 0) > nowSeq) {
-            nowSeq = st.lastUnreadSeq || 0;
+          const currentSeq = st.lastUnreadSeq || 0;
+          if (currentSeq > nowSeq) {
+            nowSeq = currentSeq;
             lastNewAt = Date.now();
           }
           const quietRemain = Math.max(1, quietMs - (Date.now() - lastNewAt));

@@ -23,10 +23,9 @@ interface Command {
   isArrayStyle: boolean;
 }
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
-function readJsonFileSafe(filePath: string) {
+async function readJsonFileSafe(filePath: string) {
   try {
-    if (!fs.existsSync(filePath)) return null;
-    const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+    const raw = (await fs.promises.readFile(filePath, 'utf8')).replace(/^\uFEFF/, '');
     const parsed: unknown = JSON.parse(raw);
     return isPlainObject(parsed) ? parsed : null;
   } catch {
@@ -34,6 +33,15 @@ function readJsonFileSafe(filePath: string) {
   }
 }
 
+function normalizeLoadedTags(rawTags: readonly unknown[]) {
+  const uniqueTags = new Set<string>();
+  for (const rawTag of rawTags) {
+    const tag = String(rawTag || '').trim().slice(0, 24);
+    if (tag) uniqueTags.add(tag);
+    if (uniqueTags.size === 10) break;
+  }
+  return [...uniqueTags];
+}
 function normalizeLoadedModule(rawMod: unknown, fileName: string, manifest: Data | null = null) {
   const def = isPlainObject(rawMod) && typeof rawMod.default === 'object' ? rawMod.default : rawMod;
   if (!isPlainObject(def)) return null;
@@ -93,73 +101,66 @@ function normalizeLoadedModule(rawMod: unknown, fileName: string, manifest: Data
     settings = inferSettingsFromDefaultConfig(defaultConfig);
   }
 
-  const actions = normalizeActionDefs(def.actions);
-  const setupGuide = isPluginCallback(def.setupGuide) ? def.setupGuide : null;
-  const rawModule = def.module ?? manifest?.module ?? '';
-  const capsuleId = String(def.capsuleId || manifest?.capsuleId || '')
-    .trim()
-    .slice(0, 64);
-  const capsuleLabel = String(def.capsuleLabel || manifest?.capsuleLabel || '')
-    .trim()
-    .slice(0, 40);
-  const capabilities = Array.isArray(manifest?.capabilities) ? manifest.capabilities : Array.isArray(def.capabilities) ? def.capabilities : [];
-  const rawTags = Array.isArray(manifest?.tags) ? manifest.tags : Array.isArray(def.tags) ? def.tags : [];
-  const tags = [
-    ...new Set(
-      rawTags
-        .map((t) =>
-          String(t || '')
-            .trim()
-            .slice(0, 24),
-        )
-        .filter(Boolean),
-    ),
-  ].slice(0, 10);
-  const menuGroup = normalizeMenuGroup(def.menuGroup ?? manifest?.menuGroup);
-  const menuAliases = normalizeMenuAliases(Array.isArray(def.menuAliases) ? def.menuAliases : manifest?.menuAliases);
-  const menuCommands = normalizeMenuCommands(Array.isArray(def.menuCommands) ? def.menuCommands : manifest?.menuCommands);
-  const needsMenuCatalog = def.needsMenuCatalog === true || manifest?.needsMenuCatalog === true;
+  const createLoadedPlugin = () => {
+    const actions = normalizeActionDefs(def.actions);
+    const setupGuide = isPluginCallback(def.setupGuide) ? def.setupGuide : null;
+    const rawModule = def.module ?? manifest?.module ?? '';
+    const capsuleId = String(def.capsuleId || manifest?.capsuleId || '')
+      .trim()
+      .slice(0, 64);
+    const capsuleLabel = String(def.capsuleLabel || manifest?.capsuleLabel || '')
+      .trim()
+      .slice(0, 40);
+    const capabilities = Array.isArray(manifest?.capabilities) ? manifest.capabilities : Array.isArray(def.capabilities) ? def.capabilities : [];
+    const rawTags = Array.isArray(manifest?.tags) ? manifest.tags : Array.isArray(def.tags) ? def.tags : [];
+    const tags = normalizeLoadedTags(rawTags);
+    const menuGroup = normalizeMenuGroup(def.menuGroup ?? manifest?.menuGroup);
+    const menuAliases = normalizeMenuAliases(Array.isArray(def.menuAliases) ? def.menuAliases : manifest?.menuAliases);
+    const menuCommands = normalizeMenuCommands(Array.isArray(def.menuCommands) ? def.menuCommands : manifest?.menuCommands);
+    const needsMenuCatalog = def.needsMenuCatalog === true || manifest?.needsMenuCatalog === true;
 
-  return {
-    id,
-    name: String(def.name || manifest?.name || id)
-      .trim()
-      .slice(0, 60),
-    version: String(def.version || manifest?.version || '1.0.0')
-      .trim()
-      .slice(0, 24),
-    description: String(def.description || manifest?.description || '')
-      .trim()
-      .slice(0, 200),
-    author: String(manifest?.author || def.author || '')
-      .trim()
-      .slice(0, 60),
-    license: String(manifest?.license || def.license || '')
-      .trim()
-      .slice(0, 32),
-    homepage: String(manifest?.homepage || def.homepage || '')
-      .trim()
-      .slice(0, 200),
-    api: Number(manifest?.api ?? def.api ?? 1) || 1,
-    module: String(rawModule || '').trim(),
-    capsuleId,
-    capsuleLabel,
-    tags,
-    capabilities,
-    menuGroup,
-    menuAliases,
-    menuCommands,
-    needsMenuCatalog,
-    fileName,
-    commands,
-    hooks,
-    observeMessages: def.observeMessages === true,
-    settings,
-    defaultConfig,
-    actions,
-    setupGuide,
-    onConfigChange,
+    return {
+      id,
+      name: String(def.name || manifest?.name || id)
+        .trim()
+        .slice(0, 60),
+      version: String(def.version || manifest?.version || '1.0.0')
+        .trim()
+        .slice(0, 24),
+      description: String(def.description || manifest?.description || '')
+        .trim()
+        .slice(0, 200),
+      author: String(manifest?.author || def.author || '')
+        .trim()
+        .slice(0, 60),
+      license: String(manifest?.license || def.license || '')
+        .trim()
+        .slice(0, 32),
+      homepage: String(manifest?.homepage || def.homepage || '')
+        .trim()
+        .slice(0, 200),
+      api: Number(manifest?.api ?? def.api ?? 1) || 1,
+      module: String(rawModule || '').trim(),
+      capsuleId,
+      capsuleLabel,
+      tags,
+      capabilities,
+      menuGroup,
+      menuAliases,
+      menuCommands,
+      needsMenuCatalog,
+      fileName,
+      commands,
+      hooks,
+      observeMessages: def.observeMessages === true,
+      settings,
+      defaultConfig,
+      actions,
+      setupGuide,
+      onConfigChange,
+    };
   };
+  return createLoadedPlugin();
 }
 function unavailableDirectory(
   extId: string,
@@ -266,8 +267,10 @@ type Registry = ReturnType<typeof createPluginRegistry>;
 async function loadDirectory(plugins: Registry, loaded: PluginManifest[], disabledSet: Set<string>, dirPath: string, fn: string) {
   if (SKIP_DIR_NAMES.has(fn)) return;
   const dirFull = path.join(dirPath, fn);
-  const manifest = readJsonFileSafe(path.join(dirFull, 'extension.json'));
-  const marketSource = readJsonFileSafe(path.join(dirFull, MARKET_SOURCE_FILE));
+  const [manifest, marketSource] = await Promise.all([
+    readJsonFileSafe(path.join(dirFull, 'extension.json')),
+    readJsonFileSafe(path.join(dirFull, MARKET_SOURCE_FILE)),
+  ]);
   const extId = String(manifest?.id || fn)
     .trim()
     .replace(/[^\w.-]/g, '_');
@@ -279,11 +282,17 @@ async function loadDirectory(plugins: Registry, loaded: PluginManifest[], disabl
     return Boolean(rel && !rel.startsWith('..') && !path.isAbsolute(rel));
   };
   let entryFile = String(manifest?.entry || 'index.mjs').trim();
-  if (!isSafeRel(entryFile) || !fs.existsSync(path.resolve(dirFull, entryFile))) {
-    if (fs.existsSync(path.join(dirFull, 'index.mjs'))) entryFile = 'index.mjs';
-    else if (fs.existsSync(path.join(dirFull, 'index.js'))) entryFile = 'index.js';
-    else return;
+  const candidates = new Set([entryFile, 'index.mjs', 'index.js']);
+  entryFile = '';
+  for (const candidate of candidates) {
+    if (!isSafeRel(candidate)) continue;
+    const exists = await fs.promises.access(path.resolve(dirFull, candidate)).then(() => true, () => false);
+    if (exists) {
+      entryFile = candidate;
+      break;
+    }
   }
+  if (!entryFile) return;
 
   if (disabledSet.has(extId) || disabledSet.has(fn)) {
     loaded.push(unavailableDirectory(extId, manifest, marketSource, dirFull, fn, entryFile));
@@ -355,7 +364,7 @@ async function loadFile(plugins: Registry, loaded: PluginManifest[], disabledSet
   }
 
   try {
-    const stat = fs.statSync(full);
+    const stat = await fs.promises.stat(full);
     const url = pathToFileURL(full).href + '?v=' + Math.round(stat.mtimeMs) + '_' + Date.now();
     const raw = await import(url);
     const norm = normalizeLoadedModule(raw, fn);
@@ -411,9 +420,13 @@ async function loadFile(plugins: Registry, loaded: PluginManifest[], disabledSet
 export async function loadFromDir(plugins: Registry, dirPath: string | undefined, disabledList: string[] = [], allowedNames?: string[]) {
   const allowed = Array.isArray(allowedNames) ? new Set(allowedNames) : null;
   plugins.clear();
-  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  if (!dirPath) return [];
   const disabledSet = new Set(Array.isArray(disabledList) ? disabledList.map((x) => String(x || '').trim()) : []);
-  const entries = fs.readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const entries = await fs.promises.readdir(dirPath, { withFileTypes: true }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  });
+  entries.sort((a, b) => a.name.localeCompare(b.name));
 
   const loaded: PluginManifest[] = [];
   for (const entry of entries) {

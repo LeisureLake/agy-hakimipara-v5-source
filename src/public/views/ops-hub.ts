@@ -10,6 +10,10 @@ type OpsDecision = {
   actionHint?: OpsHint;
 };
 type OpsResult = MarketResponse & {
+  active?: boolean;
+  saved?: boolean;
+  pending?: boolean;
+  bootId?: string;
   activeTurns?: { taskType?: string; label?: string; key: string; elapsedSec?: number; canAbort?: boolean }[];
   quotas?: { image?: { limitHourPerSession?: number; usedHour?: number }; voice?: { limitHour?: number } };
   summary?: { blocked?: number; degraded?: number; error?: number };
@@ -36,7 +40,10 @@ type OpsResult = MarketResponse & {
   >;
   bundle?: { legacyRoleWarnings?: string[]; strippedFields?: string[] };
   retainedFields?: number;
+  archiveResult?: string;
   backupId?: string;
+  damagedConfig?: boolean;
+  damagedConfigBackup?: string;
   appliedRoles?: number;
   appliedSlang?: boolean;
 };
@@ -53,6 +60,7 @@ interface Window {
   __catLoadMarketImages: (root: OpsImageContainer) => void;
   __catOpenMarketDetailDrawer: (pluginId: string, opts?: { isLocal?: boolean }) => void;
 }
+function opsNode(id: 'opsArchive-create'|'opsArchive-restore'): HTMLButtonElement | null;
 function opsNode(id: 'sdModelSelect' | 'modelSelect'): HTMLSelectElement | null;
 function opsNode(id: `opsMig${string}`): HTMLInputElement | null;
 function opsNode(id: 'liveDecisionList'): (HTMLElement & { _lastEntries?: OpsDecision[] }) | null;
@@ -84,6 +92,179 @@ function createOpsServices() {
     if (typeof showConsoleToast === 'function') showConsoleToast(msg);
   };
   return { escHtml, safeApi, notify };
+}
+
+// Reuse one control set so unsaved edits and reboot progress survive opening
+// and closing Appearance. The maintenance panel remains accessible independently.
+function attachLiteCard(onMove: () => void) {
+  const pop = document.querySelector<HTMLElement>('#bgSettingsPopover');
+  const slot = document.querySelector<HTMLElement>('#ccLiteSlot');
+  const card = document.querySelector<HTMLElement>('#liteRuntimeCard');
+  if (!pop || !slot || !card?.parentNode || typeof MutationObserver !== 'function') return;
+  const anchor = document.createComment('lite-runtime');
+  card.before(anchor);
+  const place = () => {
+    if (pop.hidden) anchor.after(card);
+    else slot.appendChild(card);
+    onMove();
+  };
+  new MutationObserver(place).observe(pop, {attributes:true, attributeFilter:['hidden']});
+  place();
+  return card;
+}
+
+// 旧版“极简纯聊”是持久化的侧栏预设，与桥接进程的运行模式独立。
+function minimalSidebarRecovery() {
+  const prefs = typeof window === 'undefined' ? null : window.__catSidebarPrefs;
+  const logic = globalThis.SidebarNavLogic;
+  if (!prefs || !logic) return;
+  const { hiddenViews = [], disabledFeatures = [] } = prefs.get();
+  const keep = logic.MINIMAL_SIDEBAR_VISIBLE_VIEWS;
+  const builtin = new Set(logic.BUILTIN_SIDEBAR_ITEMS.map(item => item.id));
+  const hidden = new Set(hiddenViews);
+  if (!Array.from(builtin).every(id => hidden.has(id) !== keep.includes(id))) return;
+  const remaining = hiddenViews.filter(id => !builtin.has(id) || disabledFeatures.includes(id));
+  if (remaining.length < hiddenViews.length) {
+    return () => prefs.setHiddenAndDisabled(remaining, disabledFeatures, null);
+  }
+}
+
+function bindLiteMode({ safeApi }: OpsServices) {
+  if (typeof document.querySelector !== 'function') return;
+  const field = document.querySelector<HTMLInputElement>('#liteRuntime');
+  const status = document.querySelector<HTMLElement>('#liteRuntimeState');
+  const save = document.querySelector<HTMLButtonElement>('#liteRuntimeSave');
+  const restart = document.querySelector<HTMLButtonElement>('#liteRuntimeRestart');
+  const reload = document.querySelector<HTMLButtonElement>('#liteRuntimeReload');
+  if (!field || !status || !save || !restart || !reload) return;
+  let card: HTMLElement | undefined;
+  const endpoint = '/api/system/lite-runtime';
+  const compact = () => card?.parentElement?.id === 'ccLiteSlot';
+  const label = (lite: boolean) => lite ? (compact() ? '极简模式' : '轻量模式') : '完整模式';
+  let saved = false;
+  let active = false;
+  let dirty = false;
+  const configureReload = (allowRestore: boolean) => {
+    const restore = allowRestore && minimalSidebarRecovery();
+    reload.textContent = restore ? '恢复侧栏' : '重新读取';
+    reload.title = restore ? '显示内置菜单，保留已关闭的功能和插件偏好' : '';
+    reload.onclick = restore ? () => minimalSidebarRecovery()?.() : () => void run('reload');
+    return restore ? '侧栏仍精简' : '切换后需重启';
+  };
+  const paint = () => {
+    const pending = active !== saved;
+    card?.classList.toggle('lite-pending', dirty || pending);
+    restart.textContent = compact() ? '重启生效' : '保存并重启桥接';
+    const hint = configureReload(compact() && !dirty && !pending && !active);
+    const current = '当前为' + label(active);
+    const message = dirty ? '选择尚未保存' : pending ? '已保存' + label(saved) : hint;
+    status.textContent = current + '，' + message + (pending && !compact() ? '，重启后生效' : '');
+    field.title = compact() ? '自动保存，重启后生效。极简模式暂停桌宠、扩展及非 QQ 后台服务。' : '';
+  };
+  card = attachLiteCard(() => {
+    if (!reload.disabled && !field.disabled) paint();
+  });
+  const render = (mode: OpsResult) => {
+    if (!mode.ok || typeof mode.active !== 'boolean' || typeof mode.saved !== 'boolean') {
+      throw Error(mode.error || '无法读取桥接运行状态');
+    }
+    field.checked = saved = mode.saved;
+    active = mode.active;
+    if (typeof window !== 'undefined') window.__catSidebarPrefs?.setRuntimeLite?.(active);
+    dirty = false;
+    paint();
+  };
+  const waitForBoot = async (previous: OpsResult) => {
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      const fresh = await safeApi(endpoint).catch(() => null);
+      if (fresh?.ok && fresh.bootId && fresh.bootId !== previous.bootId) {
+        render(fresh);
+        if (field.checked !== previous.saved || fresh.active !== previous.saved || fresh.pending) throw Error('重连后模式不符，请核对配置');
+        return;
+      }
+    }
+    throw Error('未确认新进程上线，请检查桥接日志或手动启动后重新读取');
+  };
+  const run = async (action: 'reload' | 'save' | 'restart') => {
+    if (reload.disabled) return;
+    reload.disabled = field.disabled = save.disabled = restart.disabled = true;
+    const requested = field.checked;
+    const needsWrite = action !== 'reload' && (dirty || action === 'save');
+    card?.classList.remove('lite-error');
+    status.textContent = needsWrite ? '正在保存…' : '正在核对运行状态…';
+    let loaded = false;
+    try {
+      const mode = needsWrite ? await safeApi(endpoint, 'POST', {liteRuntime: requested}) :
+        await safeApi(endpoint);
+      render(mode);
+      if (action !== 'reload' && mode.saved !== requested) throw Error('已保存的模式与选择不符');
+      loaded = true;
+      if (action !== 'restart' || active === saved) return;
+      const response = await safeApi('/api/restart?recycle=1', 'POST', {});
+      if (!response.ok) throw Error(response.error || '模式已保存，重启失败');
+      status.textContent = '已保存，正在等待桥接重启…';
+      await waitForBoot(mode);
+    } catch (e) {
+      field.checked = saved;
+      dirty = false;
+      loaded = false;
+      configureReload(false);
+      card?.classList.add('lite-error');
+      status.textContent = (e instanceof Error ? e.message : '操作失败') + '。请重新读取。';
+    } finally {
+      field.disabled = save.disabled = restart.disabled = !loaded;
+      reload.disabled = false;
+    }
+  };
+  field.onchange = () => {
+    dirty = field.checked !== saved;
+    if (compact() && dirty) void run('save');
+    else paint();
+  };
+  save.onclick = () => void run('save');
+  restart.onclick = async ev => {
+    const desired = field.checked;
+    if (window.__catTouchClicks?.has(ev) && !await uiConfirm('确认保存模式并重启桥接？正在进行的对话可能中断。')) return;
+    if (field.checked === desired && !restart.disabled) await run('restart');
+  };
+  if (typeof window !== 'undefined') window.addEventListener?.('cat:sidebar-visibility-changed', () => {
+    if (compact() && !reload.disabled && !field.disabled) paint();
+  });
+  void run('reload');
+}
+
+function bindMarketLightbox() {
+  document.addEventListener?.('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const image = (event.target as Element)?.closest?.<HTMLImageElement>('img[data-mkt-expand]');
+    if (!image) return;
+    event.preventDefault();
+    if (!event.repeat) image.click();
+  });
+  document.addEventListener?.('click', (event) => {
+    const button = (event.target as Element)?.closest?.<HTMLElement>('[data-mkt-expand]');
+    if (!button) return;
+    const source = button.tagName === 'IMG' ? button as HTMLImageElement : button.querySelector('img');
+    if (!source?.naturalWidth) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'market-lightbox';
+    dialog.setAttribute('aria-label', source.alt || '预览大图');
+    const image = document.createElement('img');
+    image.alt = source.alt;
+    image.referrerPolicy = 'no-referrer';
+    image.src = source.currentSrc || source.src;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '关闭';
+    close.onclick = () => dialog.close();
+    dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
+    dialog.onclose = () => { dialog.remove(); button.focus({ preventScroll: true }); };
+    dialog.append(image, close);
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 }
 
 function bindMarketImages() {
@@ -329,11 +510,10 @@ class OpsMarketDetails {
     if (!pluginId || typeof marketState === 'undefined' || !marketState) return null;
     const allItems = Array.isArray(marketState.list) ? marketState.list : [];
     const localExts = Array.isArray(marketState.localExtensions) ? marketState.localExtensions : [];
-    const item = isLocal
-      ? localExts.find((x) => x.id === pluginId) || allItems.find((x) => x.id === pluginId)
-      : allItems.find((x) => x.id === pluginId) || localExts.find((x) => x.id === pluginId);
+    const listed = allItems.find((x) => x.id === pluginId);
+    const item = !isLocal && listed ? listed : localExts.find((x) => x.id === pluginId) || listed;
     if (!item) return null;
-    const isLocalOnly = Boolean(isLocal && !allItems.some((x) => x.id === pluginId));
+    const isLocalOnly = isLocal && !listed;
     const id = escHtml(item.id);
     const icon =
       typeof resolveMarketPluginVisualIcon === 'function'
@@ -385,7 +565,7 @@ class OpsMarketDetails {
         );
       }
     }
-    const ribbonCells = [
+    const buildMarketRibbons = () => ([
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">排行榜</span><strong class="market-ribbon-v">${rankNum > 0 ? `#${rankNum}` : '新上架'}</strong><span class="market-ribbon-s">${dl > 0 ? `↓ ${dl} 次下载` : escHtml(item.moduleLabel || '商店扩展')}</span></div>`,
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">模型开销</span><strong class="market-ribbon-v${isZeroToken ? ' is-safe' : ''}">${isZeroToken ? '0-Token' : '按需'}</strong><span class="market-ribbon-s">${isZeroToken ? '纯本地省流' : '智能协同'}</span></div>`,
       trigger.cmd
@@ -394,7 +574,8 @@ class OpsMarketDetails {
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">权限安全</span><strong class="market-ribbon-v${caps.length === 0 ? ' is-safe' : ''}">${caps.length === 0 ? '零风险' : `${caps.length} 项`}</strong><span class="market-ribbon-s">${caps.length === 0 ? '无敏感权限' : '见下方隐私声明'}</span></div>`,
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">开发者</span><strong class="market-ribbon-v is-compact">${escHtml(item.author || '社区作者')}</strong><span class="market-ribbon-s">${escHtml(item.license || 'MIT')} 协议</span></div>`,
       `<div class="market-ribbon-cell"><span class="market-ribbon-k">版本</span><strong class="market-ribbon-v">v${escHtml(verDisplay)}</strong><span class="market-ribbon-s">${item.update ? `可升 v${escHtml(item.version)}` : installed ? '已安装' : '最新版本'}</span></div>`,
-    ];
+    ]);
+    const ribbonCells = buildMarketRibbons();
     const galleryHtml = this.renderMarketPreview(item, { commands, trigger, tone, tags, isZeroToken });
     const capRows = caps.length
       ? caps
@@ -640,7 +821,7 @@ class OpsMarketDetails {
         .map(({ role, sender, text, image }) => {
           const label = (typeof sender === 'string' && sender.trim()) || (role === 'user' ? '群友' : '哈基米');
           const picture = image
-            ? `<img class="market-pv-chat-img" loading="lazy" ${marketImageAttribute(image, escHtml)} alt="${escHtml(label)}发送的图片" referrerpolicy="no-referrer">`
+            ? `<img class="market-pv-chat-img" loading="lazy" role="button" tabindex="0" data-mkt-expand aria-haspopup="dialog" title="点击查看大图" ${marketImageAttribute(image, escHtml)} alt="${escHtml(label)}发送的图片" referrerpolicy="no-referrer">`
             : '';
           return `<div class="market-pv-bubble is-${role}"><span class="market-pv-sender">${escHtml(label)}</span><div class="market-pv-msg">${escHtml(text)}${picture}</div></div>`;
         })
@@ -652,7 +833,7 @@ class OpsMarketDetails {
     }
     screenshots.forEach((src, i) => {
       cards.push(
-        `<div class="market-preview-shot"><img ${marketImageAttribute(src, escHtml)} alt="${escHtml(item.name)} 预览 ${i + 1}" loading="lazy" referrerpolicy="no-referrer"></div>`,
+        `<button type="button" class="market-preview-shot" data-mkt-expand aria-haspopup="dialog" title="点击查看大图"><img ${marketImageAttribute(src, escHtml)} alt="${escHtml(item.name)} 预览 ${i + 1}" loading="lazy" referrerpolicy="no-referrer"></button>`,
       );
     });
 
@@ -697,6 +878,8 @@ class OpsMarketDetails {
 
   const services = createOpsServices();
   if (typeof initOpsPanels === 'function') initOpsPanels(services);
+  bindLiteMode(services);
+  bindMarketLightbox();
   bindMarketImages();
   window.__catOpenMarketDetailDrawer = new OpsMarketDetails(services).openDrawer;
   if (typeof initSidebarGroupCollapse === 'function') initSidebarGroupCollapse();

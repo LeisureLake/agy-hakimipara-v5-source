@@ -75,6 +75,8 @@ type StudioReference = {
   matchedTags?: string[];
 };
 type StudioConfig = {
+  fallbackCli?:boolean;
+  fallbackApi?:boolean;
   autoSelfRefInImages?: boolean;
   provider?: string;
   proactiveStrategy?: string;
@@ -762,9 +764,19 @@ function renderRefImages(items: StudioReference[] | undefined, stats: StudioStat
 function syncStudioProviderUi() {
   const prov = studioNode('studioProvider')?.value || 'agy-native';
   const row = studioNode('studioOpenAiFields');
-  if (row) row.hidden = prov !== 'openai-compat';
+  if (row) row.hidden = prov !== 'openai-compat' && !studioNode('studioFallbackApi')?.checked;
   const comfyBox = studioNode('studioComfyUiFields');
   if (comfyBox) comfyBox.hidden = prov !== 'comfyui';
+}
+
+function applyStudioProvider(c:StudioConfig) {
+  const provEl = studioNode('studioProvider');
+  if (provEl) provEl.value = c.provider || 'agy-native';
+  for (const key of ['fallbackCli','fallbackApi'] as const) {
+    const field = studioNode(key==='fallbackCli'?'studioFallbackCli':'studioFallbackApi');
+    if(field)field.checked=c[key]===true;
+  }
+  syncStudioProviderUi();
 }
 
 async function loadAgyStudioConfig() {
@@ -775,32 +787,27 @@ async function loadAgyStudioConfig() {
     if (!r?.ok || !r.config) return;
     const c = r.config;
     autoSelfEl.checked = c.autoSelfRefInImages !== false;
-    const provEl = studioNode('studioProvider');
-    if (provEl) provEl.value = c.provider || 'agy-native';
-    syncStudioProviderUi();
-    const stratEl = studioNode('studioProactiveStrategy');
-    if (stratEl) stratEl.value = c.proactiveStrategy || 'on_request';
-    const baseEl = studioNode('studioApiBaseUrl');
-    if (baseEl) baseEl.value = c.apiBaseUrl || '';
-    const modelEl = studioNode('studioModel');
-    if (modelEl) modelEl.value = c.model || 'gpt-image-2.6-flare';
+    applyStudioProvider(c);
+    const fields = [
+      ['studioProactiveStrategy', c.proactiveStrategy || 'on_request'],
+      ['studioApiBaseUrl', c.apiBaseUrl || ''],
+      ['studioModel', c.model || 'gpt-image-2.6-flare'],
+    ['studioComfyBaseUrl', c.comfyuiBaseUrl || 'http://127.0.0.1:8188'],
+    ['studioComfyCheckpoint', c.comfyuiCheckpoint || ''],
+    ['studioComfySteps', String(c.comfyuiSteps ?? 20)],
+    ['studioComfyCfg', String(c.comfyuiCfg ?? 7)],
+    ['studioComfyNegPrompt', c.comfyuiNegativePrompt ?? ''],
+    ['studioComfyWorkflowJson', c.comfyuiWorkflowJson || ''],
+    ] as const;
+    for (const [id, value] of fields) {
+      const control = studioNode(id);
+      if (control) control.value = value;
+    }
     const keyEl = studioNode('studioApiKey');
     if (keyEl) {
       keyEl.value = '';
       keyEl.placeholder = c.hasApiKey ? '已配置密钥（留空保持不变）' : '输入 OpenAI 兼容接口密钥…';
     }
-    const comfyUrlEl = studioNode('studioComfyBaseUrl');
-    if (comfyUrlEl) comfyUrlEl.value = c.comfyuiBaseUrl || 'http://127.0.0.1:8188';
-    const comfyCkptEl = studioNode('studioComfyCheckpoint');
-    if (comfyCkptEl) comfyCkptEl.value = c.comfyuiCheckpoint || '';
-    const comfyStepsEl = studioNode('studioComfySteps');
-    if (comfyStepsEl) comfyStepsEl.value = String(c.comfyuiSteps ?? 20);
-    const comfyCfgEl = studioNode('studioComfyCfg');
-    if (comfyCfgEl) comfyCfgEl.value = String(c.comfyuiCfg ?? 7);
-    const comfyNegEl = studioNode('studioComfyNegPrompt');
-    if (comfyNegEl) comfyNegEl.value = c.comfyuiNegativePrompt ?? '';
-    const comfyWfEl = studioNode('studioComfyWorkflowJson');
-    if (comfyWfEl) comfyWfEl.value = c.comfyuiWorkflowJson || '';
     const ig = c.imagegenGuard && typeof c.imagegenGuard === 'object' ? c.imagegenGuard : {};
     const igWlEl = studioNode('studioIgWhitelistEnabled');
     if (igWlEl) igWlEl.checked = ig.whitelistEnabled === true;
@@ -825,6 +832,7 @@ async function loadAgyStudioConfig() {
   }
 }
 
+studioNode('studioFallbackApi')?.addEventListener('change', syncStudioProviderUi);
 studioNode('studioProvider')?.addEventListener('change', syncStudioProviderUi);
 studioNode('studioOpenAiModelSelect')?.addEventListener('change', function () {
   const val = String(this.value || '').trim();

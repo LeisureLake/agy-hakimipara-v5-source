@@ -22,13 +22,101 @@ async function triggerDoctorFix(fixAction: string, btnEl: HTMLButtonElement | nu
   }
 }
 
+type JourneyCheck = { label: string; result: string; hint: string; page: string; target: string };
+const doctorNames: Record<string, string> = {
+  node_sqlite:'运行环境与数据库', console_port:'控制台端口', onebot_napcat:'QQ 连接',
+  whitelist_guard:'账号与白名单', antigravity_engine:'推理引擎', client_mcp_guard:'MCP 防护',
+  ffmpeg_media:'媒体工具', security_sandbox_ssrf:'扩展沙箱', sqlite_wal_health:'记忆与 WAL',
+  elastic_rollover_eco:'会话轮转',
+};
+function doctorState(status?: string) {
+  switch (status) {
+    case 'ok': return '正常';
+    case 'warn': return '注意';
+    case 'fail': case 'error': return '故障';
+    case 'disabled': return '未启用';
+    default: return '未检测';
+  }
+}
+
+function doctorSafePreview(report: V2DoctorReply, extra: JourneyCheck[]) {
+  // Only fixed labels and enum values. Never serialize arbitrary error text, paths, identities or advice.
+  return ['AGY 哈基米 · 只读体检',
+    ...report.checks.map((check,i) => {
+      const id = check.id || '';
+      const name = Object.hasOwn(doctorNames,id) ? doctorNames[id] : '检查项 ' + (i + 1);
+      return name + ' · ' + doctorState(check.status);
+    }),
+    ...extra.map(item => item.label + ' · ' + item.result),
+  ].join('\n');
+}
+
+async function doctorSupplement(report: V2DoctorReply, manual: boolean): Promise<JourneyCheck[]> {
+  const [version, plugins] = manual ? await Promise.all([
+    api('/api/system/version').catch(() => null), api('/api/extensions').catch(() => null),
+  ]) : [null, null];
+  const installed = plugins?.ok ? plugins.extensions : null;
+  const pluginState = !Array.isArray(installed) ? '未检测'
+    : installed.some(ext => ext.loadFailed) ? '故障'
+    : installed.some(ext => ext.enabled) ? '正常' : '未启用';
+  const value = String(version?.local?.version || '');
+  const valid = /^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/.test(value);
+  const storage = report.storageStatus === 'low' ? '故障' : report.storageStatus === 'ok' ? '正常' : '未检测';
+  return [
+    {label:'桥接响应',result:'正常',hint:'本地体检接口可用，不代表 QQ 已登录。',page:'operations',target:'section-maintenance'},
+    {label:'存档磁盘',result:storage,hint:'检查数据盘可用空间，至少预留 150 MB。升级备份可能需要更多。',page:'operations',target:'section-maintenance'},
+    {label:'插件加载',result:pluginState,hint:'检查已启用扩展和加载错误。',page:'operations',target:'section-extensions'},
+    {label:'本地版本',result:valid ? '正常' : '未检测',hint:valid ? value + ' · 未查询远端。' : '点击全面体检重读本地版本。',page:'operations',target:'section-maintenance'},
+  ];
+}
+
+function resetDoctorPreview() {
+  lastDoctorReportCache = null;
+  document.getElementById('doctorPreview')?.setAttribute('hidden','');
+  document.getElementById('doctorPreviewText')?.replaceChildren();
+  document.getElementById('doctorExtraChecks')?.replaceChildren();
+  document.getElementById('doctorScoreBanner')?.setAttribute('hidden','');
+  document.getElementById('doctorCheckedAt')?.replaceChildren();
+}
+
+function renderDoctorSupplement(report: V2DoctorReply, extra: JourneyCheck[]) {
+  const host = document.getElementById('doctorExtraChecks');
+  const preview = document.getElementById('doctorPreviewText');
+  if (preview) preview.textContent = doctorSafePreview(report, extra);
+  if (!host) return;
+  const items = extra.map(check => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'small';
+    el.textContent = check.label + ' · ' + check.result;
+    el.title = check.hint;
+    el.onclick = () => setConsolePage(check.page,{focus:true,target:check.target});
+    return el;
+  });
+  const advice = document.createElement('div');
+  advice.className = 'meta';
+  advice.textContent = extra.filter(item => item.result === '故障' || item.label === '本地版本')
+    .map(item => item.hint).join(' ');
+  host.replaceChildren(...items,advice);
+}
+
+function showDoctorOffline(box: HTMLElement) {
+  box.innerHTML = '<div class="meta err">桥接未检测到有效响应。请检查本地桥接是否运行、控制台端口和网络，恢复后重新检测。</div>' +
+    '<button type="button" class="small">重新检测</button>';
+  const retry = box.querySelector('button');
+  if (retry) retry.onclick = () => void runConsoleDoctor({manual:true});
+}
+
+let doctorRunId = 0;
 async function runConsoleDoctor({ manual = false } = {}) {
   const box = presetNode('doctorReportBox');
   const scoreBanner = presetNode('doctorScoreBanner');
   const btn = presetNode('runDoctorBtn');
   const timeEl = presetNode('doctorCheckedAt');
   if (!box) return;
-  const origLabel = btn ? btn.textContent : '立即全面体检';
+  const runId = ++doctorRunId;
+  resetDoctorPreview();
+  const origLabel = '立即全面体检';
   if (btn) {
     btn.disabled = true;
     btn.textContent = '正在体检…';
@@ -39,32 +127,36 @@ async function runConsoleDoctor({ manual = false } = {}) {
   try {
     const minSpin = manual ? new Promise((resolve) => setTimeout(resolve, 220)) : Promise.resolve();
     const [r] = await Promise.all([api('/api/doctor'), minSpin]);
-    if (!r || !Array.isArray(r.checks)) {
-      box.innerHTML = `<div class="meta err">体检接口异常：${esc(r?.error || '未知错误')}</div>`;
-      if (manual) showConsoleToast('❌ 体检失败：' + (r?.error || '未知错误'));
+    if (runId !== doctorRunId) return;
+    if (!r?.ok || !Array.isArray(r.checks)) {
+      showDoctorOffline(box);
       return;
     }
+    const extra = await doctorSupplement(r, manual);
+    if (runId !== doctorRunId) return;
+    renderDoctorSupplement(r, extra);
     lastDoctorReportCache = r;
     let okCount = 0;
     let warnCount = 0;
-    let failCount = 0;
+    let failCount = extra.filter(item => item.result === '故障').length;
     for (const c of r.checks) {
       if (c.status === 'ok') okCount += 1;
       else if (c.status === 'warn') warnCount += 1;
       else failCount += 1;
     }
-    const score = Number.isFinite(Number(r.score))
+    const reportedScore = Number(r.score);
+    const score = Number.isFinite(reportedScore)
       ? Number(r.score)
       : Math.max(0, Math.round(((okCount + warnCount * 0.6) / Math.max(1, r.checks.length)) * 100));
 
     if (scoreBanner) {
       const scoreCls = failCount > 0 ? 'r' : warnCount > 0 ? 'b' : 'g';
-      const healthLabel = failCount > 0 ? '需处理异常' : warnCount > 0 ? '运行良好（有优化建议）' : '全链路健康';
+      const healthLabel = failCount > 0 ? '需处理异常' : warnCount > 0 ? '运行良好（有优化建议）' : '基础检查正常';
       const durText = Number.isFinite(Number(r.durationMs)) ? ` · 耗时 ${r.durationMs}ms` : '';
       scoreBanner.hidden = false;
       scoreBanner.innerHTML =
         `<div class="wake-monitor-top">` +
-        `<div><strong>健康度评分：<span style="font-size:16px;color:var(--accent)">${score} / 100</span></strong>` +
+        `<div><strong>基础检查评分：<span style="font-size:16px;color:var(--accent)">${score} / 100</span></strong>` +
         `<span class="meta" style="margin-left:8px">Node ${esc(r.nodeVersion || '')}${esc(durText)}</span></div>` +
         `<div style="display:flex;gap:6px;flex-wrap:wrap">` +
         `<span class="pill ${scoreCls}">${healthLabel}</span>` +
@@ -78,7 +170,7 @@ async function runConsoleDoctor({ manual = false } = {}) {
     box.innerHTML = r.checks
       .map((c, idx) => {
         const pillCls = c.status === 'ok' ? 'g' : c.status === 'warn' ? 'b' : 'r';
-        const pillText = c.status === 'ok' ? '正常' : c.status === 'warn' ? '注意' : '异常';
+        const pillText = doctorState(c.status);
         const titleText = c.title || c.name || `检查项 #${idx + 1}`;
         const summaryText = c.detail || c.summary || '';
         const latBadge =
@@ -112,7 +204,7 @@ async function runConsoleDoctor({ manual = false } = {}) {
         const page = jmpBtn.dataset.docJumpPage;
         const target = jmpBtn.dataset.docJumpTarget;
         if (typeof setConsolePage === 'function' && page) {
-          setConsolePage(page, { focus: true });
+          setConsolePage(page, { focus: true, target });
         }
         if (target) {
           setTimeout(() => {
@@ -139,10 +231,9 @@ async function runConsoleDoctor({ manual = false } = {}) {
       );
     }
   } catch (err) {
-    box.innerHTML = `<div class="meta err">体检请求失败：${esc((err as { message?: string } | null)?.message ?? err)}</div>`;
-    if (manual) showConsoleToast('❌ 体检请求失败：' + ((err as { message?: string } | null)?.message ?? err));
+    if (runId === doctorRunId) showDoctorOffline(box);
   } finally {
-    if (btn) {
+    if (btn && runId === doctorRunId) {
       btn.disabled = false;
       btn.textContent = origLabel || '立即全面体检';
     }
@@ -161,19 +252,18 @@ presetNode('doctorCopyReportBtn')?.addEventListener('click', async () => {
     showConsoleToast('⚠️ 暂无可复制的体检报告');
     return;
   }
-  const lines = [
-    `### AGY哈基米 · 环境与架构体检报告 (${rep.score ?? '-'} / 100)`,
-    `- 时间：${rep.checkedAt || new Date().toISOString()} · Node ${rep.nodeVersion || ''} · 耗时 ${rep.durationMs ?? 0}ms`,
-    `- 结论：${redactDoctorText(rep.summary || '')}`,
-    '',
-    ...rep.checks.map((c) => {
-      const icon = c.status === 'ok' ? '✅' : c.status === 'warn' ? '⚠️' : '❌';
-      const adv = c.advice ? ` （建议：${redactDoctorText(c.advice)}）` : '';
-      return `- ${icon} **${c.title || c.name}**：${redactDoctorText(c.detail || c.summary || '')}${adv}`;
-    }),
-  ];
-  if (await copyTextWithFallback(lines.join('\n'))) {
-    showConsoleToast('📋 已复制脱敏后的 Markdown 体检报告');
+  const preview = document.getElementById('doctorPreview');
+  if (preview) preview.hidden = false;
+  document.getElementById('doctorPreviewText')?.focus();
+});
+presetNode('doctorClosePreviewBtn')?.addEventListener('click', () => {
+  document.getElementById('doctorPreview')?.setAttribute('hidden','');
+});
+presetNode('doctorConfirmCopyBtn')?.addEventListener('click', async () => {
+  const text = document.getElementById('doctorPreviewText')?.textContent;
+  if (!text || !lastDoctorReportCache) return;
+  if (await copyTextWithFallback(text)) {
+    showConsoleToast('📋 已复制预览中的脱敏体检报告');
   } else {
     showConsoleToast('⚠️ 面板剪贴板受限，请重试');
   }

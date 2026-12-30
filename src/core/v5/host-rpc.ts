@@ -1,7 +1,8 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { readdirSync, lstatSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { resolveGeminiRootDirs } from '../client-ls/transcript-and-trajectory.js';
+import fs from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join, resolve, relative, isAbsolute, sep } from 'node:path';
+import { resolveGeminiRootDirsAsync } from '../client-ls/transcript-and-trajectory.js';
 import { performance } from 'node:perf_hooks';
 import { loadMonitor } from '../load-monitor.js';
 import type { Endpoint, QuotaResponse } from '../client-ls/model-catalog-and-bootstrap-contracts.js';
@@ -67,31 +68,82 @@ function normalizeAddress(address: string) {
 }
 
 // Preserve window labels from an explicitly supplied profile for a custom transport.
-// The contents of registration files are private. Use filenames and dates only.
 // These labels can only be dispatched via client-ls:, never by the HTTP transport.
-function profileLabels(home: string) {
-  const labels = new Map<string, number>();
-  for (const root of resolveGeminiRootDirs(home, { includeEnv: false })) {
+type WindowLabel = { address: string; stamp: number; path: string; identity: import('node:fs').BigIntStats };
+async function profileLabels(home: string) {
+  const labels = new Map<string, WindowLabel>();
+  for (const root of await resolveGeminiRootDirsAsync(home, { includeEnv: false })) {
     const dir = join(root, 'antigravity', 'daemon');
     try {
-      if (!lstatSync(dir).isDirectory()) continue;
-      for (const file of readdirSync(dir, { withFileTypes: true })) {
+      if (!(await fs.lstat(dir)).isDirectory()) continue;
+      for (const file of await fs.readdir(dir, { withFileTypes: true })) {
         if (!file.isFile()) continue;
         const match = /^hub_(\d{1,5})\.json$/.exec(file.name);
         if (!match) continue;
         const id = Number(match[1]);
         if (!id || id > 65535) continue;
-        const stamp = lstatSync(join(dir, file.name), { throwIfNoEntry: false })?.mtimeMs;
+        const identity = await fs.lstat(join(dir, file.name), { bigint: true }).catch(cause => {
+          if (cause?.code !== 'ENOENT') fallbackChannel.publish('v5.host-rpc:lookup:profileLabels.file', cause);
+          return undefined;
+        });
+        if (!identity?.isFile()) continue;
         const key = '127.0.0.1:' + id;
-        if (stamp !== undefined) labels.set(key, Math.max(stamp, labels.get(key) ?? 0));
+        const stamp = Number(identity.mtimeNs) / 1e6;
+        if (stamp > (labels.get(key)?.stamp ?? -Infinity))
+          labels.set(key, { address: key, stamp, path: join(dir, file.name), identity });
       }
     } catch (cause) {
       /* A missing profile can still use a caller-supplied single transport. */
 
-      fallbackChannel.publish('v5.host-rpc:lookup:profileLabels.lstatSync', cause);
+      if ((cause as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        fallbackChannel.publish('v5.host-rpc:lookup:profileLabels.directory', cause);
+      }
     }
   }
-  return [...labels].sort((a, b) => b[1] - a[1]).map(([address]) => address);
+  return [...labels.values()].sort((a, b) => b.stamp - a.stamp);
+}
+
+function inside(root: string, file: string) {
+  const path = relative(root, file);
+  return !isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep);
+}
+
+// Keep the size limit and file identity valid across asynchronous discovery.
+async function readProfileMetadata(path: string, expected: WindowLabel['identity']): Promise<unknown> {
+  if (expected.nlink !== 1n || expected.size > 16384n) return;
+  const handle = await fs.open(path, 'r');
+  try {
+    const actual = await handle.stat({ bigint: true });
+    if (actual.dev !== expected.dev || actual.ino !== expected.ino || actual.nlink !== 1n ||
+        actual.ctimeNs !== expected.ctimeNs || actual.size !== expected.size) return;
+    const bytes = Buffer.alloc(Number(actual.size));
+    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
+    if (bytesRead !== bytes.length || (await handle.stat({ bigint: true })).ctimeNs !== actual.ctimeNs) return;
+    return JSON.parse(bytes.toString('utf8'));
+  } finally {
+    await handle.close();
+  }
+}
+
+// Only a custom transport with its own profile can supply legacy version metadata.
+// Never open the desktop profile, follow links outside that profile, or expose other fields.
+async function customProfileVersion(home: string, { path: file, identity }: WindowLabel) {
+  try {
+    const custom = await fs.realpath(home);
+    const desktop = await fs.realpath(homedir());
+    if (!relative(desktop, custom)) return;
+    const path = await fs.realpath(file);
+    if (!inside(custom, path) || inside(join(desktop, '.gemini'), path)) return;
+    const configured = process.env.ANTIGRAVITY_GEMINI_DIR;
+    if (configured && inside(resolve(configured), path)) return;
+    const payload = await readProfileMetadata(path, identity);
+    if (!isObject(payload)) return;
+    const value = payload.lsVersion ?? payload.version ?? payload.ideVersion;
+    if (typeof value === 'string' && /^\d+\.\d+(?:\.\d+)?(?:[-+][\w.-]+)?$/.test(value)) return value;
+  } catch {
+    // Invalid or unreadable metadata is an unknown version. Never log file contents.
+    return;
+  }
 }
 type ProfileChoice = { home: string; until: number; result: Promise<Endpoint | null> };
 export function createHostRpc(initial: HostSelection = null) {
@@ -255,16 +307,18 @@ function createDispatcher(
       );
     if (contentType.includes('text/html') || response.redirected) throw invalid();
     const trajectory = method === service + 'GetCascadeTrajectory';
-    const bytes = trajectory ? Buffer.byteLength(text) : 0;
+    let parseStart = 0;
+    let bytes = 0;
     if (trajectory) {
+      bytes = Buffer.byteLength(text);
       loadMonitor.sample('trajectoryBytes', bytes);
       const hit = cache?.lookup(text);
       if (hit) {
         loadMonitor.trajectory(true);
         return hit;
       }
+      parseStart = performance.now();
     }
-    const parseStart = performance.now();
     let parsed: unknown;
     try {
       parsed = text.trim() ? JSON.parse(text) : {};
@@ -303,19 +357,27 @@ function createDiscovery(
         (cached.until === Infinity || (!options.force && cached.until > performance.now()))
       )
         return cached.result;
-      const labels = profileLabels(home);
-      if (labels.length) {
-        const choice: ProfileChoice = {
-          home,
-          until: Infinity,
-          result: chooseProfile(explicit, labels),
-        };
-        choices.set(explicit, choice);
-        try {
-          return await choice.result;
-        } finally {
-          choice.until = performance.now() + 1500;
-        }
+      // Register the pending discovery before any file I/O settles. A missing
+      // profile must be retried next time, even when the adapter itself worked.
+      const choice: ProfileChoice = {
+        home, until: Infinity,
+        result: profileLabels(home).then(async labels => {
+          if (getInjected().get(explicit.request) !== explicit) return null;
+          if (labels.length) {
+            const endpoint = await chooseProfile(explicit, home, labels);
+            // A labelled but unreachable client also has a 1.5s cooldown.
+            choice.until = performance.now() + 1500;
+            return endpoint;
+          }
+          const endpoint = await probe(explicit, !!options.force);
+          return getConnections() === hosts ? endpoint : null;
+        }),
+      };
+      choices.set(explicit, choice);
+      try {
+        return await choice.result;
+      } finally {
+        if (choice.until === Infinity && choices.get(explicit) === choice) choices.delete(explicit);
       }
     }
     const candidates = explicit ? [explicit] : hosts;
@@ -327,29 +389,60 @@ function createDiscovery(
     }
     return null;
   }
-  async function chooseProfile(host: Host, labels: string[]) {
-    // Reserve one of four concurrent requests for the conversation service.
-    const parallel = 3;
+  async function chooseProfile(host: Host, home: string, labels: WindowLabel[]) {
+    // As in 4.9.10, only consult older batches if every workspace in this batch failed.
+    const parallel = 4;
     for (let i = 0; i < labels.length; i += parallel) {
-      const checks = labels.slice(i, i + parallel).map((address) => {
-        const endpoint = Object.freeze({ address, source: 'injected-transport' });
+      const batch = labels.slice(i, i + parallel);
+      // Reserve a slot for the listing RPC. Probe the fourth window only
+      // when the first three cannot establish a preferred endpoint.
+      const initial = batch.slice(0, 3);
+      const reserve = batch[3];
+      // Metadata reads can complete in any order. Preserve the original RPC
+      // preference and dispatch order, including the reserved fourth workspace.
+      const versions = await Promise.all(initial.map(label => customProfileVersion(home, label)));
+      const workspace = async (label: WindowLabel, index = initial.length) => {
+        const { address } = label;
+        const lsVersion = index < initial.length ? versions[index] : await customProfileVersion(home, label);
+        if (getInjected().get(host.request) !== host) return null;
+        const endpoint = Object.freeze({ address, source: 'injected-transport', ...(lsVersion ? { lsVersion } : {}) });
         owner.set(endpoint, host);
-        return validateWorkspace(endpoint, host.request);
+        return validateWorkspace(endpoint, host.request, 1200);
+      };
+      let live = 0, remaining = initial.length;
+      let ready!: () => void;
+      const enough = new Promise<void>((resolve) => { ready = resolve; });
+      const checks = initial.map(async (label, index) => {
+        const validated = await workspace(label, index);
+        if (validated) live++;
+        remaining--;
+        if (live === 2 || !remaining) ready();
+        return validated;
       });
-      for (const check of checks) {
-        const ep = await check;
+      await enough;
+      if (getInjected().get(host.request) !== host) return null;
+      if (reserve && live < 2) {
+        const extra = await workspace(reserve);
+        if (extra) live++;
+        checks.push(Promise.resolve(extra));
+      }
+      let fallback: Endpoint | null = null;
+      for (let index = 0; index < batch.length; index++) {
+        const ep = await (checks[index] ?? workspace(batch[index]!));
         if (getInjected().get(host.request) !== host) return null;
         if (!ep) continue;
-        if (labels.length > 1) {
-          try {
-            await dispatch(ep, conversations + 'ListConversations', { pageSize: 1 }, 4000, host.request);
-          } catch (error) {
-            // Older clients may support workspace and chat without a listing API.
-            if (!(error instanceof HostRpcError && error.status === 404)) continue;
-          }
+        if (live === 1) return ep;
+        fallback ??= ep;
+        try {
+          const list = await dispatch(ep, conversations + 'ListConversations', { pageSize: 1 }, 1200, host.request);
+          if (getInjected().get(host.request) !== host) return null;
+          if (Array.isArray(list.conversations)) return ep;
+        } catch {
+          // A workspace-only client is a fallback when no candidate has a working listing API.
+          if (getInjected().get(host.request) !== host) return null;
         }
-        return ep;
       }
+      if (fallback) return fallback;
     }
     return null;
   }
@@ -365,9 +458,9 @@ function createDiscovery(
     });
     return state.pending;
   }
-  async function validateWorkspace(ep: Endpoint, request: typeof fetch) {
+  async function validateWorkspace(ep: Endpoint, request: typeof fetch, timeout = 4000) {
     try {
-      const workspace = await dispatch(ep, service + 'GetWorkspaceInfos', {}, 4000, request);
+      const workspace = await dispatch(ep, service + 'GetWorkspaceInfos', {}, timeout, request);
       if (
         Object.hasOwn(workspace, 'raw') ||
         !(

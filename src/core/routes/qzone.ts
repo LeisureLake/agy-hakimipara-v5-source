@@ -44,17 +44,15 @@ interface Context extends ConfigFiles<Fields> {
  * - POST /api/qzone/clear-pause  : 解除风控熔断暂停
  */
 import { createHash } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
+import { updateConfigSection } from '../v5/atomic-json-writer.js';
 import { refreshClientLsOnebotMcp } from '../client-ls-runner.js';
 import { maskQzoneConfig, normalizeQzoneConfig } from '../qzone-client.js';
 import { safeFetchBuffer, looksLikeImageBuffer } from '../safe-fetch.js';
-import { mimeFromBuffer } from '../bridge/media-pipeline.js';
+import { mimeFromBuffer } from '../v5/media-formats.js';
 
 const PHOTO_LIMIT = 1024 * 1024;
 const photoId = (src: string) => createHash('sha256').update(src).digest('hex');
-const allowPhotoHost = (host: string) =>
-  /(?:^|\.)(?:qpic\.cn|photo\.store\.qq\.com|qzone(?:pic|style)\.gtimg\.cn)$/i.test(host);
+import { allowPhotoHost } from '../v5/qzone-media.js';
 
 // 详情返回后，重新脱敏可能让配图下标变化。只按标识核对仍可见的 URL，不接受客户端指定地址。
 async function historyPhoto(history: History, params: URLSearchParams, fetchImage: typeof safeFetchBuffer) {
@@ -123,7 +121,6 @@ export function createQzoneRoutes(ctx: Context) {
       sendJson,
       qCfg,
       qzoneClient,
-      liveCfg,
       receipts,
       publicResult,
     };
@@ -164,8 +161,8 @@ export function createQzoneRoutes(ctx: Context) {
           const runId = url.searchParams.get('runId');
           const run = runId && history.detail(runId);
           if (run) {
-            for (const item of run.items) item.imageIds = item.imageUrls.map(photoId);
-            sendJson({ ok: true, run });
+            const items = run.items.map((item) => ({ ...item, imageIds: item.imageUrls.map(photoId) }));
+            sendJson({ ok: true, run: { ...run, items } });
           } else
             sendJson({ ok: false, error: runId ? '记录已清空或过期' : '缺少轮次 ID' }, runId ? 404 : 400, {
               safeError: true,
@@ -220,7 +217,6 @@ type RouteInput = Pick<Tools, 'readBody' | 'sendJson'> & {
   req: Request;
   qCfg: ReturnType<typeof normalizeQzoneConfig>;
   qzoneClient: Client;
-  liveCfg: Fields;
   receipts: Map<string, Receipt>;
   publicResult: (action: string, out: Result) => Result;
 };
@@ -322,13 +318,7 @@ async function postQzoneAgentAction({
   if (isPublishAction && typeof ctx.resolveDynamicQzoneImages === 'function') {
     const hasExplicitImgs = Array.isArray(body.imagePaths) && body.imagePaths.length > 0;
     const explicitPrompt = String(body.imagePrompt || '').trim();
-    if (
-      !hasExplicitImgs &&
-      (explicitPrompt ||
-        qCfg.postImageMode === 'dynamic' ||
-        qCfg.postImageMode === 'gallery' ||
-        qCfg.postImageMode === 'selfie')
-    ) {
+    if (!hasExplicitImgs && (explicitPrompt || ['dynamic', 'gallery', 'selfie'].includes(qCfg.postImageMode))) {
       const dynImgs = await ctx
         .resolveDynamicQzoneImages({
           qCfg,
@@ -354,24 +344,12 @@ async function postQzoneAgentAction({
   return true;
 }
 
-async function postQzoneConfig({ readBody, liveCfg, ctx, qzoneClient, sendJson }: RouteInput) {
+async function postQzoneConfig({ readBody, ctx, qzoneClient, sendJson }: RouteInput) {
   const body = await readBody();
   const incoming = body && typeof body.config === 'object' && body.config ? body.config : body;
-  const prev = normalizeQzoneConfig(liveCfg?.qzone);
-  const next = normalizeQzoneConfig(incoming, prev);
-
-  if (typeof ctx.readConfigObject === 'function' && typeof ctx.atomicWriteJson === 'function' && ctx.ROOT) {
-    const configFile = path.join(ctx.ROOT, 'config.json');
-    const fileObj =
-      (ctx.readConfigObject.length >= 1 && !fs.existsSync(configFile)
-        ? {}
-        : ctx.readConfigObject(configFile)) || {};
-    fileObj.qzone = next;
-    ctx.atomicWriteJson(configFile, fileObj);
-  }
-  if (liveCfg && typeof liveCfg === 'object') {
-    liveCfg.qzone = next;
-  }
+  const { previous: prev, next } = updateConfigSection(
+    ctx, 'qzone', normalizeQzoneConfig, base => normalizeQzoneConfig(incoming, normalizeQzoneConfig(base)),
+  );
   if (prev.cookieMode !== next.cookieMode || prev.manualCookie !== next.manualCookie) {
     qzoneClient.invalidateCookieCache();
   }

@@ -442,8 +442,9 @@ function clearCoCreatePickedImage() {
         r = await api('/api/roles/co-create', 'POST', { ...payload, forceOverwrite: true });
       }
       if (!r?.ok) {
-        setCoCreateStatus(r?.error || 'AI 共创生成失败', false);
-        showConsoleToast(r?.error || 'AI 共创生成失败');
+        const error = r?.error || 'AI 共创生成失败';
+        setCoCreateStatus(error, false);
+        showConsoleToast(error);
         return;
       }
 
@@ -451,8 +452,9 @@ function clearCoCreatePickedImage() {
       const nameInput = document.getElementById('newRoleName') as HTMLInputElement | null;
       const contentTa = document.getElementById('newRoleContent') as HTMLTextAreaElement | null;
       if (nameInput) nameInput.value = finalRole;
-      if (contentTa) contentTa.value = r.content || '';
-      syncQuickMetaFromEditorText(r.content || '');
+      const content = r.content || '';
+      if (contentTa) contentTa.value = content;
+      syncQuickMetaFromEditorText(content);
       updateRoleEditorWarnings();
 
       const editorDet = document.getElementById('roleEditorDetails') as HTMLDetailsElement | null;

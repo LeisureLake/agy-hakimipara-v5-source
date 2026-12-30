@@ -1,4 +1,6 @@
-import type { Request, Response, Fields, Tools } from '../routes/http.js';
+import type { Request, Response, Fields, Tools } from '../contracts/http.js';
+import { loadPrefs } from './ui-preferences.js';
+import { inOrder, writeJsonAsync } from './atomic-json-writer.js';
 import path from 'node:path';
 import { DEFAULT_WALLPAPER_PREFS, createWallpaperCatalogManager, normalizeWallpaperPrefs } from '../wallpaper-engine.js';
 import fs from 'node:fs';
@@ -28,7 +30,22 @@ interface StreamOptions {
 
 export const MCP_CHUNK_RAW_BYTES = 512 * 1024;
 
-function streamFileWithRange(
+export async function readWallpaperChunk(file: string, offset: number, length: number) {
+  const handle = await fs.promises.open(file, 'r');
+  try {
+    const buffer = Buffer.allocUnsafe(length);
+    let filled = 0;
+    while (filled < length) {
+      const { bytesRead } = await handle.read(buffer, filled, length - filled, offset + filled);
+      if (bytesRead === 0) throw new Error('壁纸文件已截短，请重试');
+      filled += bytesRead;
+    }
+    return buffer;
+  } finally {
+    await handle.close();
+  }
+}
+async function streamFileWithRange(
   req: Request,
   res: Response,
   filePath: string,
@@ -38,10 +55,11 @@ function streamFileWithRange(
     etagPrefix = 'wp',
     extraHeaders = null,
   }: StreamOptions = {},
+  metadata?: fs.Stats,
 ) {
   let st;
   try {
-    st = fs.statSync(filePath);
+    st = metadata ?? await fs.promises.stat(filePath);
   } catch {
     st = null;
   }
@@ -95,18 +113,7 @@ function streamFileWithRange(
       return true;
     }
     if (typeof res.on !== 'function') {
-      const buf = Buffer.allocUnsafe(chunkLen);
-      const fd = fs.openSync(filePath, 'r');
-      try {
-        fs.readSync(fd, buf, 0, chunkLen, start);
-      } finally {
-        try {
-          fs.closeSync(fd);
-        } catch (cause) {
-          fallbackChannel.publish('routes.wallpaper-routes:cleanup:streamFileWithRange.closeSync', cause);
-        }
-      }
-      res.end(buf);
+      res.end(await readWallpaperChunk(filePath, start, chunkLen));
       return true;
     }
     const stream = fs.createReadStream(filePath, { start, end });
@@ -137,7 +144,7 @@ function streamFileWithRange(
     return true;
   }
   if (typeof res.on !== 'function') {
-    res.end(fs.readFileSync(filePath));
+    res.end(await fs.promises.readFile(filePath));
     return true;
   }
   const stream = fs.createReadStream(filePath);
@@ -177,35 +184,37 @@ export function createWallpaperStore(ctx: Context) {
     explicitPrismDataDir,
     ...(homeDir ? { homeDir } : {}),
   });
-  function readPersistedRoot(): Fields {
-    if (!fs.existsSync(uiPrefsPath)) return {};
+  async function readPersistedRoot(): Promise<Fields> {
+    if ('async' in atomicWriteJson) return (await loadPrefs(uiPrefsPath)) ?? {};
     const raw = readJsonSafe(uiPrefsPath, null);
     return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Fields) : {};
   }
 
   function readWallpaperState() {
-    const root = readPersistedRoot();
-    return normalizeWallpaperPrefs(root.wallpaper, DEFAULT_WALLPAPER_PREFS);
-  }
-
-  function writeWallpaperState(nextWp: Prefs) {
-    const root = readPersistedRoot();
-    const normalized = normalizeWallpaperPrefs(nextWp, DEFAULT_WALLPAPER_PREFS);
-    const updatedAt = Date.now();
-    atomicWriteJson(uiPrefsPath, {
-      ...root,
-      wallpaper: normalized,
-      updatedAt,
+    return inOrder(uiPrefsPath, async () => {
+      const root = await readPersistedRoot();
+      return normalizeWallpaperPrefs(root.wallpaper, DEFAULT_WALLPAPER_PREFS);
     });
-    return { wallpaper: normalized, updatedAt };
   }
 
-  function resolveEffectiveActiveItem(wp: Prefs, prismInfo: ReturnType<typeof discoverPrismStatus>) {
+  function writeWallpaperState(nextWp: Prefs, expected: Prefs) {
+    return inOrder(uiPrefsPath, async () => {
+      const root = await readPersistedRoot();
+      const current = normalizeWallpaperPrefs(root.wallpaper, DEFAULT_WALLPAPER_PREFS);
+      if (JSON.stringify(current) !== JSON.stringify(expected)) return null;
+      const wallpaper = normalizeWallpaperPrefs(nextWp, DEFAULT_WALLPAPER_PREFS);
+      const updatedAt = Date.now();
+      await writeJsonAsync(atomicWriteJson, uiPrefsPath, { ...root, wallpaper, updatedAt });
+      return { wallpaper, updatedAt };
+    });
+  }
+
+  function resolveEffectiveActiveItem(wp: Prefs, prismInfo: ReturnType<typeof discoverPrismStatus>, items: Awaited<ReturnType<typeof catalog.scanAsync>>["items"]) {
     if (wp.mode === 'prism_sync') {
       return catalog.resolvePrismActiveItem(prismInfo);
     }
     if (wp.mode === 'item' && wp.itemId) {
-      return catalog.getItemById(wp.itemId, { customFolders: wp.customFolders });
+      return items.find(candidate=>candidate.id===wp.itemId) ?? null;
     }
     return null;
   }
@@ -223,13 +232,13 @@ export function createWallpaperStore(ctx: Context) {
     return 'image';
   }
 
-  function buildStatusPayload(wp: Prefs, { forceScan = false } = {}) {
-    const { items, steam, prism } = catalog.scan({
+  async function buildStatusPayload(wp: Prefs, { forceScan = false } = {}) {
+    const { items, steam, prism } = await catalog.scanAsync({
       customFolders: wp.customFolders,
       force: forceScan,
     });
     const prismActiveRaw = catalog.resolvePrismActiveItem(prism);
-    const activeRaw = resolveEffectiveActiveItem(wp, prism);
+    const activeRaw = resolveEffectiveActiveItem(wp, prism, items);
     const resolvedMediaKind = activeRaw ? inferResolvedMediaKind(activeRaw) : 'none';
     return {
       ok: true,

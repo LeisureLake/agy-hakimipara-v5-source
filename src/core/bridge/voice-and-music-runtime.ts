@@ -40,7 +40,7 @@ type Song = {
   audioStreamUrl?: string;
   coverUrl?: string;
 };
-type Share = { platform?: string; comment?: string; throughSeq?: number | null; hasAgentToken?: boolean };
+type Share = { format?: 'auto' | 'card' | 'link'; platform?: string; comment?: string; throughSeq?: number | null; hasAgentToken?: boolean };
 type Wake = {
   noActionCount: number;
   infinite?: boolean;
@@ -535,12 +535,15 @@ function createMusicDelivery({
     id: string,
     song: Awaited<ReturnType<ReturnType<Services['getMusicClient']>['resolveSongForShare']>>,
     assertSendAllowed: () => void,
+    format: NonNullable<Share['format']>,
   ) {
+    // QQ may acknowledge a card that the receiver cannot render.
+    const linkOnly = format === 'link' || (format === 'auto' && chatPlat === 'qq' && song.platform === 'qq');
     let deliveryMode = 'card';
     let messageId = null;
     const activeBot = getBotForKey(key);
     const isWhaleWx = chatPlat === 'wechat' && activeBot?.peerId === 'whale-wechat-4x';
-    if (chatPlat === 'qq' || isWhaleWx) {
+    if (!linkOnly && (chatPlat === 'qq' || isWhaleWx)) {
       const action = kind === 'private' ? 'send_private_msg' : 'send_group_msg';
       const baseParam = kind === 'private' ? { user_id: Number(id) } : { group_id: Number(id) };
       let cardData = null;
@@ -568,12 +571,13 @@ function createMusicDelivery({
       const skipNativeByNegCache = negUntil > Date.now();
       let attemptedNative = false;
 
-      if (!skipNativeByNegCache && chatPlat === 'qq' && song.songId && /^\d+$/.test(String(song.songId))) {
+      const songId = String(song.songId || '');
+      if (!skipNativeByNegCache && chatPlat === 'qq' && /^\d+$/.test(songId)) {
         attemptedNative = true;
         try {
           cardData = await runCardAttempt({
             type: song.platform === 'qq' ? 'qq' : '163',
-            id: String(song.songId),
+            id: songId,
           });
           unsupportedNativeMusicCardUntil.delete(negKey);
           deliveryMode = `native_${song.platform}_card`;
@@ -608,22 +612,21 @@ function createMusicDelivery({
         const cardRecord: Sent = [`[音乐卡片:${song.platformName}] 《${song.title}》 - ${song.artists}`];
         if (messageId != null) cardRecord.messageIds = [messageId];
         recordSentMessagesV2(key, cardRecord);
+        return { deliveryMode, messageId };
       }
     }
 
-    if (
-      (messageId === null && deliveryMode === 'card') ||
-      (!isWhaleWx && chatPlat !== 'qq') ||
-      (deliveryMode !== 'custom_music_card' && deliveryMode !== 'whale_music_card' && !deliveryMode.startsWith('native_'))
-    ) {
-      deliveryMode = 'link_fallback';
+    return sendLink();
+    async function sendLink() {
+      assertSendAllowed();
+      const deliveryMode = linkOnly ? 'link' : 'link_fallback';
       const fallbackText = `🎵 《${song.title}》 - ${song.artists}${song.album ? `（${song.album}）` : ''}\n${song.shareUrl}`;
       const sentFallback = await sendMessagesV2(key, [fallbackText], [400]);
+      if (!sentFallback.length) throw new Error('音乐链接未发出');
       recordSentMessagesV2(key, sentFallback);
-      messageId = sentFallback?.messageIds?.[0] ?? null;
+      const messageId = sentFallback?.messageIds?.[0] ?? null;
+      return { deliveryMode, messageId };
     }
-
-    return { deliveryMode, messageId };
   }
   return { deliverMusic };
 }
@@ -677,7 +680,8 @@ function createMusicShare(
   async function shareMusicCardV2(
     key: string,
     targetInput: unknown,
-    { platform = 'auto', comment = '', throughSeq = null, hasAgentToken = false }: Share = {},
+    // Legacy direct callers request a card. The HTTP/MCP entry explicitly selects auto.
+    { format = 'card', platform = 'auto', comment = '', throughSeq = null, hasAgentToken = false }: Share = {},
   ) {
     const cfg = getCfg();
     const state = getState();
@@ -705,7 +709,7 @@ function createMusicShare(
     if (st.sendTimes.length > 500) st.sendTimes = st.sendTimes.slice(-500);
 
     try {
-      const { deliveryMode, messageId } = await deliverMusic(key, chatPlat, kind, id, song, assertSendAllowed);
+      const { deliveryMode, messageId } = await deliverMusic(key, chatPlat, kind, id, song, assertSendAllowed, format);
       let commentSent = false;
       if (comment) {
         const sentComment = await sendMessagesV2(key, [comment], [650]);

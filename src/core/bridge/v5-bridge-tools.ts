@@ -7,7 +7,7 @@ import { normalizeDouyinConfig, } from '../douyin-watch.js';
 import { normalizeSharedMemoryConfig, } from '../shared-memory.js';
 import { normalizeGenericChannelConfig, } from '../generic-adapter.js';
 import { sanitizeDisplayName, } from '../memory-sqlite.js';
-import { checkPluginUpdate, getInstalledPluginDir, getLocalVersionInfo, performOnlineUpdate, } from '../self-updater.js';
+import { checkPluginUpdate, getInstalledPluginDir, getLocalVersionInfoAsync as getLocalVersionInfo, performOnlineUpdate, } from '../self-updater.js';
 import { callClientLsRpc, discoverClientLanguageServer, } from '../client-ls-runner.js';
 import { normalizeOwnerProactiveSchedule, stripHiddenProactiveTags, } from '../owner-proactive.js';
 import { parsePlatformKey, makePlatformKey, contactCompositeKey, isGroupSessionKey, isPrivateSessionKey, } from '../platform-key.js';
@@ -20,7 +20,82 @@ import { normalizeModeInput, readJsonSafe, readConfigObject, atomicWriteText, at
 import type { BridgeServices as BridgeAssembly, RuntimeConfig } from './v5-bridge-contracts.js';
 
 
-export function wireTools(ctx: BridgeAssembly) {
+type ToolsDependencies = {
+  stores: Pick<BridgeAssembly['stores'], 'activeTurnReadOnlyLeases' | 'activeWaits' | 'biliRuntime' | 'collectors' |
+    'feedbackTimes' | 'forwardMediaRefs' | 'getBotForKey' | 'getSocialV2State' | 'markReadCalledKeys' |
+    'memContactsCache' | 'messageMediaStore' | 'modelAppliedSessions' | 'onebotLauncher' |
+    'pendingCarryoverReasons' | 'pendingSendToolCalls' | 'pendingWakeKeys' | 'qqEntityIds' | 'refImageStore' |
+    'reverse' | 'seenForwardIds' | 'sendToolSucceededSessions' | 'sessionPromises' | 'sessionTransportMap' |
+    'slangExtractionCooldowns' | 'slangResearchingIds' | 'slangSubmitTimes' | 'slangWindows' | 'social' |
+    'socialV2' | 'toolCallNames' | 'turnLeaseNoted' | 'v2TurnStartAt' | 'wakeConfigMissCount' |
+    'wakeConfigUpdatedKeys' | 'wechatEntityIds' | 'whaleWechatAdapter'>;
+  notices: Pick<BridgeAssembly['notices'], 'acknowledgeMessagesV2' | 'assertGroupMember' | 'cancelAllSocialTimers' |
+    'cancelSocialTimers' | 'cleanupSocialForModeChange' | 'enterActive' | 'flushSummaries' |
+    'initialPromptMaxChars' | 'initialPrompts' | 'leaveActive' | 'noteModelMessagesV2' | 'readThroughSeqV2' |
+    'recordSentMessagesV2' | 'replyTimingV2' | 'requestedReadThroughSeqV2' | 'resolveReplyInfo' |
+    'resolveReplyTargetV2' | 'saveSocialV2State' | 'selfIdentityTextV2' | 'setInitialPrompt'>;
+  delivery: Pick<BridgeAssembly['delivery'], 'checkDsh' | 'clearAllPendingWakeLeases' | 'disarmPendingWakeLease' |
+    'forgetDeliveryCursor' | 'isAgyEngineReady' | 'isSessionAllowedInCurrentMode' | 'modeAllowed' | 'priceTable' |
+    'queued' | 'queuedHintAt' | 'reconcileSessionPolicies' | 'sessionModels' | 'stopRetiredSessionWork' |
+    'tokenLedger'>;
+  media: Pick<BridgeAssembly['media'], 'applyStickerNoteV2' | 'collectStickerV2' | 'commitStickerEntries' |
+    'computeGapsV2' | 'getSelfAvatarThumbForSession' | 'getStickerImageData' | 'getVisibleStickerEntries' |
+    'isSelfSentMessageId' | 'maybeQueueSlangResearch' | 'readStickerImageBuffer' | 'resolveSelfAvatarPath' |
+    'resolveVoicePathForOperator' | 'resolveVoicePathForV2' | 'runSlangResearch' | 'saveStickerStoreSafe' |
+    'scanLocalStickerEntries' | 'selfRefShownSessions' | 'sendExtractedVideoV2' | 'sendGeneratedImageV2' |
+    'sendMessagesV2' | 'sendSelfImageV2' | 'sendStickerV2' | 'sendVoiceForV2' | 'sendVoiceV2' | 'sendWebImageV2' |
+    'setStickerRemarkV2' | 'shareMusicCardV2' | 'speakVoiceV2' | 'stickerEnabled' | 'syncStickerLibrary' |
+    'verifyVoiceMessageSent' | 'voiceBudgetCheck' | 'voiceBudgetCommit' | 'voiceCfg' | 'voiceLibrary'>;
+  identity: Pick<BridgeAssembly['identity'], 'biliClient' | 'factCheckStore' | 'getResolvedIdentityLinks' |
+    'idiomHistoryStore' | 'isOwnerBiliSessionKey' | 'isOwnerChatSessionKey' | 'isOwnerPrivateSessionKey' |
+    'isOwnerQqSessionKey' | 'isOwnerUser' | 'isOwnerWechatSessionKey' | 'musicClient' | 'ownerContext' |
+    'reminderStore' | 'resolveLinkedPeer' | 'resolveOwnerWechatUid' | 'resolveWechatUid' | 'sharedMemory' |
+    'trpgStore' | 'v2ToolEnabled'>;
+  memory: Pick<BridgeAssembly['memory'], 'botPermissions' | 'promptAudit' | 'runtimeMetrics' | 'silenceJudge' |
+    'sqliteMemory'>;
+  companion: Pick<BridgeAssembly['companion'], 'agyDailySchedule' | 'autoHealWatchdog' | 'companionState' |
+    'currentEmbeddingModelLabel' | 'douyinCdp' | 'douyinWatch' | 'drainSlowRuntimeQueue' | 'elasticRollover' |
+    'embedSingleFactQuietly' | 'genericAdapter' | 'groupStyleManager' | 'ncmTogether' | 'qzoneClient' |
+    'resolveDynamicQzoneImages' | 'runAutonomousQzonePost' | 'runSleepWithSemantic' | 'runtimeDb' | 'semanticAux' |
+    'slowWorkerPool' | 'syncQzoneAutoScheduler'>;
+  backend: Pick<BridgeAssembly['backend'], 'extensionManager' | 'extensionMarket' | 'fetchMediaData' |
+    'fetchOneBotAvBuffer' | 'findMessageMedia' | 'toModelMedia'>;
+  contacts: Pick<BridgeAssembly['contacts'], 'applyContactsSnapshot' | 'dismissFriendProfile' |
+    'dispatchBiliWakePrompt' | 'ensureMissingGroupNames' | 'ensureSession' | 'getAllowedBiliMids' |
+    'getBiliShareCandidates' | 'getContactsCacheControls' | 'getGroupRecentMessagesForStyle' |
+    'getMemContactsCached' | 'isCliProcessIdentityBound' | 'isWechatKey' | 'onebotHealthSnapshot' |
+    'resolveBiliStickerFilePath' | 'resolveSessionPlatform' | 'resolveWechatLauncherConfig' | 'scheduleBiliWatch' |
+    'seedContactsCacheFromDisk' | 'setContactsCachePaused' | 'triggerBiliRoamShare' | 'triggerReminderNow' |
+    'undismissFriendProfile' | 'wechatHealthSnapshot'>;
+  outbound: Pick<BridgeAssembly['outbound'], 'appendMemoryV2' | 'captureSendGuard' | 'currentRoleHintV2' |
+    'deliverPrompt' | 'drainAllPromptQueues' | 'drainPromptQueue' | 'formatParticipationV2' |
+    'redactKnownTokensOnly' | 'resetSendChain' | 'resolveSessionPromptHintsV2' | 'roleForWake' | 'sendToQQ' |
+    'shouldBlockSilentReply' | 'suggestQuietMsV2'>;
+  files: Pick<BridgeAssembly['files'], 'allowed' | 'appendActivity' | 'backupPresetFile' | 'canonicalV2Key' |
+    'catAgentsMdPath' | 'forgetAgentToken' | 'hardenStateDirAcl' | 'hasKnownTokenFragment' |
+    'invalidateRolePresetCache' | 'knownPresetName' | 'listPresetBackups' | 'log' | 'presetPromptWarnings' |
+    'presetStatus' | 'readActivityTail' | 'readPresetPromptText' | 'readRoleContent' | 'readRoleState' |
+    'redactSensitiveText' | 'releaseLock' | 'rememberProtectedCredential' | 'resolveSessionRole' | 'roleFilePath' |
+    'roleSummaries' | 'roleWarnings' | 'safeResolveAgyBinary' | 'saveState' | 'setSessionRoleOverride' |
+    'validateRoleContent' | 'validateRoleName' | 'writeRoleContent' | 'writeRoleState'>;
+  wake: Pick<BridgeAssembly['wake'], 'appendFeedbackEntry' | 'buildV2TargetTokenHeader' | 'cancelProactiveCheckV2' |
+    'cancelReplyCheckV2' | 'clearAllSocialV2Timers' | 'clearSocialV2Timers' | 'readFeedbackEntries' |
+    'readToolLog' | 'runFriendProactiveCheckNowV2' | 'scheduleProactiveCheckV2' | 'scheduleReplyCheckV2' |
+    'sendWakePromptV2' | 'setupSleepTimerV2' | 'stickerVectorIndex' | 'syncProactiveTimersV2'>;
+  social: Pick<BridgeAssembly['social'], 'adjustOwnerSlotByBotV2' | 'allowSlangSubmit' |
+    'applySessionWakeOverrideNowV2' | 'cancelOwnerEventAlarmV2' | 'cancelOwnerSleepModeV2' |
+    'clearOwnerProactiveLogsV2' | 'computeWakeSafetyV2' | 'confirmedSlangListV2' | 'createOwnerEventAlarmV2' |
+    'currentRoleHint' | 'defaultWakeConfigV2' | 'ensureWakeableV2' | 'enterOwnerSleepModeV2' | 'fetchModelCatalog' |
+    'findCjkSpaceWarning' | 'findSplitBoundaryWarning' | 'formatMemoryV2' | 'forwardMediaKey' |
+    'getOwnerProactiveStatusV2' | 'invalidateSlangLearnerSession' | 'isSleepingConfigV2' | 'normalizeSpeakerIdsV2' |
+    'onOwnerRawSleepTagV2' | 'pickWakeTriggersV2' | 'preSleepWaitBlockedV2' | 'publicSlangEntry' |
+    'queueSlangTask' | 'refreshAllDefaultWakeConfigsV2' | 'rememberForwardMedia' | 'resolveSessionWakeCustomV2' |
+    'resolveSessionWakeOverrideV2' | 'runOwnerProactiveCheckNowV2' | 'runSlangExtraction' | 'saveSlangStore' |
+    'scheduleOwnerProactiveV2' | 'wakeResetOwnerProactiveV2'>;
+  mux: Pick<BridgeAssembly['mux'], 'cancelPendingEntry'>;
+};
+
+export function wireTools(ctx: ToolsDependencies) {
   const { social, socialV2, biliRuntime, activeWaits, sessionTransportMap, qqEntityIds, wechatEntityIds, collectors,
     feedbackTimes, forwardMediaRefs, markReadCalledKeys, memContactsCache, messageMediaStore, modelAppliedSessions,
     pendingCarryoverReasons, pendingSendToolCalls, pendingWakeKeys, activeTurnReadOnlyLeases, reverse,
@@ -139,8 +214,18 @@ type ConsoleParams = Parameters<
   typeof import('./lifecycle-and-whale-wiring.js').launchBridgeConsoleServer
 >[0]['runtimeParams'];
 
+type BindConsoleSettingsDependencies = {
+  notices: Pick<BridgeAssembly['notices'], 'getInitialPromptsWritable' | 'setInitialPromptsWritable'>;
+  media: Pick<BridgeAssembly['media'], 'getStickerSyncedAt' | 'setStickerSyncedAt'>;
+  delivery: Pick<BridgeAssembly['delivery'], 'getLastMode' | 'setLastMode'>;
+  stores: Pick<BridgeAssembly['stores'], 'closedAgentPreset' | 'consoleServerRef' | 'currentMode' | 'dshReady' |
+    'pending' | 'selfDisplayName' | 'selfNickname' | 'selfUserId' | 'sessionEpoch' | 'slangEntries' |
+    'slangStoreWritable' | 'stickerEntries' | 'stickerStoreWritable'>;
+  files: Pick<BridgeAssembly['files'], 'modelSelectionEpoch' | 'roleInjectMaxChars'>;
+};
+
 // Read active state at invocation time so the console follows mode and session changes.
-export function bindConsoleSettings(ctx: BridgeAssembly) {
+export function bindConsoleSettings(ctx: BindConsoleSettingsDependencies) {
   const { getInitialPromptsWritable, setInitialPromptsWritable } = ctx.notices;
   const { getStickerSyncedAt, setStickerSyncedAt } = ctx.media;
   const { getLastMode, setLastMode } = ctx.delivery;

@@ -1,5 +1,9 @@
 import type { Request, Response, Tools, Fields, ConfigFiles } from './http.js';
 import type { AgentContext } from './route-guards.js';
+function musicFormat(value: unknown) {
+  return value === 'card' || value === 'link' ? value : 'auto';
+}
+
 type Resolver = NonNullable<Parameters<typeof validateRouteSessionTarget>[2]>;
 type Config = Fields & { socialV2?: Fields & { music?: Fields; tools?: Fields } };
 interface Music {
@@ -40,7 +44,7 @@ import { DEFAULT_MUSIC_CONFIG, normalizeMusicConfig } from '../music-client.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { parsePlatformKey, validateRouteSessionTarget } from '../platform-key.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 
 import {
   checkLoopbackRequest,
@@ -131,10 +135,8 @@ async function getMusicAgentListen({ loopbackOk, sendJson, ctx, req, url, musicC
   const startSec = rawStart !== null && rawStart !== '' ? Number(rawStart) : undefined;
   const musicCfg = normalizeMusicConfig(ctx.cfg.socialV2?.music ?? DEFAULT_MUSIC_CONFIG);
   const rawClip = url.searchParams.get('clipSec');
-  const clipSec =
-    rawClip !== null && rawClip !== '' && Number.isFinite(Number(rawClip))
-      ? Number(rawClip)
-      : musicCfg.defaultClipSec;
+  const requestedClip = rawClip ? Number(rawClip) : NaN;
+  const clipSec = Number.isFinite(requestedClip) ? requestedClip : musicCfg.defaultClipSec;
   const includeCover = url.searchParams.get('cover') !== '0' && musicCfg.includeCover;
   const includeComments = url.searchParams.get('comments') !== '0' && musicCfg.includeComments;
   const maxLyricLines = Math.min(600, Math.max(20, Number(url.searchParams.get('maxLyricLines')) || 300));
@@ -274,6 +276,7 @@ async function postMusicAgentShare({ loopbackOk, sendJson, ctx, readBody, req }:
   try {
     const result = await ctx.shareMusicCardV2(resolvedKey, targetInput, {
       platform,
+      format: musicFormat(body?.format),
       comment: rawComment,
       throughSeq: body?.throughSeq,
       hasAgentToken: true,

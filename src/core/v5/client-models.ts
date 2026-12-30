@@ -126,45 +126,34 @@ export function resolveCompatibleClientLsModel(requestedModel: unknown, availabl
     return wantHighTier ? 'pro' : 'flash';
   }
 
-  const pickWithEffort = (re: RegExp) =>
-    pool.find((id) => re.test(id) && id.toLowerCase().endsWith(`-${wantEff}`)) ||
-    pool.find((id) => re.test(id) && id.toLowerCase().endsWith('-low')) ||
-    pool.find((id) => re.test(id) && id.toLowerCase().endsWith('-medium')) ||
-    pool.find((id) => re.test(id));
+  return pickRelatedModel(pool, lowReq, wantEff);
+}
 
-  if (/flash/i.test(lowReq)) {
-    return (
-      pickWithEffort(/flash/i) ||
-      pickWithEffort(/hydrogen/i) ||
-      pickWithEffort(/neon/i) ||
-      pickWithEffort(/carbon/i) ||
-      pool[0]
-    );
+// Each family has its own substitution order. Only then compare effort levels.
+const modelFamilies = [
+  ['flash', 'hydrogen', 'neon', 'carbon'],
+  ['helium', 'hydrogen', 'gemini'],
+  ['hydrogen', 'helium', 'gemini'],
+  ['neon', 'hydrogen', 'gemini'],
+  ['argon', 'carbon', 'gemini'],
+  ['carbon', 'argon', 'hydrogen', 'gemini'],
+  ['opus', 'sonnet'],
+  ['sonnet', 'opus'],
+] as const;
+
+function pickRelatedModel(pool: string[], requested: string, effort: string) {
+  const families = modelFamilies.find(([first]) => requested.includes(first));
+  if (!families) return pool.find((id) => id.toLowerCase().endsWith('-' + effort)) || pool[0];
+  for (const family of families) {
+    const related = pool.filter(id => id.toLowerCase().includes(family));
+    if (!related.length) continue;
+    for (const level of [effort, 'low', 'medium']) {
+      const exact = related.find(id => id.toLowerCase().endsWith('-' + level));
+      if (exact) return exact;
+    }
+    return related[0];
   }
-  if (/helium/i.test(lowReq))
-    return (
-      pickWithEffort(/helium/i) || pickWithEffort(/hydrogen/i) || pickWithEffort(/gemini/i) || pool[0]
-    );
-  if (/hydrogen/i.test(lowReq))
-    return (
-      pickWithEffort(/hydrogen/i) || pickWithEffort(/helium/i) || pickWithEffort(/gemini/i) || pool[0]
-    );
-  if (/neon/i.test(lowReq))
-    return pickWithEffort(/neon/i) || pickWithEffort(/hydrogen/i) || pickWithEffort(/gemini/i) || pool[0];
-  if (/argon/i.test(lowReq))
-    return pickWithEffort(/argon/i) || pickWithEffort(/carbon/i) || pickWithEffort(/gemini/i) || pool[0];
-  if (/carbon/i.test(lowReq))
-    return (
-      pickWithEffort(/carbon/i) ||
-      pickWithEffort(/argon/i) ||
-      pickWithEffort(/hydrogen/i) ||
-      pickWithEffort(/gemini/i) ||
-      pool[0]
-    );
-  if (/opus/i.test(lowReq)) return pickWithEffort(/opus/i) || pickWithEffort(/sonnet/i) || pool[0];
-  if (/sonnet/i.test(lowReq)) return pickWithEffort(/sonnet/i) || pickWithEffort(/opus/i) || pool[0];
-
-  return pool.find((id) => id.toLowerCase().endsWith(`-${wantEff}`)) || pool[0];
+  return pool[0];
 }
 
 export function filterAccessibleClientModels(
@@ -172,7 +161,8 @@ export function filterAccessibleClientModels(
   {
     userTeamsTier = '',
     allowedSortLabels = null,
-  }: { allowedSortLabels?: Set<string> | null; userTeamsTier?: string } = {},
+    allowUnfilteredFallback = true,
+  }: { allowedSortLabels?: Set<string> | null; userTeamsTier?: string; allowUnfilteredFallback?: boolean } = {},
 ) {
   const list = Array.isArray(rawConfigs) ? rawConfigs.filter((x) => x && typeof x === 'object') : [];
   if (list.length === 0) return [];
@@ -207,7 +197,7 @@ export function filterAccessibleClientModels(
     return true;
   });
 
-  return filtered.length > 0 ? filtered : list;
+  return filtered.length || !allowUnfilteredFallback ? filtered : list;
 }
 export function buildFirstTurnSystemEnvelope(
   _workspaceDir: string,

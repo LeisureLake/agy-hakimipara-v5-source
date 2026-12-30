@@ -166,6 +166,12 @@ type QzonePreferences = Partial<{
   recordSightingsToSharedMemory: boolean;
   replyToCommentsEnabled: boolean;
   minPostIntervalMin: number;
+  postAgent: boolean;
+  postNativeImage: boolean;
+  postSchedule: boolean;
+  postPublic: boolean;
+  browseVision: boolean;
+  browseMain: boolean;
   autoPostHour: number;
   friendFilterMode: string;
   interactStrategy: string;
@@ -280,10 +286,9 @@ function pickTrpgSpeakerColor(name = '') {
 let __qzFormHydrated = false;
 let __qzCookieDirty = false;
 let __qzEditSeq = 0;
-function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) {
+function renderQzoneBadges(data: QzoneStatus) {
   const cfg = data.config || {};
   const cred = data.credential || {};
-  const ledger = data.ledger || {};
   const mcpBadge = document.getElementById('qzMcpBadge');
   if (mcpBadge) {
     const active = Boolean(data.mcpToolActive ?? cfg.enabled);
@@ -297,6 +302,11 @@ function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) 
       : `凭据通道：${cfg.cookieMode || 'onebot'}`;
     authBadge.className = cred.ready ? 'pill g' : 'pill';
   }
+}
+function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) {
+  const cfg = data.config || {};
+  const ledger = data.ledger || {};
+  renderQzoneBadges(data);
   const clearBtn = document.getElementById('qzClearPauseBtn') as HTMLButtonElement | null;
   if (clearBtn) clearBtn.hidden = !ledger.pausedReason;
   const sumEl = document.getElementById('qzLedgerSummary');
@@ -330,6 +340,12 @@ function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) 
       setVal('qzDailyPostLimit', cfg.dailyPostLimit ?? 3);
       setVal('qzMinPostIntervalMin', cfg.minPostIntervalMin ?? 30);
       setVal('qzDailyInteractLimit', cfg.dailyInteractLimit ?? 20);
+      setChk('qzPostAgent', cfg.postAgent === true);
+      setChk('qzPostNativeImage', cfg.postNativeImage === true);
+      setChk('qzPostSchedule', cfg.postSchedule !== false);
+      setChk('qzPostPublic', cfg.postPublic === true);
+      setChk('qzBrowseVision', cfg.browseVision === true);
+      setChk('qzBrowseMain', cfg.browseMain === true);
       setVal('qzAutoPostHour', cfg.autoPostHour ?? 20);
       setVal('qzFriendFilterMode', cfg.friendFilterMode || 'all');
       setVal('qzInteractStrategy', cfg.interactStrategy || 'like_and_comment');
@@ -379,6 +395,10 @@ async function loadQzoneStatus({ fillForm = false, verify = false } = {}) {
 }
 
 let __qzAutoSaveTimer: number | null = null;
+function qzoneNumber(id: string, fallback: number) {
+  const field = document.getElementById(id) as HTMLInputElement | null;
+  return Number(field?.value ?? fallback);
+}
 async function saveQzoneConfigFromUi({ silentToast = false } = {}) {
   if (silentToast && (!__qzFormHydrated || document.getElementById('section-v2-qzone')?.hidden)) {
     return;
@@ -415,32 +435,26 @@ async function saveQzoneConfigFromUi({ silentToast = false } = {}) {
         (document.getElementById('qzReplyToCommentsEnabled') as HTMLInputElement | null)?.checked,
       ),
       cookieMode: (document.getElementById('qzCookieMode') as HTMLInputElement | null)?.value || 'onebot',
-      dailyPostLimit: Number((document.getElementById('qzDailyPostLimit') as HTMLInputElement | null)?.value ?? 3),
-      minPostIntervalMin: Number(
-        (document.getElementById('qzMinPostIntervalMin') as HTMLInputElement | null)?.value ?? 30,
-      ),
-      dailyInteractLimit: Number(
-        (document.getElementById('qzDailyInteractLimit') as HTMLInputElement | null)?.value ?? 20,
-      ),
-      autoPostHour: Number((document.getElementById('qzAutoPostHour') as HTMLInputElement | null)?.value ?? 20),
+      dailyPostLimit: qzoneNumber('qzDailyPostLimit', 3),
+      minPostIntervalMin: qzoneNumber('qzMinPostIntervalMin', 30),
+      dailyInteractLimit: qzoneNumber('qzDailyInteractLimit', 20),
+      postAgent: (document.getElementById('qzPostAgent') as HTMLInputElement | null)?.checked === true,
+      postNativeImage: (document.getElementById('qzPostNativeImage') as HTMLInputElement | null)?.checked === true,
+      postSchedule: (document.getElementById('qzPostSchedule') as HTMLInputElement | null)?.checked === true,
+      postPublic: (document.getElementById('qzPostPublic') as HTMLInputElement | null)?.checked === true,
+      browseVision: (document.getElementById('qzBrowseVision') as HTMLInputElement | null)?.checked === true,
+      browseMain: (document.getElementById('qzBrowseMain') as HTMLInputElement | null)?.checked === true,
+      autoPostHour: qzoneNumber('qzAutoPostHour', 20),
       friendFilterMode: (document.getElementById('qzFriendFilterMode') as HTMLInputElement | null)?.value || 'all',
       interactStrategy:
         (document.getElementById('qzInteractStrategy') as HTMLInputElement | null)?.value || 'like_and_comment',
-      commentProbability: Number(
-        (document.getElementById('qzCommentProbability') as HTMLInputElement | null)?.value ?? 0.35,
-      ),
+      commentProbability: qzoneNumber('qzCommentProbability', 0.35),
       browseActiveHours:
         (document.getElementById('qzBrowseActiveHours') as HTMLInputElement | null)?.value?.trim() ||
         '09:00-23:00',
-      browseMinIntervalMin: Number(
-        (document.getElementById('qzBrowseMinIntervalMin') as HTMLInputElement | null)?.value ?? 30,
-      ),
-      browseMaxIntervalMin: Number(
-        (document.getElementById('qzBrowseMaxIntervalMin') as HTMLInputElement | null)?.value ?? 90,
-      ),
-      browseBatchSize: Number(
-        (document.getElementById('qzBrowseBatchSize') as HTMLInputElement | null)?.value ?? 5,
-      ),
+      browseMinIntervalMin: qzoneNumber('qzBrowseMinIntervalMin', 30),
+      browseMaxIntervalMin: qzoneNumber('qzBrowseMaxIntervalMin', 90),
+      browseBatchSize: qzoneNumber('qzBrowseBatchSize', 5),
       maxRepliesPerFeed: maxRepliesRaw === '' || maxRepliesRaw === undefined ? 2 : Number(maxRepliesRaw),
       friendWhitelist:
         (document.getElementById('qzFriendWhitelist') as HTMLInputElement | null)?.value?.trim() || '',
@@ -501,6 +515,12 @@ for (const id of [
   'qzDailyPostLimit',
   'qzMinPostIntervalMin',
   'qzDailyInteractLimit',
+  'qzPostAgent',
+  'qzPostNativeImage',
+  'qzPostSchedule',
+  'qzPostPublic',
+  'qzBrowseVision',
+  'qzBrowseMain',
   'qzAutoPostHour',
   'qzFriendFilterMode',
   'qzInteractStrategy',

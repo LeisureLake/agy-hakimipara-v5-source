@@ -2,7 +2,7 @@ import { fallbackChannel } from './runtime-error-telemetry.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { resolveFfmpeg } from './voice-core.js';
 import type { NativeMedia, Grid } from './v5/native-media-types.js';
 import {
@@ -11,6 +11,9 @@ import {
   NATIVE_AUDIO_DEFAULTS,
   detectVideoFormat,
   detectAudioFormat,
+  mediaFileStat,
+  pruneBarrier,
+  pruneBeforePrepare,
   pruneMediaCache,
   localVideoClipModeRank,
   computeDynamicVideoRateCap,
@@ -22,7 +25,6 @@ import {
   loadAndPruneLocalVideoCache,
   lookupLocalVideoCacheByMessage,
   saveLocalVideoWatchNote,
-  atomicWriteBuffer,
 } from './v5/video-cache.js';
 import { prepareLocalVideoWithCache } from './v5/local-video.js';
 /**
@@ -74,15 +76,34 @@ type PreparationResult =
       startSecApplied?: never;
       maxSecondsApplied?: never;
     };
-function findCachedVideo(
+async function publishMedia(file: string, buffer: Buffer) {
+  const temp = file + '.' + randomUUID() + '.tmp';
+  const fd = await fs.promises.open(temp, 'wx', 0o600);
+  try {
+    try {
+      await fd.writeFile(buffer);
+    } finally {
+      await fd.close();
+    }
+    // A concurrent directory sweep must finish before the new file becomes visible.
+    await pruneBarrier(file);
+    if ((await mediaFileStat(file))?.isSymbolicLink()) throw new Error('拒绝写入符号链接路径');
+    await fs.promises.rename(temp, file);
+  } catch (cause) {
+    await fs.promises.rm(temp, { force: true }).catch(error => fallbackChannel.publish('native-media:cleanup:publishMedia', error));
+    throw cause;
+  }
+}
+
+async function findCachedVideo(
   cachedMp4: string,
   cachedDirect: string,
   detectedExt: string,
   maxBytes: number,
-): PreparedFile | null {
-  if (fs.existsSync(cachedMp4)) {
-    const st = fs.statSync(cachedMp4);
-    if (st.size > 0 && st.size <= maxBytes) {
+): Promise<PreparedFile | null> {
+  {
+    const st = await mediaFileStat(cachedMp4);
+    if (st?.isFile() && st.size > 0 && st.size <= maxBytes) {
       return {
         ok: true,
         filePath: cachedMp4,
@@ -93,9 +114,9 @@ function findCachedVideo(
       };
     }
   }
-  if (fs.existsSync(cachedDirect)) {
-    const st = fs.statSync(cachedDirect);
-    if (st.size > 0 && st.size <= maxBytes) {
+  {
+    const st = await mediaFileStat(cachedDirect);
+    if (st?.isFile() && st.size > 0 && st.size <= maxBytes) {
       const cachedMime =
         detectedExt === '.webm' ? 'video/webm' : detectedExt === '.mov' ? 'video/quicktime' : 'video/mp4';
       return {
@@ -131,24 +152,23 @@ export async function prepareNativeVideoFile({
   }
   if (!cacheDir) return { ok: false, error: '未指定受控缓存目录 cacheDir' };
 
-  fs.mkdirSync(cacheDir, { recursive: true });
-  pruneMediaCache(cacheDir);
+  await pruneBeforePrepare(cacheDir);
 
   const hash = createHash('sha1').update(buffer).digest('hex').slice(0, 16);
   const directCacheExt = detectedExt === '.webm' || detectedExt === '.mov' ? detectedExt : '.mp4';
   const cachedMp4 = path.resolve(cacheDir, `vid_${hash}.mp4`);
   const cachedDirect = path.resolve(cacheDir, `vid_${hash}${directCacheExt}`);
 
-  const hit = findCachedVideo(cachedMp4, cachedDirect, detectedExt, maxBytes);
+  const hit = await findCachedVideo(cachedMp4, cachedDirect, detectedExt, maxBytes);
   if (hit) return hit;
 
   const ff = ffmpegPath || resolveFfmpeg();
   if (ff) {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-nvid-'));
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-nvid-'));
     const inFile = path.join(tmpDir, `in${detectedExt}`);
     const outFile = path.join(tmpDir, 'out.mp4');
     try {
-      fs.writeFileSync(inFile, buffer);
+      await fs.promises.writeFile(inFile, buffer);
       const runPass = (h: number, targetFps: number, crf: number) =>
         runFfmpegAsync(
           ff,
@@ -184,16 +204,16 @@ export async function prepareNativeVideoFile({
         );
 
       let res = await runPass(maxHeight, fps, 30);
-      if (res.status === 0 && fs.existsSync(outFile)) {
-        let outStat = fs.statSync(outFile);
+      if (res.status === 0 && await mediaFileStat(outFile)) {
+        let outStat = await fs.promises.stat(outFile);
         if (outStat.size > maxBytes) {
           res = await runPass(360, 4, 34);
-          if (res.status === 0 && fs.existsSync(outFile)) {
-            outStat = fs.statSync(outFile);
+          if (res.status === 0 && await mediaFileStat(outFile)) {
+            outStat = await fs.promises.stat(outFile);
           }
         }
         if (outStat.size > 0 && outStat.size <= maxBytes) {
-          atomicWriteBuffer(cachedMp4, fs.readFileSync(outFile));
+          await publishMedia(cachedMp4, await fs.promises.readFile(outFile));
           return {
             ok: true,
             filePath: cachedMp4,
@@ -209,7 +229,7 @@ export async function prepareNativeVideoFile({
       fallbackChannel.publish('native-media:write:prepareNativeVideoFile.writeFileSync', cause);
     } finally {
       try {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
+        await fs.promises.rm(tmpDir, { recursive: true, force: true });
       } catch (cause) {
         fallbackChannel.publish('native-media:cleanup:prepareNativeVideoFile.rmSync', cause);
       }
@@ -221,7 +241,7 @@ export async function prepareNativeVideoFile({
     (detectedExt === '.mp4' || detectedExt === '.webm' || detectedExt === '.mov') &&
     buffer.length <= maxBytes
   ) {
-    atomicWriteBuffer(cachedDirect, buffer);
+    await publishMedia(cachedDirect, buffer);
     return {
       ok: true,
       filePath: cachedDirect,
@@ -259,11 +279,11 @@ export async function extractVideoStoryboardGrid({
     ? Math.max(1500, Math.min(NATIVE_VIDEO_DEFAULTS.timeoutMs, remMs - 300))
     : NATIVE_VIDEO_DEFAULTS.timeoutMs;
   const ext = detectVideoFormat(buffer) || '.mp4';
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-grid-'));
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-grid-'));
   const inFile = path.join(tmpDir, `in${ext}`);
   const outFile = path.join(tmpDir, 'grid.jpg');
   try {
-    fs.writeFileSync(inFile, buffer);
+    await fs.promises.writeFile(inFile, buffer);
     const res = await runFfmpegAsync(
       ff,
       [
@@ -284,8 +304,8 @@ export async function extractVideoStoryboardGrid({
       { signal },
     );
     if (res.aborted) return { ok: false, aborted: true, error: '客户端连接已断开，已中止九宫格抽帧' };
-    if (res.status === 0 && fs.existsSync(outFile)) {
-      const outBuf = fs.readFileSync(outFile);
+    if (res.status === 0 && await mediaFileStat(outFile)) {
+      const outBuf = await fs.promises.readFile(outFile);
       if (outBuf.length > 0) {
         return {
           ok: true,
@@ -300,24 +320,24 @@ export async function extractVideoStoryboardGrid({
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   } finally {
     try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
+      await fs.promises.rm(tmpDir, { recursive: true, force: true });
     } catch (cause) {
       fallbackChannel.publish('native-media:cleanup:extractVideoStoryboardGrid.rmSync', cause);
     }
   }
 }
 
-function findCachedAudio(
+async function findCachedAudio(
   cachedMp3: string,
   cachedDirect: string,
   directExt: string,
   maxBytes: number,
   cleanStartSec: number,
   effectiveMaxSec: number,
-): PreparedFile | null {
-  if (fs.existsSync(cachedMp3)) {
-    const st = fs.statSync(cachedMp3);
-    if (st.size > 0 && st.size <= maxBytes) {
+): Promise<PreparedFile | null> {
+  {
+    const st = await mediaFileStat(cachedMp3);
+    if (st?.isFile() && st.size > 0 && st.size <= maxBytes) {
       return {
         ok: true,
         filePath: cachedMp3,
@@ -330,9 +350,9 @@ function findCachedAudio(
       };
     }
   }
-  if (cachedDirect && fs.existsSync(cachedDirect)) {
-    const st = fs.statSync(cachedDirect);
-    if (st.size > 0 && st.size <= maxBytes) {
+  if (cachedDirect) {
+    const st = await mediaFileStat(cachedDirect);
+    if (st?.isFile() && st.size > 0 && st.size <= maxBytes) {
       return {
         ok: true,
         filePath: cachedDirect,
@@ -365,12 +385,12 @@ export async function prepareNativeAudioFile({
   }
   if (!cacheDir) return { ok: false, error: '未指定受控缓存目录 cacheDir' };
 
-  fs.mkdirSync(cacheDir, { recursive: true });
-  pruneMediaCache(cacheDir);
+  const parsedStartSec = Number(startSec);
+  await pruneBeforePrepare(cacheDir);
 
   const cleanStartSec =
-    Number.isFinite(Number(startSec)) && Number(startSec) > 0
-      ? Math.min(3600, Math.round(Number(startSec) * 10) / 10)
+    Number.isFinite(parsedStartSec) && parsedStartSec > 0
+      ? Math.min(3600, Math.round(parsedStartSec * 10) / 10)
       : 0;
   const parsedMaxSec = Number(maxSeconds);
   const isUnlimitedDuration = !Number.isFinite(parsedMaxSec) || parsedMaxSec <= 0;
@@ -389,16 +409,16 @@ export async function prepareNativeAudioFile({
       ? path.resolve(cacheDir, `aud_${hash}${directExt}`)
       : '';
 
-  const hit = findCachedAudio(cachedMp3, cachedDirect, directExt, maxBytes, cleanStartSec, effectiveMaxSec);
+  const hit = await findCachedAudio(cachedMp3, cachedDirect, directExt, maxBytes, cleanStartSec, effectiveMaxSec);
   if (hit) return hit;
 
   const ff = ffmpegPath || resolveFfmpeg();
   if (ff && detectedExt !== '.silk') {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-naud-'));
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-naud-'));
     const inFile = path.join(tmpDir, `in${detectedExt}`);
     const outFile = path.join(tmpDir, 'out.mp3');
     try {
-      fs.writeFileSync(inFile, buffer);
+      await fs.promises.writeFile(inFile, buffer);
       let appliedStart = cleanStartSec;
       const buildFfmpegArgs = (seekSec: number) => [
         '-y',
@@ -418,22 +438,21 @@ export async function prepareNativeAudioFile({
         outFile,
       ];
       let res = await runFfmpegAsync(ff, buildFfmpegArgs(appliedStart), NATIVE_AUDIO_DEFAULTS.timeoutMs);
-      let validOut = res.status === 0 && fs.existsSync(outFile) && fs.statSync(outFile).size >= 1024;
+      const validOut = res.status === 0 && ((await mediaFileStat(outFile))?.size ?? 0) >= 1024;
       // 若音源是 30 秒试听片段而 startSec 超出总长，自动回退到从 0 秒截取
       if (!validOut && appliedStart > 0) {
         try {
-          if (fs.existsSync(outFile)) fs.unlinkSync(outFile);
+          await fs.promises.rm(outFile, { force: true });
         } catch (cause) {
           fallbackChannel.publish('native-media:cleanup:prepareNativeAudioFile.unlinkSync', cause);
         }
         appliedStart = 0;
         res = await runFfmpegAsync(ff, buildFfmpegArgs(0), NATIVE_AUDIO_DEFAULTS.timeoutMs);
-        validOut = res.status === 0 && fs.existsSync(outFile) && fs.statSync(outFile).size > 0;
       }
-      if (res.status === 0 && fs.existsSync(outFile)) {
-        const outStat = fs.statSync(outFile);
+      if (res.status === 0 && await mediaFileStat(outFile)) {
+        const outStat = await fs.promises.stat(outFile);
         if (outStat.size > 0 && outStat.size <= maxBytes) {
-          atomicWriteBuffer(cachedMp3, fs.readFileSync(outFile));
+          await publishMedia(cachedMp3, await fs.promises.readFile(outFile));
           return {
             ok: true,
             filePath: cachedMp3,
@@ -450,7 +469,7 @@ export async function prepareNativeAudioFile({
       fallbackChannel.publish('native-media:write:prepareNativeAudioFile.writeFileSync', cause);
     } finally {
       try {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
+        await fs.promises.rm(tmpDir, { recursive: true, force: true });
       } catch (cause) {
         fallbackChannel.publish('native-media:cleanup:prepareNativeAudioFile.rmSync', cause);
       }
@@ -458,7 +477,7 @@ export async function prepareNativeAudioFile({
   }
 
   if (cachedDirect && buffer.length <= maxBytes) {
-    atomicWriteBuffer(cachedDirect, buffer);
+    await publishMedia(cachedDirect, buffer);
     const mimeMap: Record<string, string> = {
       '.mp3': 'audio/mpeg',
       '.wav': 'audio/wav',

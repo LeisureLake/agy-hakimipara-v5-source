@@ -455,6 +455,26 @@ for (const id of [
   }
 });
 
+function idiomFields(item: Record<string, unknown>) {
+  return [
+    String(item.pinyin ?? item.py ?? '').trim(),
+    String(item.explanation ?? item.def ?? item.meaning ?? item.desc ?? '').trim(),
+    String(item.derivation ?? item.origin ?? item.source ?? '').trim(),
+    String(item.example ?? item.sample ?? item.sentence ?? '').trim(),
+  ];
+}
+async function compactIdiomRows(rows: Record<string, unknown>[]) {
+  const compactMap: Record<string, string[]> = Object.create(null);
+  for (let i = 0; i < rows.length; i++) {
+    if (i && i % 4096 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const item = rows[i];
+    if (!item || typeof item !== 'object') continue;
+    const w = String(item.word ?? item.idiom ?? item.term ?? item.name ?? '').trim();
+    if (!w) continue;
+    compactMap[w] = idiomFields(item);
+  }
+  return compactMap;
+}
 (document.getElementById('v2IdiomDictFileInput') as HTMLInputElement | null)?.addEventListener(
   'change',
   async function () {
@@ -487,22 +507,7 @@ for (const id of [
         }
         return;
       }
-      let compactData: unknown = parsed;
-      if (Array.isArray(parsed)) {
-        const compactMap: Record<string, string[]> = Object.create(null);
-        for (const item of parsed) {
-          if (!item || typeof item !== 'object') continue;
-          const w = String(item.word ?? item.idiom ?? item.term ?? item.name ?? '').trim();
-          if (!w) continue;
-          compactMap[w] = [
-            String(item.pinyin ?? item.py ?? '').trim(),
-            String(item.explanation ?? item.def ?? item.meaning ?? item.desc ?? '').trim(),
-            String(item.derivation ?? item.origin ?? item.source ?? '').trim(),
-            String(item.example ?? item.sample ?? item.sentence ?? '').trim(),
-          ];
-        }
-        compactData = compactMap;
-      }
+      const compactData = Array.isArray(parsed) ? await compactIdiomRows(parsed) : parsed;
       const mode =
         (document.getElementById('v2IdiomDictMode') as HTMLInputElement | null)?.value === 'replace'
           ? 'replace'

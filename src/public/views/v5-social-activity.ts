@@ -144,11 +144,8 @@ function onV2ConfigEdit(ev: Event) {
   if (!el || !el.closest || !el.closest('#section-social-v2')) return;
   if (!el.matches('input,select,textarea')) return;
   if (el.dataset?.noAutosave === '1') return;
-  if (V2_SELF_SAVING_CONTROL_IDS.has(el.id)) {
-    updateV2PromptOverheadCard();
-    return;
-  }
   if (
+    V2_SELF_SAVING_CONTROL_IDS.has(el.id) ||
     el.closest(
       '#cgEditPanel, .wake-slider-bar, #v2SmartChimeSection, #v2FeatureHub, #v2GroupProactivePage, #v2OwnerProactivePage, #v2MusicConfigPage, #v2PresetEditorBar',
     )

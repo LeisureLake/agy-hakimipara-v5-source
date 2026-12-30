@@ -310,16 +310,10 @@ const scanMathPrefix = (src: string) => {
     while (pos < src.length && /\s/.test(src[pos]!)) pos += 1;
     while (pos < src.length) {
       const ch = normOp(src[pos]!);
-      if (ch === '+' || ch === '-') {
-        pos += 1;
-        while (pos < src.length && /\s/.test(src[pos]!)) pos += 1;
-      } else if (ch === '(') {
-        depth += 1;
-        pos += 1;
-        while (pos < src.length && /\s/.test(src[pos]!)) pos += 1;
-      } else {
-        break;
-      }
+      if (ch !== '+' && ch !== '-' && ch !== '(') break;
+      if (ch === '(') depth += 1;
+      pos += 1;
+      while (pos < src.length && /\s/.test(src[pos]!)) pos += 1;
     }
     const rem = src.slice(pos);
     const am = atomRe.exec(rem) || bareIdentRe.exec(rem);

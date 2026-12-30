@@ -8,6 +8,7 @@ interface SendOptions {
   stillActive?: () => boolean | undefined;
 }
 interface Channel extends SendOptions {
+  memoryOnly?:boolean;
   id?: string;
   baseUrl: string;
   apiKey: string;
@@ -15,6 +16,7 @@ interface Channel extends SendOptions {
   position: number;
 }
 interface ProviderRequest {
+  images: readonly {mimeType:string;data:string}[];
   systemPrompt: string;
   userPrompt: string;
   cfg: SemanticAuxConfig;
@@ -115,6 +117,9 @@ async function rejectedThinkingParam(res: Response, field: string) {
   return (Array.isArray(detail) ? detail : [detail]).some((err) => isThinkingRejection(err, field));
 }
 
+function redirectPolicy(position:number,channel:Channel):RequestRedirect{
+  return position>1||channel.memoryOnly?'manual':'follow';
+}
 function createSend({ fetchImpl, log }: SemanticContext) {
   // 两次请求复用同一信号和原始载荷，不延长当前通道的总预算，也不改变下一通道的设置。
   async function postChat(
@@ -137,7 +142,7 @@ function createSend({ fetchImpl, log }: SemanticContext) {
     return send(payload);
   }
 
-  async function requestOpenAiChat(channel: Channel, messages: { role: string; content: string }[], budget: number) {
+  async function requestOpenAiChat(channel: Channel, messages: { role: string; content: unknown }[], budget: number) {
     const { baseUrl, apiKey, model, position } = channel;
     const endpoint = buildApiUrl(baseUrl, '/chat/completions');
     const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -154,7 +159,7 @@ function createSend({ fetchImpl, log }: SemanticContext) {
     });
     let res, text;
     try {
-      const redirect: RequestRedirect = position > 1 ? 'manual' : 'follow';
+      const redirect: RequestRedirect = redirectPolicy(position,channel);
       const init = { method: 'POST', headers, signal: controller.signal, redirect };
       res = await postChat(endpoint, init, payload, channel, timeout);
       if (res.ok) text = await Promise.race([res.text(), timeout]);
@@ -255,10 +260,21 @@ function createImageDescription({ readCfg, primaryUnchanged }: SemanticContext, 
 
   return describeImageWithLlm;
 }
+function authorizedFallbacks(cfg:SemanticAuxConfig,images:ProviderRequest['images']) {
+  return images.length ? [] : cfg.openaiFallbacks;
+}
+
+function contentParts(text:string, images:ProviderRequest['images']) {
+  if (!images.length) return text;
+  return [{type:'text',text},...images.slice(0,2).map(img=>({
+    type:'image_url',image_url:{url:'data:'+img.mimeType+';base64,'+img.data},
+  }))];
+}
+
 export function createSemanticProvider(context: SemanticContext) {
   const { primaryUnchanged, sourceCfg, normalizeOpenaiFallbacks, thinkingScope, log } = context;
   const { postChat, requestOpenAiChat } = createSend(context);
-  async function callOpenAiChat({ systemPrompt, userPrompt, cfg, saved, timeoutMs, taskKind, modelLabel }: ProviderRequest) {
+  async function callOpenAiChat({ images, systemPrompt, userPrompt, cfg, saved, timeoutMs, taskKind, modelLabel }: ProviderRequest) {
     const { openaiBaseUrl: baseUrl, openaiApiKey: apiKey, openaiChatModel: model } = cfg;
     const inScope = (scope: string) => taskKind === 'silence_judge' || scope === 'all';
     const applyDisableThinking = inScope(cfg.disableThinkingScope);
@@ -268,17 +284,19 @@ export function createSemanticProvider(context: SemanticContext) {
         apiKey,
         model: model || 'gpt-4o-mini',
         position: 1,
+        memoryOnly:taskKind==='memory_override',
         disableThinking: cfg.disableThinking && applyDisableThinking,
         stillActive: () => primaryUnchanged(saved),
       },
-      ...cfg.openaiFallbacks
+      ...authorizedFallbacks(cfg,images)
         .map((entry, index) => ({
           ...entry,
           position: index + 2,
         }))
         .filter((entry) => entry.enabled),
     ];
-    const messages = [...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []), { role: 'user', content: userPrompt }];
+    const messages = [...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []), { role: 'user', content: contentParts(userPrompt,images) }];
+    // 带图片时只允许首个通道。
     // 总预算不随通道数增加。为每个可用通道留出时间，快速失败时剩余时间留给后续模型。
     const deadline = performance.now() + timeoutMs;
     // 手写配置可能没有 ID。只按唯一的地址和模型补齐 ID，绝不继承已撤销的密钥。

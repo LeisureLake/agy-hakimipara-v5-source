@@ -35,8 +35,7 @@ interface Context extends Partial<ConfigFiles<Config>> {
  * - POST /api/join-requests/clear           : 清理已处理的终态历史申请
  * - POST /api/group-admin/agent/execute     : 供按需物理暴露的 qq_group_admin MCP 工具执行群管动作（强制校验会话令牌与 botPermissions）
  */
-import fs from 'node:fs';
-import path from 'node:path';
+import { updateConfigSection } from '../v5/atomic-json-writer.js';
 import { normalizeJoinRequestsConfig } from '../join-requests.js';
 
 export function createJoinRequestRoutes(ctx: Context) {
@@ -63,13 +62,11 @@ export function createJoinRequestRoutes(ctx: Context) {
       return true;
     }
 
-    const liveCfg = typeof ctx.getCfg === 'function' ? ctx.getCfg() : ctx.cfg || {};
-
     if (req.method === 'GET' && url.pathname === '/api/join-requests/config')
-      return getJoinRequestsConfig(input, liveCfg);
+      return getJoinRequestsConfig(input, ctx.getCfg?.() ?? ctx.cfg ?? {});
 
     if (req.method === 'POST' && url.pathname === '/api/join-requests/config')
-      return postJoinRequestsConfig(input, liveCfg);
+      return postJoinRequestsConfig(input);
 
     if (req.method === 'GET' && url.pathname === '/api/join-requests/list') return getJoinRequestsList(input);
 
@@ -162,25 +159,11 @@ function getJoinRequestsConfig({ mgr, sendJson }: RouteInput, liveCfg: Config) {
   return true;
 }
 
-async function postJoinRequestsConfig({ readBody, ctx, mgr, sendJson }: RouteInput, liveCfg: Config) {
+async function postJoinRequestsConfig({ readBody, ctx, mgr, sendJson }: RouteInput) {
   const body = await readBody();
-  const prev = normalizeJoinRequestsConfig(liveCfg?.joinRequests);
-  const next = normalizeJoinRequestsConfig({
-    ...prev,
-    ...(body && typeof body === 'object' ? body : {}),
-  });
-  if (typeof ctx.readConfigObject === 'function' && typeof ctx.atomicWriteJson === 'function' && ctx.ROOT) {
-    const configFile = path.join(ctx.ROOT, 'config.json');
-    const fileObj =
-      (ctx.readConfigObject.length >= 1 && !fs.existsSync(configFile)
-        ? {}
-        : ctx.readConfigObject(configFile)) || {};
-    fileObj.joinRequests = next;
-    ctx.atomicWriteJson(configFile, fileObj);
-  }
-  if (liveCfg && typeof liveCfg === 'object') {
-    liveCfg.joinRequests = next;
-  }
+  const { previous: prev, next } = updateConfigSection(ctx, 'joinRequests', normalizeJoinRequestsConfig, base =>
+    normalizeJoinRequestsConfig({ ...normalizeJoinRequestsConfig(base), ...body }),
+  );
   if (!prev.enabled && next.enabled && next.syncOnConnect) {
     void mgr.syncFromOneBot().catch((cause) => fallbackChannel.publish('routes.join-requests:notify:postJoinRequestsConfig.syncFromOneBot', cause));
   }

@@ -1,5 +1,5 @@
 import type { estimatePreToggleSavings } from '../prompt-audit.js';
-import type { Request, Tools, Fields } from '../routes/http.js';
+import type { Request, Tools, Fields } from '../contracts/http.js';
 import type { Endpoint, Info } from '../client-ls-maintenance.js';
 import type { createMemoryAndLoopMonitor, createStabilityMaintenanceScheduler } from '../runtime-stability.js';
 import path from 'node:path';
@@ -26,7 +26,7 @@ export const host = globalThis as typeof globalThis & {
   __qqCatBridgeOwnerState?: ReturnType<typeof createBridgeRuntimeOwnerState>;
   __qqCatUpdateProgress?: Fields;
   __qqCatUpdateBusy?: boolean;
-  __qqCatGracefulStopSubsystems?(opts: { closeServers: boolean }): void;
+  __qqCatGracefulStopSubsystems?(opts: { closeServers: boolean }): void | Promise<void>;
 };
 
 export interface Context {
@@ -48,7 +48,7 @@ export interface Context {
   getDefaultModel?(): string;
   priceTable: NonNullable<Estimate['priceTable']>;
   getConsoleAssetVer?(): string;
-  getLocalVersionInfo(root?: string): Version;
+  getLocalVersionInfo(root?: string): Version | Promise<Version>;
   getInstalledPluginDir(): string;
   checkPluginUpdate(opts: Fields): Promise<{ channel?: string }>;
   requireUpdateChannel?: typeof import('../self-updater.js').requireUpdateChannel;
@@ -67,7 +67,7 @@ export interface Context {
   ): Promise<Info>;
   saveState(): void;
   saveSocialV2State(opts: { immediate: boolean }): void;
-  releaseLock(): void;
+  releaseLock(): void | Promise<void>;
   spawnDetached: typeof import('node:child_process').spawn;
   appendActivity(text: string): void;
   log(text: string, ...details: unknown[]): void;

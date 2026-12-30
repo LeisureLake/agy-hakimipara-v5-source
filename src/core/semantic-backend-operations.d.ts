@@ -4,10 +4,11 @@ import type { JsonMap } from './v5/semantic-json.js';
 export type FallbackRef = Pick<Fallback, 'id' | 'baseUrl' | 'model'> & Partial<Fallback>;
 
 export type Settings = Partial<
-  Record<keyof SemanticAuxConfig | 'clearOpenaiApiKey' | 'clearEmbeddingApiKey', unknown>
+  Record<keyof SemanticAuxConfig | 'clearMemoryOpenaiApiKey' | 'clearOpenaiApiKey' | 'clearEmbeddingApiKey', unknown>
 >;
 
 export interface ChatRequest {
+  images?: readonly {mimeType:string;data:string}[];
   systemPrompt?: string;
   userPrompt?: string;
   timeoutMs?: number;
@@ -29,7 +30,7 @@ export type SemanticContext = {
   fetchImpl: typeof fetch;
   log: (message: string) => void;
   antigravityChatFn:
-    ((request: { model: string; prompt: string; timeoutMs: number }) => Promise<unknown>) | null;
+    ((request: { model: string; prompt: string; timeoutMs: number; memoryOnly?:boolean }) => Promise<unknown>) | null;
   antigravityReadyFn: ((options: { force: boolean }) => boolean | Promise<boolean>) | null;
   normalizeOpenaiFallbacks: (raw: unknown, previous: readonly FallbackRef[]) => Fallback[];
   thinkingScope: (value: unknown) => 'all' | 'silence_only';

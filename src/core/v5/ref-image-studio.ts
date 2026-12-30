@@ -169,10 +169,10 @@ async function readGenerationResult(
 
   if (typeof outputDir !== 'string') throw new TypeError('outputDir must be a string');
   const destDir = path.resolve(outputDir);
-  fs.mkdirSync(destDir, { recursive: true });
+  await fs.promises.mkdir(destDir, { recursive: true });
   const outName = `agy_studio_${Date.now()}_${crypto.randomBytes(3).toString('hex')}${MIME_TO_EXT[outMime]}`;
   const outPath = path.join(destDir, outName);
-  fs.writeFileSync(outPath, outBuf);
+  await fs.promises.writeFile(outPath, outBuf);
   return {
     outputPath: outPath,
     bytes: outBuf.length,
@@ -516,6 +516,10 @@ function resolveComfyUiSize(shape = '1:1 square') {
 /**
  * 构建提交给 ComfyUI `/prompt` 的工作流 JSON（支持内置标准 7 节点文生图或用户自定义 API Format 模板）。
  */
+function resolveComfySeed(seed: WorkflowOptions['seed']) {
+  const value = typeof seed === 'number' || (typeof seed === 'string' && seed.trim()) ? Number(seed) : NaN;
+  return Number.isInteger(value) && value >= 0 ? value : crypto.randomInt(1, 2_147_483_647);
+}
 export function buildComfyUiWorkflow({
   prompt,
   negativePrompt = DEFAULT_STUDIO_CONFIG.comfyuiNegativePrompt,
@@ -534,12 +538,7 @@ export function buildComfyUiWorkflow({
   const { width, height } = resolveComfyUiSize(shape);
   const stepsNum = Math.min(80, Math.max(1, Math.round(Number(steps) || 20)));
   const cfgNum = Math.round(Math.min(20, Math.max(1, Number(cfg) || 7)) * 10) / 10;
-  const requestedSeed =
-    typeof seed === 'number' || (typeof seed === 'string' && seed.trim()) ? Number(seed) : NaN;
-  const seedNum =
-    Number.isInteger(requestedSeed) && requestedSeed >= 0
-      ? requestedSeed
-      : crypto.randomInt(1, 2_147_483_647);
+  const seedNum = resolveComfySeed(seed);
 
   const rawWf = String(workflowJson || '').trim();
   if (rawWf) {
@@ -557,6 +556,7 @@ export function buildComfyUiWorkflow({
     let hasRefMarker = false;
     const replaceNodeVal = (val: unknown): unknown => {
       if (typeof val === 'string') {
+        if (!val.includes('{{')) return val;
         if (val === '{{SEED}}') {
           hasSeedMarker = true;
           return seedNum;
@@ -593,17 +593,12 @@ export function buildComfyUiWorkflow({
       (n): n is JsonRecord & { inputs: JsonRecord } => record(n) && record(n.inputs),
     );
     if (!hasPromptMarker) {
-      const textNode = nodes.find(
-        (n) => n.class_type === 'CLIPTextEncode' && n.inputs && typeof n.inputs === 'object',
-      );
+      const textNode = nodes.find((n) => n.class_type === 'CLIPTextEncode');
       if (textNode) textNode.inputs.text = cleanPrompt;
     }
     if (!hasSeedMarker) {
       const samplerNode = nodes.find(
-        (n) =>
-          (n.class_type === 'KSampler' || n.class_type === 'KSamplerAdvanced') &&
-          n.inputs &&
-          typeof n.inputs === 'object',
+        (n) => n.class_type === 'KSampler' || n.class_type === 'KSamplerAdvanced',
       );
       if (samplerNode) {
         if (samplerNode.inputs.seed !== undefined) samplerNode.inputs.seed = seedNum;
@@ -612,7 +607,7 @@ export function buildComfyUiWorkflow({
     }
     if (!hasRefMarker && refImageName) {
       const loadImgNode = nodes.find(
-        (n) => n.class_type === 'LoadImage' && n.inputs && typeof n.inputs === 'object',
+        (n) => n.class_type === 'LoadImage',
       );
       if (loadImgNode) loadImgNode.inputs.image = refImageName;
     }
@@ -696,10 +691,10 @@ async function waitForComfyImage(
 
   if (typeof outputDir !== 'string') throw new TypeError('outputDir must be a string');
   const destDir = path.resolve(outputDir);
-  fs.mkdirSync(destDir, { recursive: true });
+  await fs.promises.mkdir(destDir, { recursive: true });
   const outName = `agy_comfy_${Date.now()}_${crypto.randomBytes(3).toString('hex')}${MIME_TO_EXT[outMime]}`;
   const outPath = path.join(destDir, outName);
-  fs.writeFileSync(outPath, outBuf);
+  await fs.promises.writeFile(outPath, outBuf);
   return {
     outputPath: outPath,
     bytes: outBuf.length,

@@ -521,6 +521,15 @@ HAGEMI.createFx = function createFx(backCanvas, frontCanvas) {
   }
 
   let zTimer = 0;
+  // Empty layers are still visible on stage. Clear once after the last particle.
+  const painted = new Set<PetContext>();
+  function clearLayer(ctx: PetContext, active: boolean) {
+    if (!active && !painted.has(ctx)) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    if (active) painted.add(ctx);
+    else painted.delete(ctx);
+  }
   return {
     burst(name, x, y, ...rest) {
       if (BURSTS[name]) BURSTS[name](x, y, ...rest);
@@ -533,6 +542,7 @@ HAGEMI.createFx = function createFx(backCanvas, frontCanvas) {
       }
     },
     setCloneImage(bitmap) {
+      if (cloneImage !== bitmap && cloneImage instanceof ImageBitmap) cloneImage.close();
       cloneImage = bitmap;
     },
     setClones(count) {
@@ -582,16 +592,14 @@ HAGEMI.createFx = function createFx(backCanvas, frontCanvas) {
       const hasStash = stash.target > 0 || stash.show >= 0.01;
       const hasBack = hasClones || hasBackParticles;
       const hasFront = hasClones || hasFrontParticles || hasStash;
+      clearLayer(back, hasBack);
+      clearLayer(front, hasFront);
       if (hasBack) {
-        back.setTransform(1, 0, 0, 1, 0, 0);
-        back.clearRect(0, 0, back.canvas.width, back.canvas.height);
         back.setTransform(k, 0, 0, k, marginPx + pose.shiftX * k, marginPx + (pose.bob * 0.5 + pose.shiftY) * k);
         drawClones(back, dt, t, false);
         drawParticles(back, false);
       }
       if (hasFront) {
-        front.setTransform(1, 0, 0, 1, 0, 0);
-        front.clearRect(0, 0, front.canvas.width, front.canvas.height);
         front.setTransform(k, 0, 0, k, marginPx + pose.shiftX * k, marginPx + (pose.bob * 0.5 + pose.shiftY) * k);
         drawClones(front, dt, t, true);
         drawParticles(front, true);

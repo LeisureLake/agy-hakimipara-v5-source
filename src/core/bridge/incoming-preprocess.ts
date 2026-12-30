@@ -1,3 +1,4 @@
+import {createMentionFilter} from '../v5/mention-guard.js';
 import { pickServices as pickInbound } from './send-chain-utils.js';
 type Id = string | number;
 type Channel = 'qq' | 'wechat';
@@ -27,6 +28,7 @@ type Config = {
 };
 type Bot = { _connectionEpoch?: number; _httpEpoch?: number } | null;
 type Ticket = import('./message-intake.js').Ticket & {
+  liveOneBot?: boolean;
   admitEpoch?: number | undefined;
   quotes?: Set<string>;
   resolvedQuotes?: Set<string>;
@@ -215,7 +217,9 @@ export async function readBefore<T>(
 // A missing optional service stays absent, including for exactOptionalPropertyTypes.
 export { pickInbound };
 
-type IntakeOrder = Pick<Dependencies, 'reserve' | 'waitForTurn'>;
+type IntakeOrder = Pick<Dependencies, 'reserve' | 'waitForTurn'> & {
+  stateDir?:string|undefined; muted?:(key:string)=>boolean;
+};
 type IntakePorts = Omit<Dependencies, keyof IntakeOrder>;
 type IntakeGroups = {
   admission: Pick<
@@ -393,24 +397,25 @@ function createNameResolver({
         sourceBot._httpEpoch === httpEpoch)) &&
     isSessionAllowedInCurrentMode(key);
   const commits: Effect[] = [];
+  function selfNickname(id:string) {
+    const wechat = incomingChannel === 'wechat';
+    const selfId = wechat ? wechatHealth.selfId : getSelfUserId();
+    if (id !== String(event.self_id ?? selfId ?? '')) return null;
+    return wechat ? wechatHealth.nickname || cfg.wechat?.selfName || '' : getSelfDisplayName();
+  }
   const atPromiseByQq = new Map<string, Promise<string | null>>();
   const resolveAtName = (qq: Id) => {
     if (kind !== 'group') return Promise.resolve(null);
     const qqKey = String(qq ?? '');
     if (atPromiseByQq.has(qqKey)) return atPromiseByQq.get(qqKey)!;
     const p = (async () => {
-      const activeNick =
-        incomingChannel === 'wechat'
-          ? wechatHealth.nickname || cfg.wechat?.selfName || ''
-          : getSelfDisplayName();
-      const activeSelfId = incomingChannel === 'wechat' ? wechatHealth.selfId || '' : getSelfUserId();
-      if (activeNick && qqKey === String(event.self_id ?? activeSelfId ?? '')) {
-        return activeNick;
-      }
-      if (!bounded) return resolveGroupMemberName(event.group_id, qq, incomingChannel);
-      return readBefore('intakeNameMs', start + NAME_BUDGET_MS, current, commits, (scope) =>
+      const fallback = selfNickname(qqKey);
+      if (fallback && (!ticket?.liveOneBot || typeof resolveGroupMemberName !== 'function')) return fallback;
+      if (!bounded) return (await resolveGroupMemberName(event.group_id, qq, incomingChannel)) || fallback;
+      const name = await readBefore('intakeNameMs', start + NAME_BUDGET_MS, current, commits, (scope) =>
         resolveGroupMemberName(event.group_id, qq, incomingChannel, scope),
       );
+      return name || fallback;
     })();
     atPromiseByQq.set(qqKey, p);
     return p;
@@ -658,6 +663,7 @@ function selectIntake(deps: IntakePorts): IntakeGroups {
 
 export function assembleIntake(groups: IntakeGroups, order: IntakeOrder) {
   const ports = { ...groups, order };
+  const rejectFlood=createMentionFilter(order.stateDir,order.muted ?? (()=>true),groups.control.sendToQQ);
   return async function preprocessIncomingMessage(
     kind: string,
     id: Id,
@@ -667,6 +673,8 @@ export function assembleIntake(groups: IntakeGroups, order: IntakeOrder) {
   ) {
     const admitted = admit({ ports, kind, id, event, cfg, ticket });
     if (!admitted) return { handled: true as const };
+    if(kind==='group' && admitted.incomingChannel==='qq' && order.stateDir &&
+      await rejectFlood(admitted.key,event,admitted.checkOwner(event.user_id,'qq'),Date.now(),ticket)) return {handled:true as const};
     const lookup = Object.assign(admitted, createNameResolver(admitted));
     return parseMessage(Object.assign(lookup, createQuoteResolver(lookup), prepareVoice(admitted)));
   };

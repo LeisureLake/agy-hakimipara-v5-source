@@ -419,6 +419,20 @@ function recordReceipt(
   if (typeof onSent === 'function') notifySent(onSent, id);
 }
 
+// Reply references are not an ordinary user-supplied segment. Only accept a
+// guarded owner operation targeting the same QQ group at the head of its queue.
+function insertOwnerReply(key:string, id:string|undefined, guard:SendOptions['checkCurrentTarget'], segments:Segment[]) {
+  if (id===undefined) return true;
+  if (!/^qq:group:[1-9]\d*$/.test(key) || !/^-?[1-9]\d{0,19}$/.test(id) || !guard?.()) return false;
+  if (segments.length !== 1 || segments[0]?.type !== 'text') return false;
+  segments.unshift({type:'reply', data:{id}});
+  return true;
+}
+
+function outgoingQqGroup(kind: string | undefined, platform: string | undefined, key: string) {
+  return kind === 'group' && (!platform || platform === 'qq') && !String(key).startsWith('wechat:');
+}
+
 function createSender(
   base: Pick<QueueBase, 'getBot' | 'bot' | 'getBotForKey' | 'cfg' | 'log' | 'beforeAiTextSend'>,
   channel: ReturnType<typeof createChannel>,
@@ -437,6 +451,7 @@ function createSender(
       ai = false,
       segments = null,
       checkCurrentTarget = null,
+      ownerReplyId,
       forwardMode = 'auto',
       onSentMessageId = null,
     }: SendOptions = {},
@@ -466,10 +481,10 @@ function createSender(
     const sendChain = sendChainFor(key);
 
     const { safeSegments, plainFallback, buildPartSegments } = encode(key, segments);
-    const isQqGroup =
-      kind === 'group' &&
-      (!parsedTarget?.platform || parsedTarget.platform === 'qq') &&
-      !String(key).startsWith('wechat:');
+    if (!insertOwnerReply(key,ownerReplyId,checkCurrentTarget,safeSegments)) {
+      return Promise.resolve(false);
+    }
+    const isQqGroup = outgoingQqGroup(kind, parsedTarget?.platform, key);
     const fwdMode = String(forwardMode || 'auto')
       .trim()
       .toLowerCase();

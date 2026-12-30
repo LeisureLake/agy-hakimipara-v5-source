@@ -1,3 +1,4 @@
+import { inOrder } from '../v5/atomic-json-writer.js';
 type MemoryInput = Fields & {
   id: string;
   visibility: 'owner' | 'public';
@@ -83,6 +84,7 @@ function resolveSharedPorts(ctx: Context) {
     readConfigObject,
     atomicWriteJson,
     sharedMemory,
+    writes: sharedMemory?.routeWrites ?? sharedMemory,
     normalizeSharedMemoryConfig,
     normalizeGenericChannelConfig,
     genericAdapter,
@@ -110,6 +112,11 @@ type SharedRequest = SharedPorts & {
   memoryPath: string;
   qzoneOnly: boolean;
 } & Pick<Tools, 'readBody' | 'sendJson'>;
+function sendMemoryError(sendJson: SharedRequest['sendJson'], err: unknown) {
+  const error = (err as Error | null)?.message ?? String(err);
+  sendJson({ ok: false, error }, 400, { safeError: true });
+}
+
 async function handleSharedAdmin({
   req,
   sendJson,
@@ -117,6 +124,7 @@ async function handleSharedAdmin({
   url,
   qzoneOnly,
   sharedMemory,
+  writes,
   normalizeSharedMemoryConfig,
   cfg,
   readBody,
@@ -156,7 +164,7 @@ async function handleSharedAdmin({
   if (req.method === 'POST' && memoryPath === '/api/shared-memory/admin/upsert') {
     try {
       const body = (await readBody()) as MemoryInput;
-      const r = sharedMemory.upsert({
+      const r = await writes.upsert({
         content: body?.content,
         visibility: body?.visibility || 'owner',
         category: qzoneOnly ? 'qzone' : body?.category || 'note',
@@ -171,37 +179,23 @@ async function handleSharedAdmin({
       log(`控制台：写入跨端共享记忆 [${r.entry.visibility}] ${r.entry.content.slice(0, 50)}`);
       sendJson(r);
     } catch (err) {
-      sendJson(
-        {
-          ok: false,
-          error: (err as Error & { statusCode?: number; code?: string })?.message ?? String(err),
-        },
-        400,
-        { safeError: true },
-      );
+      sendMemoryError(sendJson, err);
     }
     return true;
   }
   if (req.method === 'POST' && url.pathname === '/api/shared-memory/admin/update') {
     try {
       const body = (await readBody()) as MemoryInput;
-      const r = sharedMemory.updateById(body?.id, body || {}, { canWriteOwner: true });
+      const r = await writes.updateById(body?.id, body || {}, { canWriteOwner: true });
       sendJson(r);
     } catch (err) {
-      sendJson(
-        {
-          ok: false,
-          error: (err as Error & { statusCode?: number; code?: string })?.message ?? String(err),
-        },
-        400,
-        { safeError: true },
-      );
+      sendMemoryError(sendJson, err);
     }
     return true;
   }
   if (req.method === 'POST' && url.pathname === '/api/shared-memory/admin/delete') {
     const body = (await readBody()) as MemoryInput;
-    const r = sharedMemory.removeById(body?.id, { canWriteOwner: true });
+    const r = await writes.removeById(body?.id, { canWriteOwner: true });
     sendJson(r, r.ok ? 200 : 404, { safeError: true });
     return true;
   }
@@ -216,7 +210,7 @@ async function handleSharedAdmin({
       sendJson({ ok: false, error: '清空范围与空间见闻不符' }, 400, { safeError: true });
       return true;
     }
-    const r = sharedMemory.clear({ visibility: vis, category: cat, canWriteOwner: true });
+    const r = await writes.clear({ visibility: vis, category: cat, canWriteOwner: true });
     if (!r.ok) {
       sendJson(r, 400, { safeError: true });
       return true;
@@ -236,6 +230,7 @@ async function handleSharedDesktop({
   url,
   qzoneOnly,
   sharedMemory,
+  writes,
   readBody,
   log,
   appendActivity,
@@ -264,7 +259,7 @@ async function handleSharedDesktop({
   if (req.method === 'POST' && memoryPath === '/api/shared-memory/desktop/add') {
     try {
       const body = (await readBody()) as MemoryInput;
-      const r = sharedMemory.upsert({
+      const r = await writes.upsert({
         content: body?.content,
         visibility: body?.visibility || 'owner',
         category: qzoneOnly ? 'qzone' : body?.category || 'note',
@@ -280,20 +275,13 @@ async function handleSharedDesktop({
       appendActivity(`共享记忆 [桌面写入·${r.entry.visibility}]：${r.entry.content.slice(0, 50)}`);
       sendJson(r);
     } catch (err) {
-      sendJson(
-        {
-          ok: false,
-          error: (err as Error & { statusCode?: number; code?: string })?.message ?? String(err),
-        },
-        400,
-        { safeError: true },
-      );
+      sendMemoryError(sendJson, err);
     }
     return true;
   }
   if (req.method === 'POST' && url.pathname === '/api/shared-memory/desktop/delete') {
     const body = (await readBody()) as MemoryInput;
-    const r = sharedMemory.removeById(body?.id, { canWriteOwner: true });
+    const r = await writes.removeById(body?.id, { canWriteOwner: true });
     sendJson(r, r.ok ? 200 : 404, { safeError: true });
     return true;
   }
@@ -357,7 +345,7 @@ function createSessionCheck({
   return verifySharedMemSession;
 }
 async function handleSessionMemory(input: SharedRequest) {
-  const { req, url, sendJson, ownerContext, sharedMemory, readBody, log, appendActivity } = input;
+  const { req, url, sendJson, ownerContext, sharedMemory, writes, readBody, log, appendActivity } = input;
   const verifySharedMemSession = createSessionCheck(input);
   if (req.method === 'GET' && url.pathname === '/api/socialV2/shared-memory') {
     const auth = verifySharedMemSession(url.searchParams.get('key'));
@@ -406,7 +394,7 @@ async function handleSessionMemory(input: SharedRequest) {
         sendJson({ ok: false, error: '普通聊天会话不能写入空间见闻' }, 403);
         return true;
       }
-      const r = sharedMemory.upsert({
+      const r = await writes.upsert({
         content: body?.content,
         visibility: auth.isOwner ? body?.visibility || 'owner' : 'public',
         category: body?.category || (auth.isOwner ? 'note' : 'group_fun'),
@@ -424,14 +412,7 @@ async function handleSessionMemory(input: SharedRequest) {
       appendActivity(`共享记忆 [${auth.cKey}·${r.entry.visibility}]：${r.entry.content.slice(0, 50)}`);
       sendJson(r);
     } catch (err) {
-      sendJson(
-        {
-          ok: false,
-          error: (err as Error & { statusCode?: number; code?: string })?.message ?? String(err),
-        },
-        400,
-        { safeError: true },
-      );
+      sendMemoryError(sendJson, err);
     }
     return true;
   }
@@ -472,7 +453,7 @@ async function handleGenericAdmin(input: SharedRequest) {
     const body = req.method === 'POST' ? await readBody() : null;
     let config;
     try {
-      config = botStore.load(file, key);
+      config = await botStore.load.async(file, key);
     } catch (e) {
       sendJson({ ok: false, error: (e as Error).message }, 400);
       return true;
@@ -494,7 +475,7 @@ async function handleGenericAdmin(input: SharedRequest) {
         }
       }
       try {
-        botStore.save(file, config);
+        await botStore.save.async(file, config);
       } catch (e) {
         sendJson({ ok: false, error: (e as Error).message }, 500);
         return true;
@@ -516,7 +497,7 @@ async function handleBotSettings(input: SharedRequest, boundBridgePort: number) 
     const body = req.method === 'POST' ? await readBody() : null;
     let config;
     try {
-      config = botStore.load(file, key, {
+      config = await botStore.load.async(file, key, {
         replaceToken: !botRoute[2] && Boolean(body?.clearToken || String(body?.token || '').trim()),
       });
     } catch (e) {
@@ -544,7 +525,7 @@ async function handleBotSettings(input: SharedRequest, boundBridgePort: number) 
         return true;
       }
       try {
-        botStore.save(file, config);
+        await botStore.save.async(file, config);
       } catch (e) {
         sendJson({ ok: false, error: (e as Error).message }, 500);
         return true;
@@ -673,6 +654,8 @@ export function createSharedMemoryAndGenericRoutes(ctx: Context) {
     if (url.pathname.startsWith('/api/shared-memory/admin/')) return handleSharedAdmin(input);
     if (url.pathname.startsWith('/api/shared-memory/desktop/')) return handleSharedDesktop(input);
     if (url.pathname.startsWith('/api/socialV2/shared-memory')) return handleSessionMemory(input);
+    const bot = /^\/api\/generic\/admin\/(discord|telegram)(?:\/(?:history|test))?$/.exec(url.pathname);
+    if (bot) return inOrder(path.join(ports.ROOT, 'state', bot[1] + '-bot.json'), () => handleGenericAdmin(input));
     if (url.pathname.startsWith('/api/generic/admin/')) return handleGenericAdmin(input);
     return false;
   };

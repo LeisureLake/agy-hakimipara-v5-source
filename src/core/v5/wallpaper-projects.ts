@@ -1,3 +1,4 @@
+import { Worker, parentPort, workerData } from 'node:worker_threads';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -151,8 +152,7 @@ export function inspectWeProjectDir(
     if (!primaryAbs) return null;
     kind = 'video';
   } else if (rawType === 'web' || fileExt === '.html' || fileExt === '.htm') {
-    const entryRel = rawFile || 'index.html';
-    const entryAbs = resolveFencedPath(projectDir, entryRel);
+    const entryAbs = rawFile ? primaryAbs : resolveFencedPath(projectDir, 'index.html');
     if (!entryAbs) return null;
     kind = 'web';
     primaryAbs = entryAbs;
@@ -181,68 +181,71 @@ export function inspectWeProjectDir(
     if (!scenePkgAbs && !previewAbs && !primaryAbs) return null;
   }
 
-  const statTarget = primaryAbs || scenePkgAbs || previewAbs || projPath;
-  let fileSize = 0;
-  let updatedAt = 0;
-  try {
-    const st = fs.statSync(statTarget);
-    fileSize = st.size || 0;
-    updatedAt = Math.round(st.mtimeMs || 0);
-  } catch (cause) {
-    fallbackChannel.publish('wallpaper-engine:lookup:inspectWeProjectDir.statSync', cause);
-  }
-
-  const baseId = folderId || path.basename(projectDir);
-  const id = idPrefix ? `${idPrefix}-${baseId}` : baseId;
-  const title =
-    String(proj.title || baseId)
-      .trim()
-      .slice(0, 160) || baseId;
-  const tags = Array.isArray(proj.tags)
-    ? proj.tags
-        .map((t) => String(t || '').trim())
-        .filter(Boolean)
-        .slice(0, 16)
-    : [];
-  const rawProps =
-    proj?.general?.properties && typeof proj.general.properties === 'object' ? proj.general.properties : {};
-  const wireProps: Data = {};
-  for (const [k, v] of Object.entries(rawProps)) {
-    if (v && typeof v === 'object' && 'value' in v) {
-      wireProps[k] = v.value;
+  const inspectPrimaryAsset = () => {
+    const statTarget = primaryAbs || scenePkgAbs || previewAbs || projPath;
+    let fileSize = 0;
+    let updatedAt = 0;
+    try {
+      const st = fs.statSync(statTarget);
+      fileSize = st.size || 0;
+      updatedAt = Math.round(st.mtimeMs || 0);
+    } catch (cause) {
+      fallbackChannel.publish('wallpaper-engine:lookup:inspectWeProjectDir.statSync', cause);
     }
-  }
-  const schemeColor = weColorToHex(rawProps?.schemecolor?.value ?? proj.schemecolor);
-  const slideIntervalSec =
-    kind === 'slideshow'
-      ? mapSlideSwitchIntervalSec(proj?.preset?.imageswitchtimes ?? rawProps?.imageswitchtimes?.value)
-      : 0;
 
-  return {
-    id,
-    title,
-    kind,
-    source,
-    workshopId: source === 'workshop' ? String(baseId) : '',
-    tags,
-    schemeColor,
-    fileSize,
-    slideCount: kind === 'slideshow' ? slidesAbs.length : 0,
-    slideIntervalSec,
-    hasPreview: Boolean(
-      previewAbs || (kind === 'image' && primaryAbs) || (kind === 'slideshow' && slidesAbs[0]!),
-    ),
-    updatedAt,
-    wireProps,
-    _fs: {
-      projectDir: fs.realpathSync(projectDir),
-      primaryAbs,
-      previewAbs: previewAbs || (kind === 'image' ? primaryAbs : kind === 'slideshow' ? slidesAbs[0]! : ''),
-      slidesAbs,
-      scenePkgAbs,
-      webEntryRel,
-    },
+    const baseId = folderId || path.basename(projectDir);
+    const id = idPrefix ? `${idPrefix}-${baseId}` : baseId;
+    const title =
+      String(proj.title || baseId)
+        .trim()
+        .slice(0, 160) || baseId;
+    const tags = Array.isArray(proj.tags)
+      ? proj.tags
+          .map((t) => String(t || '').trim())
+          .filter(Boolean)
+          .slice(0, 16)
+      : [];
+    const rawProps =
+      proj?.general?.properties && typeof proj.general.properties === 'object' ? proj.general.properties : {};
+    const wireProps: Data = {};
+    for (const [k, v] of Object.entries(rawProps)) {
+      if (v && typeof v === 'object' && 'value' in v) {
+        wireProps[k] = v.value;
+      }
+    }
+    const schemeColor = weColorToHex(rawProps?.schemecolor?.value ?? proj.schemecolor);
+    const slideIntervalSec =
+      kind === 'slideshow'
+        ? mapSlideSwitchIntervalSec(proj?.preset?.imageswitchtimes ?? rawProps?.imageswitchtimes?.value)
+        : 0;
+
+    return {
+      id,
+      title,
+      kind,
+      source,
+      workshopId: source === 'workshop' ? String(baseId) : '',
+      tags,
+      schemeColor,
+      fileSize,
+      slideCount: kind === 'slideshow' ? slidesAbs.length : 0,
+      slideIntervalSec,
+      hasPreview: Boolean(
+        previewAbs || (kind === 'image' && primaryAbs) || (kind === 'slideshow' && slidesAbs[0]!),
+      ),
+      updatedAt,
+      wireProps,
+      _fs: {
+        projectDir: fs.realpathSync(projectDir),
+        primaryAbs,
+        previewAbs: previewAbs || (kind === 'image' ? primaryAbs : kind === 'slideshow' ? slidesAbs[0]! : ''),
+        slidesAbs,
+        scenePkgAbs,
+        webEntryRel,
+      },
+    };
   };
+  return inspectPrimaryAsset();
 }
 
 function makeHashId(prefix: string, absPath: string) {
@@ -463,45 +466,25 @@ export function createScanner({
       }
     }
 
-    // 2. Steam 创意工坊 431960
-    for (const wsDir of steam.workshopDirs) {
+    // Workshop and local projects share traversal but keep independent limits.
+    const folders = [
+      ...steam.workshopDirs.map(dir => ({dir, source:'workshop' as const, limit:2500})),
+      ...steam.projectDirs.map(project => ({...project, limit:2800})),
+    ];
+    for (const {dir,source,limit} of folders) {
       let entries;
       try {
-        entries = fs.readdirSync(wsDir, { withFileTypes: true });
+        entries = fs.readdirSync(dir, { withFileTypes: true });
       } catch {
         continue;
       }
       for (const ent of entries) {
         if (!ent.isDirectory() || ent.name.startsWith('.')) continue;
-        const projDir = path.join(wsDir, ent.name);
-        const it = inspectWeProjectDir(projDir, {
-          idPrefix: 'ws',
-          folderId: ent.name,
-          source: 'workshop',
+        const it = inspectWeProjectDir(path.join(dir, ent.name), {
+          idPrefix: source === 'workshop' ? 'ws' : source, folderId: ent.name, source,
         });
         if (it) addItem(it);
-        if (nextItems.length >= 2500) break;
-      }
-    }
-
-    // 3. Wallpaper Engine 默认与自建工程
-    for (const pd of steam.projectDirs) {
-      let entries;
-      try {
-        entries = fs.readdirSync(pd.dir, { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const ent of entries) {
-        if (!ent.isDirectory() || ent.name.startsWith('.')) continue;
-        const projDir = path.join(pd.dir, ent.name);
-        const it = inspectWeProjectDir(projDir, {
-          idPrefix: pd.source,
-          folderId: ent.name,
-          source: pd.source,
-        });
-        if (it) addItem(it);
-        if (nextItems.length >= 2800) break;
+        if (nextItems.length >= limit) break;
       }
     }
 
@@ -524,6 +507,32 @@ export function createScanner({
     return { items: cachedItems, steam, prism: prismInfo };
   }
 
+  type Snapshot = ReturnType<typeof scan>;
+  let pending: { key:string; result:Promise<Snapshot> } | undefined;
+  let snapshot: { key:string; value:Snapshot } | undefined;
+  function scanAsync({customFolders=[],force=false}:ScanOptions={}):Promise<Snapshot> {
+    const key=JSON.stringify(customFolders);
+    if (pending?.key===key) return pending.result;
+    if (!force && !pending && snapshot?.key===key && cachedItems===snapshot.value.items && Date.now()-lastScanAt<15000)
+      return Promise.resolve(snapshot.value);
+    const config={stateDir,explicitSteamRoots,explicitPrismDataDir,homeDir};
+    const start=()=>scanInWorker<Snapshot>(config,customFolders);
+    const job=pending?pending.result.then(start,start):start();
+    const result=job.then(value=>{
+      if (pending?.result===result) {
+        cachedItems=value.items;
+        itemMap=new Map(value.items.map(item=>[item.id,item]));
+        lastSteamInfo=value.steam;
+        lastFoldersSig=[...new Set([...customFolders,...(value.prism.customFolders||[])])].join('|');
+        lastScanAt=Date.now();
+        snapshot={key,value};
+      }
+      return value;
+    }).finally(()=>{if(pending?.result===result)pending=undefined;});
+    pending={key,result};
+    return result;
+  }
+
   function getItemById(id: unknown, { customFolders = [] }: ScanOptions = {}) {
     const cleanId = String(id || '').trim();
     if (!cleanId) return null;
@@ -541,7 +550,7 @@ export function createScanner({
   }
 
   return {
-    scan,
+    scan, scanAsync,
     getItemById,
     get itemMap() {
       return itemMap;
@@ -550,4 +559,23 @@ export function createScanner({
       return cachedItems;
     },
   };
+}
+
+function scanInWorker<T>(config:Required<CatalogOptions>,customFolders:string[]) {
+  return new Promise<T>((resolve,reject)=>{
+    const worker=new Worker(new URL(import.meta.url),{execArgv:[],workerData:{wallpaperJob:true,config,customFolders}});
+    const timeout=setTimeout(()=>{void worker.terminate();},30000);
+    let result:T|undefined;
+    worker.once('message',(data:T)=>{result=data;});
+    worker.once('error',reject);
+    worker.once('exit',code=>{
+      clearTimeout(timeout);
+      if(code===0 && result)resolve(result);
+      else reject(Error('壁纸扫描中断'));
+    });
+  });
+}
+if (parentPort && workerData?.wallpaperJob===true) {
+  const {config,customFolders}=workerData;
+  parentPort.postMessage(createScanner(config).scan({customFolders,force:true}));
 }

@@ -19,66 +19,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
-import { resolveTurnImageCallerContext } from '../imagegen-guard.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { Fields, Request, Send } from './http.js';
+import type { Request, Send } from './http.js';
 import { runDigestForward } from '../v5/bili-digest-route.js';
-const PRE_SEND_IMAGE_ERR_RE =
-  /(?:找不到|不存在|缺失|损坏|为空|目录之外|禁止访问|未配置|未设置|未选中|未启用|无法读取|空图|不支持|格式|不能为空|下载.*失败|网络图片.*失败|Codex.*失败|未生成|unsafe|invalid|unsupported|ENOTFOUND|ECONNREFUSED)/i;
-const AMBIGUOUS_SEND_ERR_RE =
-  /(?:超时|timeout|timed?\s*out|ETIMEDOUT|AbortError|ONEBOT_RECONFIGURED|ONEBOT_RESET|ONEBOT_CLOSED|WebSocket 已断开|已断开|socket|ECONNRESET|EPIPE)/i;
-
-export function shouldRollbackImageQuota(err: unknown, { qqSendStarted = false } = {}) {
-  if (!qqSendStarted) return true;
-  if (!err || typeof err !== 'object') return false;
-  if ('_notSentOverWs' in err && err._notSentOverWs === true) return true;
-  const code = String((err as RouteError).code || '').trim();
-  if (
-    code === 'ONEBOT_RECONFIGURED' ||
-    code === 'ONEBOT_RESET' ||
-    code === 'ONEBOT_CLOSED' ||
-    code === 'ETIMEDOUT' ||
-    code === 'ABORT_ERR'
-  )
-    return false;
-  const msg = String((err as RouteError).message ?? err ?? '');
-  if (AMBIGUOUS_SEND_ERR_RE.test(msg)) return false;
-  return PRE_SEND_IMAGE_ERR_RE.test(msg);
-}
-
-export function reserveImagegenGuardOrReject(
-  ctx: FileContext,
-  canonicalKey: string,
-  body: Body,
-  sendJson: Send,
-) {
-  const guard = ctx.refImageStore?.imagegenGuard;
-  if (!guard || typeof guard.reserve !== 'function') return { allowed: true, reservation: null };
-  const st = ctx.socialV2?.conversations?.get?.(canonicalKey) || null;
-  const caller = resolveTurnImageCallerContext({
-    st,
-    cfg: ctx.cfg || {},
-    sessionKey: canonicalKey,
-    isOwnerSession:
-      typeof ctx.isOwnerSession === 'function' ? Boolean(ctx.isOwnerSession(canonicalKey)) : false,
-    replyToMessageId: body?.replyToMessageId ?? null,
-    atUserId: body?.atUserId ?? null,
-  });
-  const res = guard.reserve({
-    sessionKey: canonicalKey,
-    callerUserId: caller.userId,
-    isOwner: caller.isOwner,
-  });
-  if (!res.allowed) {
-    ctx.log?.(`[imagegen-guard] 拦截生图 ${canonicalKey} (${res.code || 'blocked'}): ${res.error}`);
-    const payload: Fields = { ok: false, error: res.error, code: res.code };
-    if (res.retryAfterSeconds > 0) payload.retryAfterSeconds = res.retryAfterSeconds;
-    sendJson(payload, res.status || 429);
-  }
-  return res;
-}
-
+import { shouldRollbackImageQuota } from '../v5/image-quota-policy.js';
+export { shouldRollbackImageQuota, reserveImagegenGuardOrReject } from '../v5/image-quota-policy.js';
 export { handleExtractAndSendVideoRoute } from '../v5/social-video-route.js';
 export { biliDigestTasks, pruneBiliDigestTasks } from '../v5/bili-digest-route.js';
 function authorizeWechatFile(ctx: FileContext, req: Request, body: Body, sendJson: Send) {
@@ -130,7 +76,7 @@ function authorizeWechatFile(ctx: FileContext, req: Request, body: Body, sendJso
   }
   return { key, canonicalKey, rawFilePath, caption, id, kind, platform };
 }
-function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: string, sendJson: Send) {
+async function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: string, sendJson: Send): Promise<true | { baseName: string; realPath: string }> {
   if (rawFilePath.includes('\0')) {
     sendJson({ ok: false, error: '非法文件路径' }, 400);
     return true;
@@ -149,29 +95,19 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
   const candidateHomes = [os.homedir()];
   const activeBotHome = String(ctx.cfg?.agy?.botAgyHome || process.env.BOT_AGY_HOME || '').trim();
   if (activeBotHome) candidateHomes.push(path.resolve(ctx.ROOT, activeBotHome));
-  const toRealRoot = (p: string) => {
-    const abs = path.resolve(p);
-    try {
-      return fs.existsSync(abs) ? fs.realpathSync(abs) : abs;
-    } catch {
-      return abs;
-    }
+  const expandRoot = async (raw: string) => {
+    const real = await fs.promises.realpath(raw).catch(() => raw);
+    return real === raw ? [raw] : [raw, real];
   };
-  const brainRoots = [...new Set(candidateHomes)].flatMap((hDir) =>
-    ['antigravity', 'antigravity-cli', 'antigravity-ide'].flatMap((d) => {
-      const raw = path.resolve(hDir, '.gemini', d, 'brain');
-      return [...new Set([raw, toRealRoot(raw)])];
-    }),
+  const brainDirs = [...new Set(candidateHomes)].flatMap((home) =>
+    ['antigravity', 'antigravity-cli', 'antigravity-ide'].map((dir) => path.resolve(home, '.gemini', dir, 'brain')),
   );
-  const catWsRoots = [
-    ...new Set([path.resolve(ctx.ROOT, 'cat-workspace'), toRealRoot(path.join(ctx.ROOT, 'cat-workspace'))]),
-  ];
-  const mediaCacheRoots = [
-    ...new Set([
-      path.resolve(ctx.STATE_DIR, 'media-cache'),
-      toRealRoot(path.join(ctx.STATE_DIR, 'media-cache')),
-    ]),
-  ];
+  const [brain, catWsRoots, mediaCacheRoots] = await Promise.all([
+    Promise.all(brainDirs.map(expandRoot)),
+    expandRoot(path.resolve(ctx.ROOT, 'cat-workspace')),
+    expandRoot(path.resolve(ctx.STATE_DIR, 'media-cache')),
+  ]);
+  const brainRoots = brain.flat();
   const isInside = (base: string, tgt: string) => {
     const rel = path.relative(base, tgt);
     return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
@@ -184,7 +120,8 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
   const resolvedPath = path.isAbsolute(rawFilePath)
     ? path.resolve(rawFilePath)
     : path.resolve(catWsRoots[0]!, cleanedRelPath);
-  if (!isAllowedFile(resolvedPath) || !fs.existsSync(resolvedPath)) {
+  const realPath = isAllowedFile(resolvedPath) ? await fs.promises.realpath(resolvedPath).catch(() => '') : '';
+  if (!realPath) {
     sendJson(
       {
         ok: false,
@@ -194,7 +131,6 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
     );
     return true;
   }
-  const realPath = fs.realpathSync(resolvedPath);
   if (!isAllowedFile(realPath)) {
     sendJson({ ok: false, error: '拒绝发送：文件真实路径超出受控安全目录' }, 403);
     return true;
@@ -209,7 +145,7 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
     sendJson({ ok: false, error: '安全护栏拦截：禁止发送疑似包含凭据、配置或状态数据库的文件' }, 403);
     return true;
   }
-  const stFile = fs.statSync(realPath);
+  const stFile = await fs.promises.stat(realPath);
   if (!stFile.isFile() || stFile.size <= 0) {
     sendJson({ ok: false, error: '目标不是有效的非空文件' }, 400);
     return true;
@@ -222,7 +158,7 @@ function resolveWechatFile(ctx: FileContext, canonicalKey: string, rawFilePath: 
     /\.(?:txt|md|json|ya?ml|csv|log|js|mjs|cjs|ts|py|html?|xml|ini|toml|sh|bat|ps1)$/i.test(baseName) &&
     stFile.size <= 512 * 1024
   ) {
-    const txtSample = fs.readFileSync(realPath, 'utf8');
+    const txtSample = await fs.promises.readFile(realPath, 'utf8');
     const fileGuard = evaluateReplyGuard(txtSample, {
       shouldAudit: ctx.shouldAuditKey ? ctx.shouldAuditKey(canonicalKey) : true,
       hasKnownTokenFragment: ctx.hasKnownTokenFragment,
@@ -251,20 +187,31 @@ export async function handleWechatSendFileRoute(
   const session = authorizeWechatFile(ctx, req, body, sendJson);
   if (session === true) return true;
   const { key, canonicalKey, rawFilePath, caption, id, kind, platform } = session;
-  if (!ctx.whaleWechatAdapter?.isTransportReady?.()) {
-    sendJson({ ok: false, error: '微信 4.x 外部桥当前未在线，无法投递本地文件' }, 503);
-    return true;
-  }
-  if (!ctx.modeAllowed(canonicalKey, kind, id, ctx.cfg, ctx.currentMode, platform)) {
-    sendJson({ ok: false, error: '目标不在当前模式允许范围内' }, 403);
-    return true;
-  }
-  if (ctx.shouldBlockSilentReply(canonicalKey)) {
-    sendJson({ ok: false, error: '静默模式已开启，当前不允许发送文件' }, 403);
-    return true;
-  }
-  const file = resolveWechatFile(ctx, canonicalKey, rawFilePath, sendJson);
+  const canDeliver = (targetKey: string) => {
+    if (targetKey !== canonicalKey) {
+      sendJson({ ok: false, error: '读取文件期间目标会话已变化，请重试' }, 403);
+      return false;
+    }
+    if (!ctx.whaleWechatAdapter?.isTransportReady?.()) {
+      sendJson({ ok: false, error: '微信 4.x 外部桥当前未在线，无法投递本地文件' }, 503);
+      return false;
+    }
+    if (!ctx.modeAllowed(canonicalKey, kind, id, ctx.cfg, ctx.currentMode, platform)) {
+      sendJson({ ok: false, error: '目标不在当前模式允许范围内' }, 403);
+      return false;
+    }
+    if (ctx.shouldBlockSilentReply(canonicalKey)) {
+      sendJson({ ok: false, error: '静默模式已开启，当前不允许发送文件' }, 403);
+      return false;
+    }
+    return ctx.whaleWechatAdapter;
+  };
+  if (!canDeliver(canonicalKey)) return true;
+  const file = await resolveWechatFile(ctx, canonicalKey, rawFilePath, sendJson);
   if (file === true) return true;
+  const refreshed = authorizeWechatFile(ctx, req, body, sendJson);
+  const adapter = refreshed !== true && canDeliver(refreshed.canonicalKey);
+  if (!adapter) return true;
   const { baseName, realPath } = file;
   if (caption) {
     const capGuard = evaluateReplyGuard(caption, {
@@ -293,11 +240,11 @@ export async function handleWechatSendFileRoute(
         .replace(/[\\/:*?"<>|\r\n]+/g, '_')
         .trim()
         .slice(0, 96) || baseName;
-    const queuedFile = await ctx.whaleWechatAdapter.enqueueFileSend(canonicalKey, realPath, {
+    const queuedFile = await adapter.enqueueFileSend(canonicalKey, realPath, {
       fileName: displayFileName,
     });
     if (caption) {
-      ctx.whaleWechatAdapter.enqueueAsyncTextMessage(canonicalKey, caption);
+      adapter.enqueueAsyncTextMessage(canonicalKey, caption);
     }
     const st = ctx.getSocialV2State(canonicalKey);
     const now = Date.now();

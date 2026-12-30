@@ -1,3 +1,4 @@
+import { bindOwnerControl } from './v5-owner-control-host.js';
 import { createDirectReply } from './v5-incoming-reply.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { createIncomingExtensions } from './incoming-extensions.js';
@@ -5,7 +6,7 @@ import { createPriorityCommands } from './priority-commands.js';
 import { createMessageIntake } from './message-intake.js';
 import { createBotLoopGuard } from '../group-intelligence.js';
 import { assembleIntake } from './incoming-preprocess.js';
-import { assembleAdminHandlers } from './admin-legacy-and-poke.js';
+import { assembleAdminHandlers, createPokeFilter } from './admin-legacy-and-poke.js';
 import { loadMonitor } from '../load-monitor.js';
 import { createTabletopStage } from './incoming-tabletop.js';
 import type { Options, InboundSources } from './v5-incoming-contracts.js';
@@ -125,7 +126,7 @@ function createIntake(sources: InboundSources) {
         sendToQQ: inboundDelivery.sendToQQ,
       },
     },
-    { reserve, waitForTurn },
+    { reserve, waitForTurn, stateDir:inboundRuntime.STATE_DIR, muted:inboundMessages.isGroupMutedNow },
   );
   return { recallIncoming, isClear, preprocessIncomingMessage };
 }
@@ -235,6 +236,7 @@ function wireLegacy(sources: InboundSources) {
       sendQueueHintOnce: inboundDelivery.sendQueueHintOnce,
     },
     poke: {
+      rejectPoke: createPokeFilter(inboundRuntime.STATE_DIR, inboundMessages.isGroupMutedNow ?? (() => true), inboundDelivery.sendToQQ),
       getSocialV2State: inboundWake.getSocialV2State,
       isOwnerUser: inboundMessages.isOwnerUser ?? null,
       getCurrentMode: inboundRuntime.getCurrentMode,
@@ -412,6 +414,7 @@ export function createRuntime(sources: InboundSources) {
   });
   return {
     receiver: {
+      ownerControl: bindOwnerControl(sources),
       getBot: inboundRuntime.getBot,
       getSelfUserId: inboundRuntime.getSelfUserId,
       convKey: inboundMessages.convKey,

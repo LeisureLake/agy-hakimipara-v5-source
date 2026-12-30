@@ -62,6 +62,12 @@ export function recordReplySuccess(
   if (!partial && state.wakeConfig) state.wakeConfig.noActionCount = 0;
 }
 
+function replyStatus(clock: Clock, kind: unknown) {
+  if (kind === 'aborted') return 'cancelled';
+  if (kind === 'error' || (clock.sendFailed && !clock.ackAt)) return 'failed';
+  if (clock.ackAt) return 'acknowledged';
+  return clock.silent ? 'silent' : 'missingReceipt';
+}
 export function finishReplyTurn({
   receipt,
   sendToolHit,
@@ -98,20 +104,12 @@ export function finishReplyTurn({
     clock.sendFailed ||= receipt?.failed;
     clock.timedOut = receipt?.timedOut || /timeout|timed out|超时/i.test(message);
     clock.rateLimited = receipt?.rateLimited || /\b429\b|限流|rate limit/i.test(message);
-    const status =
-      reason.kind === 'aborted'
-        ? 'cancelled'
-        : reason.kind === 'error' || (clock.sendFailed && !clock.ackAt)
-          ? 'failed'
-          : clock.ackAt
-            ? 'acknowledged'
-            : clock.silent
-              ? 'silent'
-              : 'missingReceipt';
+    const status = replyStatus(clock, reason.kind);
     if (status === 'acknowledged') loadMonitor.record(key, clock);
     runtimeMetrics.recordPerformance?.(clock, status);
   }
   const rawLsTimings = frame.event?.data?.timings || null;
+  const retryWaitMs = wakeTiming?.retryWaitMs || 0;
   runtimeMetrics.recordTurnOutcome({
     replied: turnReplied,
     latencyMs: turnLatencyMs,
@@ -119,8 +117,8 @@ export function finishReplyTurn({
       wakeTiming && firstBubbleMs
         ? {
             intakeMs: wakeTiming.scheduledAt - wakeTiming.receivedAt,
-            debounceMs: wakeTiming.wakeAt - wakeTiming.scheduledAt - (wakeTiming.retryWaitMs || 0),
-            retryWaitMs: wakeTiming.retryWaitMs || 0,
+            debounceMs: wakeTiming.wakeAt - wakeTiming.scheduledAt - retryWaitMs,
+            retryWaitMs,
             retryCount: wakeTiming.retryCount || 0,
             chat: wakeTiming.chat,
             content: wakeTiming.content,

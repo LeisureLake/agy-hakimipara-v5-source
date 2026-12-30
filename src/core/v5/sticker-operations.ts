@@ -3,10 +3,11 @@ import type { Sticker } from '../sticker-lib.js';
 import crypto from 'node:crypto';
 import {
   computeImageDHashDetailedAsync,
-  findDuplicateStickers,
+  findDuplicateStickers, isUnknownSticker,
   importStickerBatchAsync,
 } from '../sticker-ops.js';
 import {
+  filterStickerEntries, getStickerPrivacyScope,
   getStickerPack,
   isBuiltinStickerEntry,
   normalizeDisabledPacks,
@@ -15,7 +16,7 @@ import {
   sanitizeStickerText,
 } from '../sticker-lib.js';
 import type {
-  RouteRequest,
+  Input, RouteRequest,
   RouteFailure,
   ExtensionsAndStickersRoutesInputs,
 } from './routes-extensions-and-stickers-services.js';
@@ -162,6 +163,22 @@ export async function postStickersBatchImport({
   return true;
 }
 
+function combineExactStickerMetadata(entries: Sticker[], report: ReturnType<typeof findDuplicateStickers>) {
+  const byId = new Map(entries.map(e => [e.id, e]));
+  for (const {keepId, duplicates} of report.groups) {
+    const keep = byId.get(keepId);
+    if (!keep) continue;
+    for (const match of duplicates) {
+      const item = byId.get(match.id);
+      if (!item || match.reason !== 'md5_exact' || classifyStickerOrigin(item) !== 'user') continue;
+      keep.localNote ||= item.localNote;
+      if (item.usage) keep.usage ||= item.usage;
+      keep.useCount = (keep.useCount || 0) + (item.useCount || 0);
+      keep.lastUsedAt = Math.max(item.lastUsedAt || 0, keep.lastUsedAt || 0);
+    }
+  }
+}
+
 export async function postStickersDedupScan({
   readBody,
   syncStickerLibrary,
@@ -194,14 +211,21 @@ export async function postStickersDedupScan({
     if (typeof syncStickerLibrary === 'function') {
       await syncStickerLibrary(false).catch(() => null);
     }
-    const entries = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
+    const initial = getStickerEntries();
+    const snapshot = JSON.stringify(initial);
+    const entries = structuredClone(initial.filter(e => !e.disabled && !e.pendingSync));
     const hashedCount = await hashStickerEntries(entries, dryRun, {
       readStickerImageBuffer,
       ctx,
       commitStickerEntries,
       getStickerEntries,
     });
-    const report = findDuplicateStickers(entries, { maxDistance });
+    if (!dryRun && JSON.stringify(getStickerEntries()) !== snapshot) {
+      sendJson({ok:false, error:'扫描期间表情库已变化，请重新扫描'}, 409);
+      return true;
+    }
+    const report = findDuplicateStickers(entries, { maxDistance, protectScopes:true });
+    let hiddenCount = 0;
     let removedCount = 0;
     let removedFiles = 0;
     if (!dryRun && report.totalDuplicates > 0) {
@@ -223,7 +247,8 @@ export async function postStickersDedupScan({
       const hashById = new Map(
         entries.map((x) => [x.id, { md5: x.md5, dhash: x.dhash, dhashVer: x.dhashVer }]),
       );
-      const latest = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [...entries];
+      const latest = structuredClone(getStickerEntries());
+      combineExactStickerMetadata(latest, report);
       const nextEntries = [];
       const filesToRemoveAfterCommit = [];
       for (const e of latest) {
@@ -241,7 +266,8 @@ export async function postStickersDedupScan({
           const origin = classifyStickerOrigin(enriched);
           if (origin === 'builtin' || origin === 'qq') {
             // 内置与 QQ 收藏表情无法物理删源，统一转为持久化禁用防止下次同步复活
-            nextEntries.push(requireSticker({ ...enriched, disabled: true, updatedAt: nowIso() }));
+            nextEntries.push(requireSticker({ ...enriched, disabled: true, hiddenReason:'dedup', updatedAt: nowIso() }));
+            hiddenCount += 1;
             removedCount += 1;
           } else {
             filesToRemoveAfterCommit.push(enriched);
@@ -275,7 +301,7 @@ export async function postStickersDedupScan({
     log(
       `控制台：表情包 dHash 去重扫描完成 (dryRun=${dryRun}, 重复=${report.totalDuplicates}, 清理=${removedCount})`,
     );
-    sendJson({ ok: true, dryRun, hashedCount, removedCount, removedFiles, ...report });
+    sendJson({ ok: true, dryRun, hashedCount, removedCount, removedFiles, hiddenCount, ...report });
   } catch (caught) {
     const err = caught as RouteFailure;
     sendJson({ ok: false, error: err?.message ?? String(err) }, 500);
@@ -283,6 +309,14 @@ export async function postStickersDedupScan({
   return true;
 }
 
+function sessionAvailability(url:URL,all:Sticker[],cfg:ExtensionsAndStickersRoutesInputs['cfg']) {
+  const currentKey=url.searchParams.get('session')?.trim();
+  if (!currentKey || !/^(?:(?:qq|wechat):)?(?:group|private):[^:\s]{1,80}$/.test(currentKey)) return {};
+  const settings=cfg?.socialV2?.sticker;
+  const available=filterStickerEntries(all,{currentKey,includeBuiltin:settings?.includeBuiltinStickers!==false,
+    disabledPacks:settings?.disabledPacks??[],shareCollectedAcrossGroups:settings?.collect?.shareAcrossGroups===true}).length;
+  return {available};
+}
 export async function getStickersManage({
   syncStickerLibrary,
   getStickerEntries,
@@ -317,7 +351,7 @@ export async function getStickersManage({
     const disabledPacks = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
     const disabledPackSet = new Set(disabledPacks);
 
-    const stats = { total: all.length, enabled: 0, disabled: 0, builtin: 0, user: 0, qq: 0 };
+    const stats = { globalEnabled: 0, maxListCount:Math.min(500,Math.max(1,Number(cfg?.socialV2?.sticker?.maxListCount)||100)), ...sessionAvailability(url,all,cfg), total: all.length, enabled: 0, disabled: 0, builtin: 0, user: 0, qq: 0 };
     const packMap = new Map();
     for (const e of all) {
       const origin = classifyStickerOrigin(e);
@@ -326,7 +360,10 @@ export async function getStickersManage({
       const globalOff = origin === 'builtin' && !includeBuiltin;
       const effectiveDisabled = e.disabled === true || packOff || globalOff;
       if (effectiveDisabled) stats.disabled += 1;
-      else stats.enabled += 1;
+      else {
+        stats.enabled += 1;
+        if (getStickerPrivacyScope(e) === 'global') stats.globalEnabled += 1;
+      }
       if (origin === 'builtin') stats.builtin += 1;
       else if (origin === 'user') stats.user += 1;
       else stats.qq += 1;
@@ -367,6 +404,8 @@ export async function getStickersManage({
       if (sourceFilter !== 'all' && origin !== sourceFilter) return false;
       if (packFilter !== 'all' && packName.toLowerCase() !== packFilter) return false;
       if (statusFilter === 'enabled' && effectiveDisabled) return false;
+      if (statusFilter === 'unknown' && !isUnknownSticker(e)) return false;
+      if (statusFilter === 'hidden' && !e.hiddenReason) return false;
       if (statusFilter === 'disabled' && !effectiveDisabled) return false;
       if (query) {
         const hay =
@@ -388,6 +427,7 @@ export async function getStickersManage({
       const globalDisabled = origin === 'builtin' && !includeBuiltin;
       return {
         ...e,
+        imageScope:getStickerPrivacyScope(e),
         origin,
         pack: packName,
         packDisabled,
@@ -417,6 +457,29 @@ export async function getStickersManage({
   return true;
 }
 
+function publishImage(prev: Sticker) {
+  // Legacy collections can carry the only audience marker on their image.
+  const noteScope=prev.noteScope && prev.noteScope!=='global' ? prev.noteScope : getStickerPrivacyScope(prev);
+  return {imagePublic:true,collectedScope:'global',noteScope};
+}
+function applyStickerEdit(prev: Sticker, body: Input) {
+  const patch: Sticker = { ...prev, updatedAt:nowIso() };
+  if (typeof body.disabled === 'boolean') patch.disabled = body.disabled;
+  if (body.desc !== undefined) {
+    patch.desc = sanitizeStickerText(body.desc, 200);
+    if (patch.desc !== (prev.desc || '')) patch.descCustomized = true;
+  }
+  if (body.tags !== undefined) {
+    patch.tags = normalizeTagInput(body.tags);
+    if (JSON.stringify(patch.tags) !== JSON.stringify(prev.tags || [])) patch.tagsCustomized = true;
+  }
+  if (body.localNote !== undefined) patch.localNote = sanitizeStickerText(body.localNote, 200);
+  if (body.usage !== undefined) patch.usage = sanitizeStickerText(body.usage, 200);
+  if (body.pack !== undefined) patch.pack = sanitizeStickerText(body.pack, 40) || getStickerPack(prev);
+  if (body.makePublic === true || body.visibility === 'global') Object.assign(patch, publishImage(prev));
+  return normalizeStickerEntry(patch);
+}
+
 export async function postStickersUpdate({
   readBody,
   sendJson,
@@ -442,10 +505,10 @@ export async function postStickersUpdate({
     }
     const cur = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
     let idx = cur.findIndex((e) => e && e.id === id);
+    let scanned: ReturnType<NonNullable<typeof scanLocalStickerEntries>> | undefined;
     if (idx < 0 && typeof scanLocalStickerEntries === 'function') {
-      const fallbackBuiltin = (scanLocalStickerEntries({ forceIncludeBuiltin: true }) || []).find(
-        (e) => e && e.id === id,
-      );
+      scanned = scanLocalStickerEntries({ forceIncludeBuiltin: true });
+      const fallbackBuiltin = scanned?.find((e) => e && e.id === id);
       if (fallbackBuiltin) {
         cur.push(requireSticker(fallbackBuiltin));
         idx = cur.length - 1;
@@ -456,12 +519,13 @@ export async function postStickersUpdate({
       return true;
     }
     const prev = cur[idx]!;
+    if (prev.hiddenReason && (body.disabled === false || body.resetBuiltin === true) && body.restoreHidden !== true) {
+      sendJson({ok:false, error:'该表情已隐藏，请确认单独恢复'}, 409);
+      return true;
+    }
     let next;
     if (body?.resetBuiltin === true && isBuiltinStickerEntry(prev)) {
-      const freshList =
-        typeof scanLocalStickerEntries === 'function'
-          ? scanLocalStickerEntries({ forceIncludeBuiltin: true })
-          : [];
+      const freshList = scanned ?? scanLocalStickerEntries?.({ forceIncludeBuiltin: true }) ?? [];
       const fresh = freshList.find((x) => x.id === id);
       next = normalizeStickerEntry({
         ...(fresh || prev),
@@ -480,36 +544,7 @@ export async function postStickersUpdate({
         updatedAt: nowIso(),
       });
     } else {
-      const hasDesc = body?.desc !== undefined;
-      const hasTags = body?.tags !== undefined;
-      const cleanDesc = hasDesc ? sanitizeStickerText(body.desc, 200) : prev.desc;
-      const cleanTags = hasTags ? normalizeTagInput(body.tags) : prev.tags || [];
-      const descChanged = hasDesc && cleanDesc !== (prev.desc || '');
-      const tagsChanged = hasTags && JSON.stringify(cleanTags) !== JSON.stringify(prev.tags || []);
-      const explicitPublic = body?.makePublic === true || body?.visibility === 'global';
-      next = normalizeStickerEntry({
-        ...prev,
-        ...(typeof body?.disabled === 'boolean' ? { disabled: body.disabled } : {}),
-        ...(hasDesc
-          ? {
-              desc: cleanDesc,
-              ...(descChanged || prev.descCustomized ? { descCustomized: true } : {}),
-            }
-          : {}),
-        ...(body?.localNote !== undefined ? { localNote: sanitizeStickerText(body.localNote, 200) } : {}),
-        ...(hasTags
-          ? {
-              tags: cleanTags,
-              ...(tagsChanged || prev.tagsCustomized ? { tagsCustomized: true } : {}),
-            }
-          : {}),
-        ...(body?.usage !== undefined ? { usage: sanitizeStickerText(body.usage, 200) } : {}),
-        ...(body?.pack !== undefined
-          ? { pack: sanitizeStickerText(body.pack, 40) || getStickerPack(prev) }
-          : {}),
-        ...(explicitPublic ? { noteScope: 'global', collectedScope: 'global' } : {}),
-        updatedAt: nowIso(),
-      });
+      next = applyStickerEdit(prev, body);
     }
     if (!next) {
       sendJson({ ok: false, error: '表情条目参数无效' }, 400);
@@ -524,6 +559,10 @@ export async function postStickersUpdate({
     sendJson({ ok: false, error: err?.message ?? String(err) }, err?.statusCode || 500);
   }
   return true;
+}
+
+function hideSticker(entry:Sticker) {
+  return requireSticker({ ...entry, disabled:true, hiddenReason:entry.hiddenReason || 'deleted', updatedAt:nowIso() });
 }
 
 export async function postStickersDelete({
@@ -558,7 +597,7 @@ export async function postStickersDelete({
     const target = cur[idx]!;
     const origin = classifyStickerOrigin(target);
     if (origin === 'builtin' || origin === 'qq') {
-      const hidden = requireSticker({ ...target, disabled: true, updatedAt: nowIso() });
+      const hidden = hideSticker(target);
       cur[idx] = hidden;
       persistStickerEntriesStrict(cur);
       const msg =
@@ -589,7 +628,6 @@ export async function postStickersDelete({
 export async function postStickersBatchAction({
   readBody,
   sendJson,
-  cfg,
   persistDisabledPacks,
   log,
   ctx,
@@ -617,12 +655,14 @@ export async function postStickersBatchAction({
         sendJson({ ok: false, error: 'pack 不能为空' }, 400);
         return true;
       }
-      const curDisabled = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
-      const nextSet = new Set(curDisabled);
-      const wantEnabled = typeof body?.enabled === 'boolean' ? body.enabled : nextSet.has(packName);
-      if (wantEnabled) nextSet.delete(packName);
-      else nextSet.add(packName);
-      const disabledPacks = persistDisabledPacks([...nextSet]);
+      const disabledPacks = await persistDisabledPacks((current: string[]) => {
+        const nextSet = new Set(current);
+        const enable = typeof body.enabled === 'boolean' ? body.enabled : nextSet.has(packName);
+        if (enable) nextSet.delete(packName);
+        else nextSet.add(packName);
+        return [...nextSet];
+      });
+      const wantEnabled = !disabledPacks.includes(packName);
       log(`控制台：分组 ${packName} 已${wantEnabled ? '启用' : '禁用'}`);
       sendJson({ ok: true, pack: packName, disabled: !wantEnabled, disabledPacks });
       return true;
@@ -647,6 +687,7 @@ export async function postStickersBatchAction({
     }
     const idSet = new Set(ids);
     const cur = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
+    let protectedCount = 0;
     let changedCount = 0;
     let deletedCount = 0;
     let disabledBuiltinCount = 0;
@@ -657,11 +698,25 @@ export async function postStickersBatchAction({
       const disabledFlag = action === 'disable';
       for (const e of cur) {
         if (e && idSet.has(e.id)) {
+          if (!disabledFlag && e.hiddenReason) {
+            nextList.push(e);
+            protectedCount += 1;
+            continue;
+          }
           nextList.push(requireSticker({ ...e, disabled: disabledFlag, updatedAt: nowIso() }));
           changedCount += 1;
         } else {
           nextList.push(e);
         }
+      }
+    } else if (action === 'makePublic') {
+      for (const e of cur) {
+        if (!idSet.has(e.id) || e.pendingSync || getStickerPrivacyScope(e).startsWith('invalid:')) {
+          nextList.push(e);
+          continue;
+        }
+        nextList.push(requireSticker({ ...e, ...publishImage(e), updatedAt:nowIso() }));
+        changedCount += 1;
       }
     } else if (action === 'setPack') {
       const nextPack = sanitizeStickerText(body?.pack, 40);
@@ -682,7 +737,7 @@ export async function postStickersBatchAction({
         if (e && idSet.has(e.id)) {
           const origin = classifyStickerOrigin(e);
           if (origin === 'builtin' || origin === 'qq') {
-            nextList.push(requireSticker({ ...e, disabled: true, updatedAt: nowIso() }));
+            nextList.push(hideSticker(e));
             disabledBuiltinCount += 1;
           } else {
             filesToRemoveAfterBatchCommit.push(e);
@@ -699,13 +754,14 @@ export async function postStickersBatchAction({
     }
 
     persistStickerEntriesStrict(nextList);
+    let removedFiles = 0;
     for (const itemToRemove of filesToRemoveAfterBatchCommit) {
-      removeUserLocalFile(itemToRemove);
+      if (removeUserLocalFile(itemToRemove)) removedFiles++;
     }
     log(
-      `控制台：批量表情操作 action=${action}，处理 ${changedCount} 条（删除 ${deletedCount}，隐藏内置 ${disabledBuiltinCount}）`,
+      `控制台：批量表情操作 action=${action}，处理 ${changedCount} 条（删除 ${deletedCount}，隐藏 QQ 或内置 ${disabledBuiltinCount}）`,
     );
-    sendJson({ ok: true, action, changedCount, deletedCount, disabledBuiltinCount });
+    sendJson({ ok: true, action, changedCount, deletedCount, disabledBuiltinCount, hiddenCount:disabledBuiltinCount, removedFiles, protectedCount });
   } catch (caught) {
     const err = caught as RouteFailure;
     sendJson({ ok: false, error: err?.message ?? String(err) }, err?.statusCode || 500);

@@ -188,13 +188,21 @@ export function isStandaloneTokenMatch(textLower: string, tokenLower: string) {
 /**
  * 规范化 AGY 生图工作室配置。
  */
-export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT_STUDIO_CONFIG) {
-  const src = record(raw) ? raw : {};
-  const base = record(prev) ? prev : DEFAULT_STUDIO_CONFIG;
+function studioProviders(src:JsonRecord,base:JsonRecord) {
   const rawProv = String(src.provider !== undefined ? src.provider : base.provider || 'agy-native').trim();
   const provider = ['agy-native', 'codex', 'openai-compat', 'comfyui'].includes(rawProv)
     ? rawProv
     : 'agy-native';
+  return {
+    provider,
+    ...((src.fallbackCli ?? base.fallbackCli) === true ? {fallbackCli:true} : {}),
+    ...((src.fallbackApi ?? base.fallbackApi) === true ? {fallbackApi:true} : {}),
+  };
+}
+
+export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT_STUDIO_CONFIG) {
+  const src = record(raw) ? raw : {};
+  const base = record(prev) ? prev : DEFAULT_STUDIO_CONFIG;
   const apiBaseUrl = sanitizeRefText(
     src.apiBaseUrl !== undefined ? src.apiBaseUrl : base.apiBaseUrl,
     300,
@@ -233,8 +241,9 @@ export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT
   const comfyuiCfg = Number.isFinite(cfgRaw)
     ? Math.round(Math.min(20, Math.max(1, cfgRaw)) * 10) / 10
     : DEFAULT_STUDIO_CONFIG.comfyuiCfg;
+  const defaultWorkflow = String(base.comfyuiWorkflowJson || '');
   let comfyuiWorkflowJson = String(
-    src.comfyuiWorkflowJson !== undefined ? src.comfyuiWorkflowJson : base.comfyuiWorkflowJson || '',
+    src.comfyuiWorkflowJson !== undefined ? src.comfyuiWorkflowJson : defaultWorkflow,
   )
     .replace(/\0/g, '')
     .trim()
@@ -243,10 +252,10 @@ export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT
     try {
       const parsedWf = JSON.parse(comfyuiWorkflowJson);
       if (!parsedWf || typeof parsedWf !== 'object' || Array.isArray(parsedWf)) {
-        comfyuiWorkflowJson = String(base.comfyuiWorkflowJson || '');
+        comfyuiWorkflowJson = defaultWorkflow;
       }
     } catch {
-      comfyuiWorkflowJson = String(base.comfyuiWorkflowJson || '');
+      comfyuiWorkflowJson = defaultWorkflow;
     }
   }
   const strategyRaw = String(
@@ -287,7 +296,7 @@ export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT
     base.imagegenGuard || DEFAULT_IMAGEGEN_GUARD_CONFIG,
   );
   return {
-    provider,
+    ...studioProviders(src,base),
     apiBaseUrl,
     apiKey,
     model,

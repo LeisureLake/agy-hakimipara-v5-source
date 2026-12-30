@@ -7,7 +7,7 @@ import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { parsePlatformKey } from '../platform-key.js';
 import { executeOneBotPoke, resolveGroupPokeTargetUid } from '../onebot-client.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { DEFAULT_MAX_EXTRACT_VIDEO_BYTES, sniffVideoContainer } from '../v5/social-video-format.js';
 import { type BotReply, type Bot, type Config, type Conversation, type SessionCheck, type VideoOptions, type Segment } from './v5-media-contracts.js';
 
@@ -283,8 +283,9 @@ export function createQuickPoke({
       const recentLimit = Number(cfg.socialV2?.context?.recentLimit) || 100;
       if (st.recentMessages.length > recentLimit) st.recentMessages.splice(0, st.recentMessages.length - recentLimit);
       saveSocialV2State({ key });
-      log(`[reserved2] ⚡ 极速标签拍一拍 ${key}${kind === 'group' ? ' -> ' + targetLabel : ''} (${pokeRes.actionUsed})`);
-      appendActivity(`${key} [reserved2] 极速拍一拍${kind === 'group' ? ' -> ' + targetLabel : ''}`);
+      const targetSuffix = kind === 'group' ? ' -> ' + targetLabel : '';
+      log(`[reserved2] ⚡ 极速标签拍一拍 ${key}${targetSuffix} (${pokeRes.actionUsed})`);
+      appendActivity(`${key} [reserved2] 极速拍一拍${targetSuffix}`);
       return { ok: true, targetUserId: resolvedUid, actionUsed: pokeRes.actionUsed };
     } catch (err) {
       const idx = st.sendTimes.indexOf(now);

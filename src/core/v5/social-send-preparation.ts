@@ -2,11 +2,11 @@ import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { recordReplySuccess } from '../reply-completion.js';
 import { sessionSendConfig } from '../send-limits.js';
 
-import { parseRouteMessagesList } from '../routes/social-v2-route-helpers.js';
-import { evaluateScopedMcpAccess } from '../v2-hybrid-speedup.js';
+import { parseRouteMessagesList } from './session-presets.js';
+import { evaluateScopedMcpAccess } from './turn-access-policy.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import { hasRecentCrossChannelEcho, prepareOutboundV2Messages } from '../bridge/outbound-reply-pipeline.js';
-import type { SocialV2CoreRoutesInputs, Body, Sent, RouteError } from '../routes/social-v2-core-contracts.js';
+import { hasRecentCrossChannelEcho, prepareOutboundV2Messages } from './outbound-reply-pipeline.js';
+import type { SocialV2CoreRoutesInputs, Body, Sent, RouteError } from '../contracts/social-v2-core-contracts.js';
 type SendRequest = Pick<SocialV2CoreRoutesInputs, 'ctx' | 'sendJson' | 'req'>;
 function authorizeSend(
   { ctx, sendJson, req }: SendRequest,
@@ -158,6 +158,16 @@ type BurstDelivery = Pick<SendRequest, 'ctx' | 'sendJson'> & {
   nowB: number;
   prepBurst: ReturnType<typeof prepareOutboundV2Messages>;
 };
+function recentSendCounts(times: readonly number[], now: number) {
+  let recMinB = 0;
+  let recHrB = 0;
+  for (const time of times) {
+    const age = now - time;
+    if (age < 60_000) recMinB++;
+    if (age < 3_600_000) recHrB++;
+  }
+  return { recMinB, recHrB };
+}
 async function deliverBurst({
   ctx,
   key,
@@ -171,8 +181,7 @@ async function deliverBurst({
   try {
     const maxPerMinB = Number(sendCfgB.maxSendPerMinute) || 0;
     const maxPerHrB = Number(sendCfgB.maxSendPerHour) || 0;
-    const recMinB = (stBurst.sendTimes || []).filter((t) => nowB - t < 60000).length;
-    const recHrB = (stBurst.sendTimes || []).filter((t) => nowB - t < 3600000).length;
+    const { recMinB, recHrB } = recentSendCounts(stBurst.sendTimes || [], nowB);
     if (
       (maxPerMinB > 0 && recMinB + messages.length > maxPerMinB) ||
       (maxPerHrB > 0 && recHrB + messages.length > maxPerHrB)
@@ -327,11 +336,20 @@ function validateMessage({ ctx, req, sendJson }: SendRequest, body: Body) {
     atUserId,
   };
 }
+// Only QQ prose uses the fast-reply separator. Keep operator examples and links literal.
+function qqChatLines(message: string) {
+  if (!message.includes('||') || /\x60|https?:\/\/|\[CQ:|\|{3}|[「“"'‘] *\|\||\b(?:if|return|const|let|var)\b/i.test(message))
+    return message;
+  const parts = message.split(/[ \t]*\|\|[ \t]*/);
+  if (parts.some(part => !part.trim()) || !parts.some(part => /\p{Script=Han}/u.test(part))) return message;
+  return parts.join('\n');
+}
+
 function filterOutgoing(input: NonNullable<ReturnType<typeof validateMessage>>) {
   const { ctx, key, messages, optKaomoji, sendCfg, sendJson, kind, id, atUserId, body, req } = input;
   const st = ctx.getSocialV2State(key);
   const prep = prepareOutboundV2Messages({
-    rawMessages: messages,
+    rawMessages: input.platform === 'qq' ? messages.map(qqChatLines) : messages,
     optKaomoji,
     st,
     socialV2Cfg: { ...ctx.cfg.socialV2, send: sendCfg },

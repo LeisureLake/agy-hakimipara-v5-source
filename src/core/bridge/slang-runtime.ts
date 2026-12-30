@@ -1,3 +1,5 @@
+import { inOrder, writeJsonAsync } from '../v5/atomic-json-writer.js';
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Entry, Message } from '../slang-learner.js';
 type Session = { preset: string; scope: string; sessionId: string };
@@ -105,8 +107,7 @@ import {
   SLANG_KIND,
   SLANG_MAX_ENTRIES,
 } from '../slang-learner.js';
-import { HIGH_RISK_SLANG_RE } from '../slang-packs.js';
-import { SENSITIVE_RE } from '../sensitive.js';
+import { unsafeSlang } from '../slang-packs.js';
 import { createSlangVectorIndex } from '../slang-vector-index.js';
 import { createMemeWikiStore } from '../meme-wiki-store.js';
 import { evaluateSlangReaction } from '../turn-micro-tactics.js';
@@ -249,7 +250,9 @@ function createSlangStore({
     return slangTaskChain;
   }
 
+  let revision = 0;
   function invalidateSlangLearnerSession() {
+    revision++;
     const api = getApi();
     const oldId = getSlangLearnerSessionId();
     setSlangLearnerSessionId(null);
@@ -264,8 +267,28 @@ function createSlangStore({
       fallbackChannel.publish('bridge.slang-runtime:cleanup:invalidateSlangLearnerSession.unlinkSync', cause);
     }
   }
-  return { invalidateSlangLearnerSession, saveSlangStore, queueSlangTask };
+  return { revision: () => revision, invalidateSlangLearnerSession, saveSlangStore, queueSlangTask };
 }
+type LearnerPorts = Pick<
+    ReturnType<typeof setupSlang>,
+    | 'getCfg'
+    | 'getApi'
+    | 'getIsAgyBackend'
+    | 'resolvePresetName'
+    | 'readJsonSafe'
+    | 'SLANG_SESSION_FILE'
+    | 'getSlangLearnerSessionId'
+    | 'learnerWaiters'
+    | 'learnerCollectors'
+    | 'stopRetiredSessionWork'
+    | 'learnerSessions'
+    | 'setSlangLearnerSessionId'
+    | 'ensureChatModel'
+    | 'STATE_DIR'
+    | 'atomicWriteJson'
+    | 'log'
+  >;
+
 function createLearner(
   {
     getCfg,
@@ -284,27 +307,17 @@ function createLearner(
     STATE_DIR,
     atomicWriteJson,
     log,
-  }: Pick<
-    ReturnType<typeof setupSlang>,
-    | 'getCfg'
-    | 'getApi'
-    | 'getIsAgyBackend'
-    | 'resolvePresetName'
-    | 'readJsonSafe'
-    | 'SLANG_SESSION_FILE'
-    | 'getSlangLearnerSessionId'
-    | 'learnerWaiters'
-    | 'learnerCollectors'
-    | 'stopRetiredSessionWork'
-    | 'learnerSessions'
-    | 'setSlangLearnerSessionId'
-    | 'ensureChatModel'
-    | 'STATE_DIR'
-    | 'atomicWriteJson'
-    | 'log'
-  >,
-  { invalidateSlangLearnerSession }: Pick<ReturnType<typeof createSlangStore>, 'invalidateSlangLearnerSession'>,
+  }: LearnerPorts,
+  { invalidateSlangLearnerSession, revision }: Pick<ReturnType<typeof createSlangStore>, 'invalidateSlangLearnerSession' | 'revision'>,
 ) {
+  function resetLearner(api: Api, id: string) {
+    try {
+      api.rotateSessionConversation?.(id, 'slang_stateless_reset');
+    } catch (cause) {
+      fallbackChannel.publish('bridge.slang-runtime:fallback:ensureSlangLearnerSession.rotateSessionConversation', cause);
+    }
+  }
+
   let nextLearnerWaiterId = 0;
   async function ensureSlangLearnerSession(scope = 'global') {
     const cfg = getCfg();
@@ -322,36 +335,21 @@ function createLearner(
         stopRetiredSessionWork(String(oldId), 'slang');
       }
     }
+    const generation = revision();
     const currentId = getSlangLearnerSessionId();
-    if (currentId) {
-      learnerSessions.add(currentId);
-      api.events.follow(currentId);
-      if (isAgyBackend) {
-        try {
-          api.rotateSessionConversation?.(currentId, 'slang_stateless_reset');
-        } catch (cause) {
-          fallbackChannel.publish('bridge.slang-runtime:fallback:ensureSlangLearnerSession.rotateSessionConversation', cause);
-        }
-      }
-      return currentId;
-    }
-    if (saved?.sessionId && saved.preset === preset && saved.scope === learnerScope) {
-      const restoredId = String(saved.sessionId);
-      setSlangLearnerSessionId(restoredId);
-      learnerSessions.add(restoredId);
-      api.events.follow(restoredId);
-      if (isAgyBackend) {
-        try {
-          api.rotateSessionConversation?.(restoredId, 'slang_stateless_reset');
-        } catch (cause) {
-          fallbackChannel.publish('bridge.slang-runtime:fallback:ensureSlangLearnerSession.rotateSessionConversation', cause);
-        }
-      }
-      await ensureChatModel(restoredId);
-      return restoredId;
+    const reusable = saved?.preset === preset && saved.scope === learnerScope && saved.sessionId;
+    if (currentId || reusable) {
+      const id = String(currentId || reusable);
+      if (!currentId) setSlangLearnerSessionId(id);
+      learnerSessions.add(id);
+      api.events.follow(id);
+      if (isAgyBackend) resetLearner(api, id);
+      if (!currentId) await ensureChatModel(id);
+      if (revision() !== generation) throw new Error('黑话学习会话已撤销');
+      return id;
     }
     const dir = path.join(STATE_DIR, 'slang-agent');
-    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.mkdir(dir, { recursive: true });
     const wsValue = unwrap(await api.workspace.create({ path: dir }), 'slang workspace.create');
     const workspaceTitle = cfg.slang?.workspaceTitle || 'QQ 黑话学习';
     if (wsValue.created && workspaceTitle) {
@@ -363,15 +361,28 @@ function createLearner(
     }
     const params = { workspaceId: wsValue.workspace.workspaceId, agentPreset: preset };
     const value = unwrap(await api.sessions.create(params), 'slang session.create');
-    const createdId = value.sessionId;
-    setSlangLearnerSessionId(createdId);
-    learnerSessions.add(createdId);
-    api.events.follow(createdId);
-    await ensureChatModel(createdId);
-    fs.mkdirSync(STATE_DIR, { recursive: true });
-    atomicWriteJson(SLANG_SESSION_FILE, { sessionId: createdId, preset, scope: learnerScope });
-    log(`黑话学习会话已创建：${createdId}`);
-    return createdId;
+    await registerSession(value.sessionId, preset, learnerScope, generation);
+    setSlangLearnerSessionId(value.sessionId);
+    learnerSessions.add(value.sessionId);
+    api.events.follow(value.sessionId);
+    log(`黑话学习会话已创建：${value.sessionId}`);
+    return value.sessionId;
+  }
+
+  async function registerSession(createdId: string, preset: string, learnerScope: string, generation: number) {
+    try {
+      await ensureChatModel(createdId);
+      await fs.promises.mkdir(STATE_DIR, { recursive: true });
+      if (revision() !== generation) throw new Error('黑话学习会话已撤销');
+      await writeJsonAsync(atomicWriteJson, SLANG_SESSION_FILE, { sessionId: createdId, preset, scope: learnerScope });
+      if (revision() !== generation) {
+        await fs.promises.rm(SLANG_SESSION_FILE, { force: true });
+        throw new Error('黑话学习会话已撤销');
+      }
+    } catch (error) {
+      stopRetiredSessionWork(createdId, 'slang');
+      throw error;
+    }
   }
 
   function waitLearnerTurn(sessionId: string, timeoutMs = 120000, opts?: { onDelta?: NonNullable<Waiter['onDelta']> }) {
@@ -401,8 +412,35 @@ function createLearner(
     });
     return Object.assign(promise, { cancel: cancelFn, waiterId });
   }
-  return { ensureSlangLearnerSession, waitLearnerTurn };
+  return {
+    ensureSlangLearnerSession: (scope = 'global') => {
+      const requested = revision();
+      const acquire = async () => {
+        if (requested !== revision()) throw new Error('黑话学习会话已撤销');
+        return ensureSlangLearnerSession(scope);
+      };
+      // Older in-memory adapters reuse a live session without a file to lock.
+      if (SLANG_SESSION_FILE) return inOrder(SLANG_SESSION_FILE, acquire);
+      if (!getSlangLearnerSessionId()) return Promise.reject(new Error('黑话学习缺少会话存储路径'));
+      return acquire();
+    },
+    waitLearnerTurn,
+  };
 }
+type ExtractionPorts = Pick<
+    ReturnType<typeof setupSlang>,
+    | 'slangWindows'
+    | 'getCfg'
+    | 'getApi'
+    | 'getIsAgyBackend'
+    | 'getDshReady'
+    | 'log'
+    | 'canonicalV2Key'
+    | 'getSlangEntries'
+    | 'maybeQueueSlangResearch'
+    | 'slangExtractionCooldowns'
+  >;
+
 function createExtraction(
   {
     slangWindows,
@@ -415,19 +453,7 @@ function createExtraction(
     getSlangEntries,
     maybeQueueSlangResearch,
     slangExtractionCooldowns,
-  }: Pick<
-    ReturnType<typeof setupSlang>,
-    | 'slangWindows'
-    | 'getCfg'
-    | 'getApi'
-    | 'getIsAgyBackend'
-    | 'getDshReady'
-    | 'log'
-    | 'canonicalV2Key'
-    | 'getSlangEntries'
-    | 'maybeQueueSlangResearch'
-    | 'slangExtractionCooldowns'
-  >,
+  }: ExtractionPorts,
   { saveSlangStore, invalidateSlangLearnerSession, queueSlangTask }: ReturnType<typeof createSlangStore>,
   { ensureSlangLearnerSession, waitLearnerTurn }: ReturnType<typeof createLearner>,
 ) {
@@ -441,12 +467,15 @@ function createExtraction(
     if (cutoff >= 0) slangWindows.set(key, win.slice(cutoff + 1));
   }
 
+  function learnerReady(cfg: Config) {
+    return cfg.slang?.enabled !== false && allowsBackground() && getDshReady();
+  }
+
   async function runSlangExtraction(key: string) {
     const cfg = getCfg();
     const api = getApi();
     const isAgyBackend = getIsAgyBackend();
-    if (cfg.slang?.enabled === false) return;
-    if (!getDshReady()) return;
+    if (!learnerReady(cfg)) return;
     const min = normalizeSlangExtractMinMessages(cfg.slang?.extractMinMessages);
     const win = slangWindows.get(key) ?? [];
     if (win.length < min) return;
@@ -462,7 +491,11 @@ function createExtraction(
 
     const scope = canonicalV2Key(key) || key;
     const promptText = buildExtractionPrompt(messages, selectSlangExtractionHints(getSlangEntries(), scope, messages));
+    // A local engine may emit turn/end before prompt() acknowledges the request.
+    let waiter: (Promise<string> & { cancel?: (reason: string) => void }) | undefined;
     try {
+      waiter = waitLearnerTurn(sessionId);
+      const reply = waiter.catch((error: unknown) => ({ error }));
       const accepted = await api.sessions.prompt({
         sessionId,
         mode: 'queue',
@@ -473,7 +506,9 @@ function createExtraction(
         log(`黑话提取被拒 (${key}): ${accepted.result.error.code}: ${accepted.result.error.message}`);
         return;
       }
-      const output = await waitLearnerTurn(sessionId);
+      const output = await reply;
+      waiter = undefined;
+      if (typeof output !== 'string') throw output.error;
       const items = parseExtractionJson(output);
       if (!items.length) {
         log(`黑话提取：${key} 未发现候选`);
@@ -482,13 +517,14 @@ function createExtraction(
       }
       const thresholds = Array.isArray(cfg.slang?.inferenceThresholds) ? cfg.slang.inferenceThresholds.map(Number).filter(Boolean) : [2, 4, 8];
       const minThreshold = cfg.slang?.autoConfirm === true ? 1 : thresholds.length ? Math.min(...thresholds) : 2;
-      const { added, updated, researchable } = applySlangExtractionBatch(getSlangEntries(), items, messages, scope);
+      const entries = getSlangEntries();
+      const { added, updated, researchable } = applySlangExtractionBatch(entries, items, messages, scope);
       const researchCandidates = researchable.filter(
         (entry) => !String(entry.meaning || '').trim() && entry.count >= minThreshold && entry.count > entry.lastInferenceCount,
       );
       const queuedIds = new Set(researchCandidates.map((e) => e.id || e.content));
       const reinferCandidates = [];
-      for (const entry of getSlangEntries() || []) {
+      for (const entry of entries || []) {
         if (!entry || !slangScopeVisible(entry.scope, scope)) continue;
         const k = entry.id || entry.content;
         if (queuedIds.has(k)) continue;
@@ -520,6 +556,7 @@ function createExtraction(
       }
       log(`黑话提取失败 (${key}):`, errMsg);
     } finally {
+      waiter?.cancel?.('黑话任务未获受理');
       if (isAgyBackend && sessionId) {
         try {
           api.rotateSessionConversation?.(sessionId, 'slang_stateless_reset');
@@ -564,7 +601,7 @@ function createTeaching(
     const term = String(parsed?.content ?? '').trim();
     if (!parsed || !term) return { captured: false };
     const combinedCheck = `${term} ${parsed.meaning || ''} ${parsed.replyHint || ''}`;
-    if (HIGH_RISK_SLANG_RE.test(combinedCheck) || SENSITIVE_RE.test(combinedCheck)) {
+    if (unsafeSlang(combinedCheck)) {
       return { captured: false, blocked: true };
     }
     const scope = normalizeSlangScope(canonicalV2Key(key) || key);
@@ -609,6 +646,7 @@ function createTeaching(
   }
 
   function feedSlangWindow(key: string, sender: string, plainContent: string, opts?: { isOwner?: boolean }) {
+    if (!allowsBackground()) return;
     const cfg = getCfg();
     if (cfg.slang?.enabled === false) return;
     if (!key || !plainContent || typeof plainContent !== 'string') return;

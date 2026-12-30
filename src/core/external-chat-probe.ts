@@ -95,8 +95,9 @@ function createModelProbe({
       const out = [];
       const seen = new Set();
       if (configuredModel) {
-        seen.add(configuredModel.toLowerCase());
-        const hitCurated = list.find((m) => String(m.id).toLowerCase() === configuredModel.toLowerCase());
+        const configuredKey = configuredModel.toLowerCase();
+        seen.add(configuredKey);
+        const hitCurated = list.find((m) => String(m.id).toLowerCase() === configuredKey);
         out.push({
           id: configuredModel,
           name: hitCurated?.name || `${configuredModel} (当前配置)`,
@@ -106,8 +107,9 @@ function createModelProbe({
       }
       for (const item of list) {
         const id = String(item?.id || '').trim();
-        if (!id || seen.has(id.toLowerCase())) continue;
-        seen.add(id.toLowerCase());
+        const key = id.toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
         out.push({
           id,
           name: String(item?.name || id).trim(),

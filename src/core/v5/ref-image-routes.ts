@@ -14,12 +14,12 @@ import {
   sanitizeRefText,
   validateLocalComfyUiUrl,
 } from '../ref-image-lib.js';
-import { generateImageWithCodex } from '../codex-imagegen.js';
+import { managedStudio, renderStudio } from './studio-fallback.js';
 import {
   sendImageFile,
   sendChunkableImageJson,
   JSON_IMAGE_INLINE_MAX_BYTES,
-} from '../routes/image-response.js';
+} from './image-response.js';
 import type { RouteRequest, Context, RouteFailure } from './routes-extensions-and-stickers-services.js';
 export async function handleRefImages(request: RouteRequest) {
   const { refImageStore, sendJson, req, url } = request;
@@ -273,7 +273,7 @@ async function prepareOutfitRequest({ req, refImageStore, ROOT, readJsonBodyWith
   let sourceEntry = null;
   const sourceRefId = sanitizeRefText(body?.sourceRefId, 64);
   if (sourceRefId) {
-    const loaded = refImageStore.readFileBuffer(sourceRefId);
+    const loaded = await refImageStore.readFileBuffer(sourceRefId, { async: true });
     sourceBuf = loaded.buffer;
     sourceEntry = loaded.entry;
   } else {
@@ -305,7 +305,7 @@ async function prepareOutfitRequest({ req, refImageStore, ROOT, readJsonBodyWith
   const outDir = ROOT
     ? path.join(ROOT, 'cat-workspace', 'outfit-extract')
     : path.join(os.tmpdir(), 'hakimi-outfit-extract');
-  fs.mkdirSync(outDir, { recursive: true });
+  await fs.promises.mkdir(outDir, { recursive: true });
 
   return {
     body,
@@ -316,6 +316,7 @@ async function prepareOutfitRequest({ req, refImageStore, ROOT, readJsonBodyWith
     includeAccessories,
     promptUsed,
     studioCfg,
+    currentStudio:()=>refImageStore.getStudioConfig({maskSecret:false}),
     outDir,
   };
 }
@@ -326,6 +327,7 @@ async function generateOutfit(
     includeAccessories,
     promptUsed,
     studioCfg,
+    currentStudio,
     outDir,
   }: Awaited<ReturnType<typeof prepareOutfitRequest>>,
   extractImageImpl: Context['extractImageImpl'],
@@ -374,13 +376,14 @@ async function generateOutfit(
     });
   } else {
     try {
-      genRes = await generateImageWithCodex({
+      genRes = await renderStudio(managedStudio(studioCfg) ? studioCfg : {provider:'codex'}, {
         prompt: promptUsed,
         referenceImages,
         shape: '3:4 portrait',
         outputDir: outDir,
         timeoutMs: 135_000,
-      });
+      },undefined,currentStudio);
+      engineLabel = genRes.engine;
     } catch (codexErr) {
       const msg = String(codexErr instanceof Error ? codexErr.message : codexErr);
       if (/未检测到 OpenAI Codex CLI|codex/i.test(msg)) {
@@ -401,10 +404,11 @@ async function extractOutfit(request: RouteRequest) {
     const { body, sourceEntry, promptUsed } = input;
     const { genRes, engineLabel } = await generateOutfit(input, extractImageImpl);
     tempOutFile = String(genRes?.outputPath || '').trim();
-    if (!tempOutFile || !fs.existsSync(tempOutFile)) {
-      throw new Error('服饰提取未返回有效图片文件');
-    }
-    const outBuf = await fs.promises.readFile(tempOutFile);
+    const outBuf = tempOutFile ? await fs.promises.readFile(tempOutFile).catch((cause: NodeJS.ErrnoException) => {
+      if (cause.code === 'ENOENT') return null;
+      throw cause;
+    }) : null;
+    if (!outBuf) throw new Error('服饰提取未返回有效图片文件');
     const outMime = detectRefImageMime(outBuf) || 'image/png';
     const previewDataUrl = `data:${outMime};base64,${outBuf.toString('base64')}`;
 
@@ -469,7 +473,7 @@ async function extractOutfit(request: RouteRequest) {
   } finally {
     if (tempOutFile) {
       try {
-        fs.unlinkSync(tempOutFile);
+        await fs.promises.unlink(tempOutFile);
       } catch (cause) {
         fallbackChannel.publish(
           'routes.extensions-and-stickers:cleanup:handleExtensionsAndStickersRoutes.unlinkSync', cause,

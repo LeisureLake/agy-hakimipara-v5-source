@@ -103,8 +103,8 @@ import {
   isExternalProviderConfigured,
   normalizeExternalApiConfig,
 } from '../external-chat-backend.js';
-import { createSemanticAuxClient } from '../semantic-backend.js';
-import { createElasticRolloverManager } from '../v2-hybrid-speedup.js';
+import { createSemanticAuxClient,type MemoryTrace } from '../semantic-backend.js';
+import { createElasticRolloverManager } from '../v5/turn-rollover.js';
 import { createDecisionTraceStore } from '../decision-trace.js';
 import { createConfigSnapshotManager } from '../config-snapshots.js';
 import { registerConfigSnapshotHook } from './bootstrap-fs-and-lock.js';
@@ -197,9 +197,7 @@ export function createSemanticAndRolloverRuntime(ports: Services) {
     maxSnapshots: 5,
     log,
   });
-  registerConfigSnapshotHook(path.join(ROOT, 'config.json'), (fp, reason) => {
-    configSnapshots.captureBeforeWrite(fp, reason);
-  });
+  registerConfigSnapshotHook(path.join(ROOT, 'config.json'), configSnapshots.captureBeforeWrite);
   globalThis.__hakimiDecisionTrace = decisionTrace;
   globalThis.__hakimiConfigSnapshots = configSnapshots;
 
@@ -272,7 +270,7 @@ export function createSemanticAndRolloverRuntime(ports: Services) {
   };
 }
 // 探测与实际启动使用同一个路径。裸命令查 PATH，相对路径以子进程的工作目录为准。
-function availableCliPath(bin: string, SEMANTIC_AUX_WS_DIR: string) {
+async function availableCliPath(bin: string, SEMANTIC_AUX_WS_DIR: string) {
   const check = validateSafeAgyBinaryPath(bin);
   if (!check.ok || !check.value) return '';
   const command = check.value;
@@ -287,20 +285,52 @@ function availableCliPath(bin: string, SEMANTIC_AUX_WS_DIR: string) {
     const file = path.resolve(SEMANTIC_AUX_WS_DIR, dir.replace(/^"(.*)"$/, '$1'), name);
     if (!validateSafeAgyBinaryPath(file).ok) continue;
     try {
-      fs.accessSync(file, fs.constants.X_OK);
-      if (fs.statSync(file).isFile()) return file;
+      await fs.promises.access(file, fs.constants.X_OK);
+      if ((await fs.promises.stat(file)).isFile()) return file;
     } catch (cause) {
       /* 继续查找 PATH 中的下一项 */
 
-      fallbackChannel.publish('bridge.aux-runtime-wiring:lookup:availableCliPath.accessSync', cause);
+      fallbackChannel.publish('bridge.aux-runtime-wiring:lookup:availableCliPath.access', cause);
     }
   }
   return '';
 }
+// Persist aggregates only. Coalesce bursts into one pending rewrite; never buffer prompts or credentials.
+export function createSemanticTraceWriter(directory:string){
+  const file=path.join(directory,'semantic-aux-traces.jsonl');
+  const history:string[]=[];
+  let dirty=false;
+  let pending:Promise<void>|undefined;
+  async function flush(){
+    while(dirty){
+      dirty=false;
+      const tmp=file+'.'+crypto.randomUUID()+'.tmp';
+      try{
+        await fs.promises.mkdir(directory,{recursive:true});
+        await fs.promises.writeFile(tmp,history.join('\n')+'\n',{flag:'wx',mode:0o600});
+        await fs.promises.rename(tmp,file);
+      }catch(error){
+        fallbackChannel.publish('memory.trace.write',error);
+        await fs.promises.rm(tmp,{force:true}).catch(cause=>fallbackChannel.publish('memory.trace.cleanup',cause));
+      }
+    }
+    pending=undefined;
+  }
+  return (row:MemoryTrace)=>{
+    history.push(JSON.stringify({ts:Date.now(),taskKind:row.taskKind==='member_consolidate'?'member_consolidate':'sleep_consolidation',
+      backend:row.backend==='antigravity'?'antigravity':'openai-compatible',fallback:!!row.fallbackFrom,
+      ok:row.ok===true,latencyMs:Number(row.latencyMs)}));
+    if(history.length>80)history.shift();
+    dirty=true;
+    return pending??=flush();
+  };
+}
+function defaultSemanticModel(model?:string){return model||DEFAULT_AGY_MODEL;}
 function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
   const { ROOT, STATE_DIR, getCfg, getApi, proxyAwareFetch, log } = ports;
   let activeSemanticAuxTurns = 0;
   const semanticAux = createSemanticAuxClient({
+    onTrace:createSemanticTraceWriter(STATE_DIR),
     getConfig: () => {
       const cfg = getCfg();
       const api = getApi();
@@ -316,7 +346,7 @@ function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
       }
       if (
         mode !== 'client-ls' &&
-        availableCliPath(resolveAgyBinary(cfg.agy?.binaryPath || '', { dataDir: ROOT }), SEMANTIC_AUX_WS_DIR)
+        await availableCliPath(resolveAgyBinary(cfg.agy?.binaryPath || '', { dataDir: ROOT }), SEMANTIC_AUX_WS_DIR)
       )
         return true;
       if (mode === 'agy-cli') return false;
@@ -326,12 +356,12 @@ function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
       }
       return Boolean(await discoverClientLanguageServer({ force }));
     },
-    antigravityChatFn: async ({ model, prompt, timeoutMs }) => {
+    antigravityChatFn: async ({ model, prompt, timeoutMs, memoryOnly }) => {
       const cfg = getCfg();
       const api = getApi();
       activeSemanticAuxTurns += 1;
       try {
-        const targetModel = model || cfg.agy?.model || DEFAULT_AGY_MODEL;
+        const targetModel = model || defaultSemanticModel(cfg.agy?.model);
         const backendMode = String(cfg.agy?.backendMode || 'auto').toLowerCase();
         const cliBin = resolveAgyBinary(cfg.agy?.binaryPath || '', { dataDir: ROOT });
         const runCliFallback = async (binaryPath: string) => {
@@ -361,11 +391,6 @@ function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
             ? rawPrompt
             : `<!-- qq-cat-sandbox -->\n${rawPrompt}`;
           try {
-            try {
-              fs.mkdirSync(SEMANTIC_AUX_WS_DIR, { recursive: true });
-            } catch (cause) {
-              fallbackChannel.publish('bridge.aux-runtime-wiring:write:runClientLs.mkdirSync', cause);
-            }
             const res = await executeClientLsTurn({
               workspaceDir: SEMANTIC_AUX_WS_DIR,
               stateDir: STATE_DIR,
@@ -405,19 +430,17 @@ function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
             timeoutMs: timeoutMs || 45_000,
             fetchImpl: proxyAwareFetch,
           });
-        try {
-          fs.mkdirSync(SEMANTIC_AUX_WS_DIR, { recursive: true });
-        } catch (cause) {
-          fallbackChannel.publish('bridge.aux-runtime-wiring:write:antigravityChatFn.mkdirSync', cause);
-        }
-        if (isExternalChatBackendMode(backendMode)) return await runExt(backendMode, false);
+        await fs.promises.mkdir(SEMANTIC_AUX_WS_DIR, { recursive: true }).catch((cause) => {
+          fallbackChannel.publish('bridge.aux-runtime-wiring:write:antigravityChatFn.mkdir', cause);
+        });
+        if (!memoryOnly && isExternalChatBackendMode(backendMode)) return await runExt(backendMode, false);
         if (backendMode === 'agy-cli')
-          return await runCliFallback(availableCliPath(cliBin, SEMANTIC_AUX_WS_DIR) || cliBin);
+          return await runCliFallback(await availableCliPath(cliBin, SEMANTIC_AUX_WS_DIR) || cliBin);
         if (backendMode === 'client-ls') return await runClientLs();
         try {
           return await runClientLs();
         } catch (lsErr) {
-          const available = availableCliPath(cliBin, SEMANTIC_AUX_WS_DIR);
+          const available = await availableCliPath(cliBin, SEMANTIC_AUX_WS_DIR);
           if (available) {
             log(
               `[semantic-aux] 客户端 LS 不可用 (${(lsErr as { message?: unknown } | null)?.message ?? lsErr})，自动回退 agy --print 单轮执行`,
@@ -425,7 +448,7 @@ function createSemanticService(ports: Services, SEMANTIC_AUX_WS_DIR: string) {
             return await runCliFallback(available);
           }
           const fbExt = api?.getFallbackExternalBackend?.();
-          if (fbExt) return await runExt(fbExt, true);
+          if (!memoryOnly && fbExt) return await runExt(fbExt, true);
           throw lsErr;
         }
       } finally {

@@ -78,7 +78,6 @@ function createLogIndex(stateDir: string) {
   let indexData: Index = { activeBySession: {}, logs: {} };
 
   function loadIndex() {
-    if (!fs.existsSync(indexFile)) return;
     try {
       const parsed = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
       if (parsed && typeof parsed === 'object') {
@@ -91,6 +90,7 @@ function createLogIndex(stateDir: string) {
         };
       }
     } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return;
       fallbackChannel.publish('trpg-log:lookup:loadIndex.parse', cause);
     }
   }
@@ -362,9 +362,10 @@ function createLogEntries(store: ReturnType<typeof createLogIndex>) {
   function readLogEntries(logId: string) {
     const fp = logFilePath(logId);
     if (!fs.existsSync(fp)) return [];
-    const lines = fs.readFileSync(fp, 'utf8').split('\n').filter(Boolean);
+    const lines = fs.readFileSync(fp, 'utf8').split('\n');
     const out: Line[] = [];
     for (const line of lines) {
+      if (!line) continue;
       try {
         const obj = JSON.parse(line);
         if (obj && typeof obj === 'object') out.push(obj);

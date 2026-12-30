@@ -3,7 +3,7 @@ import type { LocalTrack } from './ncm-types.js';
 import type { Runtime } from '../ncm-together-contracts.js';
 export function createProcessMonitor(
   runtime: Runtime,
-  queryWindowsClientAndSmtc: () => Promise<{ running: boolean; track: LocalTrack | null }>,
+  queryWindowsClientAndSmtc: (isCurrent: () => boolean) => Promise<{ running: boolean; track: LocalTrack | null }>,
   leaveRoom: (reason?: string) => Promise<{ ok: boolean }>,
 ) {
   const { cfg, state, pushLog, platformOverride, idleFallbackPollMs, onSoloClientOpened, onClientStopped } =
@@ -40,7 +40,7 @@ export function createProcessMonitor(
       soloNotifyTimer = setTimeout(async () => {
         soloNotifyTimer = null;
         if (gen !== hookGeneration || !cfg().enabled || !cfg().processHookEnabled) return;
-        const info = await queryWindowsClientAndSmtc();
+        const info = await queryWindowsClientAndSmtc(() => gen === hookGeneration);
         if (gen !== hookGeneration) return;
         state.localTrack = info.track;
         if (!cfg().notifyOnSoloOpen) return;
@@ -71,7 +71,7 @@ export function createProcessMonitor(
       const gen = hookGeneration;
       idlePollInFlight = true;
       try {
-        const info = await queryWindowsClientAndSmtc();
+        const info = await queryWindowsClientAndSmtc(() => gen === hookGeneration);
         if (gen !== hookGeneration || !cfg().enabled || !cfg().processHookEnabled) return;
         if (info?.running) {
           handleDetectedClientStarted(Date.now(), info.track);
@@ -91,7 +91,7 @@ export function createProcessMonitor(
       const gen = hookGeneration;
       alivePollInFlight = true;
       try {
-        const info = await queryWindowsClientAndSmtc();
+        const info = await queryWindowsClientAndSmtc(() => gen === hookGeneration);
         if (gen !== hookGeneration) return;
         state.localTrack = info.track;
         if (!info.running) {
@@ -116,7 +116,7 @@ export function createProcessMonitor(
     if (platformOverride !== 'win32' || !cfg().enabled || !cfg().processHookEnabled) return;
     const gen = hookGeneration;
     // 直接使用轻量 Get-Process 低频探测，避免创建 WMI WITHIN 事件订阅引发 WmiPrvSE.exe 高占用与强杀泄漏僵尸订阅
-    void queryWindowsClientAndSmtc()
+    void queryWindowsClientAndSmtc(() => gen === hookGeneration)
       .then((initInfo) => {
         if (gen !== hookGeneration || !cfg().enabled || !cfg().processHookEnabled) return;
         if (initInfo?.running) {

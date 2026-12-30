@@ -186,8 +186,21 @@ function resolveSearchModuleLabel(modId: unknown) {
   return fromLogic || EXT_SEARCH_MODULE_LABELS[clean] || '管理与运维';
 }
 
+function extensionCommandLabels(commands: SearchExtension['commands']) {
+  const labels: string[] = [];
+  if (!Array.isArray(commands)) return labels;
+  for (const item of commands) {
+    const label = String(typeof item === 'string' ? item : item?.command || item?.name || '').trim();
+    if (label) labels.push(label);
+  }
+  return labels;
+}
+function developerSearchResults(query:string):SearchEntry[]{
+  if(!query||!'插件开发 开发我的插件 插件自检 sdk mod 投稿'.includes(query.toLowerCase()))return [];
+  return [{page:'market',label:'插件开发者中心',caption:'模板 · SDK · 自检与投稿',onSelect:()=>void openDeveloperCenter()}];
+}
 function collectDynamicExtensionSearchMatches(query: string) {
-  const primaryEntries: SearchEntry[] = [];
+  const primaryEntries: SearchEntry[] = developerSearchResults(query);
   const settingEntries: SearchEntry[] = [];
   const installedMap: Map<string, SearchExtension> =
     window.__installedExtensionsMap instanceof Map
@@ -199,12 +212,7 @@ function collectDynamicExtensionSearchMatches(query: string) {
     const extId = String(ext.id).trim();
     const titleLabel = String(ext.capsuleLabel || ext.name || extId).trim();
     const modLabel = resolveSearchModuleLabel(ext.module);
-    const cmds = Array.isArray(ext.commands)
-      ? ext.commands
-          .map((c) => (typeof c === 'string' ? c : c?.command || c?.name || ''))
-          .map((s) => String(s || '').trim())
-          .filter(Boolean)
-      : [];
+    const cmds = extensionCommandLabels(ext.commands);
     const tags = Array.isArray(ext.tags) ? ext.tags.map((t) => String(t || '').trim()).filter(Boolean) : [];
     const hay = [
       '已装插件',
@@ -273,12 +281,7 @@ function collectDynamicExtensionSearchMatches(query: string) {
       const itemId = String(item.id).trim();
       if (!itemId || installedMap.has(itemId)) continue;
       const modLabel = resolveSearchModuleLabel(item.module);
-      const cmds = Array.isArray(item.commands)
-        ? item.commands
-            .map((c) => (typeof c === 'string' ? c : c?.command || c?.name || ''))
-            .map((s) => String(s || '').trim())
-            .filter(Boolean)
-        : [];
+      const cmds = extensionCommandLabels(item.commands);
       const tags = Array.isArray(item.tags) ? item.tags.map((t) => String(t || '').trim()).filter(Boolean) : [];
       const mktHay = [
         '插件商店',
@@ -441,7 +444,7 @@ if (searchInput && searchResults) {
     if (firstBtn) syncConsoleSearchHighlight(firstBtn, true);
   });
 
-  searchResults.addEventListener('pointerover', (event) => {
+  const activateResult = (event: Event) => {
     const btn = (event.target as HTMLElement | null)?.closest?.('button');
     if (!btn || !searchResults.contains(btn)) return;
     searchResults
@@ -449,17 +452,9 @@ if (searchInput && searchResults) {
       .forEach((b) => b.classList.remove('is-search-active'));
     btn.classList.add('is-search-active');
     syncConsoleSearchHighlight(btn, false);
-  });
-
-  searchResults.addEventListener('focusin', (event) => {
-    const btn = (event.target as HTMLElement | null)?.closest?.('button');
-    if (!btn || !searchResults.contains(btn)) return;
-    searchResults
-      .querySelectorAll('button.is-search-active')
-      .forEach((b) => b.classList.remove('is-search-active'));
-    btn.classList.add('is-search-active');
-    syncConsoleSearchHighlight(btn, false);
-  });
+  };
+  searchResults.addEventListener('pointerover', activateResult);
+  searchResults.addEventListener('focusin', activateResult);
 
   searchInput.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closeConsoleSearch();

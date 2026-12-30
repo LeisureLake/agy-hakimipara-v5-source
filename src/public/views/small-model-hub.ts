@@ -11,6 +11,15 @@ type HubFallback = {
   clearApiKey?: boolean;
 };
 type HubSemantic = {
+  memoryModelBackend?:string;
+  memoryOpenaiBaseUrl?:string;
+  memoryOpenaiModel?:string;
+  memoryAntigravityModel?:string;
+  hasMemoryOpenaiApiKey?:boolean;
+  memoryModelFallbackToDefault?:boolean;
+  autoMemberConsolidateEnabled?:boolean;
+  autoMemberConsolidateMaxMembers?:number;
+  autoMemberConsolidateMinPending?:number;
   enabled?: boolean;
   backend?: string;
   antigravityModel?: string;
@@ -393,6 +402,7 @@ interface Window {
       if (thLabel) thLabel.textContent = (thPct / 100).toFixed(2);
 
       setChk('smhCleanupSemantic', hubState.semanticAux.deleteCompletedSemanticTurn === true);
+      renderMemorySettings(hubState.semanticAux);
       setChk('smhTaskSleepChk', hubState.tasks.sleepLlmEnabled);
       setChk('smhTaskRolloverChk', hubState.tasks.rolloverAutoSummary);
       setChk('smhTaskAffectionChk', hubState.tasks.affectionAutoBg);
@@ -433,6 +443,46 @@ interface Window {
     }
     return { applyHubSnapshotToDom, refreshSmallModelHub };
   })();
+  const memoryForm=byId('smhMemory');
+  let memoryDirty=false;
+  memoryForm?.addEventListener('input',()=>{memoryDirty=true;});
+  function renderMemorySettings(sem:HubSemantic){
+    if(!memoryForm||memoryDirty)return;
+    setVal('smhMemoryBackend',sem.memoryModelBackend??'inherit');
+    setVal('smhMemoryAgy',sem.memoryAntigravityModel);
+    setVal('smhMemoryBase',sem.memoryOpenaiBaseUrl);
+    setVal('smhMemoryModel',sem.memoryOpenaiModel);
+    setChk('smhMemoryFallback',sem.memoryModelFallbackToDefault!==false);
+    setChk('smhMemoryNight',sem.autoMemberConsolidateEnabled===true);
+    setVal('smhMemoryLimit',sem.autoMemberConsolidateMaxMembers??5);
+    setVal('smhMemoryMin',sem.autoMemberConsolidateMinPending??5);
+    byId('smhMemoryKey')!.placeholder=sem.hasMemoryOpenaiApiKey?'留空保留，切换地址请重新输入':'同址可沿用小模型密钥';
+  }
+  byId('smhMemorySave')?.addEventListener('click',async()=>{
+    if(hubState.saving||!memoryForm)return;
+    const status=byId('smhMemoryStatus')!;
+    const val=(id:string)=>byId('smhMemory'+id)!.value.trim();
+    const checked=(id:string)=>byId('smhMemory'+id)!.checked;
+    hubState.saving=true;
+    memoryForm.inert=true;
+    snapshotSeq++;
+    status.textContent='正在保存…';
+    try{
+      const semanticAux={memoryModelBackend:val('Backend'),memoryAntigravityModel:val('Agy'),
+        memoryOpenaiBaseUrl:val('Base'),memoryOpenaiModel:val('Model'),memoryOpenaiApiKey:val('Key'),
+        clearMemoryOpenaiApiKey:checked('Clear'),memoryModelFallbackToDefault:checked('Fallback'),
+        autoMemberConsolidateEnabled:checked('Night'),autoMemberConsolidateMaxMembers:Number(val('Limit')),
+        autoMemberConsolidateMinPending:Number(val('Min'))};
+      const result=await api('/api/small-model-hub','POST',{semanticAux});
+      if(!result?.ok)throw Error(result?.error||'保存失败');
+      byId('smhMemoryKey')!.value='';
+      byId('smhMemoryClear')!.checked=false;
+      memoryDirty=false;
+      renderMemorySettings(result.semanticAux);
+      status.textContent='记忆设置已保存';
+    }catch(error){status.textContent=String((error as Error).message);}
+    finally{memoryForm.inert=false;hubState.saving=false;}
+  });
   function buildSavePayloadFromDom() {
     var modelVal = byId('smhModelSelect')?.value || 'off';
     var stratVal = byId('smhStrategySelect')?.value || 'hybrid_active';
@@ -562,9 +612,10 @@ interface Window {
       if (toastText && typeof showConsoleToast === 'function') showConsoleToast(toastText);
       return true;
     } catch (err) {
-      if (statusMsg) statusMsg.textContent = '保存失败：' + ((err as { message?: string } | null)?.message || err);
+      const failureReason = ((err as { message?: string } | null)?.message || err);
+      if (statusMsg) statusMsg.textContent = '保存失败：' + failureReason;
       if (typeof showConsoleToast === 'function')
-        showConsoleToast('❌ 小模型配置保存失败：' + ((err as { message?: string } | null)?.message || err));
+        showConsoleToast('❌ 小模型配置保存失败：' + failureReason);
     } finally {
       if (fallbackList?.inert) {
         fallbackList.inert = false;

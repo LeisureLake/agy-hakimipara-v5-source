@@ -1,3 +1,4 @@
+import { storedMessageSender } from '../v5/legacy-storage.js';
 import type { Id, Wiki, Recall, Database, Base, Profiles } from './star-map-and-backfill-contracts.js';
 export type { Wiki, Base, Profiles } from './star-map-and-backfill-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
@@ -13,6 +14,7 @@ interface Archive extends Base, Pick<Wiki, 'getWatermark' | 'listWikiPages' | 'g
 }
 interface Conversation {
   recentMessages?: {
+    skipMemoryBackfill?: boolean;
     plain?: string;
     text?: string;
     sender?: string;
@@ -52,7 +54,7 @@ interface Backfill extends Pick<Base, 'db' | 'isClosed'> {
     ok: boolean;
     merged?: boolean;
   };
-  runSleepConsolidation(): unknown;
+  runSleepConsolidation(options: { backfill: true }): unknown;
 }
 
 /**
@@ -64,6 +66,10 @@ import { normalizeProfileGroupId } from './text-and-member-heuristics.js';
 import { prepareFor } from '../v5/star-map-graph.js';
 export { buildMemoryStarMapGraph } from '../v5/star-map-graph.js';
 
+function historicalMessages(st: Conversation) {
+  if (!Array.isArray(st.recentMessages)) return [];
+  return st.recentMessages.filter(row => row?.skipMemoryBackfill !== true);
+}
 type Entries = [string, Conversation][];
 type Deleted = (groupId: string, userId: string) => boolean;
 function backfillPrivateProfiles(
@@ -87,7 +93,7 @@ function backfillPrivateProfiles(
     ).get(privGid, uid);
     if (exists) continue;
     const hasRaw = Boolean(prepareFor(db)(`SELECT 1 FROM raw_events WHERE scope = ? LIMIT 1`).get(scope));
-    const msgs = Array.isArray(st.recentMessages) ? st.recentMessages : [];
+    const msgs = historicalMessages(st);
     let msgCount = 0;
     let interCount = 0;
     let lastSeenAt = 0;
@@ -144,7 +150,7 @@ function backfillPrivateProfiles(
     }
   }
   if (privateAdded > 0) {
-    runSleepConsolidation();
+    runSleepConsolidation({ backfill: true });
     return {
       skipped: false,
       eventsAdded: 0,
@@ -156,6 +162,15 @@ function backfillPrivateProfiles(
   return { skipped: true, eventsAdded: 0, factsAdded: 0, profilesAdded: 0, ranSleep: false };
 }
 
+function resolveBackfillScope(scope: string) {
+  const match = /^(?:(qq|wechat):)?(group|private):(\d+)/i.exec(scope);
+  if (!match) return { groupId: '', privateId: '' };
+  const prefix = match[1]?.toLowerCase() === 'wechat' ? 'wechat:' : '';
+  const id = match[3]!;
+  return match[2]?.toLowerCase() === 'private'
+    ? { groupId: prefix + 'private', privateId: id }
+    : { groupId: prefix + id, privateId: '' };
+}
 function importInitialData(
   { db, recordEvent, upsertProfile, addFact, runSleepConsolidation }: Backfill,
   entries: Entries,
@@ -170,26 +185,15 @@ function importInitialData(
       if (!st || typeof st !== 'object') continue;
       const scope = String(rawKey || '').trim();
       if (!scope) continue;
-      const isWcScope = /^wechat:/i.test(scope);
-      const gm = /^(?:(?:qq|wechat):)?group:(\d+)/i.exec(scope);
-      const pm = /^(?:(?:qq|wechat):)?private:(\d+)/i.exec(scope);
-      const groupId = gm
-        ? isWcScope
-          ? `wechat:${gm[1]!}`
-          : gm[1]!
-        : pm
-          ? isWcScope
-            ? 'wechat:private'
-            : 'private'
-          : '';
-      if (pm && wasDeleted(groupId, pm[1]!)) continue;
+      const { groupId, privateId } = resolveBackfillScope(scope);
+      if (privateId && wasDeleted(groupId, privateId)) continue;
       const nameToUid = new Map<string, string>();
 
-      const msgs = Array.isArray(st.recentMessages) ? st.recentMessages : [];
+      const msgs = historicalMessages(st);
       for (const m of msgs) {
         if (!m || typeof m !== 'object') continue;
         const sender = String(m.sender || '').trim();
-        const rawUid = m.userId != null ? String(m.userId) : m.senderId != null ? String(m.senderId) : '';
+        const rawUid = storedMessageSender(m);
         const digitsUid = rawUid.replace(/\D/g, '');
         if (sender && digitsUid) nameToUid.set(sender, digitsUid);
         if (groupId && wasDeleted(groupId, digitsUid || `name:${sender}`)) continue;
@@ -209,7 +213,9 @@ function importInitialData(
       }
 
       if (groupId && st.memberImpressions && typeof st.memberImpressions === 'object') {
-        for (const [targetKey, imp] of Object.entries(st.memberImpressions)) {
+        const impressions = st.memberImpressions;
+      const importMemberData = () => {
+          for (const [targetKey, imp] of Object.entries(impressions)) {
           const targetName = String(targetKey || '').trim();
           if (!targetName || !imp || typeof imp !== 'object') continue;
           const resolvedUid = nameToUid.get(targetName) || targetName;
@@ -227,7 +233,7 @@ function importInitialData(
           });
           if (ok && Number(imp.interactionCount) > 0) {
             const uidResolved =
-              String(resolvedUid).replace(/\D/g, '') ||
+                numericUid ||
               prepareFor(db)<{ user_id: string }>(
                 `SELECT user_id FROM member_profiles WHERE group_id = ? AND nickname = ? LIMIT 1`,
               ).get(groupId, targetName)?.user_id;
@@ -238,6 +244,8 @@ function importInitialData(
             }
           }
         }
+        };
+        importMemberData();
       }
 
       const topics = Array.isArray(st.activeTopics) ? st.activeTopics : [];
@@ -268,7 +276,7 @@ function importInitialData(
     Number(prepareFor(db)<{ c: number }>(`SELECT COUNT(*) AS c FROM member_profiles`).get()?.c) || 0;
   let ranSleep = false;
   if (eventsAdded > 0 || factsAdded > 0 || profilesAdded > 0) {
-    runSleepConsolidation();
+    runSleepConsolidation({ backfill: true });
     ranSleep = true;
   }
   return { skipped: false, eventsAdded, factsAdded, profilesAdded, ranSleep };

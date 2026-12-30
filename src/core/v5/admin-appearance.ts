@@ -1,10 +1,12 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { DEFAULT_WALLPAPER_PREFS, normalizeWallpaperPrefs } from '../wallpaper-engine.js';
-import { sendImageFile } from '../routes/image-response.js';
+import { sendImageFile } from './image-response.js';
 import {
+  loadPrefs,
   MAX_UI_CUSTOM_BG_BYTES,
   UI_CUSTOM_BG_TYPES,
   DEFAULT_UI_PREFS,
@@ -13,14 +15,45 @@ import {
   normalizeUiSidebar,
   normalizeUiPrefs,
   sniffUiBgMagic,
-  findPersistedUiBgFile,
-  atomicWriteBinaryFile,
-} from '../routes/console-admin-ui-prefs.js';
+} from './ui-preferences.js';
 
-import type { ConsoleAdminRoutesInputs } from '../routes/console-admin-contracts.js';
-type UiCall = ConsoleAdminRoutesInputs & { DEFAULT_UI_OPTICS: typeof import('../routes/console-admin-ui-prefs.js').DEFAULT_UI_OPTICS };
+import type { ConsoleAdminRoutesInputs } from '../contracts/console-admin-contracts.js';
+type UiCall = ConsoleAdminRoutesInputs & { DEFAULT_UI_OPTICS: typeof import('./ui-preferences.js').DEFAULT_UI_OPTICS };
+import { inOrder, writeJsonAsync } from './atomic-json-writer.js';
+
+async function backgroundInfo(dir: string) {
+  if (!dir) return null;
+  const candidates = await Promise.all(UI_CUSTOM_BG_TYPES.map(async item => {
+    const filePath = path.join(dir, `ui-custom-bg.${item.ext}`);
+    try {
+      const stat = await fs.promises.stat(filePath);
+      if (stat.isFile() && stat.size > 0 && stat.size <= MAX_UI_CUSTOM_BG_BYTES) {
+        return { ...item, filePath, bytes: stat.size, mtimeMs: Math.round(stat.mtimeMs) };
+      }
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') fallbackChannel.publish('admin-appearance:stat', cause);
+    }
+    return null;
+  }));
+  return candidates.find(item => item !== null) ?? null;
+}
+
+async function removeBackgrounds(dir: string, keep = '') {
+  let removed = 0;
+  for (const {ext} of UI_CUSTOM_BG_TYPES) {
+    if (ext === keep) continue;
+    try {
+      await fs.promises.unlink(path.join(dir, `ui-custom-bg.${ext}`));
+      removed++;
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') fallbackChannel.publish('admin-appearance:unlink', cause);
+    }
+  }
+  return removed;
+}
+
 export async function handleUiPrefs(input: UiCall) {
-  const { req, sendJson, url, getWallpaperHandler, _res, readBody, STATE_DIR, readJsonSafe, DEFAULT_UI_OPTICS } = input;
+  const { req, sendJson, url, getWallpaperHandler, _res, readBody, STATE_DIR, DEFAULT_UI_OPTICS } = input;
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
     sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
     return true;
@@ -31,14 +64,12 @@ export async function handleUiPrefs(input: UiCall) {
   const uiPrefsPath = path.join(STATE_DIR, 'ui-prefs.json');
 
   if (req.method === 'GET' && url.pathname === '/api/ui-prefs') {
-    const fileExists = fs.existsSync(uiPrefsPath);
-    const raw = fileExists ? readJsonSafe(uiPrefsPath, null) : null;
-    const persisted = Boolean(fileExists && raw && typeof raw === 'object' && !Array.isArray(raw));
+    const [raw, bgInfo] = await inOrder(uiPrefsPath, () => Promise.all([loadPrefs(uiPrefsPath), backgroundInfo(STATE_DIR)]));
+    const persisted = raw !== null;
     const prefs = normalizeUiPrefs(persisted ? raw : {}, DEFAULT_UI_PREFS);
     const optics = normalizeUiOptics(persisted ? raw?.optics : {}, DEFAULT_UI_OPTICS);
     const wallpaper = normalizeWallpaperPrefs(persisted ? raw?.wallpaper : {}, DEFAULT_WALLPAPER_PREFS);
     const sidebar = normalizeUiSidebar(persisted ? raw?.sidebar : {}, DEFAULT_UI_SIDEBAR);
-    const bgInfo = findPersistedUiBgFile(STATE_DIR);
     sendJson({
       ok: true,
       persisted,
@@ -57,43 +88,42 @@ export async function handleUiPrefs(input: UiCall) {
   }
 
   if (req.method === 'POST' && url.pathname === '/api/ui-prefs') {
-    return saveAppearance(input, uiPrefsPath);
+    const body = await readBody();
+    return inOrder(uiPrefsPath, () => saveAppearance(input, uiPrefsPath, body));
   }
   if (req.method === 'GET' && url.pathname === '/api/ui-prefs/bg') {
     return readBackground(input, uiPrefsPath);
   }
   if (req.method === 'POST' && url.pathname === '/api/ui-prefs/bg') {
-    return saveBackground(input, uiPrefsPath);
+    const body = await readBody({ maxBytes: 14_000_000 });
+    return inOrder(uiPrefsPath, () => saveBackground(input, uiPrefsPath, body));
   }
   if (
     (req.method === 'POST' && url.pathname === '/api/ui-prefs/bg/clear') ||
     (req.method === 'DELETE' && url.pathname === '/api/ui-prefs/bg')
   ) {
-    return clearBackground(input, uiPrefsPath);
+    return inOrder(uiPrefsPath, () => clearBackground(input, uiPrefsPath));
   }
   sendJson({ ok: false, error: '未知的外观偏好接口' }, 404);
   return true;
 }
+const sectionKeys = new Set(['optics', 'wallpaper', 'sidebar', 'featureToggles']);
+function isSection(value: unknown): value is Fields {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
 async function saveAppearance(
-  { readBody, readJsonSafe, DEFAULT_UI_OPTICS, ROOT, readConfigObject, cfg, ctx, atomicWriteJson, log, STATE_DIR, sendJson }: UiCall,
+  { DEFAULT_UI_OPTICS, ROOT, readConfigObject, cfg, ctx, atomicWriteJson, log, STATE_DIR, sendJson }: UiCall,
   uiPrefsPath: string,
+  body: Awaited<ReturnType<UiCall['readBody']>>,
 ) {
-  const body = await readBody();
-  const hasPrefsObj = Boolean(body && typeof body.prefs === 'object' && !Array.isArray(body.prefs));
-  const bodyKeys = body && typeof body === 'object' && !Array.isArray(body) ? Object.keys(body) : [];
-  const hasSubPrefsOnly = Boolean(
-    !hasPrefsObj &&
-    bodyKeys.length > 0 &&
-    bodyKeys.every((k) => k === 'optics' || k === 'wallpaper' || k === 'sidebar' || k === 'featureToggles'),
-  );
-  const incomingPrefs = hasPrefsObj ? body.prefs : hasSubPrefsOnly ? {} : body || {};
-  const incomingOptics =
-    body && typeof body.optics === 'object' && !Array.isArray(body.optics)
-      ? body.optics
-      : hasPrefsObj && typeof body.prefs!.optics === 'object' && !Array.isArray(body.prefs!.optics)
-        ? body.prefs!.optics
-        : {};
-  const prevRaw = fs.existsSync(uiPrefsPath) ? readJsonSafe(uiPrefsPath, null) : null;
+  // Legacy clients submit a flat preferences object. New clients send named
+  // sections; partial updates must preserve the sections that were not supplied.
+  const nested = isSection(body?.prefs) ? body.prefs : null;
+  const keys = isSection(body) ? Object.keys(body) : [];
+  const incomingPrefs = nested ?? (keys.every(key => sectionKeys.has(key)) ? {} : body);
+  const incomingOptics = isSection(body?.optics) ? body.optics : nested?.optics;
+  const prevRaw = await loadPrefs(uiPrefsPath);
   const prevPrefs = normalizeUiPrefs(prevRaw || {}, DEFAULT_UI_PREFS);
   const prevOptics = normalizeUiOptics(prevRaw?.optics || {}, DEFAULT_UI_OPTICS);
   const prevWallpaper = normalizeWallpaperPrefs(prevRaw?.wallpaper || {}, DEFAULT_WALLPAPER_PREFS);
@@ -101,14 +131,14 @@ async function saveAppearance(
   const nextPrefs = normalizeUiPrefs(incomingPrefs, prevPrefs);
   const nextOptics = normalizeUiOptics(incomingOptics, prevOptics);
   const nextWallpaper =
-    body && typeof body.wallpaper === 'object' && !Array.isArray(body.wallpaper)
+    isSection(body?.wallpaper)
       ? normalizeWallpaperPrefs(body.wallpaper, prevWallpaper)
       : prevWallpaper;
   const nextSidebar =
-    body && typeof body.sidebar === 'object' && !Array.isArray(body.sidebar)
+    isSection(body?.sidebar)
       ? normalizeUiSidebar(body.sidebar, prevSidebar)
       : prevSidebar;
-  if (body && body.featureToggles && typeof body.featureToggles === 'object' && !Array.isArray(body.featureToggles)) {
+  if (isSection(body?.featureToggles)) {
     const ft = body.featureToggles;
     const configFile = path.join(ROOT, 'config.json');
     const file = readConfigObject(configFile);
@@ -177,14 +207,14 @@ async function saveAppearance(
     }
   }
   const updatedAt = Date.now();
-  atomicWriteJson(uiPrefsPath, {
+  await writeJsonAsync(atomicWriteJson, uiPrefsPath, {
     ...nextPrefs,
     optics: nextOptics,
     wallpaper: nextWallpaper,
     sidebar: nextSidebar,
     updatedAt,
   });
-  const bgInfo = findPersistedUiBgFile(STATE_DIR);
+  const bgInfo = await backgroundInfo(STATE_DIR);
   sendJson({
     ok: true,
     persisted: true,
@@ -197,9 +227,8 @@ async function saveAppearance(
   });
   return true;
 }
-async function readBackground({ STATE_DIR, readJsonSafe, url, _res, sendJson, req }: UiCall, uiPrefsPath: string) {
-  const bgInfo = findPersistedUiBgFile(STATE_DIR);
-  const rawPrefs = fs.existsSync(uiPrefsPath) ? readJsonSafe(uiPrefsPath, null) : null;
+async function readBackground({ STATE_DIR, url, _res, sendJson, req }: UiCall, uiPrefsPath: string) {
+  const [rawPrefs, bgInfo] = await inOrder(uiPrefsPath, () => Promise.all([loadPrefs(uiPrefsPath), backgroundInfo(STATE_DIR)]));
   const prefs = normalizeUiPrefs(rawPrefs || {}, DEFAULT_UI_PREFS);
   const wantRaw = url.searchParams.get('raw') === '1';
   if (!bgInfo) {
@@ -257,10 +286,10 @@ async function readBackground({ STATE_DIR, readJsonSafe, url, _res, sendJson, re
   return true;
 }
 async function saveBackground(
-  { readBody, sendJson, STATE_DIR, readJsonSafe, DEFAULT_UI_OPTICS, atomicWriteJson, log }: UiCall,
+  { sendJson, STATE_DIR, DEFAULT_UI_OPTICS, atomicWriteJson, log }: UiCall,
   uiPrefsPath: string,
+  body: Awaited<ReturnType<UiCall['readBody']>>,
 ) {
-  const body = await readBody({ maxBytes: 14_000_000 });
   const rawDataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl.trim() : '';
   if (!rawDataUrl) {
     sendJson({ ok: false, error: 'dataUrl 不能为空' }, 400);
@@ -307,29 +336,25 @@ async function saveBackground(
     return true;
   }
   const targetBgPath = path.join(STATE_DIR, `ui-custom-bg.${sniff.ext}`);
-  atomicWriteBinaryFile(targetBgPath, buf);
-  for (const item of UI_CUSTOM_BG_TYPES) {
-    if (item.ext === sniff.ext) continue;
-    try {
-      fs.rmSync(path.join(STATE_DIR, `ui-custom-bg.${item.ext}`), { force: true });
-    } catch (cause) {
-      fallbackChannel.publish('routes.console-admin:cleanup:handleConsoleAdminRoutes.rmSync', cause);
-    }
+  await fs.promises.mkdir(STATE_DIR, { recursive: true });
+  const tmp = targetBgPath + '.' + randomUUID() + '.tmp';
+  try {
+    await fs.promises.writeFile(tmp, buf, { mode: 0o600 });
+    await fs.promises.rename(tmp, targetBgPath);
+  } catch (cause) {
+    await fs.promises.rm(tmp, { force: true }).catch(err => fallbackChannel.publish('admin-appearance:cleanup', err));
+    throw cause;
   }
-  const prevRaw = fs.existsSync(uiPrefsPath) ? readJsonSafe(uiPrefsPath, null) : null;
+  await removeBackgrounds(STATE_DIR, sniff.ext);
+  const prevRaw = await loadPrefs(uiPrefsPath);
   const prevPrefs = normalizeUiPrefs(prevRaw || {}, DEFAULT_UI_PREFS);
   const prevOptics = normalizeUiOptics(prevRaw?.optics || {}, DEFAULT_UI_OPTICS);
   const prevWallpaper = normalizeWallpaperPrefs(prevRaw?.wallpaper || {}, DEFAULT_WALLPAPER_PREFS);
   const prevSidebar = normalizeUiSidebar(prevRaw?.sidebar || {}, DEFAULT_UI_SIDEBAR);
-  const incomingPrefs = body && typeof body.prefs === 'object' && !Array.isArray(body.prefs) ? body.prefs : {};
-  const incomingOptics =
-    body && typeof body.optics === 'object' && !Array.isArray(body.optics)
-      ? body.optics
-      : typeof incomingPrefs.optics === 'object' && !Array.isArray(incomingPrefs.optics)
-        ? incomingPrefs.optics
-        : {};
+  const incomingPrefs = isSection(body?.prefs) ? body.prefs : {};
+  const incomingOptics = isSection(body?.optics) ? body.optics : incomingPrefs.optics;
   const nextSidebar =
-    body && typeof body.sidebar === 'object' && !Array.isArray(body.sidebar)
+    isSection(body?.sidebar)
       ? normalizeUiSidebar(body.sidebar, prevSidebar)
       : prevSidebar;
   const nextFileName =
@@ -342,7 +367,7 @@ async function saveBackground(
   const nextOptics = normalizeUiOptics(incomingOptics, prevOptics);
   const nextWallpaper = normalizeWallpaperPrefs({ ...prevWallpaper, mode: 'upload', itemId: '' }, prevWallpaper);
   const updatedAt = Date.now();
-  atomicWriteJson(uiPrefsPath, {
+  await writeJsonAsync(atomicWriteJson, uiPrefsPath, {
     ...nextPrefs,
     optics: nextOptics,
     wallpaper: nextWallpaper,
@@ -367,30 +392,19 @@ async function saveBackground(
   return true;
 }
 async function clearBackground(
-  { STATE_DIR, readJsonSafe, DEFAULT_UI_OPTICS, atomicWriteJson, log, sendJson }: UiCall,
+  { STATE_DIR, DEFAULT_UI_OPTICS, atomicWriteJson, log, sendJson }: UiCall,
   uiPrefsPath: string,
 ) {
-  let removedCount = 0;
-  for (const item of UI_CUSTOM_BG_TYPES) {
-    const fp = path.join(STATE_DIR, `ui-custom-bg.${item.ext}`);
-    try {
-      if (fs.existsSync(fp)) {
-        fs.rmSync(fp, { force: true });
-        removedCount += 1;
-      }
-    } catch (cause) {
-      fallbackChannel.publish('routes.console-admin:cleanup:handleConsoleAdminRoutes.rmSync', cause);
-    }
-  }
+  const removedCount = await removeBackgrounds(STATE_DIR);
   let nextWallpaper = normalizeWallpaperPrefs({ mode: 'none', itemId: '' }, DEFAULT_WALLPAPER_PREFS);
-  if (fs.existsSync(uiPrefsPath)) {
-    const prevRaw = readJsonSafe(uiPrefsPath, null);
+  const prevRaw = await loadPrefs(uiPrefsPath);
+  if (prevRaw) {
     const nextPrefs = normalizeUiPrefs({ ...(prevRaw || {}), fileName: '' }, DEFAULT_UI_PREFS);
     const prevOptics = normalizeUiOptics(prevRaw?.optics || {}, DEFAULT_UI_OPTICS);
     const prevWallpaper = normalizeWallpaperPrefs(prevRaw?.wallpaper || {}, DEFAULT_WALLPAPER_PREFS);
     const prevSidebar = normalizeUiSidebar(prevRaw?.sidebar || {}, DEFAULT_UI_SIDEBAR);
     nextWallpaper = normalizeWallpaperPrefs({ ...prevWallpaper, mode: 'none', itemId: '' }, prevWallpaper);
-    atomicWriteJson(uiPrefsPath, {
+    await writeJsonAsync(atomicWriteJson, uiPrefsPath, {
       ...nextPrefs,
       optics: prevOptics,
       wallpaper: nextWallpaper,

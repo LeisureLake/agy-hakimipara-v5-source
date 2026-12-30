@@ -2,6 +2,7 @@ const host = globalThis as typeof globalThis & {
   __catActiveLiveSseStreams?: { size: number };
   __qqCatCloseConsoleServers?: () => void;
 };
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { evaluateQuotaBrake } from './quota-brake.js';
 import { readConsoleHtmlCached } from '../console-template-assembler.js';
@@ -134,7 +135,7 @@ export async function serveStatus(
     probeFfmpegExecutable,
     runtimeMetrics,
     silenceJudge,
-    getState,
+    getState, resolveSessionPlatform,
     biliClient,
     biliRuntime,
     boundBridgePort,
@@ -147,7 +148,7 @@ export async function serveStatus(
   | 'readRoleState' | 'getDshReady' | 'getIsAgyBackend' | 'getApi' | 'req'
   | 'sendJson' | 'socialV2' | 'isAgyEngineReady' | 'PLUGIN_VERSION' | 'getClosedAgentPreset'
   | 'onebotHealthSnapshot' | 'wechatHealthSnapshot' | 'STATE_DIR' | 'probeFfmpegExecutable' | 'runtimeMetrics'
-  | 'silenceJudge' | 'getState' | 'biliClient' | 'biliRuntime' | 'boundBridgePort'
+  | 'silenceJudge' | 'getState' | 'resolveSessionPlatform' | 'biliClient' | 'biliRuntime' | 'boundBridgePort'
   | 'ROOT' | 'getConsoleAssetVer' | 'getLocalVersionInfo' | 'CODE_ROOT' | 'readActivityTail'
 >,
   cfg: ReturnType<Ports['getCfg']>,
@@ -155,8 +156,6 @@ export async function serveStatus(
 ) {
   const rs = readRoleState();
   const dshReady = getDshReady();
-  const isAgyBackend = getIsAgyBackend();
-  const api = getApi();
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
     sendJson({
       mode: currentMode,
@@ -167,6 +166,8 @@ export async function serveStatus(
     });
     return;
   }
+  const isAgyBackend = getIsAgyBackend();
+  const api = getApi();
   if (isAgyBackend) {
     try {
       await api.refreshClientLsStatus?.({ force: false });
@@ -179,6 +180,7 @@ export async function serveStatus(
   const agyStatus = isAgyBackend ? (api.getLiveStatus?.() ?? null) : null;
   const agyReady = isAgyBackend ? isAgyEngineReady(agyStatus) : false;
   if (agyStatus) agyStatus.engineReady = agyReady;
+  const consoleAssetVer = getConsoleAssetVer();
   const status = {
     version: PLUGIN_VERSION,
     backend: cfg.backend,
@@ -217,7 +219,7 @@ export async function serveStatus(
             ffmpeg: ffmpegInfo,
             sseClients: host.__catActiveLiveSseStreams?.size || 0,
             sqliteDbPath: path.join(STATE_DIR, 'memory-v2.sqlite'),
-            activeSessions: Object.keys(getState().sessions || {}).length,
+            activeSessions: countSessions(getState().sessions, resolveSessionPlatform),
           }),
           quotaBrake: evaluateQuotaBrake({
             stateDir: STATE_DIR,
@@ -241,9 +243,10 @@ export async function serveStatus(
     reverseWsUrl: `ws://127.0.0.1:${boundBridgePort}${cfg.onebot?.reversePath || '/onebot/v11/ws'}`,
     sidecarMode: Boolean(process.env.QQ_CAT_SIDECAR_MODE),
     dataDir: ROOT,
-    uiAssetVer: getConsoleAssetVer(),
-    pluginVersion: getLocalVersionInfo(CODE_ROOT),
-    activity: readActivityTail(100),
+    uiAssetVer: consoleAssetVer,
+    consoleAssetVer,
+    pluginVersion: await getLocalVersionInfo(CODE_ROOT),
+    activity: await readActivityTail(100),
   };
   sendJson(status);
   return;
@@ -276,7 +279,7 @@ export function listenConsoleServer(deps: Pick<Ports,
       if (
         !wechatBot?.handleUpgrade?.(req, socket, head) &&
         !bot.handleUpgrade(req, socket, head) &&
-        !genericAdapter.handleUpgrade(req, socket, head)
+        !(allowsBackground() && genericAdapter.handleUpgrade(req, socket, head))
       ) {
         socket.destroy();
       }
@@ -289,6 +292,7 @@ export function listenConsoleServer(deps: Pick<Ports,
     }
   });
   server.once('listening', () => {
+    if (!allowsBackground()) return;
     for (const key of platforms) {
       try {
         const file = path.join(ROOT, 'state', key + '-bot.json');
@@ -305,7 +309,7 @@ export function listenConsoleServer(deps: Pick<Ports,
   server.once('close', () => genericAdapter.bots?.close());
   server.listen(port, '127.0.0.1', () => {
     const actual = boundPortOf(server) ?? port;
-    deps.desktopPetRuntime?.bindServerPort?.(actual, (boundP) => {
+    if (allowsBackground()) deps.desktopPetRuntime?.bindServerPort?.(actual, (boundP) => {
       const u = new URL(`http://127.0.0.1:${boundP}/pet`);
       const liveTok = typeof getConsoleToken === 'function' ? String(getConsoleToken() || '').trim() : '';
       if (liveTok) u.searchParams.set('token', liveTok);
@@ -320,13 +324,13 @@ export function listenConsoleServer(deps: Pick<Ports,
     log(`桥接端口服务错误: ${error?.message ?? error}`);
     if (error?.code === 'EADDRINUSE') {
       if (process.env.QQ_CAT_SIDECAR_MODE) {
-        const probe = probeExistingBridgePort(port, (pRes) => {
+        const probe = probeExistingBridgePort(port, async (pRes) => {
           pRes.resume();
           if (pRes.statusCode === 200 || pRes.statusCode === 401 || pRes.statusCode === 403) {
             log(
               `⚠️ 检测到固定桥接端口 ${port} 已有本桥接实例在线，退出当前重复 Sidecar 后端实例以防止双活竞争`,
             );
-            releaseLock();
+            await releaseLock();
             process.exit(0);
             return;
           }
@@ -403,4 +407,13 @@ function attachSidecar(
     }
   };
   return server;
+}
+
+function countSessions(sessions:object,resolve:Ports['resolveSessionPlatform']) {
+  const keys=new Set<string>();
+  for(const key of Object.keys(sessions||{})) {
+    const resolved=/^(?:group|private):/.test(key) ? resolve?.(key) : undefined;
+    keys.add(resolved?.ok && resolved.key ? resolved.key : key);
+  }
+  return keys.size;
 }

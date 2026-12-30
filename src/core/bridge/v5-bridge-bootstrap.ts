@@ -1,4 +1,4 @@
-import { createBridgeStateStores, } from '../v5/assembly-state.js';
+import { createBridgeStateStores, } from './v5-assembly-state.js';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { createBiliClient, normalizeBiliConfig, } from '../bili-client.js';
 import { createSharedMemoryStore, normalizeSharedMemoryConfig, } from '../shared-memory.js';
 import { createGroupWelcomeTracker, createRepeatChainTracker, } from '../group-enhancements.js';
 import { createMusicClient, } from '../music-client.js';
-import { getLocalVersionInfo, } from '../self-updater.js';
+import { getLocalVersionInfoAsync, } from '../self-updater.js';
 import { applySystemProxyToEnv, } from '../system-proxy.js';
 import { parsePlatformKey, isGroupSessionKey, } from '../platform-key.js';
 import { createMediaPipeline, } from './media-pipeline.js';
@@ -25,7 +25,7 @@ import { loadSlang, } from '../slang-learner.js';
 import { loadStickerStore, } from '../sticker-lib.js';
 import { createRefImageStore, } from '../ref-image-lib.js';
 import { readJsonSafe, readConfigObject, atomicWriteJson, } from './bootstrap-fs-and-lock.js';
-import { createMuxAndNoticeRuntime, } from './mux-and-notice-runtime.js';
+import { activateBridgeMode, allowsBackground } from '../v5/lite-runtime-mode.js';
 import { createJoinRequestManager, } from '../join-requests.js';
 import { createAgySessionResolvers, } from './lifecycle-and-whale-wiring.js';
 import { createOwnerContext, loadOwnerProvider, } from '../owner-context.js';
@@ -66,13 +66,21 @@ function reportBridgeConfig(cfg: Pick<RuntimeConfig, 'allow' | 'allowAllWhenEmpt
   }
 }
 
-export function wireStores(ctx: BridgeAssembly) {
+type StoresDependencies = {
+  files: Pick<BridgeAssembly['files'], 'ROOT' | 'SLANG_FILE' | 'STATE_DIR' | 'STICKER_FILE' | 'acquireLock' |
+    'hardenStateDirAcl' | 'loadConfig' | 'loadState' | 'log'>;
+  contacts: Pick<BridgeAssembly['contacts'], 'resolveChannelBot'>;
+  social: Pick<BridgeAssembly['social'], 'getLiveState'>;
+};
+
+export function wireStores(ctx: StoresDependencies) {
   const { loadConfig, STATE_DIR, hardenStateDirAcl, acquireLock, log, loadState, SLANG_FILE, STICKER_FILE, ROOT, } = ctx.files;
   const proxyBoot = applySystemProxyToEnv(process.env, { includeNodeUseEnvProxy: true });
   const cfg = loadConfig() as RuntimeConfig;
   fs.mkdirSync(STATE_DIR, { recursive: true });
   hardenStateDirAcl();
   acquireLock();
+  activateBridgeMode(cfg.liteRuntime === true);
   if (proxyBoot?.applied && proxyBoot.proxyUrl) {
     log(
       `[proxy] 已自动继承系统代理 ${proxyBoot.proxyUrl}（来源=${proxyBoot.source}，本地回环与内网直连）`,
@@ -100,7 +108,6 @@ export function wireStores(ctx: BridgeAssembly) {
   const dshPresetIds: string[] = [];
   const dshDefaultPreset = '';
   const sessionEpoch = 0;
-  const pending: Inputs<typeof createMuxAndNoticeRuntime>['pending'] = new Map();
   const selfNickname = '';
   const selfDisplayName = '';
   const selfUserId = '';
@@ -117,7 +124,7 @@ export function wireStores(ctx: BridgeAssembly) {
   }
   const {
     slangWindows, slangExtractionCooldowns, slangSubmitTimes, feedbackTimes, turnNoticeTimes,
-    slangResearchingIds, learnerSessions, learnerCollectors, learnerWaiters, collectors,
+    slangResearchingIds, learnerSessions, learnerCollectors, learnerWaiters, collectors, pending,
     sendToolSucceededSessions, v2TurnStartAt, toolCallNames, pendingSendToolCalls, pendingWakeKeys,
     activeTurnReadOnlyLeases, hostLookupUsedKeys, activeWaits, turnLeaseNoted, pendingWakeLeaseTimers,
     wakeConfigUpdatedKeys, markReadCalledKeys, wakeConfigMissCount, sessionPromises, promptQueues,
@@ -188,7 +195,17 @@ export function wireStores(ctx: BridgeAssembly) {
   };
 }
 
-export async function wireBackend(ctx: BridgeAssembly) {
+type BackendDependencies = {
+  stores: Pick<BridgeAssembly['stores'], 'biliRuntime' | 'bot' | 'cfg' | 'currentMode' | 'findSocialV2StateReadOnly' |
+    'getSocialV2State' | 'learnerSessions' | 'messageMediaStore' | 'reverse' | 'slangLearnerSessionId' | 'socialV2'>;
+  files: Pick<BridgeAssembly['files'], 'ROOT' | 'STATE_DIR' | 'extractMediaFromSegments' | 'log' |
+    'rememberProtectedCredential' | 'state'>;
+  memory: Pick<BridgeAssembly['memory'], 'runtimeMetrics'>;
+  contacts: Pick<BridgeAssembly['contacts'], 'getBiliSessionToken'>;
+  social: Pick<BridgeAssembly['social'], 'resolveBotForMedia'>;
+};
+
+export async function wireBackend(ctx: BackendDependencies) {
   const { cfg, reverse, learnerSessions, getSocialV2State, biliRuntime, socialV2, messageMediaStore, } = ctx.stores;
   const { log, ROOT, STATE_DIR, rememberProtectedCredential, extractMediaFromSegments, } = ctx.files;
   // ── 推理引擎客户端、插件沙箱与媒体管线 ───────────────────────────────────
@@ -211,7 +228,7 @@ export async function wireBackend(ctx: BridgeAssembly) {
     }
   }
 
-  const api = new AgyApiClient({
+  const client = new AgyApiClient({
     backendMode: cfg.agy?.backendMode || 'auto', performance: cfg.agy?.performance,
     recordPerformance: (...args: Parameters<typeof ctx.memory.runtimeMetrics.recordPerformance>) =>
       ctx.memory.runtimeMetrics.recordPerformance(...args),
@@ -226,7 +243,9 @@ export async function wireBackend(ctx: BridgeAssembly) {
       getSocialV2State: (...a) => getSocialV2State(...a), biliRuntime, getBiliSessionToken: (...a) => ctx.contacts.getBiliSessionToken(...a),
       isGroupSessionKey, getCfg: () => cfg,
     }),
-  }) as BridgeApi;
+  });
+  await client.preparePromptTokens();
+  const api = client as BridgeApi;
   globalThis.__agyApiInstance = api;
 
   let extGroupReaders: {
@@ -243,9 +262,9 @@ export async function wireBackend(ctx: BridgeAssembly) {
     getGroupMembers: (sKey) => extGroupReaders.list(sKey), getIdentityLinks: () => extGroupReaders.identityLinks(),
     getPublicContacts: (plat) => extGroupReaders.publicContacts(plat),
   }) as ReturnType<typeof createExtensionManager> & Resource<'extensionManager'>;
-  await extensionManager.init();
-  const provider = await loadOwnerProvider(ROOT, STATE_DIR, rememberProtectedCredential, log);
-  extensionManager.startWatch();
+  if (allowsBackground()) await extensionManager.init();
+  const provider = allowsBackground() ? await loadOwnerProvider(ROOT, STATE_DIR, rememberProtectedCredential, log) : null;
+  if (allowsBackground()) extensionManager.startWatch();
   globalThis.__qqCatStopExtensions = () => {
     void provider?.close();
     try {
@@ -277,7 +296,7 @@ export async function wireBackend(ctx: BridgeAssembly) {
         cfg.extensions = {} as typeof cfg.extensions;
       cfg.extensions.market = nextMarketCfg;
     },
-    pluginVersion: getLocalVersionInfo()?.version || '3.5.0', log,
+    pluginVersion: (await getLocalVersionInfoAsync()).version || '3.5.0', log,
   });
   void api.refreshClientLsStatus({ force: true }).catch((cause) => fallbackChannel.publish('bridge:fallback:refreshClientLsStatus', cause));
 
@@ -298,7 +317,17 @@ export async function wireBackend(ctx: BridgeAssembly) {
   };
 }
 
-export function wireIdentity(ctx: BridgeAssembly) {
+type IdentityDependencies = {
+  stores: Pick<BridgeAssembly['stores'], 'WECHAT_ID_MAP_FILE' | 'cfg' | 'currentMode' | 'getSocialV2State' |
+    'memContactsCache' | 'selfUserId' | 'wechatEntityIds'>;
+  files: Pick<BridgeAssembly['files'], 'ROOT' | 'SHARED_MEMORY_FILE' | 'STATE_DIR' | 'allowed' |
+    'lateResolveOwnerWechatUid' | 'log' | 'state'>;
+  backend: Pick<BridgeAssembly['backend'], 'provider'>;
+  notices: Pick<BridgeAssembly['notices'], 'saveSocialV2State'>;
+  delivery: Pick<BridgeAssembly['delivery'], 'isSessionAllowedInCurrentMode'>;
+};
+
+export function wireIdentity(ctx: IdentityDependencies) {
   const { cfg, memContactsCache, WECHAT_ID_MAP_FILE, wechatEntityIds, getSocialV2State, } = ctx.stores;
   const { SHARED_MEMORY_FILE, log, allowed, ROOT, STATE_DIR, } = ctx.files;
   const { provider, } = ctx.backend;

@@ -1,0 +1,15 @@
+{"module":"bridge/bootstrap-fs-and-lock","sha256":"920554456b83a307b79f209191bdf784466be2ab7e636918d52cc9cdff8ff56f"}
+{"name":"atomicWriteJson/normal","isMainThread":true,"ms":1.835800000000006,"heartbeats":0,"maxGapMs":1.835800000000006,"firstTimerMs":4.144300000000015,"rename":1,"write":0}
+{"name":"atomicWriteJson/busy-safe","isMainThread":true,"ms":271.02,"heartbeats":0,"maxGapMs":271.02,"firstTimerMs":271.12350000000004,"rename":4,"write":0}
+{"name":"atomicWriteJson/busy-fallback","isMainThread":true,"ms":385.16519999999997,"heartbeats":0,"maxGapMs":385.16519999999997,"firstTimerMs":386.68739999999997,"rename":4,"write":3}
+{"module":"console-template-assembler","sha256":"3122e30b7c1ff07e12e9e158bccf10420ed98abd55cffb33ccb6ae6e9d67f462"}
+{"module":"bridge/v5-console-response","sha256":"c2a68915f6a9bd50e82637a10e208ab6ca4f4156545aaa27075a10f9a3d0451d"}
+{"name":"consoleRead/cold","isMainThread":true,"ms":5.996200000000044,"heartbeats":0,"maxGapMs":5.996200000000044,"firstTimerMs":6.0989000000000715,"bytes":714599}
+{"name":"consoleCompress/cold","isMainThread":true,"ms":13.596499999999992,"heartbeats":0,"maxGapMs":13.596499999999992,"firstTimerMs":13.692999999999984,"gzip":157151,"brotli":146629}
+{"name":"consoleRead/warm","isMainThread":true,"ms":0.4984999999999218,"heartbeats":0,"maxGapMs":0.4984999999999218,"firstTimerMs":20.237899999999968,"bytes":714599}
+{"name":"consoleCompress/warm","isMainThread":true,"ms":1.1654999999999518,"heartbeats":0,"maxGapMs":1.1654999999999518,"firstTimerMs":15.973600000000033,"gzip":157151,"brotli":146629}
+{"module":"v5/update-base","sha256":"a8c9d606b3e63df6389ebc76aa13c4156ee7f46bed4191a5987a42695f1e7631"}
+{"name":"readGitHeadMeta","isMainThread":true,"ms":217.41049999999996,"heartbeats":0,"maxGapMs":217.41049999999996,"firstTimerMs":217.4851000000001}
+{"name":"syncVersion/cold","isMainThread":true,"ms":201.74890000000005,"heartbeats":0,"maxGapMs":201.74890000000005,"firstTimerMs":201.81099999999992}
+{"name":"asyncVersion/cold","isMainThread":true,"ms":137.74019999999996,"heartbeats":11,"maxGapMs":15.99109999999996,"firstTimerMs":7.393000000000029,"equivalent":12}
+{"name":"asyncVersion/warm","isMainThread":true,"ms":0.07420000000001892,"heartbeats":0,"maxGapMs":0.07420000000001892,"firstTimerMs":6.4728000000000065,"equivalent":12}

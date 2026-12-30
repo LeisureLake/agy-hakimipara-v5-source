@@ -14,7 +14,7 @@ export type {
   ReplayTask,
   MemoryV2RoutesInputs,
 } from './memory-v2-contracts.js';
-import { normalizeProfileGroupId } from '../memory/text-and-member-heuristics.js';
+import { normalizeProfileGroupId, memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
 import {
   postMemoryV2Fact,
   postMemoryV2FactUpdate,
@@ -23,7 +23,7 @@ import {
   postMemoryV2FactUndoSupersede,
   postMemoryV2AffectionSet,
   postMemoryV2AffectionEval,
-  postMemoryV2MemberConsolidate,
+  postMemoryV2MemberConsolidate, memberJobStatus,
   postMemoryV2Relation,
   postMemoryV2GroupSummary,
   postMemoryV2ConflictResolve,
@@ -287,26 +287,25 @@ async function handleFlush({
       const key = profileKeyOf(p);
       if (isNoEventsCached(p, scanNow)) continue;
       probes += 1;
+      const lastSeenAt = Number(p.lastSeenAt) || 0;
       try {
         const cr = await sqliteMemory.consolidateMemberAsync({
           groupId: p.groupId,
           userId: p.userId,
+          // Flush owns one page per member so the next scan sees the committed cursor.
+          drainAllBatches: true,
+          maxBatches: 1,
           requireLlmEvents: true,
           llmConsolidate: (args) =>
             semanticAux.consolidateMemberProfileWithLlm({
               ...args,
-              roleName:
-                (typeof ctx.resolveSessionRole === 'function'
-                  ? ctx.resolveSessionRole(args?.groupId || p.groupId)
-                  : '') ||
-                (typeof ctx.getSelfDisplayName === 'function' ? ctx.getSelfDisplayName() : '') ||
-                '',
+              roleName: memoryRoleName(ctx, memberRoleScope(args, p.groupId, p.userId)),
             }),
         });
         if (cr?.insufficientEvents) {
           putBoundedMap(flushNoEventsState, key, {
             attemptedAt: Date.now(),
-            lastSeenAt: Number(p.lastSeenAt) || 0,
+            lastSeenAt,
           });
           continue;
         }
@@ -321,14 +320,14 @@ async function handleFlush({
         } else {
           putBoundedMap(flushErrorBackoff, key, {
             attemptedAt: Date.now(),
-            lastSeenAt: Number(p.lastSeenAt) || 0,
+            lastSeenAt,
           });
         }
       } catch {
         llmAttempts += 1;
         putBoundedMap(flushErrorBackoff, key, {
           attemptedAt: Date.now(),
-          lastSeenAt: Number(p.lastSeenAt) || 0,
+          lastSeenAt,
         });
       }
     }
@@ -372,7 +371,7 @@ function resolveRoutePorts(ctx: Context) {
     dismissFriendProfile = () => false,
     undismissFriendProfile = () => false,
     sanitizeDisplayName,
-    getRoleName = () => '哈基米',
+    getRoleName = (key?: string) => memoryRoleName(ctx, key),
     log = () => {},
   } = ctx;
 
@@ -658,6 +657,9 @@ async function handleProfiles(input: RouteRequest) {
 
   if (req.method === 'POST' && url.pathname === '/api/memory-v2/profile-delete')
     return postMemoryV2ProfileDelete({ readBody, sqliteMemory, dismissFriendProfile, sendJson });
+
+  if (req.method === 'GET' && url.pathname === '/api/memory-v2/member-consolidate/status')
+    return memberJobStatus(sqliteMemory,url.searchParams.get('taskId'),sendJson);
 
   if (req.method === 'POST' && url.pathname === '/api/memory-v2/member-consolidate')
     return postMemoryV2MemberConsolidate({

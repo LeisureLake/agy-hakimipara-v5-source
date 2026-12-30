@@ -313,6 +313,14 @@ export function pruneWallpaperCacheDir(
   return { removed, remaining: entries.length - removed, totalBytes };
 }
 
+function rankBackgroundTexture(baseScore: number, opacity: number, layerRank: number, payloadBytes: number) {
+  const opacityMult = opacity >= 0.9 ? 1 : opacity >= 0.72 ? 0.55 : opacity >= 0.5 ? 0.22 : 0.06;
+  // 底层优先加权（scene.json 中越靠前的背景图层权重略高）
+  const layerMult = layerRank === 0 ? 1.18 : layerRank <= 2 ? 1.08 : 1.0;
+  // 信息量/体积微权（在同分辨率同不透明度平局时，数 MB 真背景稳定胜过几十 KB 局部遮挡层）
+  const bytesBonus = 1 + Math.min(0.28, Math.log10(Math.max(1, payloadBytes / 1024)) * 0.08);
+  return baseScore * opacityMult * layerMult * bytesBonus;
+}
 function resolveTextureMedia(
   entries: ReturnType<typeof parsePkgArchive>['entries'],
   item: WallpaperItem,
@@ -356,19 +364,7 @@ function resolveTextureMedia(
         continue;
       }
 
-      const opacityMult =
-        decoded.opaqueRatio >= 0.9
-          ? 1.0
-          : decoded.opaqueRatio >= 0.72
-            ? 0.55
-            : decoded.opaqueRatio >= 0.5
-              ? 0.22
-              : 0.06;
-      // 底层优先加权（scene.json 中越靠前的背景图层权重略高）
-      const layerMult = layerRank === 0 ? 1.18 : layerRank <= 2 ? 1.08 : 1.0;
-      // 信息量/体积微权（在同分辨率同不透明度平局时，数 MB 真背景稳定胜过几十 KB 局部遮挡层）
-      const bytesBonus = 1 + Math.min(0.28, Math.log10(Math.max(1, payloadBytes / 1024)) * 0.08);
-      const score = baseScore * opacityMult * layerMult * bytesBonus;
+      const score = rankBackgroundTexture(baseScore, decoded.opaqueRatio, layerRank, payloadBytes);
 
       if (!bestOpaque) {
         bestOpaque = { decoded, score, payloadBytes, layerRank };
@@ -405,6 +401,13 @@ function resolveTextureMedia(
   }
   return undefined;
 }
+function sceneFileStat(file: string) {
+  try {
+    return fs.statSync(file);
+  } catch {
+    return null;
+  }
+}
 export function resolveScenePrimaryMedia(item: WallpaperItem, cacheDir: string): MediaTarget | null {
   if (!item || !item._fs) return null;
   const { projectDir, primaryAbs, previewAbs, scenePkgAbs } = item._fs;
@@ -415,23 +418,10 @@ export function resolveScenePrimaryMedia(item: WallpaperItem, cacheDir: string):
   }
 
   let memoKey = '';
-  if (scenePkgAbs && fs.existsSync(scenePkgAbs) && cacheDir) {
-    fs.mkdirSync(cacheDir, { recursive: true });
-    let pkgStat;
-    try {
-      pkgStat = fs.statSync(scenePkgAbs);
-    } catch {
-      pkgStat = null;
-    }
+  if (scenePkgAbs && cacheDir) {
+    const pkgStat = sceneFileStat(scenePkgAbs);
     if (pkgStat && pkgStat.size <= 384 * 1024 * 1024) {
-      let prevStat = null;
-      if (previewAbs && fs.existsSync(previewAbs)) {
-        try {
-          prevStat = fs.statSync(previewAbs);
-        } catch {
-          prevStat = null;
-        }
-      }
+      const prevStat = previewAbs ? sceneFileStat(previewAbs) : null;
       // v5 缓存键：支持内嵌 JPEG .tex 多层合成、RG88/R8 纹理、图层旋转/对齐/父子层级与精准遮罩过滤，自动淘汰旧 v4 缺层缓存
       const cacheKey = crypto
         .createHash('sha1')
@@ -446,6 +436,7 @@ export function resolveScenePrimaryMedia(item: WallpaperItem, cacheDir: string):
         }
         sceneResolutionMemo.delete(memoKey);
       }
+      fs.mkdirSync(cacheDir, { recursive: true });
       for (const [ext, mime, mediaKind] of [
         ['.mp4', 'video/mp4', 'video'],
         ['.webm', 'video/webm', 'video'],
@@ -669,7 +660,7 @@ export function createWallpaperCatalogManager({
 
   return {
     cacheDir,
-    scan,
+    scan, scanAsync:resolver.scanAsync,
     getItemById,
     resolvePrismActiveItem,
     serializePublicItem,

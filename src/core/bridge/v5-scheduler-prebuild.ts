@@ -96,7 +96,7 @@ function createPromptBuilder(ports: Pick<Ports,
     lorebookManager,
     checkOwnerChat,
   } = ports;
-  function prebuildWakePromptBundleV2(key: string, _reason: string, stInput: Conversation | null = null) {
+  function prebuildWakePromptBundleV2(key: string, _reason: string, stInput: Conversation | null = null, deferLore = false) {
     if (ownerContext?.isTargetKey?.(key)) return null;
     if (cfg.socialV2?.fastPath?.enabled === false || cfg.socialV2?.fastPath?.speculativePromptPrebuild === false) {
       return null;
@@ -109,39 +109,47 @@ function createPromptBuilder(ports: Pick<Ports,
       typeof isOwnerPrivateSessionKey === 'function' ? Boolean(isOwnerPrivateSessionKey(key)) : Boolean(isOwnerQqSessionKey(key));
     const rawOwnerInterop = isOwnerMemorySession && typeof getOwnerInteropContext === 'function' ? getOwnerInteropContext() : null;
     const activeOwnerInterop = rawOwnerInterop && rawOwnerInterop.syncEnabled !== false ? rawOwnerInterop : null;
-    const lastIncomingMsg = [...(Array.isArray(st.recentMessages) ? st.recentMessages : [])].reverse().find((m) => m && !m.isSelf);
-    const recentHumanLines = (Array.isArray(st.recentMessages) ? st.recentMessages : [])
-      .filter((m) => m && !m.isSelf)
-      .slice(-4)
-      .map((m) => String(m.plain || m.text || ''));
+    const recentHumanMessages = () => {
+      const recent = Array.isArray(st.recentMessages) ? st.recentMessages : [];
+      const result = [];
+      for (let i = recent.length - 1; i >= 0 && result.length < 4; i--) {
+        const message = recent[i];
+        if (message && !message.isSelf) result.push(message);
+      }
+      return result;
+    };
+    const humanMessages = recentHumanMessages();
+    const lastIncomingMsg = humanMessages[0];
+    const recentHumanLines = humanMessages.reverse().map((m) => String(m.plain || m.text || ''));
     const useDietGuess = Boolean(
       cfg.socialV2?.fastPath?.promptDiet !== false &&
-      st._promptDietCursor &&
-      st._promptDietCursor.convId &&
+      st._promptDietCursor?.convId &&
       (Number(st._promptDietCursor.turnsSinceFull) || 0) < 8,
     );
+    const memory = cfg.socialV2?.memoryV2;
+    const memoryEnabled = memory?.enabled !== false;
     const wantAsyncEmbed = Boolean(
       cfg.semanticAux?.enabled &&
       cfg.semanticAux?.embeddingEnabled &&
-      cfg.socialV2?.memoryV2?.enabled !== false &&
+      memoryEnabled &&
       typeof sqliteMemory?.recallAsync === 'function',
     );
     const delivery: Delivery = {};
     const revision = wantAsyncEmbed ? null : sqliteMemory?.getRecallRevision?.();
     const sqliteMemText =
-      !wantAsyncEmbed && cfg.socialV2?.memoryV2?.enabled !== false && typeof sqliteMemory?.buildPromptInjection === 'function'
+      !wantAsyncEmbed && memoryEnabled && typeof sqliteMemory?.buildPromptInjection === 'function'
         ? sqliteMemory.buildPromptInjection({
             scope: key,
             query: contextQuery,
-            speakerId: lastIncomingMsg ? String(lastIncomingMsg.userId ?? lastIncomingMsg.senderId ?? '') : '',
+            speakerId: String(lastIncomingMsg?.userId ?? lastIncomingMsg?.senderId ?? ''),
             ownerInterop: activeOwnerInterop,
-            maxChars: Number(cfg.socialV2?.memoryV2?.injectMaxChars) || 420,
-            linkedGroups: cfg.socialV2?.memoryV2?.linkedGroups || [],
+            maxChars: Number(memory?.injectMaxChars) || 420,
+            linkedGroups: memory?.linkedGroups || [],
             recordTrace: false,
             delivery,
             promptProfile: useDietGuess ? 'on_demand' : 'full',
             recentContext: recentHumanLines,
-            suppressRecentRepeats: Boolean(useDietGuess && cfg.socialV2?.memoryV2?.suppressRecentRepeats !== false),
+            suppressRecentRepeats: Boolean(useDietGuess && memory?.suppressRecentRepeats !== false),
           })
         : null;
     const stickerCfg = cfg.socialV2?.sticker ?? {};
@@ -156,7 +164,7 @@ function createPromptBuilder(ports: Pick<Ports,
             vectorScores: stickerVectorIndex?.getStickerVectorScoresSync?.(contextQuery) || null,
           })
         : '';
-    const loreText = lorebookManager
+    const loreText = deferLore ? undefined : lorebookManager
       ? lorebookManager.buildPromptInjection({
           roleName: activeRole,
           sessionState: st,

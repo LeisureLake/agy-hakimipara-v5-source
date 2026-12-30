@@ -1,5 +1,5 @@
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { Fields, Response, Tools } from '../routes/http.js';
+import type { Fields, Response, Tools } from '../contracts/http.js';
 import { recordReplySuccess } from '../reply-completion.js';
 import type { normalizeBiliConfig } from '../bili-client.js';
 import type { extractVideoFromSocialUrl } from './public-video.js';
@@ -70,13 +70,20 @@ type Permission = ReturnType<typeof import('../bot-permissions.js').createBotPer
 
 type Resolver = NonNullable<Parameters<typeof validateRouteSessionTarget>[2]>;
 
-type VideoActions = ReturnType<
-  typeof import('../bridge/v2-media-and-voice-actions.js').createMediaAndVoiceActions
->;
+interface VideoActions {
+  sendExtractedVideoV2(key: string, videoFilePath: string, options?: {
+    replyToMessageId?: Id | null | undefined;
+    atUserId?: Id | null | undefined;
+    inlineOnCurrentChain?: boolean;
+    customDelayMs?: number | null;
+    ai?: boolean;
+    caption?: string;
+  }): Promise<{ messageId: Id | null; bytes: number }>;
+}
 
 type Probes = NonNullable<Parameters<typeof extractVideoFromSocialUrl>[1]>;
 
-export interface FileContext extends Resolver, Pick<VideoActions, 'sendExtractedVideoV2'> {
+export interface FileContext extends Resolver, VideoActions {
   sendBiliDigestForwardV2(key: string, opts: Fields): Promise<Fields>;
   ROOT: string;
   STATE_DIR: string;

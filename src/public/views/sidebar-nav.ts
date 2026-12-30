@@ -282,6 +282,7 @@ const createSidebarSelectors = (model: SidebarModel) => {
 };
 type SidebarSelectors = NonNullable<ReturnType<typeof createSidebarSelectors>>;
 class SidebarLayout {
+  runtimeLite = false;
   constructor(
     private readonly model: SidebarModel,
     private readonly selectors: SidebarSelectors,
@@ -457,7 +458,11 @@ class SidebarLayout {
     }
     var groups = getModuleGroups();
     var candidateIds = collectAllCandidateViewIds();
-    var sanitizedHidden = logic.sanitizeHiddenViews(state.hiddenViews, candidateIds);
+    // 运行模式只过滤本次渲染，不能写入用户的侧栏偏好。
+    const temporary = this.runtimeLite
+      ? candidateIds.filter(id => !logic.MINIMAL_SIDEBAR_VISIBLE_VIEWS.includes(id))
+      : [];
+    var sanitizedHidden = logic.sanitizeHiddenViews(state.hiddenViews.concat(temporary), candidateIds);
     var userHiddenSet = new Set(sanitizedHidden);
     var installedTab = drawerBarEl?.querySelector?.<HTMLElement>('[data-drawer-module="installed"]');
     if (installedTab) {
@@ -935,6 +940,11 @@ const startSidebarSession = (
   const { applySidebarPrefsFromRemote } = remote;
   const { setSidebarHiddenAndDisabled } = visibility;
   window.__catSidebarPrefs = {
+    setRuntimeLite(active) {
+      if (layout.runtimeLite === active) return;
+      layout.runtimeLite = active;
+      renderSidebar();
+    },
     get: getSidebarPrefsSnapshot,
     applyFromRemote: applySidebarPrefsFromRemote,
     scheduleSync: scheduleSidebarPrefsSync,

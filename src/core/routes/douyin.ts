@@ -307,12 +307,15 @@ async function postDouyinAction({
     const body = await readBody();
     const action = String(body?.action || '').trim();
     let result: DyReply | undefined;
-    if (action === 'next') result = await douyinCdp.nextVideo();
-    else if (action === 'previous') result = await douyinCdp.previousVideo();
-    else if (action === 'pause') result = await douyinCdp.pause();
-    else if (action === 'play') result = await douyinCdp.play();
-    else if (action === 'mute') result = await douyinCdp.setMuted(true);
-    else if (action === 'unmute') result = await douyinCdp.setMuted(false);
+    const playback: Record<string, () => Promise<DyReply | undefined>> = {
+      next: () => douyinCdp.nextVideo(),
+      previous: () => douyinCdp.previousVideo(),
+      pause: () => douyinCdp.pause(),
+      play: () => douyinCdp.play(),
+      mute: () => douyinCdp.setMuted(true),
+      unmute: () => douyinCdp.setMuted(false),
+    };
+    if (Object.hasOwn(playback, action)) result = await playback[action]!();
     else if (action === 'frame') {
       const isLite = Boolean(body?.lite);
       const onlyIfConnected = body?.onlyIfConnected === true;
@@ -393,15 +396,16 @@ async function postDouyinAction({
       typeof douyinCdp.capturePreviewFrame === 'function'
     ) {
       const frame = await douyinCdp.capturePreviewFrame().catch(() => null);
-      if (frame?.previewBase64) {
+      const decorateActionResult = (activeFrame: NonNullable<typeof frame>) => {
         result = {
           ...(result && typeof result === 'object' ? result : {}),
-          ...(frame.state && typeof frame.state === 'object' ? frame.state : {}),
-          previewBase64: frame.previewBase64,
-          mimeType: frame.mimeType || 'image/jpeg',
-          capturedAt: frame.capturedAt,
+          ...(activeFrame.state && typeof activeFrame.state === 'object' ? activeFrame.state : {}),
+          previewBase64: activeFrame.previewBase64,
+          mimeType: activeFrame.mimeType || 'image/jpeg',
+          capturedAt: activeFrame.capturedAt,
         };
-      }
+      };
+      if (frame?.previewBase64) { decorateActionResult(frame); }
     }
     const watch = action === 'frame' ? getAdminWatchSnapshot() : douyinWatch.getWatchSnapshot();
     sendJson({ ok: true, action, result, watch });
@@ -757,6 +761,7 @@ async function postDouyinAgentSocial({
     }
     let res: DyReply;
     if (action === 'status') {
+      const snapshot = douyinWatch.getWatchSnapshot();
       res = {
         ok: true,
         ...(!isWatchOnlyCaller ? { allowedFriends: dCfg.allowedFriends, ownerSecUid: dCfg.ownerSecUid } : {}),
@@ -775,8 +780,8 @@ async function postDouyinAgentSocial({
           replyPollIntervalSec: dCfg.replyPollIntervalSec,
           dailyCommentLimit: dCfg.dailyCommentLimit,
         },
-        chatPoller: douyinWatch.getWatchSnapshot().chatPoller,
-        ledger: douyinWatch.getWatchSnapshot().ledger,
+        chatPoller: snapshot.chatPoller,
+        ledger: snapshot.ledger,
       };
     } else if (action === 'contacts') {
       res = await douyinCdp.listChatContacts();

@@ -99,6 +99,13 @@ function createRoleCatalog({
   getRoleInjectMaxChars,
   stateDir,
 }: Pick<ReturnType<typeof setupRoleFiles>, 'ROLES_DIR' | 'getRoleInjectMaxChars' | 'stateDir'>) {
+  function roleNames(files: string[]) {
+    return files
+      .filter(f => f.endsWith('.md') && f !== 'README.md')
+      .map(f => f.slice(0, -3))
+      .sort((a,b) => a.localeCompare(b, 'zh-CN'));
+  }
+
   function listRoles() {
     try {
       return fs
@@ -139,63 +146,102 @@ function createRoleCatalog({
     return warnings;
   }
 
+  function summarize(name: string, content: string, stat: fs.Stats,
+    meta: ReturnType<typeof extractRoleMetadata>, hasAvatar: boolean, maxChars: number) {
+    const stats = roleCharStats(content);
+    return {
+      name,
+      displayName: meta.name || name,
+      tagline: meta.tagline || '',
+      avatar: hasAvatar ? meta.avatar : '',
+      hasAvatar,
+      avatarCredit: meta.avatarCredit || '',
+      author: meta.author || '',
+      license: meta.license || '',
+      anchor: meta.anchor || '',
+      tags: meta.tags,
+      source: meta.source || '',
+      version: meta.version || '',
+      hasFrontmatter: meta.hasFrontmatter,
+      bytes: stat.size,
+      chars: stats.bodyTotal ?? content.length,
+      rawChars: content.length,
+      lines: content.split('\n').length,
+      mtime: stat.mtimeMs,
+      excerpt: firstMeaningfulLine(content),
+      injectedV1: Math.min(stats.v1, maxChars),
+      injectedV2: Math.min(stats.v2, maxChars),
+      charsV1: stats.v1,
+      charsV2: stats.v2,
+      hasModeTags: stats.v1Only > 0 || stats.v2Only > 0,
+      truncated: stats.v1 > maxChars || stats.v2 > maxChars,
+      warnings: roleWarnings(content).length,
+    };
+  }
+
+  function unavailable(name: string) {
+    return {
+      name,
+      bytes: 0,
+      chars: 0,
+      lines: 0,
+      mtime: 0,
+      excerpt: '',
+      injectedV1: 0,
+      injectedV2: 0,
+      charsV1: 0,
+      charsV2: 0,
+      hasModeTags: false,
+      truncated: false,
+      warnings: 0,
+    };
+  }
+
+  // Explicitly synchronous compatibility API for callers expecting an immediate array.
   function roleSummaries() {
     const maxChars = getRoleInjectMaxChars();
-    return listRoles().map((name) => {
+    return listRoles().map(name => {
       const file = roleFilePath(name);
       try {
         const stat = fs.statSync(file);
         const content = fs.readFileSync(file, 'utf8');
-        const stats = roleCharStats(content);
         const meta = extractRoleMetadata(content, name);
         const hasAvatar = Boolean(meta.avatar && fs.existsSync(path.join(stateDir, 'role-avatars', meta.avatar)));
-        return {
-          name,
-          displayName: meta.name || name,
-          tagline: meta.tagline || '',
-          avatar: hasAvatar ? meta.avatar : '',
-          hasAvatar,
-          avatarCredit: meta.avatarCredit || '',
-          author: meta.author || '',
-          license: meta.license || '',
-          anchor: meta.anchor || '',
-          tags: meta.tags,
-          source: meta.source || '',
-          version: meta.version || '',
-          hasFrontmatter: meta.hasFrontmatter,
-          bytes: stat.size,
-          chars: stats.bodyTotal ?? content.length,
-          rawChars: content.length,
-          lines: content.split('\n').length,
-          mtime: stat.mtimeMs,
-          excerpt: firstMeaningfulLine(content),
-          injectedV1: Math.min(stats.v1, maxChars),
-          injectedV2: Math.min(stats.v2, maxChars),
-          charsV1: stats.v1,
-          charsV2: stats.v2,
-          hasModeTags: stats.v1Only > 0 || stats.v2Only > 0,
-          truncated: stats.v1 > maxChars || stats.v2 > maxChars,
-          warnings: roleWarnings(content).length,
-        };
+        return summarize(name, content, stat, meta, hasAvatar, maxChars);
       } catch {
-        return {
-          name,
-          bytes: 0,
-          chars: 0,
-          lines: 0,
-          mtime: 0,
-          excerpt: '',
-          injectedV1: 0,
-          injectedV2: 0,
-          charsV1: 0,
-          charsV2: 0,
-          hasModeTags: false,
-          truncated: false,
-          warnings: 0,
-        };
+        return unavailable(name);
       }
     });
   }
+
+  async function readSummary(name: string, maxChars: number) {
+    try {
+      // Keep metadata and body on one file generation even when an editor replaces the path.
+      const handle = await fs.promises.open(roleFilePath(name), 'r');
+      try {
+        const stat = await handle.stat();
+        const content = await handle.readFile('utf8');
+        const meta = extractRoleMetadata(content, name);
+        const avatar = meta.avatar && path.join(stateDir, 'role-avatars', meta.avatar);
+        const hasAvatar = avatar ? await fs.promises.access(avatar).then(() => true, () => false) : false;
+        return summarize(name, content, stat, meta, hasAvatar, maxChars);
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      return unavailable(name);
+    }
+  }
+
+  roleSummaries.forConsole = async () => {
+    const names = roleNames(await fs.promises.readdir(ROLES_DIR).catch(() => []));
+    const maxChars = getRoleInjectMaxChars();
+    const result = [];
+    for (let i = 0; i < names.length; i += 4) {
+      result.push(...await Promise.all(names.slice(i, i+4).map(name => readSummary(name, maxChars))));
+    }
+    return result;
+  };
   return { roleFilePath, listRoles, roleWarnings, roleSummaries };
 }
 function createRoleEditor(
@@ -217,10 +263,13 @@ function createRoleEditor(
     const name = roleFileStem(candidate);
     if (!name) throw new Error('人格名无效，请检查名称及文件路径字符');
     if (ROLE_RESERVED_NAMES.has(name)) throw new Error(`「${name}」是保留名称`);
+    // A legacy file may predate the current naming rules. Only these
+    // exceptional names require a disk lookup during validation.
+    const supported = sanitizeRoleName(raw) === name;
+    if (supported && name.length <= ROLE_NAME_MAX) return name;
     if (fs.existsSync(roleFilePath(name))) return name;
-    if (sanitizeRoleName(raw) !== name) throw new Error('人格名含有不支持的字符');
-    if (name.length > ROLE_NAME_MAX) throw new Error(`人格名过长（最多 ${ROLE_NAME_MAX} 字）`);
-    return name;
+    if (!supported) throw new Error('人格名含有不支持的字符');
+    throw new Error(`人格名过长（最多 ${ROLE_NAME_MAX} 字）`);
   }
 
   function validateRoleContent(raw: unknown) {
@@ -235,10 +284,18 @@ function createRoleEditor(
     return content;
   }
 
-  function readRoleContent(name: string) {
+  function readRoleContent(name: string, options: { fresh: true; async: true }): Promise<string>;
+  function readRoleContent(name: string, options?: { fresh?: boolean }): string;
+  function readRoleContent(name: string, { fresh = false, async = false }: { fresh?: boolean; async?: boolean } = {}) {
     const fp = roleFilePath(name);
+    if (async) {
+      // Do not publish an asynchronous read into a cache that a concurrent
+      // successful write may already have refreshed.
+      roleFileHotCache.delete(fp);
+      return fs.promises.readFile(fp, 'utf8');
+    }
     const now = Date.now();
-    const hit = roleFileHotCache.get(fp);
+    const hit = fresh ? undefined : roleFileHotCache.get(fp);
     if (hit && now - hit.checkedAt < ROLE_PRESET_STAT_TTL_MS) {
       return hit.content;
     }
@@ -303,15 +360,18 @@ function createPresets({
     let st = null;
     try {
       st = fs.statSync(file);
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       const fallback = path.join(codeRoot, 'cat-workspace', 'AGENTS.md');
-      if (fs.existsSync(fallback)) {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.copyFileSync(fallback, file);
-        st = fs.statSync(file);
-      } else {
-        throw new Error('找不到隔离沙箱协议文件 cat-workspace/AGENTS.md');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      try {
+        fs.copyFileSync(fallback, file, fs.constants.COPYFILE_EXCL);
+      } catch (cause) {
+        const { code } = cause as NodeJS.ErrnoException;
+        if (code === 'ENOENT') throw new Error('找不到隔离沙箱协议文件 cat-workspace/AGENTS.md');
+        if (code !== 'EEXIST') throw cause;
       }
+      st = fs.statSync(file);
     }
     if (presetCache.entry && presetCache.entry.filePath === file && presetCache.entry.mtimeMs === st.mtimeMs && presetCache.entry.size === st.size) {
       presetCache.entry.checkedAt = now;
@@ -329,11 +389,15 @@ function createPresets({
   function backupPresetFile(name: string) {
     presetCache.entry = null;
     const file = catAgentsMdPath();
-    if (!fs.existsSync(file)) return null;
     fs.mkdirSync(PRESET_BACKUP_DIR, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const dest = path.join(PRESET_BACKUP_DIR, `${presetBackupPrefix(name)}.${stamp}`);
-    fs.copyFileSync(file, dest);
+    try {
+      fs.copyFileSync(file, dest);
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT' && (cause as NodeJS.ErrnoException).path === file) return null;
+      throw cause;
+    }
     const prefix = `${presetBackupPrefix(name)}.`;
     const backups = fs
       .readdirSync(PRESET_BACKUP_DIR)

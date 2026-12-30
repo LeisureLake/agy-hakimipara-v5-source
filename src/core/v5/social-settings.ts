@@ -6,7 +6,7 @@ import {
   isPlainObj,
   isValidSocialV2ActivePreset,
   resolveMatchingSocialPreset,
-} from '../routes/social-v2-route-helpers.js';
+} from './session-presets.js';
 import path from 'node:path';
 import { normalizeAffectionConfig } from '../affection-system.js';
 import { syncLiveFfmpegPathFromDisk } from '../voice-core.js';
@@ -30,9 +30,9 @@ import { normalizeFriendProactiveConfigs } from '../friend-proactive.js';
 import { DEFAULT_MUSIC_CONFIG, normalizeMusicConfig } from '../music-client.js';
 import { normalizeIdentityLinks } from '../identity-links.js';
 import { normalizeLinkedGroupsConfigList } from '../memory/linked-groups.js';
-import type { Request, Tools } from '../routes/http.js';
-import type { Social } from '../routes/social-v2-route-helpers.js';
-import type { WakeContext, Body, Settings } from '../routes/social-v2-wake-and-wait-contracts.js';
+import type { Request, Tools } from '../contracts/http.js';
+import type { Social } from './session-presets.js';
+import type { WakeContext, Body, Settings } from '../contracts/social-v2-wake-and-wait-contracts.js';
 export async function handleSocialSettings(
   ctx: WakeContext,
   req: Request,
@@ -391,9 +391,10 @@ function rejectInvalidDeliverySettings({ body, current, merged, sendJson }: Soci
     for (const k of ['checkIntervalMinMs', 'checkIntervalMaxMs', 'idleThresholdMs', 'probability']) {
       if (merged.proactive[k] !== undefined) {
         const n = Number(merged.proactive[k]);
-        merged.proactive[k] = Number.isFinite(n) ? n : (current.proactive?.[k] ?? 0);
-        // 毫秒类字段统一非负取整；概率字段单独 clamp。
-        if (k !== 'probability') merged.proactive[k] = Math.max(0, Math.round(Number(merged.proactive[k])));
+        const parsed = Number.isFinite(n) ? n : Number(current.proactive?.[k] ?? 0);
+        merged.proactive[k] = k === 'probability'
+          ? Math.min(1, Math.max(0, parsed || 0))
+          : Math.max(0, Math.round(parsed));
       }
     }
     if (merged.proactive.enabled !== undefined) merged.proactive.enabled = merged.proactive.enabled === true;
@@ -401,8 +402,6 @@ function rejectInvalidDeliverySettings({ body, current, merged, sendJson }: Soci
       merged.proactive.ownerPrivateEnabled = merged.proactive.ownerPrivateEnabled === true;
     if (merged.proactive.friendPrivateEnabled !== undefined)
       merged.proactive.friendPrivateEnabled = merged.proactive.friendPrivateEnabled === true;
-    if (merged.proactive.probability !== undefined)
-      merged.proactive.probability = Math.min(1, Math.max(0, Number(merged.proactive.probability) || 0));
     if (body.proactive.ownerSchedule !== undefined) {
       merged.proactive.ownerSchedule = normalizeOwnerProactiveSchedule(
         body.proactive.ownerSchedule,

@@ -151,3 +151,60 @@ export function createSessionRegistry({
   }
   return { registerCleanupHooks, cleanupSession, sweepBoundedStores, getStats };
 }
+
+// These tuples define the cleanup domains and also constrain callers at compile time.
+// Do not register transient transport and waiter maps as ordinary stores: they have
+// distinct teardown rules, including transport preservation during session rotation.
+const keyMaps = [
+  'slangWindows', 'slangExtractionCooldowns', 'slangSubmitTimes', 'feedbackTimes', 'turnNoticeTimes',
+  'wakeConfigMissCount', 'sessionPromises', 'promptQueues', 'pendingCarryoverReasons', 'genericWakeCounter',
+  'genericChannelLocks', 'pendingNcmEventByKey', 'messageMediaStore', 'seenForwardIds', 'activeTurnReadOnlyLeases',
+  'forwardMediaRefs',
+] as const;
+const keySets = ['pendingWakeKeys', 'hostLookupUsedKeys', 'wakeConfigUpdatedKeys', 'markReadCalledKeys'] as const;
+const sessionMaps = [
+  'reverse', 'collectors', 'pendingSendToolCalls', 'v2TurnStartAt', 'toolCallNames', 'modelAppliedSessions',
+] as const;
+const sessionSets = ['sendToolSucceededSessions', 'turnLeaseNoted'] as const;
+type StoreName = typeof keyMaps[number] | typeof keySets[number] | typeof sessionMaps[number] | typeof sessionSets[number];
+export type SessionStores = Record<StoreName, Resource> & {
+  pendingWakeLeaseTimers: Map<string, unknown>;
+  activeWaits: Map<string, unknown>;
+  sessionTransportMap: Map<string, unknown>;
+  pendingFactCheckByKey: Map<string, unknown>;
+  pendingIdiomByKey: Map<string, unknown>;
+  seenMessageIds: Resource;
+  social: Record<'states' | 'recentMessages' | 'pendingSummaries' | 'silentContext' | 'silentTurns' | 'exitingSessions', Resource>;
+};
+type Cooldowns = { factCheckAutoCooldown: Map<string, number>; pendingFactCheckPrevCooldown: Map<string, number> };
+
+export function createBridgeSessionRegistry(stores: SessionStores, cooldowns: Cooldowns) {
+  const { social } = stores;
+  const { factCheckAutoCooldown, pendingFactCheckPrevCooldown } = cooldowns;
+  const bounded = (name: Exclude<keyof SessionStores, 'social'> | keyof Cooldowns, maxEntries = 2000) => ({
+    name,
+    maxEntries,
+    store: name === 'factCheckAutoCooldown' || name === 'pendingFactCheckPrevCooldown' ? cooldowns[name] : stores[name],
+  });
+  return createSessionRegistry({
+    byKeyMaps: [
+      ...keyMaps.map(name => stores[name]),
+      { store: stores.pendingWakeLeaseTimers, isTimerMap: true },
+      { store: stores.activeWaits, isWaitMap: true },
+      { store: stores.sessionTransportMap, isTransport: true },
+      factCheckAutoCooldown, pendingFactCheckPrevCooldown, stores.pendingFactCheckByKey, stores.pendingIdiomByKey,
+      social.states, social.recentMessages, social.pendingSummaries, social.silentContext,
+    ],
+    byKeySets: keySets.map(name => stores[name]),
+    bySessionIdMaps: [...sessionMaps.map(name => stores[name]), social.silentTurns],
+    bySessionIdSets: [...sessionSets.map(name => stores[name]), social.exitingSessions],
+    boundedStores: [
+      bounded('sessionTransportMap'), bounded('feedbackTimes'), bounded('turnNoticeTimes'),
+      bounded('factCheckAutoCooldown'), bounded('pendingFactCheckPrevCooldown', 1000),
+      bounded('pendingFactCheckByKey', 1000), bounded('pendingIdiomByKey', 1000),
+      bounded('slangExtractionCooldowns'), bounded('slangSubmitTimes'), bounded('wakeConfigMissCount'),
+      bounded('modelAppliedSessions'), bounded('seenMessageIds', 8000),
+      bounded('activeTurnReadOnlyLeases'), bounded('forwardMediaRefs'),
+    ],
+  });
+}

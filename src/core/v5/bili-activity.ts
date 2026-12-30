@@ -64,7 +64,8 @@ export function createCommentQuota(now: () => number, quotaFile: () => string, r
     const store =
       readJsonSafe<Roam>(roamFile(), { date: todayStr, count: 0, seenBvids: [], commentedBvids: [] }) || {};
     const prevList = Array.isArray(store.commentedBvids) ? store.commentedBvids : [];
-    const nextCommented = [...prevList.filter((id) => id && id !== clean), clean].slice(-500);
+    const nextCommented = prevList.filter((id) => id && id !== clean).slice(-499);
+    nextCommented.push(clean);
     atomicWriteSecretJson(roamFile(), {
       date: store.date || todayStr,
       count: Number(store.count) || 0,
@@ -257,7 +258,7 @@ function createPoller(services: BiliServices) {
     const newMentions = [];
 
     if (cfg.listenDm) {
-      const watchMids = [...new Set([cfg.ownerMid, ...cfg.allowMids].filter((x) => SAFE_MID_RE.test(x)))];
+      const watchMids = new Set([cfg.ownerMid, ...cfg.allowMids].filter((x) => SAFE_MID_RE.test(x)));
       for (const mid of watchMids) {
         if (cred.mid && mid === cred.mid) continue;
         try {

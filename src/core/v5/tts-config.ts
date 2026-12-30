@@ -205,6 +205,18 @@ function normalizeRoleVoicesMap(rawMap: unknown): Record<string, RoleVoice> {
   return out;
 }
 
+function geminiSettings(merged:Data,pickKey:(field:string,clear:string)=>string) {
+  return {
+    ...(merged.geminiPlatform === 'vertex' ? {
+      geminiPlatform:'vertex',geminiLocation:cleanStr(merged.geminiLocation,32) || 'global',
+    } : {}),
+    geminiApiKey: pickKey('geminiApiKey', 'clearGeminiSecret'),
+    geminiBaseUrl: cleanStr(merged.geminiBaseUrl, 240).replace(/\/+$/, ''),
+    geminiModel: cleanStr(merged.geminiModel, 80) || DEFAULT_TTS_CONFIG.geminiModel,
+    geminiVoice: cleanStr(merged.geminiVoice, 80) || DEFAULT_TTS_CONFIG.geminiVoice,
+  };
+}
+
 export function normalizeTtsConfig(raw: unknown = {}, prev: unknown = null) {
   const src = isRecord(raw) ? raw : {};
   const old = isRecord(prev) ? prev : {};
@@ -259,10 +271,7 @@ export function normalizeTtsConfig(raw: unknown = {}, prev: unknown = null) {
     doubaoVoice: cleanStr(merged.doubaoVoice, 100) || DEFAULT_TTS_CONFIG.doubaoVoice,
     doubaoResourceId: cleanStr(merged.doubaoResourceId, 60),
     doubaoSpeedRatio,
-    geminiApiKey: pickKey('geminiApiKey', 'clearGeminiSecret'),
-    geminiBaseUrl: cleanStr(merged.geminiBaseUrl, 240).replace(/\/+$/, ''),
-    geminiModel: cleanStr(merged.geminiModel, 80) || DEFAULT_TTS_CONFIG.geminiModel,
-    geminiVoice: cleanStr(merged.geminiVoice, 80) || DEFAULT_TTS_CONFIG.geminiVoice,
+    ...geminiSettings(merged,pickKey),
     googlecloudApiKey: pickKey('googlecloudApiKey', 'clearGooglecloudSecret'),
     googlecloudBaseUrl: cleanStr(merged.googlecloudBaseUrl, 240).replace(/\/+$/, ''),
     googlecloudLanguageCode,

@@ -1,3 +1,5 @@
+import { memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { runtimeResources } from './v5-resource-scope.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
@@ -15,6 +17,7 @@ import { getImageDimensions } from './media-pipeline.js';
 import { truncateText } from '../md-to-plain.js';
 import { parsePlatformKey, isGroupSessionKey } from '../platform-key.js';
 import {
+  memoryTaskReady,
   type SocialRow,
   type Timer,
   type Config,
@@ -24,7 +27,7 @@ import {
 } from './v5-companion-contracts.js';
 
 export function createMemoryTasks(ports: Pick<Ports, 'getCfg' | 'getSemanticAux' | 'sqliteMemory' | 'resolveSessionRole' | 'getSelfDisplayName' | 'slowWorkerPool'>) {
-  const { getCfg, getSemanticAux, sqliteMemory, resolveSessionRole, getSelfDisplayName, slowWorkerPool } =
+  const { getCfg, getSemanticAux, sqliteMemory, slowWorkerPool } =
     ports;
   function currentEmbeddingModelLabel() {
     const sc = getCfg().semanticAux || {};
@@ -58,38 +61,21 @@ export function createMemoryTasks(ports: Pick<Ports, 'getCfg' | 'getSemanticAux'
   async function runSleepWithSemantic() {
     const sc = getCfg().semanticAux || {};
     const semanticAux = getSemanticAux();
-    if (!sc.enabled || !semanticAux) {
+    const chatReady=memoryTaskReady(sc);
+    const embedReady=sc.enabled&&sc.embeddingEnabled;
+    if (!semanticAux||(!chatReady&&!embedReady)) {
       return sqliteMemory.runSleepConsolidation();
     }
-    const resolveActiveRoleName = (scopeKey = '') => {
-      try {
-        const rn = typeof resolveSessionRole === 'function' ? resolveSessionRole(scopeKey) : '';
-        if (rn && String(rn).trim()) return String(rn).trim();
-      } catch (cause) {
-        fallbackChannel.publish(
-          'bridge.companion-and-slow-runtime:fallback:resolveActiveRoleName.resolveSessionRole', cause,
-        );
-      }
-      try {
-        const dn = typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '';
-        if (dn && String(dn).trim()) return String(dn).trim();
-      } catch (cause) {
-        fallbackChannel.publish(
-          'bridge.companion-and-slow-runtime:fallback:resolveActiveRoleName.getSelfDisplayName', cause,
-        );
-      }
-      return '当前角色';
-    };
     return sqliteMemory.runSleepConsolidationAsync({
-      llmConsolidate: sc.sleepLlmEnabled
+      llmConsolidate: chatReady&&sc.sleepLlmEnabled
         ? ({ scope, events }) =>
             semanticAux.consolidateEventsWithLlm({
               scope,
               events,
-              roleName: resolveActiveRoleName(scope),
+              roleName: memoryRoleName(ports, scope),
             })
         : null,
-      embedFn: sc.embeddingEnabled ? (txt) => semanticAux.embedText(txt) : null,
+      embedFn: embedReady ? (txt) => semanticAux.embedText(txt) : null,
       embedModel: currentEmbeddingModelLabel(),
       offThreadSanitizeFn: (evs) => slowWorkerPool.sanitizeEventsOffThread(evs),
     });
@@ -149,6 +135,66 @@ function createVisionListener(ports: Pick<Ports, 'getSocialV2' | 'canonicalV2Key
     }
   };
 }
+type NightlyPorts=Pick<Ports,'getCfg'|'sqliteMemory'|'runtimeDb'>;
+type MemberPorts=NightlyPorts&Pick<Ports,'getSemanticAux'|'slowWorkerPool'|'getSelfDisplayName'|'resolveSessionRole'>;
+type Task=NonNullable<ReturnType<Ports['runtimeDb']['claimNextTask']>>;
+function autoAvailable(cfg:Config){
+  return allowsBackground()&&!cfg.liteRuntime&&cfg.socialV2?.memoryV2?.enabled!==false&&
+    cfg.semanticAux?.autoMemberConsolidateEnabled===true&&memoryTaskReady(cfg.semanticAux);
+}
+export function queueNightlyMembers(ports:NightlyPorts,day:string,now=Date.now()){
+  const cfg=ports.getCfg();
+  if(!autoAvailable(cfg))return 0;
+  const sc=cfg.semanticAux!;
+  const max=Math.min(30,Math.max(1,Number(sc.autoMemberConsolidateMaxMembers)||5));
+  const min=Math.min(50,Math.max(1,Number(sc.autoMemberConsolidateMinPending)||5));
+  const rows=ports.sqliteMemory.listStaleProfilesForConsolidation({minMsgCount:min})
+    .filter(p=>p.groupId&&!/(^|:)private$/i.test(p.groupId)&&p.pendingCount>=min&&p.lastSeenAt>=now-3*86400000)
+    .sort((a,b)=>b.pendingCount-a.pendingCount||b.lastSeenAt-a.lastSeenAt).slice(0,max);
+  for(const {groupId,userId,profileGen} of rows){
+    ports.runtimeDb.enqueueTask({lane:'slow',taskType:'member_consolidate',priority:30,
+      scope:memberRoleScope({groupId,userId}),dedupeKey:`auto-member:${day}:${groupId}:${userId}`,
+      payload:{groupId,userId,profileGen,auto:true,maxBatches:10}});
+  }
+  return rows.length;
+}
+export async function runQueuedMember(ports:MemberPorts,task:Task){
+  const {runtimeDb,sqliteMemory,slowWorkerPool}=ports;
+  const payload=record(task.payload)?task.payload:{};
+  const auto=payload.auto===true;
+  const cfg=ports.getCfg();
+  const aux=ports.getSemanticAux();
+  const groupId=String(payload.groupId??'').trim();
+  const userId=String(payload.userId??'').trim();
+  if(auto&&(!autoAvailable(cfg)||!aux||/(^|:)private$/i.test(groupId)))return {mode:'disabled'};
+  const heartbeat=setInterval(()=>{
+    try{runtimeDb.heartbeatTask(task);}
+    catch(error){fallbackChannel.publish('memory.member.heartbeat',error);}
+  },30000);
+  heartbeat.unref();
+  try{
+    const res=await sqliteMemory.consolidateMemberAsync({
+      groupId,userId,drainAllBatches:auto,maxBatches:1,expectedProfileGen:String(payload.profileGen??''),
+      recordDlqOnError:!auto||task.attempts>=task.maxAttempts,
+      llmConsolidate:memoryTaskReady(cfg.semanticAux)&&aux?(args)=>aux.consolidateMemberProfileWithLlm({
+        ...args,roleName:memoryRoleName(ports,memberRoleScope(args,groupId,userId))}):null,
+      offThreadSanitizeFn: (evs) => slowWorkerPool.sanitizeEventsOffThread(evs),
+    });
+    if(!auto)return res;
+    return finishNightlyMember(runtimeDb,task,payload,res);
+  }finally{clearInterval(heartbeat);}
+}
+function finishNightlyMember(runtimeDb:Ports['runtimeDb'],task:Task,payload:Record<string,unknown>,
+  res:Awaited<ReturnType<Ports['sqliteMemory']['consolidateMemberAsync']>>){
+  const max=Math.min(10,Number(payload.maxBatches)||1);
+  const processed=Number(res.processedGroupEvents)||0,pending=Number(res.pendingGroupEvents)||0;
+  if(res.reason==='member_busy'||(pending&&!processed))throw Error('群员画像未完成，稍后重试');
+  if(res.ok&&processed&&pending&&max>1){
+    runtimeDb.continueTask(task,{...payload,maxBatches:max-1});
+    return null;
+  }
+  return {ok:res.ok,mode:res.mode,processed,pending};
+}
 function createDrain(ports: Pick<Ports,
   | 'runtimeDb' | 'getCfg' | 'getSemanticAux' | 'getFetchMediaData' | 'sqliteMemory'
   | 'resolveSessionRole' | 'getSelfDisplayName' | 'slowWorkerPool' | 'log' | 'saveSocialV2State'
@@ -160,9 +206,6 @@ function createDrain(ports: Pick<Ports,
     getSemanticAux,
     getFetchMediaData,
     sqliteMemory,
-    resolveSessionRole,
-    getSelfDisplayName,
-    slowWorkerPool,
     log,
   } = ports;
   let slowQueueDraining = false;
@@ -181,21 +224,15 @@ function createDrain(ports: Pick<Ports,
           let out = null;
           if (task.taskType === 'sleep_consolidation') {
             out = await runSleepWithSemantic();
+            if(record(task.payload)&&typeof task.payload.day==='string')queueNightlyMembers(ports,task.payload.day);
           } else if (task.taskType === 'wiki_rebuild') {
             out = sqliteMemory.rebuildWikiPages?.() ?? null;
           } else if (task.taskType === 'dlq_replay') {
             const sc = cfg.semanticAux || {};
-            const canUseBuiltinMemberLlm =
-              sc.backend !== 'openai-compatible' || Boolean(String(sc.openaiBaseUrl || '').trim());
-            const activeRoleFor = (scopeKey = '') =>
-              String(
-                (typeof resolveSessionRole === 'function' ? resolveSessionRole(scopeKey) : '') ||
-                  (typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '') ||
-                  '当前角色',
-              ).trim();
+            const canUseBuiltinMemberLlm = memoryTaskReady(sc,true);
             out = await sqliteMemory.replayAllPendingDlq({
               llmConsolidate:
-                (sc.enabled || canUseBuiltinMemberLlm) &&
+                canUseBuiltinMemberLlm &&
                 typeof semanticAux?.consolidateEventsWithLlm === 'function'
                   ? (args) =>
                       semanticAux.consolidateEventsWithLlm(
@@ -203,43 +240,24 @@ function createDrain(ports: Pick<Ports,
                           ? {
                               scope: args.scope,
                               events: args.events ?? [],
-                              roleName: activeRoleFor(args.scope),
+                              roleName: memoryRoleName(ports, args.scope),
                             }
-                          : { roleName: activeRoleFor() },
+                          : { roleName: memoryRoleName(ports) },
                       )
                   : null,
               llmMemberConsolidate:
-                (sc.enabled || canUseBuiltinMemberLlm) &&
+                canUseBuiltinMemberLlm &&
                 typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
                   ? (args) =>
                       semanticAux.consolidateMemberProfileWithLlm({
                         ...args,
-                        roleName: activeRoleFor('groupId' in args ? args.groupId : ''),
+                        roleName: memoryRoleName(ports, memberRoleScope(args)),
                       })
                   : null,
             });
           } else if (task.taskType === 'member_consolidate') {
-            const taskPayload = record(task.payload) ? task.payload : {};
-            const sc = cfg.semanticAux || {};
-            const activeRoleFor = (scopeKey = '') =>
-              String(
-                (typeof resolveSessionRole === 'function' ? resolveSessionRole(scopeKey) : '') ||
-                  (typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '') ||
-                  '当前角色',
-              ).trim();
-            out = await sqliteMemory.consolidateMemberAsync({
-              groupId: String(taskPayload.groupId || '').trim(),
-              userId: String(taskPayload.userId || '').trim(),
-              llmConsolidate:
-                sc.enabled && typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
-                  ? (args) =>
-                      semanticAux.consolidateMemberProfileWithLlm({
-                        ...args,
-                        roleName: activeRoleFor(args?.groupId || String(taskPayload.groupId || '')),
-                      })
-                  : null,
-              offThreadSanitizeFn: (evs) => slowWorkerPool.sanitizeEventsOffThread(evs),
-            });
+            out=await runQueuedMember(ports,task);
+            if(!out)continue;
           } else if (task.taskType === 'vision_backfill') {
             out = await processVisionBackfillTask({
               payload: task.payload,
@@ -276,6 +294,7 @@ export function startSlowQueue(ports: Pick<Ports,
   | 'getSemanticAux' | 'getFetchMediaData'
 >, { runSleepWithSemantic }: MemoryTasks) {
   const { runtimeDb, log } = ports;
+  if (!allowsBackground()) return { slowQueueTimer: null, drainSlowRuntimeQueue: async () => 0 };
   const drainSlowRuntimeQueue = createDrain(ports, runSleepWithSemantic);
   try {
     const recoveredSlow = runtimeDb.recoverStaleRunningTasks({ staleAfterMs: 120_000 });
@@ -309,8 +328,6 @@ export function startWatchdog(ports: Pick<Ports,
     sqliteMemory,
     getCfg,
     getSemanticAux,
-    resolveSessionRole,
-    getSelfDisplayName,
     appendActivity,
     log,
   } = ports;
@@ -328,17 +345,10 @@ export function startWatchdog(ports: Pick<Ports,
     replayDlqFn: () => {
       const sc = getCfg().semanticAux || {};
       const semanticAux = getSemanticAux();
-      const canUseBuiltinMemberLlm =
-        sc.backend !== 'openai-compatible' || Boolean(String(sc.openaiBaseUrl || '').trim());
-      const activeRoleFor = (scopeKey = '') =>
-        String(
-          (typeof resolveSessionRole === 'function' ? resolveSessionRole(scopeKey) : '') ||
-            (typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '') ||
-            '当前角色',
-        ).trim();
+      const canUseBuiltinMemberLlm = memoryTaskReady(sc,true);
       return sqliteMemory.replayAllPendingDlq({
         llmConsolidate:
-          (sc.enabled || canUseBuiltinMemberLlm) &&
+          canUseBuiltinMemberLlm &&
           typeof semanticAux?.consolidateEventsWithLlm === 'function'
             ? (args) =>
                 semanticAux.consolidateEventsWithLlm(
@@ -346,18 +356,18 @@ export function startWatchdog(ports: Pick<Ports,
                     ? {
                         scope: args.scope,
                         events: args.events ?? [],
-                        roleName: activeRoleFor(args.scope),
+                        roleName: memoryRoleName(ports, args.scope),
                       }
-                    : { roleName: activeRoleFor() },
+                    : { roleName: memoryRoleName(ports) },
                 )
             : null,
         llmMemberConsolidate:
-          (sc.enabled || canUseBuiltinMemberLlm) &&
+          canUseBuiltinMemberLlm &&
           typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
             ? (args) =>
                 semanticAux.consolidateMemberProfileWithLlm({
                   ...args,
-                  roleName: activeRoleFor('groupId' in args ? args.groupId : ''),
+                  roleName: memoryRoleName(ports, memberRoleScope(args)),
                 })
             : null,
       });
@@ -371,7 +381,7 @@ export function startWatchdog(ports: Pick<Ports,
     },
     log,
   });
-  autoHealWatchdog.start();
+  if (allowsBackground()) autoHealWatchdog.start();
   return { autoHealWatchdog };
 }
 export function createUpdateCheck(ports: Pick<Ports,
@@ -398,7 +408,8 @@ export function createUpdateCheck(ports: Pick<Ports,
       if (!Number.isSafeInteger(ownerId) || ownerId <= 0 || !bot?.isConnected) return;
       const updCfg = normalizeUpdaterConfig(cfg.updater);
       const target = resolveUpdaterTarget(updCfg);
-      const targetRoot = fs.existsSync(getInstalledPluginDir()) ? getInstalledPluginDir() : CODE_ROOT;
+      const installedDir = getInstalledPluginDir();
+      const targetRoot = await fs.promises.access(installedDir).then(() => installedDir, () => CODE_ROOT);
       const res = await checkPluginUpdate({
         codeRoot: targetRoot,
         repo: target.repo,
@@ -460,6 +471,8 @@ export function startMaintenanceTimers(
   let sleepTimer: Timer = null;
   let updateNotifyBootTimer: Timer = null;
   let updateNotifyInterval: Timer = null;
+  const { checkAndNotifyOwnerUpdate } = createUpdateCheck(ports);
+  if (!slowQueueTimer) return checkAndNotifyOwnerUpdate;
   runtimeResources().register('timers', slowQueueTimer, () => {
     clearInterval(slowQueueTimer);
     if (sleepTimer) {
@@ -484,6 +497,7 @@ export function startMaintenanceTimers(
   let lastAutoSleepDay = '';
   sleepTimer = setInterval(() => {
     try {
+      if(!allowsBackground())return;
       const memCfg = getCfg().socialV2?.memoryV2 ?? {};
       if (memCfg.enabled === false) return;
       const d = new Date();
@@ -498,7 +512,7 @@ export function startMaintenanceTimers(
         if (last >= scheduled.getTime()) return;
         runtimeDb.enqueueTask({
           lane: 'slow',
-          taskType: 'sleep_consolidation',
+          taskType: 'sleep_consolidation',payload:{day:dayKey},
           dedupeKey: `auto-sleep:${dayKey}`,
           priority: 60,
         });
@@ -514,7 +528,6 @@ export function startMaintenanceTimers(
   }, 30 * 1000);
   sleepTimer.unref?.();
 
-  const { checkAndNotifyOwnerUpdate } = createUpdateCheck(ports);
   updateNotifyBootTimer = setTimeout(() => {
     void checkAndNotifyOwnerUpdate();
   }, 35_000);

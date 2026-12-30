@@ -1,69 +1,7 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Request, Response, Send, Tools, Fields } from './http.js';
+import type { Request, Response, Send, Tools } from './http.js';
 type RouteFailure = { code?: string; message?: string; statusCode?: number; audit?: unknown };
-type Manager = ReturnType<typeof createSoulMarketManager>;
-type Setup = NonNullable<Parameters<typeof createSoulMarketManager>[0]>;
-type Memory = ReturnType<typeof import('../memory-sqlite.js').createSqliteMemoryEngine>;
-type RoleState = { mode: string; overrides: Record<string, string> };
-type RoleBody = Fields & {
-  role?: string;
-  name?: string;
-  paradigm?: string;
-  id?: string;
-  fileName?: string;
-  avatarCredit?: string;
-  data?: string;
-  dataBase64?: string;
-  imageDataUrl?: string;
-  patchMeta?: Fields;
-};
-interface Context extends Pick<
-  Setup,
-  | 'readRoleContent'
-  | 'writeRoleContent'
-  | 'validateRoleContent'
-  | 'refImageStore'
-  | 'atomicWriteJson'
-  | 'listRoles'
-  | 'log'
-> {
-  ROOT: string;
-  STATE_DIR?: string;
-  ROLE_SNAPSHOTS_DIR: string;
-  roleFilePath: (name: string) => string;
-  validateRoleName: (name: unknown) => string;
-  soulMarket?: Manager;
-  soulMarketFetchImpl?: Setup['fetchImpl'];
-  roleSummaries?: () => { name: string }[];
-  clearSelfRefShownSessions?: () => void;
-  setSessionRoleOverride?: (key: string, name: string) => { key?: string };
-  readRoleState?: () => RoleState;
-  writeRoleState?: (name: string, mode: string, overrides: RoleState['overrides']) => void;
-  roleWarnings?: (doc: string) => unknown[];
-  roleCoCreateLlmFn?: (input: {
-    systemPrompt: string;
-    userPrompt: string;
-    image: ReturnType<typeof decodeOptionalAvatarDataUrl>;
-    timeoutMs: number;
-  }) => Promise<string | { rawText?: string; engine?: string }>;
-  semanticAux?: {
-    chatJson?: (input: { systemPrompt: string; userPrompt: string; timeoutMs: number }) => Promise<unknown>;
-  };
-  selfUserId?: string;
-  getSelfUserId?: () => string;
-  bot?: { selfInfo?: { user_id?: string } };
-  cfg?: { ownerQQ?: string | number | null };
-  hasKnownTokenFragment?: (s: string) => boolean;
-  sqliteMemory?: Pick<
-    Memory,
-    | 'getRoleBond'
-    | 'listRoleDiaries'
-    | 'listRoleBonds'
-    | 'upsertRoleBond'
-    | 'addRoleDiaryEntry'
-    | 'deleteRoleDiaryEntry'
-  >;
-}
+import type { Manager, RoleBody, Context } from '../contracts/market-admin.js';
 /**
  * 人格集市（Soul Market · 兼容 SparkBubble/agy-soul-cards）、角色卡多模态共创、专属头像、
  * 生图「⭐本人」参考图同步及分享/投稿包隐私自检路由 (src/routes/soul-market-routes.js)
@@ -71,7 +9,7 @@ interface Context extends Pick<
 import fs from 'node:fs';
 import path from 'node:path';
 import { createSoulMarketManager } from '../soul-market.js';
-import { extractRoleMetadata, saveRoleSnapshot } from '../role-card.js';
+import { extractRoleMetadata, saveRoleSnapshotAsync } from '../role-card.js';
 import {
   VOICE_CRAFT_PARADIGMS,
   assembleCoCreatedCardMarkdown,
@@ -164,6 +102,10 @@ function sendBinaryOrJsonAvatar({
   });
 }
 
+async function roleExists(file: string) {
+  return fs.promises.access(file).then(() => true, () => false);
+}
+
 function createMarketSupport(ctx: Context) {
   let manager: Manager | null = null;
 
@@ -213,12 +155,12 @@ function createMarketSupport(ctx: Context) {
     return false;
   }
 
-  function resolveAvatarForRoleOrContent(rawRoleName: unknown, rawContent: unknown) {
+  async function resolveAvatarForRoleOrContent(rawRoleName: unknown, rawContent: unknown) {
     const trimmedName = String(rawRoleName || '').trim();
     if (trimmedName) {
       try {
         const cleanName = ctx.validateRoleName(trimmedName);
-        if (fs.existsSync(ctx.roleFilePath(cleanName))) {
+        if (await roleExists(ctx.roleFilePath(cleanName))) {
           const loaded = getManager().readRoleAvatar(cleanName);
           if (loaded) return loaded;
         }
@@ -232,13 +174,14 @@ function createMarketSupport(ctx: Context) {
     if (meta.avatar) {
       const avPath = path.resolve(resolveStateDir(), 'role-avatars', meta.avatar);
       const baseDir = path.resolve(resolveStateDir(), 'role-avatars');
-      if (avPath.startsWith(baseDir + path.sep) && fs.existsSync(avPath)) {
+      if (avPath.startsWith(baseDir + path.sep)) {
         try {
-          const buffer = fs.readFileSync(avPath);
+          const buffer = await fs.promises.readFile(avPath);
           return { fileName: meta.avatar, filePath: avPath, buffer };
         } catch (cause) {
+          if ((cause as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
           fallbackChannel.publish(
-            'routes.soul-market-routes:lookup:resolveAvatarForRoleOrContent.readFileSync', cause,
+            'routes.soul-market-routes:lookup:resolveAvatarForRoleOrContent.readFile', cause,
           );
         }
       }
@@ -484,7 +427,7 @@ async function postAvatar(input: MarketRequest) {
     if (out.selfRefSync?.synced) {
       ctx.clearSelfRefShownSessions?.();
     }
-    const updatedRaw = fs.existsSync(ctx.roleFilePath(out.role)) ? ctx.readRoleContent(out.role) : '';
+    const updatedRaw = await roleExists(ctx.roleFilePath(out.role)) ? ctx.readRoleContent(out.role) : '';
     ctx.log?.(
       `控制台：更新角色「${out.role}」专属头像 (${out.avatarFile})${out.selfRefSync?.synced ? ' 并同步至 ⭐本人参考图' : ''}`,
     );
@@ -507,7 +450,7 @@ async function syncSelfRef(input: MarketRequest) {
   const body = await readBody();
   try {
     const roleName = ctx.validateRoleName(body?.name || body?.role);
-    if (!fs.existsSync(ctx.roleFilePath(roleName))) {
+    if (!await roleExists(ctx.roleFilePath(roleName))) {
       sendJson({ ok: false, error: `人格「${roleName}」不存在` }, 404);
       return true;
     }
@@ -527,6 +470,30 @@ async function syncSelfRef(input: MarketRequest) {
       err?.statusCode || 400,
     );
   }
+  return true;
+}
+
+function currentCard(ctx: Context, name: string) {
+  try {
+    return ctx.readRoleContent(name, { fresh: true });
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw cause;
+  }
+}
+
+function hasCardConflict(content: string, expected: string, body: RoleBody) {
+  return Boolean(expected) && body?.forceOverwrite !== true && computeRoleContentSha256(content) !== expected;
+}
+
+function reportCardConflict(sendJson: Send, content: string | null, preflight = false) {
+  sendJson({
+    ok: false, conflict: true, code: 'ERR_ROLE_SHA256_MISMATCH',
+    currentSha256: content === null ? '' : computeRoleContentSha256(content),
+    error: preflight
+      ? '该角色卡已在外部（CLI 或其他窗口）被修改，请先刷新载入最新版或选择备份并强制覆盖'
+      : '该角色卡已在外部被修改，请先刷新或选择备份并强制覆盖',
+  }, 409);
   return true;
 }
 
@@ -564,30 +531,15 @@ async function coCreateCard(input: MarketRequest) {
     let appliedSession = '';
 
     if (saveNow) {
-      const targetExists = fs.existsSync(ctx.roleFilePath(finalRoleName));
-      if (targetExists) {
-        const curText = ctx.readRoleContent(finalRoleName);
-        if (
-          expectedSha256 &&
-          computeRoleContentSha256(curText) !== expectedSha256 &&
-          body?.forceOverwrite !== true
-        ) {
-          sendJson(
-            {
-              ok: false,
-              conflict: true,
-              code: 'ERR_ROLE_SHA256_MISMATCH',
-              currentSha256: computeRoleContentSha256(curText),
-              error: '该角色卡已在外部被修改，请先刷新或选择备份并强制覆盖',
-            },
-            409,
-          );
-          return true;
+      const previous = currentCard(ctx, finalRoleName);
+      if (previous !== null) {
+        if (hasCardConflict(previous, expectedSha256, body)) {
+          return reportCardConflict(sendJson, previous);
         }
-        if (curText !== validatedMarkdown) {
-          snapshotSaved = saveRoleSnapshot(ctx.ROLE_SNAPSHOTS_DIR, finalRoleName, curText, {
-            reason: 'before_cocreate',
-          });
+        if (previous !== validatedMarkdown) {
+          snapshotSaved = await saveRoleSnapshotAsync(ctx.ROLE_SNAPSHOTS_DIR, finalRoleName, previous, 'before_cocreate');
+          const latest = currentCard(ctx, finalRoleName);
+          if (latest !== previous) return reportCardConflict(sendJson, latest);
         }
       }
       ctx.writeRoleContent(finalRoleName, validatedMarkdown);
@@ -668,13 +620,13 @@ async function inspectShare(input: MarketRequest) {
     let rawContent = typeof body?.content === 'string' ? body.content : '';
     if (!rawContent) {
       const validName = ctx.validateRoleName(roleName);
-      if (!fs.existsSync(ctx.roleFilePath(validName))) {
+      if (!await roleExists(ctx.roleFilePath(validName))) {
         sendJson({ ok: false, error: `人格「${validName}」不存在` }, 404);
         return true;
       }
       rawContent = ctx.readRoleContent(validName);
     }
-    const av = resolveAvatarForRoleOrContent(roleName, rawContent);
+    const av = await resolveAvatarForRoleOrContent(roleName, rawContent);
     const selfUid = ctx.selfUserId || ctx.getSelfUserId?.() || ctx.bot?.selfInfo?.user_id || '';
     const audit = inspectRoleCardForSharing({
       roleName,
@@ -706,13 +658,13 @@ async function exportPack(input: MarketRequest) {
     let rawContent = typeof body?.content === 'string' ? body.content : '';
     if (!rawContent) {
       const validName = ctx.validateRoleName(roleName);
-      if (!fs.existsSync(ctx.roleFilePath(validName))) {
+      if (!await roleExists(ctx.roleFilePath(validName))) {
         sendJson({ ok: false, error: `人格「${validName}」不存在` }, 404);
         return true;
       }
       rawContent = ctx.readRoleContent(validName);
     }
-    const av = resolveAvatarForRoleOrContent(roleName, rawContent);
+    const av = await resolveAvatarForRoleOrContent(roleName, rawContent);
     const selfUid = ctx.selfUserId || ctx.getSelfUserId?.() || ctx.bot?.selfInfo?.user_id || '';
     const pack = buildSoulCardsSubmissionZip({
       roleName,
@@ -840,80 +792,12 @@ async function updateBondDiary(input: MarketRequest) {
   return true;
 }
 
-async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: RoleBody) {
-  const rawPrompt = String(body?.prompt ?? '').trim();
-  const rawImage = String(body?.imageDataUrl || body?.dataBase64 || '').trim();
-  if (!rawPrompt && !rawImage) {
-    sendJson({ ok: false, error: '请输入一句话角色设定/改卡要求，或上传一张角色参考图' }, 400);
-    return null;
-  }
-  const paradigm =
-    body?.paradigm && Object.hasOwn(VOICE_CRAFT_PARADIGMS, body?.paradigm)
-      ? body.paradigm
-      : 'gemineko_thin_mask';
-  const requestedName = String(body?.roleName || body?.name || '').trim();
-  const saveNow = body?.saveNow === true;
-
-  let existingContent = typeof body?.existingContent === 'string' ? body.existingContent : '';
-  let diskExists = false;
-  let diskContent = '';
-  if (requestedName) {
-    const cleanReqName = ctx.validateRoleName(requestedName);
-    diskExists = fs.existsSync(ctx.roleFilePath(cleanReqName));
-    if (diskExists) {
-      diskContent = ctx.readRoleContent(cleanReqName);
-      if (!existingContent && body?.mode === 'revise') {
-        existingContent = diskContent;
-      }
-    }
-  }
-  const mode =
-    body?.mode === 'revise' || (body?.mode !== 'create' && Boolean(existingContent.trim()))
-      ? 'revise'
-      : 'create';
-
-  // 若直接保存覆盖已有角色，提前校验 SHA-256 乐观锁，避免浪费一次模型调用后才发现冲突
-  const expectedSha256 = String(body?.expectedSha256 || '')
-    .trim()
-    .toLowerCase();
-  if (saveNow && diskExists && expectedSha256) {
-    const currentSha256 = computeRoleContentSha256(diskContent);
-    if (expectedSha256 !== currentSha256 && body?.forceOverwrite !== true) {
-      sendJson(
-        {
-          ok: false,
-          conflict: true,
-          code: 'ERR_ROLE_SHA256_MISMATCH',
-          currentSha256,
-          error: '该角色卡已在外部（CLI 或其他窗口）被修改，请先刷新载入最新版或选择备份并强制覆盖',
-        },
-        409,
-      );
-      return null;
-    }
-  }
-
-  const decodedImg = rawImage
-    ? decodeOptionalAvatarDataUrl(rawImage, String(body?.fileName || 'cocreate-avatar.png'))
-    : null;
-
-  let storedAvatar = null;
-  if (decodedImg && body?.storeAvatar !== false) {
-    storedAvatar = getManager().storeAvatarBytes(
-      decodedImg.buffer,
-      String(body?.fileName || `cocreate${decodedImg.ext}`),
-    );
-  }
-
-  const prompts = buildCoCreatePrompts({
-    mode,
-    prompt: rawPrompt,
-    roleName: requestedName,
-    paradigm,
-    existingContent,
-    hasImage: Boolean(decodedImg),
-  });
-
+async function requestCardDraft(
+  ctx: Context,
+  body: RoleBody,
+  prompts: ReturnType<typeof buildCoCreatePrompts>,
+  decodedImg: ReturnType<typeof decodeOptionalAvatarDataUrl> | null,
+) {
   let rawModelText = '';
   let engine = 'local-template';
   if (body?.offlineTemplateOnly !== true) {
@@ -943,7 +827,73 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
       }
     }
   }
+  return { rawModelText, engine };
+}
 
+async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: RoleBody) {
+  const rawPrompt = String(body?.prompt ?? '').trim();
+  const rawImage = String(body?.imageDataUrl || body?.dataBase64 || '').trim();
+  if (!rawPrompt && !rawImage) {
+    sendJson({ ok: false, error: '请输入一句话角色设定/改卡要求，或上传一张角色参考图' }, 400);
+    return null;
+  }
+  const paradigm =
+    body?.paradigm && Object.hasOwn(VOICE_CRAFT_PARADIGMS, body?.paradigm)
+      ? body.paradigm
+      : 'gemineko_thin_mask';
+  const requestedName = String(body?.roleName || body?.name || '').trim();
+  const saveNow = body?.saveNow === true;
+
+  let existingContent = typeof body?.existingContent === 'string' ? body.existingContent : '';
+  let diskExists = false;
+  let diskContent = '';
+  if (requestedName) {
+    const cleanReqName = ctx.validateRoleName(requestedName);
+    diskExists = await roleExists(ctx.roleFilePath(cleanReqName));
+    if (diskExists) {
+      diskContent = ctx.readRoleContent(cleanReqName, { fresh: true });
+      if (!existingContent && body?.mode === 'revise') {
+        existingContent = diskContent;
+      }
+    }
+  }
+  const mode =
+    body?.mode === 'revise' || (body?.mode !== 'create' && Boolean(existingContent.trim()))
+      ? 'revise'
+      : 'create';
+
+  // 若直接保存覆盖已有角色，提前校验 SHA-256 乐观锁，避免浪费一次模型调用后才发现冲突
+  const expectedSha256 = String(body?.expectedSha256 || '')
+    .trim()
+    .toLowerCase();
+  if (saveNow && diskExists && hasCardConflict(diskContent, expectedSha256, body)) {
+    reportCardConflict(sendJson, diskContent, true);
+    return null;
+  }
+
+  const decodedImg = rawImage
+    ? decodeOptionalAvatarDataUrl(rawImage, String(body?.fileName || 'cocreate-avatar.png'))
+    : null;
+
+  let storedAvatar = null;
+  if (decodedImg && body?.storeAvatar !== false) {
+    storedAvatar = getManager().storeAvatarBytes(
+      decodedImg.buffer,
+      String(body?.fileName || `cocreate${decodedImg.ext}`),
+    );
+  }
+
+  const fallbackOpts = {
+    mode,
+    prompt: rawPrompt,
+    roleName: requestedName,
+    paradigm,
+    existingContent,
+    hasImage: Boolean(decodedImg),
+  } as const;
+  const prompts = buildCoCreatePrompts(fallbackOpts);
+
+  const { rawModelText, engine } = await requestCardDraft(ctx, body, prompts, decodedImg);
   const assembled = assembleCoCreatedCardMarkdown(rawModelText, {
     roleName: requestedName,
     existingContent,
@@ -951,16 +901,8 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
     avatarCredit: String(body?.avatarCredit || '').trim(),
     author: String(body?.author || '').trim(),
     license: String(body?.license || '').trim(),
-    fallbackOpts: {
-      mode,
-      prompt: rawPrompt,
-      roleName: requestedName,
-      paradigm,
-      existingContent,
-      hasImage: Boolean(decodedImg),
-    },
+    fallbackOpts,
   });
-  if (assembled.usedFallback) engine = 'local-template';
 
   return {
     requestedName,
@@ -970,7 +912,7 @@ async function prepareCard({ ctx, getManager, sendJson }: MarketRequest, body: R
     decodedImg,
     storedAvatar,
     mode,
-    engine,
+    engine: assembled.usedFallback ? 'local-template' : engine,
     paradigm,
   };
 }

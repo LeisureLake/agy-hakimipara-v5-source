@@ -1,9 +1,9 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveBundledWechatBridge } from '../bridge/bootstrap-fs-and-lock.js';
+import { resolveBundledWechatBridge } from './wechat-config.js';
 import { execFile } from 'node:child_process';
 import { resolveNodeRuntimeExecutable } from '../runtime-paths.js';
 import { maskWhaleWebhookConfig } from '../whale-wechat-adapter.js';
@@ -11,7 +11,7 @@ import { maskWhaleWebhookConfig } from '../whale-wechat-adapter.js';
 import type {
   ConsoleAdminTransportsAndRolesRoutesInputs as Inputs,
   RouteFailure,
-} from '../routes/console-admin-transports-and-roles-contracts.js';
+} from '../contracts/console-admin-transports-and-roles-contracts.js';
 const BUNDLED_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WX_SYSTEM_CHAT_NAMES = new Set([
   '订阅号',
@@ -128,7 +128,6 @@ async function listChats(input: Inputs) {
 }
 async function wechatStatus(input: Inputs) {
   const { req, sendJson, cfg, url, ctx } = input;
-  const readWechatDiscoveredChats = createChatDiscovery(input);
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
     sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
     return true;
@@ -180,13 +179,12 @@ async function wechatStatus(input: Inputs) {
     status: ctx.wechatLauncher ? ctx.wechatLauncher.getStatus() : { running: false, pid: null, logCount: 0 },
     logs: ctx.wechatLauncher ? ctx.wechatLauncher.getLogs(120) : [],
     env: envInfo,
-    discoveredChats: url.searchParams.get('includeContacts') === '1' ? (await readWechatDiscoveredChats()).discoveredChats : [],
+    discoveredChats: url.searchParams.get('includeContacts') === '1' ? (await createChatDiscovery(input)()).discoveredChats : [],
   });
   return true;
 }
 async function configureWechat(input: Inputs) {
   const { req, sendJson, readBody, cfg, ctx, ROOT, readConfigObject, atomicWriteJson, log, url } = input;
-  const readWechatDiscoveredChats = createChatDiscovery(input);
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
     sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
     return true;
@@ -250,13 +248,12 @@ async function configureWechat(input: Inputs) {
     whale: ctx.whaleWechatAdapter ? ctx.whaleWechatAdapter.getStatus({ consolePort }) : null,
     status: ctx.wechatLauncher ? ctx.wechatLauncher.getStatus() : { running: false },
     logs: ctx.wechatLauncher ? ctx.wechatLauncher.getLogs(120) : [],
-    discoveredChats: url.searchParams.get('includeContacts') === '1' ? (await readWechatDiscoveredChats()).discoveredChats : [],
+    discoveredChats: url.searchParams.get('includeContacts') === '1' ? (await createChatDiscovery(input)()).discoveredChats : [],
   });
   return true;
 }
 async function controlWechat(input: Inputs) {
   const { req, sendJson, ctx, readBody, cfg, ROOT, readConfigObject, atomicWriteJson, url } = input;
-  const readWechatDiscoveredChats = createChatDiscovery(input);
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
     sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
     return true;
@@ -300,7 +297,7 @@ async function controlWechat(input: Inputs) {
       whale: ctx.whaleWechatAdapter ? ctx.whaleWechatAdapter.getStatus({ consolePort }) : null,
       status: ctx.wechatLauncher.getStatus(),
       logs: ctx.wechatLauncher.getLogs(120),
-      discoveredChats: url.searchParams.get('includeContacts') === '1' ? (await readWechatDiscoveredChats()).discoveredChats : [],
+      discoveredChats: url.searchParams.get('includeContacts') === '1' ? (await createChatDiscovery(input)()).discoveredChats : [],
     });
   } catch (caught) {
     const err = caught as RouteFailure;

@@ -1,5 +1,5 @@
 import { proxyAwareFetch } from '../system-proxy.js';
-import type { RouteFailure } from '../routes/sessions-and-live-contracts.js';
+import type { RouteFailure } from '../contracts/sessions-and-live-contracts.js';
 type Translator = {
   name: string;
   maxChunk: number;

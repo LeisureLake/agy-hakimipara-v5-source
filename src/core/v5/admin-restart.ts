@@ -1,3 +1,5 @@
+import { inOrder, writeJsonAsync } from './atomic-json-writer.js';
+import { runtimeModeStatus } from './lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import path from 'node:path';
 import { spawn as spawnDetached } from 'node:child_process';
@@ -8,10 +10,10 @@ import { CODE_ROOT, resolveNodeRuntimeExecutable } from '../runtime-paths.js';
 import { PROCESS_BOOT_ID, readLiveSidecarGuardian, spawnReplacementBridgeDetached } from '../bridge-lifecycle.js';
 import { normalizeBiliConfig } from '../bili-client.js';
 
-import type { ConsoleAdminRoutesInputs, RouteFailure } from '../routes/console-admin-contracts.js';
+import type { ConsoleAdminRoutesInputs, RouteFailure } from '../contracts/console-admin-contracts.js';
 const host = globalThis as typeof globalThis & {
   __qqCatBridgeOwnerState?: { restarting: boolean; serializeLiveMcpClients?(): string };
-  __qqCatGracefulStopSubsystems?(o: { closeServers: boolean }): void;
+  __qqCatGracefulStopSubsystems?(o: { closeServers: boolean }): void | Promise<void>;
 };
 type RestartInputs = Pick<
   ConsoleAdminRoutesInputs,
@@ -61,6 +63,47 @@ async function reloadConfiguration({ ctx, readConfigObject, ROOT, cfg, bot, log,
   });
   return true;
 }
+export function handleRuntimeRequest(input: ConsoleAdminRoutesInputs) {
+  const { req, url } = input;
+  if (url.pathname === '/api/restart') return req.method === 'POST' && postRestart(input);
+  return (req.method === 'POST' || req.method === 'GET') && handleRuntimeMode(input);
+}
+
+type ModeRequest = Pick<ConsoleAdminRoutesInputs, 'req' | 'ROOT' | 'readBody' | 'readConfigObject' | 'atomicWriteJson' | 'sendJson'>;
+
+export async function handleRuntimeMode({ req, ROOT, readBody, readConfigObject, atomicWriteJson, sendJson }: ModeRequest) {
+  if (req.headers['x-agent-token'] !== undefined || req.headers['x-agent-call'] !== undefined) {
+    sendJson({ ok: false, error: '仅控制台管理员可以管理运行模式' }, 403);
+    return true;
+  }
+  try {
+    const file = path.join(ROOT, 'config.json');
+    const update = req.method === 'POST';
+    const body = update ? await readBody() : null;
+    const requested: unknown = body?.liteRuntime;
+    if (update && typeof requested !== 'boolean') {
+      sendJson({ ok: false, error: '请选择轻量或完整运行模式' }, 400);
+      return true;
+    }
+    // Keep the existing read/replace transaction together, after reading the request.
+    await inOrder(file, async () => {
+      const disk = readConfigObject(file);
+      const before = runtimeModeStatus(disk.liteRuntime);
+      if (update && before.closing) {
+        sendJson({ ok: false, error: '桥接正在退出，请重连后再试' }, 409);
+        return true;
+      }
+      if (update && requested !== disk.liteRuntime) {
+        await writeJsonAsync(atomicWriteJson, file, { ...disk, liteRuntime: requested });
+      }
+      sendJson({ ok: true, ...runtimeModeStatus(update ? requested : disk.liteRuntime), bootId: PROCESS_BOOT_ID });
+    });
+  } catch {
+    sendJson({ ok: false, error: '配置读取或保存失败，请检查配置文件和备份，当前模式未改变' }, 500);
+  }
+  return true;
+}
+
 export async function postRestart(input: RestartInputs) {
   const { req, sendJson, url, ctx, ROOT, log, STATE_DIR } = input;
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
@@ -103,7 +146,7 @@ export async function postRestart(input: RestartInputs) {
       fallbackChannel.publish('routes.console-admin:cleanup:handleConsoleAdminRoutes.close', cause);
     }
     try {
-      host.__qqCatGracefulStopSubsystems?.({ closeServers: true });
+      await host.__qqCatGracefulStopSubsystems?.({ closeServers: true });
     } catch (cause) {
       fallbackChannel.publish('routes.console-admin:fallback:handleConsoleAdminRoutes.__qqCatGracefulStopSubsystems', cause);
     }
@@ -119,7 +162,7 @@ export async function postRestart(input: RestartInputs) {
       const error = failure as RouteFailure;
       log('重启前保存二代会话状态失败:', error?.message ?? error);
     }
-    ctx.releaseLock();
+    await ctx.releaseLock();
     if (willSelfSpawn) {
       try {
         const codeDir = ctx.CODE_ROOT || CODE_ROOT;

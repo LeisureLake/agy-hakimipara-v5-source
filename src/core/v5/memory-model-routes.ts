@@ -2,10 +2,11 @@ import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { createHmac, randomBytes } from 'node:crypto';
 import { normalizeSilenceJudgeConfig } from '../silence-judge.js';
 import { hasInsecureFallbackKey, protectSemanticAuxKeys } from '../semantic-backend.js';
+import {memoryChannelError} from './semantic-memory-channel.js';
 import path from 'node:path';
 
-import type { Send } from '../routes/http.js';
-import type { SemPatch, Sem, Input, MemoryModelRequest } from '../routes/memory-v2-contracts.js';
+import type { Send } from '../contracts/http.js';
+import type { SemPatch, Sem, Input, MemoryModelRequest } from '../contracts/memory-v2-contracts.js';
 
 import type { normalizeSemanticAuxConfig, maskSemanticAuxConfig } from '../semantic-backend.js';
 
@@ -30,6 +31,10 @@ export function createModelEdits(
     return true;
   }
   function acceptFallbackEdit(patch: SemPatch | undefined, previous: Sem | undefined, sendJson: Send) {
+    if(patch){
+      const error=memoryChannelError(normFn(patch,previous),patch);
+      if(error){sendJson({ok:false,error},400);return false;}
+    }
     if (!patch || !Object.hasOwn(patch, 'openaiFallbacks')) return true;
     if (patch.openaiFallbacksRevision !== fallbackRevision(previous)) {
       rejectStaleList(sendJson);
@@ -84,7 +89,7 @@ export async function handleSettings({
     }
     if (req.method === 'POST') {
       const body = await readBody();
-      const next = botPermissions.updateConfig(body && typeof body === 'object' ? body : {});
+      const next = await (botPermissions.updateConfig.async ?? botPermissions.updateConfig)(body && typeof body === 'object' ? body : {});
       log('控制台：三维 QQ 动作权限矩阵已更新并热生效');
       import('../client-ls-runner.js')
         .then((m) => m.refreshClientLsOnebotMcp?.({ fetchImpl: ctx.fetchImpl || fetch, log }))
@@ -254,18 +259,19 @@ export async function handleSemanticAux({
         : '';
     return lbl && lbl !== 'none' ? lbl : '';
   };
+  const embeddingStats = (model: string) => sqliteMemory?.getEmbeddingStats?.(model) || {
+    totalFacts: 0,
+    embeddedFacts: 0,
+    missingFacts: 0,
+    mismatchedFacts: 0,
+    models: [],
+  };
   if (req.method === 'GET' && url.pathname === '/api/semantic-aux') {
     const activeModel = resolveActiveEmbedModel();
     sendJson({
       ok: true,
       config: maskedConfig(cfg.semanticAux),
-      embeddingStats: sqliteMemory?.getEmbeddingStats?.(activeModel) || {
-        totalFacts: 0,
-        embeddedFacts: 0,
-        missingFacts: 0,
-        mismatchedFacts: 0,
-        models: [],
-      },
+      embeddingStats: embeddingStats(activeModel),
       silenceStats: silenceJudge?.getStats?.() || {},
     });
     return true;
@@ -308,13 +314,7 @@ export async function handleSemanticAux({
       ok: true,
       config: maskedConfig(next),
       autoSynced,
-      embeddingStats: sqliteMemory?.getEmbeddingStats?.(activeModel) || {
-        totalFacts: 0,
-        embeddedFacts: 0,
-        missingFacts: 0,
-        mismatchedFacts: 0,
-        models: [],
-      },
+      embeddingStats: embeddingStats(activeModel),
     });
     return true;
   }

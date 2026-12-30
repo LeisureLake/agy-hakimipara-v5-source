@@ -1,3 +1,6 @@
+import { statfs } from 'node:fs/promises';
+import {memoryReady} from '../v5/semantic-memory-channel.js';
+import { memberRoleScope, memoryRoleName } from '../memory/text-and-member-heuristics.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { IncomingMessage } from 'node:http';
 type ReplayArgs = { scope?: string; groupId?: string; [key: string]: unknown };
@@ -31,10 +34,10 @@ interface Options {
   autoHealWatchdog?: { getStatus?(): object };
   semanticAux?: { consolidateEventsWithLlm?: Consolidate; consolidateMemberProfileWithLlm?: Consolidate };
   drainSlowRuntimeQueue(): Promise<number>;
+  resolveSessionRole?(scope: string): string | null;
+  getSelfDisplayName?(): string;
+  selfDisplayName?: string;
 }
-// Optional host callbacks used by legacy deployments during dead-letter replay.
-declare const resolveSessionRole: ((scope: string) => string) | undefined;
-declare const getSelfDisplayName: (() => string) | undefined;
 
 /**
  * 控制台登录壳层与一键体检/自愈路由处理器 (src/bridge/console-shell.js)
@@ -146,6 +149,19 @@ export function renderConsoleAuthHtml(suppliedToken = '') {
 </html>`;
 }
 
+// Only return a storage band. Never include the data path or a raw filesystem error.
+async function doctorStorageStatus(root: string) {
+  try {
+    const { bavail, bsize } = await statfs(root);
+    const bytes = bavail * bsize;
+    if (!Number.isFinite(bytes) || bytes < 0) return 'unknown';
+    return bytes < 150 * 1024 * 1024 ? 'low' : 'ok';
+  } catch (cause) {
+    fallbackChannel.publish('bridge.console-shell:lookup:doctorStorageStatus', cause);
+    return 'unknown';
+  }
+}
+
 export async function handleConsoleDoctorRoutes(
   req: Pick<IncomingMessage, 'method' | 'headers'>,
   url: Pick<URL, 'pathname'>,
@@ -210,6 +226,7 @@ export async function handleConsoleDoctorRoutes(
     });
     sendJson({
       ...report,
+      storageStatus: await doctorStorageStatus(rootDir),
       autoHealWatchdog: autoHealStatus,
       ok: true,
       healthy: report.ok,
@@ -230,9 +247,11 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
   }
   const body = await readBody();
   const act = String(body?.action || 'auto_heal').trim();
+  const autoHeal = act === 'auto_heal';
+  const replayRequested = act === 'replay_dlq';
   const healed = [];
 
-  if (act === 'refresh_mcp' || act === 'auto_heal') {
+  if (act === 'refresh_mcp' || autoHeal) {
     try {
       if (cfg?.socialV2?.fastPath?.clientLsSlimMcp !== false) {
         const syncRes = ensureClientLsSlimMcpConfigSynced();
@@ -266,27 +285,23 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
     }
   }
 
-  if (act === 'replay_dlq' || act === 'auto_heal') {
+  if (replayRequested || autoHeal) {
     try {
       const pendingCnt = Number(sqliteMemory?.getDlqStats?.()?.pending) || 0;
-      if (pendingCnt > 0 || act === 'replay_dlq') {
-        const sc = cfg.semanticAux || {};
-        const activeRole = (sc = '') =>
-          (typeof resolveSessionRole === 'function' ? resolveSessionRole(sc) : '') ||
-          (typeof getSelfDisplayName === 'function' ? getSelfDisplayName() : '') ||
-          '';
+      if (pendingCnt > 0 || replayRequested) {
+        const ready=memoryReady(cfg.semanticAux??{});
         const rep = await sqliteMemory.replayAllPendingDlq({
           llmConsolidate:
-            sc.enabled && typeof semanticAux?.consolidateEventsWithLlm === 'function'
+            ready && typeof semanticAux?.consolidateEventsWithLlm === 'function'
               ? (args) =>
-                  semanticAux.consolidateEventsWithLlm!({ ...args, roleName: activeRole(args?.scope) })
+                  semanticAux.consolidateEventsWithLlm!({ ...args, roleName: memoryRoleName(options, args.scope) })
               : null,
           llmMemberConsolidate:
-            sc.enabled && typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
+            ready && typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
               ? (args) =>
                   semanticAux.consolidateMemberProfileWithLlm!({
                     ...args,
-                    roleName: activeRole(args?.groupId),
+                    roleName: memoryRoleName(options, memberRoleScope(args)),
                   })
               : null,
         });
@@ -295,14 +310,14 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
         );
       }
     } catch (err) {
-      if (act === 'replay_dlq') {
+      if (replayRequested) {
         sendJson({ ok: false, error: (err as { message?: unknown } | null)?.message ?? String(err) }, 500);
         return true;
       }
     }
   }
 
-  if (act === 'recover_tasks' || act === 'auto_heal') {
+  if (act === 'recover_tasks' || autoHeal) {
     try {
       const rec = runtimeDb?.recoverStaleRunningTasks?.({ staleAfterMs: 1000 }) || 0;
       const drained = await drainSlowRuntimeQueue();

@@ -1,5 +1,5 @@
 import type { Texture } from '../wallpaper/scene-compositor.js';
-
+import { unfilterPngRow } from './wallpaper-textures.js';
 import zlib from 'node:zlib';
 
 // ── 纯 Node PKGV + LZ4 + TEXB0001..0004 解包与 DXT1/3/5 -> PNG 转换器 ──────
@@ -345,16 +345,6 @@ function cropRgba(rgba: Buffer, srcW: number, srcH: number, dstW: number, dstH: 
   return out;
 }
 
-function paethPredictor(a: number, b: number, c: number) {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  if (pa <= pb && pa <= pc) return a;
-  if (pb <= pc) return b;
-  return c;
-}
-
 /**
  * 采样估算标准 PNG（RGBA / Gray+Alpha）的真实不透明像素占比，修复内嵌透明前景 PNG 被误判为 1.0 的问题（Issue #55 Bug A）。
  */
@@ -422,35 +412,7 @@ export function estimatePngOpaqueRatio(buf: Buffer) {
 
   for (let y = 0; y < height; y += 1) {
     const rowStart = y * (stride + 1);
-    const filter = raw[rowStart]!;
-    const srcStart = rowStart + 1;
-    if (filter === 0) {
-      curRow.set(raw.subarray(srcStart, srcStart + stride));
-    } else if (filter === 1) {
-      for (let i = 0; i < stride; i += 1) {
-        const left = i >= bpp ? curRow[i - bpp]! : 0;
-        curRow[i] = (raw[srcStart + i]! + left) & 0xff;
-      }
-    } else if (filter === 2) {
-      for (let i = 0; i < stride; i += 1) {
-        curRow[i] = (raw[srcStart + i]! + prevRow[i]!) & 0xff;
-      }
-    } else if (filter === 3) {
-      for (let i = 0; i < stride; i += 1) {
-        const left = i >= bpp ? curRow[i - bpp]! : 0;
-        const up = prevRow[i]!;
-        curRow[i] = (raw[srcStart + i]! + ((left + up) >>> 1)) & 0xff;
-      }
-    } else if (filter === 4) {
-      for (let i = 0; i < stride; i += 1) {
-        const left = i >= bpp ? curRow[i - bpp]! : 0;
-        const up = prevRow[i]!;
-        const upLeft = i >= bpp ? prevRow[i - bpp]! : 0;
-        curRow[i] = (raw[srcStart + i]! + paethPredictor(left, up, upLeft)) & 0xff;
-      }
-    } else {
-      return 1;
-    }
+    if (!unfilterPngRow(raw, rowStart, stride, bpp, prevRow, curRow)) return 1;
 
     if (y % stepY === 0) {
       for (let x = 0; x < width; x += stepX) {
@@ -614,10 +576,11 @@ export function decodeTexBuffer(texBuf: Buffer): Texture {
     throw new Error(`Invalid mip dimensions ${mipW}x${mipH}`);
   }
 
+  const pixelCount = mipW * mipH;
   let rgba;
   if (format === 0) {
-    if (payload.length < mipW * mipH * 4) throw new Error('Short RGBA8888 payload');
-    rgba = payload.subarray(0, mipW * mipH * 4);
+    if (payload.length < pixelCount * 4) throw new Error('Short RGBA8888 payload');
+    rgba = payload.subarray(0, pixelCount * 4);
   } else if (format === 7) {
     rgba = decodeDxt1(payload, mipW, mipH);
   } else if (format === 6) {
@@ -625,9 +588,9 @@ export function decodeTexBuffer(texBuf: Buffer): Texture {
   } else if (format === 4) {
     rgba = decodeDxt5(payload, mipW, mipH);
   } else if (format === 8) {
-    if (payload.length < mipW * mipH * 2) throw new Error('Short RG88 payload');
-    rgba = Buffer.allocUnsafe(mipW * mipH * 4);
-    for (let i = 0, p = 0; i < mipW * mipH; i += 1, p += 2) {
+    if (payload.length < pixelCount * 2) throw new Error('Short RG88 payload');
+    rgba = Buffer.allocUnsafe(pixelCount * 4);
+    for (let i = 0, p = 0; i < pixelCount; i += 1, p += 2) {
       const luma = payload[p]!;
       const alpha = payload[p + 1]!;
       const o = i * 4;
@@ -637,9 +600,9 @@ export function decodeTexBuffer(texBuf: Buffer): Texture {
       rgba[o + 3] = alpha;
     }
   } else if (format === 9) {
-    if (payload.length < mipW * mipH) throw new Error('Short R8 payload');
-    rgba = Buffer.allocUnsafe(mipW * mipH * 4);
-    for (let i = 0; i < mipW * mipH; i += 1) {
+    if (payload.length < pixelCount) throw new Error('Short R8 payload');
+    rgba = Buffer.allocUnsafe(pixelCount * 4);
+    for (let i = 0; i < pixelCount; i += 1) {
       const luma = payload[i]!;
       const o = i * 4;
       rgba[o] = luma;

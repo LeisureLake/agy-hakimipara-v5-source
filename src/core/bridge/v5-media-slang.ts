@@ -73,7 +73,7 @@ export function createSlangResearch(ports: Pick<MediaPorts,
   const dshReady = false;
   // 更新本地 AI 认知（含义/标签/用法）。
   async function runSlangResearch(candidates: Entry[]) {
-    if (!candidates || !candidates.length) return;
+    if (!candidates?.length) return;
     if (cfg.slang?.enabled === false) return;
     const liveReady = typeof getDshReady === 'function' ? getDshReady() : dshReady;
     if (!liveReady) return;
@@ -85,10 +85,8 @@ export function createSlangResearch(ports: Pick<MediaPorts,
       batches.get(scope)!.push(entry);
     }
     if (batches.size > 1) {
-      const batchList = [...batches.values()];
-      for (let i = 0; i < batchList.length; i += 2) {
-        await Promise.all(batchList.slice(i, i + 2).map((b) => runSlangResearch(b)));
-      }
+      // Each scope owns the same learner slot until its reply has been consumed.
+      for (const batch of batches.values()) await runSlangResearch(batch);
       return;
     }
     const targets = candidates.filter((e) => e && !slangResearchingIds.has(e.id));
@@ -115,7 +113,11 @@ export function createSlangResearch(ports: Pick<MediaPorts,
         .replace(/^["'「『【]+|["'」』】]+$/g, '')
         .toLowerCase();
     const promptText = buildResearchPrompt(targets);
+    // A local engine may emit turn/end before prompt() acknowledges the request.
+    let waiter: (Promise<string> & { cancel?: (reason: string) => void }) | undefined;
     try {
+      waiter = waitLearnerTurn(sessionId, 180000);
+      const reply = waiter.catch((error: unknown) => ({ error }));
       const accepted = await api.sessions.prompt({
         sessionId,
         mode: 'queue',
@@ -126,7 +128,9 @@ export function createSlangResearch(ports: Pick<MediaPorts,
         log(`黑话研究被拒: ${accepted.result.error.code}: ${accepted.result.error.message}`);
         return;
       }
-      const output = await waitLearnerTurn(sessionId, 180000);
+      const output = await reply;
+      waiter = undefined;
+      if (typeof output !== 'string') throw output.error;
       const results = parseResearchJson(output);
       const liveSlang = typeof getSlangEntries === 'function' ? getSlangEntries() : slangEntries;
 
@@ -144,6 +148,7 @@ export function createSlangResearch(ports: Pick<MediaPorts,
       }
       log('黑话研究失败:', errMsg);
     } finally {
+      waiter?.cancel?.('黑话任务未获受理');
       for (const e of targets) slangResearchingIds.delete(e.id);
       if (isAgyBackend && sessionId) {
         try {

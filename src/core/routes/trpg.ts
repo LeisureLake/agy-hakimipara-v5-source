@@ -166,47 +166,50 @@ export function createTrpgRoutes(ctx: Context) {
       return true;
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/trpg/pcs/delete') return postTrpgPcsDelete(input);
+    const handleGameAction = () => {
+      if (req.method === 'POST' && url.pathname === '/api/trpg/pcs/delete') return postTrpgPcsDelete(input);
 
-    // ── 海豹 .draw JSON / YAML 牌堆管理接口 ──────────────────────────────
-    if (req.method === 'GET' && url.pathname === '/api/trpg/decks') {
-      if (!requireAdmin(req, sendJson)) return true;
-      const decks = ctx.trpgStore?.decks?.listDecks?.() || [];
-      const publicKeys = ctx.trpgStore?.decks?.listPublicKeys?.()?.keys || [];
-      sendJson({ ok: true, decks, publicKeys });
-      return true;
-    }
+      // ── 海豹 .draw JSON / YAML 牌堆管理接口 ──────────────────────────────
+      if (req.method === 'GET' && url.pathname === '/api/trpg/decks') {
+        if (!requireAdmin(req, sendJson)) return true;
+        const decks = ctx.trpgStore?.decks?.listDecks?.() || [];
+        const publicKeys = ctx.trpgStore?.decks?.listPublicKeys?.()?.keys || [];
+        sendJson({ ok: true, decks, publicKeys });
+        return true;
+      }
 
-    if (req.method === 'POST' && url.pathname === '/api/trpg/decks/upload') return postTrpgDecksUpload(input);
+      if (req.method === 'POST' && url.pathname === '/api/trpg/decks/upload') return postTrpgDecksUpload(input);
 
-    if (req.method === 'POST' && url.pathname === '/api/trpg/decks/delete') return postTrpgDecksDelete(input);
+      if (req.method === 'POST' && url.pathname === '/api/trpg/decks/delete') return postTrpgDecksDelete(input);
 
-    if (req.method === 'POST' && url.pathname === '/api/trpg/decks/test-draw')
-      return postTrpgDecksTestDraw(input);
+      if (req.method === 'POST' && url.pathname === '/api/trpg/decks/test-draw')
+        return postTrpgDecksTestDraw(input);
 
-    // ── 海豹 .log 跑团日志管理与多格式导出接口 ────────────────────────────
-    if (req.method === 'GET' && url.pathname === '/api/trpg/logs') {
-      if (!requireAdmin(req, sendJson)) return true;
-      const sessionKey = String(url.searchParams.get('sessionKey') || '').trim();
-      const items = ctx.trpgStore?.logs?.listLogs?.(sessionKey) || [];
-      sendJson({ ok: true, items });
-      return true;
-    }
+      // ── 海豹 .log 跑团日志管理与多格式导出接口 ────────────────────────────
+      if (req.method === 'GET' && url.pathname === '/api/trpg/logs') {
+        if (!requireAdmin(req, sendJson)) return true;
+        const sessionKey = String(url.searchParams.get('sessionKey') || '').trim();
+        const items = ctx.trpgStore?.logs?.listLogs?.(sessionKey) || [];
+        sendJson({ ok: true, items });
+        return true;
+      }
 
-    if (req.method === 'GET' && url.pathname === '/api/trpg/logs/export') return getTrpgLogsExport(input);
+      if (req.method === 'GET' && url.pathname === '/api/trpg/logs/export') return getTrpgLogsExport(input);
 
-    if (req.method === 'POST' && url.pathname === '/api/trpg/logs/delete') return postTrpgLogsDelete(input);
+      if (req.method === 'POST' && url.pathname === '/api/trpg/logs/delete') return postTrpgLogsDelete(input);
 
-    if (req.method === 'POST' && url.pathname === '/api/trpg/test-roll') return postTrpgTestRoll(input);
+      if (req.method === 'POST' && url.pathname === '/api/trpg/test-roll') return postTrpgTestRoll(input);
 
-    // ── Agent MCP 跑团工具接口 ─────────────────────────────────────────────
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/trpg/roll')
-      return postSocialV2TrpgRoll(input);
+      // ── Agent MCP 跑团工具接口 ─────────────────────────────────────────────
+      if (req.method === 'POST' && url.pathname === '/api/socialV2/trpg/roll')
+        return postSocialV2TrpgRoll(input);
 
-    if (req.method === 'POST' && url.pathname === '/api/socialV2/trpg/sheet')
-      return postSocialV2TrpgSheet(input);
+      if (req.method === 'POST' && url.pathname === '/api/socialV2/trpg/sheet')
+        return postSocialV2TrpgSheet(input);
 
-    return false;
+      return false;
+    };
+    return handleGameAction();
   };
 }
 
@@ -653,8 +656,6 @@ async function postSocialV2TrpgSheet({
   const action = String(body?.action || 'get')
     .trim()
     .toLowerCase();
-  const userId = String(body?.userId || '').trim();
-  const name = String(body?.playerName || userId).trim();
   const announce = body?.announce === true;
   const isHidden = body?.hidden === true;
 
@@ -705,23 +706,26 @@ async function postSocialV2TrpgSheet({
       sendJson({ ok: true, initiatives: ctx.trpgStore.clearInitiative(key) });
       return true;
     }
-    if (action === 'draw_deck') {
-      if (!ctx.trpgStore.decks) {
+    const userId = String(body?.userId || '').trim();
+    const name = String(body?.playerName || userId).trim();
+    const handleDeckAction = async (activeTrpgStore: NonNullable<typeof ctx.trpgStore>) => {
+      if (!activeTrpgStore.decks) {
         sendJson({ ok: false, error: '海豹牌堆管理器未初始化' }, 503);
         return true;
       }
       const deckName = String(body?.deckName || '').trim();
       if (!deckName) {
-        sendJson({ ok: true, publicKeys: ctx.trpgStore.decks.listPublicKeys()?.keys || [] });
+        sendJson({ ok: true, publicKeys: activeTrpgStore.decks.listPublicKeys()?.keys || [] });
         return true;
       }
       const count = Math.min(10, Math.max(1, Number(body?.count) || 1));
-      const drawn = ctx.trpgStore.decks.draw(deckName, { count, playerName: name || 'KP' });
+      const drawn = activeTrpgStore.decks.draw(deckName, { count, playerName: name || 'KP' });
       const formatted = `🃏 ${name || 'KP'} 抽取「${drawn.key}」：${drawn.results.join(' / ')}`;
       const announced = announce && !isHidden ? await maybeBroadcastKpLine(key, formatted) : false;
       sendJson({ ok: true, ...drawn, formatted, hidden: isHidden, announced });
       return true;
-    }
+    };
+    if (action === 'draw_deck') { return await handleDeckAction(ctx.trpgStore); }
     if (!userId) {
       sendJson({ ok: false, error: '操作个人人物卡必须提供 userId' }, 400);
       return true;

@@ -1,6 +1,8 @@
 type Id = string | number;
 type Row = Record<string, unknown>;
-type SnapshotHook = (file: string, reason: string) => void;
+type SnapshotHook = ((file: string, reason: string) => void) & {
+  async?: (file: string, reason: string) => Promise<void>;
+};
 type RoleState = { role: string | null; mode: string; overrides: Record<string, string> };
 type State = { sessions: Record<string, string>; sessionPolicies: Row };
 type FileManager = {
@@ -52,8 +54,11 @@ function errorCode(value: unknown) {
   return isRow(value) ? String(value.code ?? '') : '';
 }
 
+import { publishAtomicText } from '../v5/atomic-json-writer.js';
+import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
+import { createLogQueues } from './v5-capped-log.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -93,7 +98,7 @@ export function readJsonSafe<T = unknown>(file: string, fallback: T, required = 
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     return JSON.parse(text);
   } catch (error) {
-    if (required) throw new Error(`配置文件读取/解析失败：${file}（${error instanceof Error ? error.message : error}）`);
+    if (required) throw new Error(`配置文件读取/解析失败：${file}（${error instanceof Error ? error.message : error}）`, { cause: error });
     return fallback;
   }
 }
@@ -115,7 +120,7 @@ export function renameWithRetry(from: string, to: string, attempts = 4) {
       return;
     } catch (error) {
       lastError = error;
-      if (errorCode(error) !== 'EPERM' && errorCode(error) !== 'EBUSY' && errorCode(error) !== 'EACCES') throw error;
+      if (i + 1 >= attempts || !['EPERM','EBUSY','EACCES'].includes(String(errorCode(error)))) throw error;
       try {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40 * (i + 1));
       } catch (cause) {
@@ -134,7 +139,7 @@ export function writeFileSyncWithRetry(file: string, content: string, attempts =
       return;
     } catch (error) {
       lastError = error;
-      if (errorCode(error) !== 'EPERM' && errorCode(error) !== 'EBUSY' && errorCode(error) !== 'EACCES') throw error;
+      if (i + 1 >= attempts || !['EPERM','EBUSY','EACCES'].includes(String(errorCode(error)))) throw error;
       try {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 35 * (i + 1));
       } catch (cause) {
@@ -177,19 +182,48 @@ export function registerConfigSnapshotHook(configPath: string, hookFn: SnapshotH
   _configSnapshotHook = typeof hookFn === 'function' ? hookFn : null;
 }
 
-export function atomicWriteJson(file: string, obj: unknown, options?: { allowInPlace?: boolean }) {
+function snapshotBeforeWrite(file: string, ordered = false) {
   if (_configSnapshotHook && _configSnapshotTargetPath && file) {
     try {
       const target = path.resolve(file);
       const match =
         process.platform === 'win32' ? target.toLowerCase() === _configSnapshotTargetPath.toLowerCase() : target === _configSnapshotTargetPath;
+      if (match && ordered && _configSnapshotHook.async) return _configSnapshotHook.async(target, 'auto_save');
       if (match) _configSnapshotHook(target, 'auto_save');
     } catch (cause) {
       fallbackChannel.publish('bridge.bootstrap-fs-and-lock:fallback:atomicWriteJson.toLowerCase', cause);
     }
   }
+}
+
+// A legacy synchronous writer cannot wait on a Promise without blocking the event loop.
+const publishing = new Set<string>();
+function writablePath(file: string) {
+  const key = process.platform === 'win32' ? path.resolve(file).toLowerCase() : path.resolve(file);
+  if (publishing.has(key)) throw Object.assign(new Error('文件正在提交，请重新读取后重试'), { code: 'EBUSY' });
+  return key;
+}
+
+export function atomicWriteJson(file: string, obj: unknown, options?: { allowInPlace?: boolean }) {
+  writablePath(file);
+  snapshotBeforeWrite(file);
   atomicWriteText(file, JSON.stringify(obj, null, 2) + '\n', options);
 }
+
+// Use only within an ordered read/modify/write operation. Sync callers retain their original contract.
+atomicWriteJson.async = async (file: string, obj: unknown, options: {
+  allowInPlace?: boolean; beforeCommit?: () => Promise<void>;
+} = {}) => {
+  const { allowInPlace = true, beforeCommit } = options;
+  const key = writablePath(file);
+  publishing.add(key);
+  try {
+    await snapshotBeforeWrite(file, true);
+    await publishAtomicText(file, JSON.stringify(obj, null, 2) + '\n', undefined, undefined, { allowInPlace, ...(beforeCommit ? { beforeCommit } : {}) });
+  } finally {
+    publishing.delete(key);
+  }
+};
 
 import { sanitizeRoleName, isRow } from './v5-bootstrap-inputs.js';
 export {
@@ -347,6 +381,8 @@ function createBridgeLogs({
   ACTIVITY_LOG,
   redactSensitiveText,
 }: Pick<ReturnType<typeof setupBootstrap>, 'STATE_DIR' | 'BRIDGE_LOG' | 'ACTIVITY_LOG' | 'redactSensitiveText'>) {
+  // Legacy direct writers require the rotated file to exist on return.
+  // The bridge injects createQueuedLogger instead, including for tool calls.
   function createCappedLogger(file: string, maxLines: number) {
     let lines = -1;
     return function append(text: string) {
@@ -376,8 +412,11 @@ function createBridgeLogs({
   }
 
   const LOG_LINE_MAX = 1000;
-  const appendBridgeLog = createCappedLogger(BRIDGE_LOG, 2000);
-  const appendActivityLog = createCappedLogger(ACTIVITY_LOG, 500);
+  const { open, flushLogs, logQueueStats } = createLogQueues();
+  const createQueuedLogger = (file: string, maxLines: number) => open(file, maxLines).enqueue;
+  const appendBridgeLog = createQueuedLogger(BRIDGE_LOG, 2000);
+  const activity = open(ACTIVITY_LOG, 500);
+  const appendActivityLog = activity.enqueue;
 
   function log(...args: unknown[]) {
     let line;
@@ -403,16 +442,27 @@ function createBridgeLogs({
   }
 
   function readActivityTail(n: number) {
+    let raw = '';
     try {
-      const raw = fs.readFileSync(ACTIVITY_LOG, 'utf8');
-      const lines = raw.split('\n').filter(Boolean);
-      return lines.slice(-n).join('\n');
-    } catch {
+      raw = fs.readFileSync(ACTIVITY_LOG, 'utf8');
+    } catch (cause) {
+      if (errorCode(cause) !== 'ENOENT') fallbackChannel.publish('bridge.logs:lookup:activity', cause);
+    }
+    return activity.visibleTail(raw, n);
+  }
+
+  async function readActivityTailAsync(n: number) {
+    try {
+      await activity.active;
+      const raw = await fs.promises.readFile(ACTIVITY_LOG, 'utf8');
+      return raw.split('\n').filter(Boolean).slice(-n).join('\n');
+    } catch (cause) {
+      if (errorCode(cause) !== 'ENOENT') fallbackChannel.publish('bridge.logs:lookup:activity', cause);
       return '';
     }
   }
 
-  return { log, createCappedLogger, appendActivity, readActivityTail };
+  return { log, createCappedLogger, createQueuedLogger, appendActivity, readActivityTail, readActivityTailAsync, flushLogs, logQueueStats };
 }
 function createStateFiles(
   { STATE_DIR, setStateDirHardened }: Pick<ReturnType<typeof setupBootstrap>, 'STATE_DIR' | 'setStateDirHardened'>,
@@ -786,6 +836,10 @@ export function createBootstrapFsAndLockManager(options: Parameters<typeof setup
   return {
     getConsoleAssetVer: assets.getConsoleAssetVer,
     createCappedLogger: bridgeLogs.createCappedLogger,
+    createQueuedLogger: bridgeLogs.createQueuedLogger,
+    flushLogs: bridgeLogs.flushLogs,
+    logQueueStats: bridgeLogs.logQueueStats,
+    readActivityTailAsync: bridgeLogs.readActivityTailAsync,
     log: bridgeLogs.log,
     appendActivity: bridgeLogs.appendActivity,
     readActivityTail: bridgeLogs.readActivityTail,
@@ -814,12 +868,12 @@ export function startBridgeTransportLaunchers({ cfg, bot, onebotLauncher, wechat
     });
   }
 
-  if (cfg.wechat?.enabled && cfg.wechat?.autoStart) {
+  if (allowsBackground() && cfg.wechat?.enabled && cfg.wechat?.autoStart) {
     wechatLauncher.start({ manual: false }).catch((err) => {
       log(`[wechat] 自动拉起微信本地桥失败: ${err instanceof Error ? err.message : err}`);
     });
   }
-  if (cfg.wechat?.whaleWebhook?.enabled && cfg.wechat?.whaleWebhook?.managedLauncher?.autoStart) {
+  if (allowsBackground() && cfg.wechat?.whaleWebhook?.enabled && cfg.wechat?.whaleWebhook?.managedLauncher?.autoStart) {
     whaleWechatAdapter.launcher.start({ manual: false, consolePort: cfg.consolePort }).catch((err) => {
       log(`[whale-launcher] 自动托管拉起微信 4.x 外部桥失败: ${err instanceof Error ? err.message : err}`);
     });

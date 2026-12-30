@@ -726,6 +726,11 @@ async function loadMemStarmapTab({ softRefresh = false } = {}) {
   if (metaEl && (!softRefresh || !map.nodes.length)) {
     metaEl.textContent = '正在展开喵星羁绊图谱…';
   }
+  const reportFailure = (reason: unknown) => {
+    if (seq !== map.reqSeq) return;
+    if (metaEl && !map.nodes.length) metaEl.textContent = '图谱加载失败：' + reason;
+    retryStarLoad(softRefresh);
+  };
   try {
     const qs = new URLSearchParams({ limitNodes: '140' });
     const tv = String(map.targetValue || '').trim();
@@ -737,10 +742,7 @@ async function loadMemStarmapTab({ softRefresh = false } = {}) {
     const r = await api(('/api/memory-v2/starmap?' + qs.toString()) as `/api/memory-v2/starmap?${string}`);
     if (seq !== map.reqSeq) return;
     if (!r?.ok) {
-      if (metaEl && !map.nodes.length) {
-        metaEl.textContent = '图谱加载失败：' + (r?.error || '服务暂未响应，点击刷新重试');
-      }
-      retryStarLoad(softRefresh);
+      reportFailure(r?.error || '服务暂未响应，点击刷新重试');
       return;
     }
     map._autoRetried = false;
@@ -778,10 +780,7 @@ async function loadMemStarmapTab({ softRefresh = false } = {}) {
     renderMemStarmapInspector(selNode || null, { animate: false });
     scheduleMemStarmapSettle(softRefresh ? 12 : 36);
   } catch (err) {
-    if (metaEl && !map.nodes.length) {
-      metaEl.textContent = '图谱加载失败：' + ((err as Error)?.message ?? err);
-    }
-    retryStarLoad(softRefresh);
+    reportFailure((err as Error)?.message ?? err);
   } finally {
     if (seq === map.reqSeq) map.inFlight = false;
   }

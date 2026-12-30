@@ -1,0 +1,28 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {createScanner} from '../.runtime-ts/src/v5/wallpaper-projects.js';
+test('large folder scan yields to control messages and publishes one sorted snapshot',async t=>{
+ const homeDir=fs.mkdtempSync(path.join(os.tmpdir(),'wall-'));
+ t.after(()=>fs.rmSync(homeDir,{recursive:true,force:true}));
+ const root=path.join(homeDir,'pics');
+ fs.mkdirSync(root);
+ for(let i=0;i<400;i++)fs.writeFileSync(path.join(root,i+'.png'),'p');
+ const config={homeDir,stateDir:path.join(homeDir,'state'),explicitSteamRoots:[],explicitPrismDataDir:path.join(homeDir,'prism')};
+ const scan=createScanner(config);
+ const customFolders=[root];
+ const old=scan.scan({customFolders});
+ assert.equal(old.items.length,400);
+ let ticks=0;
+ const timer=setInterval(()=>ticks++,2);t.after(()=>clearInterval(timer));
+ const requests=Array.from({length:4},()=>scan.scanAsync({customFolders,force:true}));
+ const [a,b]=await Promise.all(requests);
+ assert.ok(ticks>0);assert.strictEqual(a,b);
+ assert.deepEqual(a.items.map(i=>i.id),old.items.map(i=>i.id));
+ assert.strictEqual(scan.getItemById(a.items[0].id,{customFolders}),a.items[0]);
+ fs.unlinkSync(path.join(root,'3.png'));
+ assert.equal((await scan.scanAsync({customFolders,force:true})).items.length,399);
+ assert.equal((await scan.scanAsync({customFolders:[]})).items.length,0);
+});

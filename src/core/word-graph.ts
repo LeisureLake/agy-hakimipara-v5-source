@@ -223,6 +223,13 @@ export function discoverVocab(
   return vocab;
 }
 
+function messageCalendar(m: Message) {
+  const ts = Number(m.ts ?? m.createdAt) || 0;
+  if (m.day || !(ts > 0)) return { ts, dayStr: m.day || '' };
+  const ymd = toBeijingYmd(ts);
+  return { ts, dayStr: `${ymd.year}-${String(ymd.month).padStart(2, '0')}-${String(ymd.day).padStart(2, '0')}` };
+}
+
 export class WordGraph {
   edges: Map<string, Edge>;
   adj: Map<string, Neighbor[]>;
@@ -247,11 +254,11 @@ export class WordGraph {
     { edgeMinCo = EDGE_MIN_CO, maxEdges = 600 } = {},
   ) {
     const list = Array.isArray(messages) ? messages : [];
-    const effectiveVocab =
-      vocab instanceof Map || vocab instanceof Set
+    const effectiveVocab = list.length < edgeMinCo ? null
+      : vocab instanceof Map || vocab instanceof Set
         ? vocab
         : discoverVocab(list.map((m) => m?.text || ''));
-    if (!effectiveVocab.size || list.length < edgeMinCo) {
+    if (!effectiveVocab?.size) {
       this.edges.clear();
       this.adj.clear();
       this.builtAt = Date.now();
@@ -267,15 +274,7 @@ export class WordGraph {
       const m = list[idx];
       if (!m || !m.text) continue;
       const mid = m.id ?? idx;
-      const ts = Number(m.ts ?? m.createdAt) || 0;
-      const dayStr =
-        m.day ||
-        (ts > 0
-          ? (() => {
-              const ymd = toBeijingYmd(ts);
-              return `${ymd.year}-${String(ymd.month).padStart(2, '0')}-${String(ymd.day).padStart(2, '0')}`;
-            })()
-          : '');
+      const { ts, dayStr } = messageCalendar(m);
       msgDay.set(mid, dayStr);
       msgTs.set(mid, ts);
 

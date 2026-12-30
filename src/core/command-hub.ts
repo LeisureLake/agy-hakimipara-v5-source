@@ -343,8 +343,9 @@ function searchCommands(
     const g = mod.group || '常用功能';
     for (const cmd of mod.commands) {
       if (kind === 'group' && cmd.ownerOnly === true) continue;
-      if (!groupBuckets.has(g)) groupBuckets.set(g, []);
-      groupBuckets.get(g)!.push({ mod, cmd });
+      const bucket = groupBuckets.get(g);
+      if (bucket) bucket.push({ mod, cmd });
+      else groupBuckets.set(g, [{ mod, cmd }]);
     }
   }
 

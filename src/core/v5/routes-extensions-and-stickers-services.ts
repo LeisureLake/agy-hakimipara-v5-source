@@ -1,9 +1,10 @@
-import type { Request, Response, Tools, Fields } from '../routes/http.js';
-import type { ConfigFiles } from '../routes/http.js';
+import { inOrder, writeJsonAsync } from './atomic-json-writer.js';
+import type { Request, Response, Tools, Fields } from '../contracts/http.js';
+import type { ConfigFiles } from '../contracts/http.js';
 import { MAX_SCHEDULED_EXTENSIONS, normalizeSchedulerSettings } from '../extensions/scheduled-text-policy.js';
 import type { Sticker } from '../sticker-lib.js';
 import { listOfficialStickerPacks } from '../sticker-pack-store.js';
-import type { Send } from '../routes/http.js';
+import type { Send } from '../contracts/http.js';
 import { isBuiltinStickerEntry, normalizeDisabledPacks } from '../sticker-lib.js';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ export type RouteFailure = {
 
 type State = Fields & {
   extensions?: { scheduler?: ReturnType<typeof normalizeSchedulerSettings> };
-  socialV2?: { sticker?: { includeBuiltinStickers?: boolean; disabledPacks?: string[] } };
+  socialV2?: { sticker?: { maxListCount?: number; collect?: {shareAcrossGroups?:boolean}; includeBuiltinStickers?: boolean; disabledPacks?: string[] } };
   updater?: { repo?: string };
 };
 
@@ -82,6 +83,10 @@ export interface Context extends ConfigFiles<State> {
   extensionManager: ReturnType<typeof import('../extensions-loader.js').createExtensionManager>;
   extensionMarket: ReturnType<typeof import('../extension-market.js').createExtensionMarket>;
   refImageStore: ReturnType<typeof import('../ref-image-lib.js').createRefImageStore>;
+  semanticAux?: { describeImageWithLlm?(args: {
+    base64Data: string; mimeType: string; sender: string; contextText: string;
+  }): Promise<string> };
+  toModelMedia?(buffer: Buffer, mime: string, label: string): Promise<{ok: boolean; buffer?: Buffer; mimeType?: string}>;
   getStickerEntries(): Sticker[];
   setStickerEntries(entries: Sticker[]): void;
   commitStickerEntries?(entries: Sticker[]): void;
@@ -154,7 +159,7 @@ export function createRouteState(
     };
   }
 
-  function persistSchedulerSettings(nextInput: Parameters<typeof normalizeSchedulerSettings>[0]) {
+  async function persistSchedulerSettings(nextInput: Parameters<typeof normalizeSchedulerSettings>[0]) {
     const nextScheduler = normalizeSchedulerSettings(nextInput);
     if (ROOT && typeof readConfigObject === 'function' && typeof atomicWriteJson === 'function') {
       const configFile = path.join(ROOT, 'config.json');
@@ -166,7 +171,7 @@ export function createRouteState(
           scheduler: nextScheduler,
         },
       };
-      atomicWriteJson(configFile, nextDisk);
+      await writeJsonAsync(atomicWriteJson, configFile, nextDisk);
     }
     if (cfg && typeof cfg === 'object') {
       if (!cfg.extensions || typeof cfg.extensions !== 'object') cfg.extensions = {};
@@ -176,29 +181,32 @@ export function createRouteState(
   }
 
   function persistDisabledPacks(nextList: unknown) {
-    const clean = normalizeDisabledPacks(nextList);
-    if (ROOT && typeof readConfigObject === 'function' && typeof atomicWriteJson === 'function') {
-      const configFile = path.join(ROOT, 'config.json');
-      const disk = readConfigObject(configFile);
-      const nextDisk = {
-        ...disk,
-        socialV2: {
-          ...(disk.socialV2 && typeof disk.socialV2 === 'object' ? disk.socialV2 : {}),
-          sticker: {
-            ...(disk.socialV2?.sticker && typeof disk.socialV2.sticker === 'object'
-              ? disk.socialV2.sticker
-              : {}),
-            disabledPacks: clean,
+    return inOrder(path.join(ROOT || '.', 'config.json'), async () => {
+      const current = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
+      const clean = normalizeDisabledPacks(typeof nextList === 'function' ? nextList(current) : nextList);
+      if (ROOT && typeof readConfigObject === 'function' && typeof atomicWriteJson === 'function') {
+        const configFile = path.join(ROOT, 'config.json');
+        const disk = readConfigObject(configFile);
+        const nextDisk = {
+          ...disk,
+          socialV2: {
+            ...(disk.socialV2 && typeof disk.socialV2 === 'object' ? disk.socialV2 : {}),
+            sticker: {
+              ...(disk.socialV2?.sticker && typeof disk.socialV2.sticker === 'object'
+                ? disk.socialV2.sticker
+                : {}),
+              disabledPacks: clean,
+            },
           },
-        },
-      };
-      atomicWriteJson(configFile, nextDisk);
-    }
-    if (cfg?.socialV2) {
-      if (!cfg.socialV2.sticker || typeof cfg.socialV2.sticker !== 'object') cfg.socialV2.sticker = {};
-      cfg.socialV2.sticker.disabledPacks = clean;
-    }
-    return clean;
+        };
+        await writeJsonAsync(atomicWriteJson, configFile, nextDisk);
+      }
+      if (cfg?.socialV2) {
+        if (!cfg.socialV2.sticker || typeof cfg.socialV2.sticker !== 'object') cfg.socialV2.sticker = {};
+        cfg.socialV2.sticker.disabledPacks = clean;
+      }
+      return clean;
+    });
   }
 
   function persistStickerEntriesStrict(nextEntries: Sticker[]) {
@@ -257,11 +265,7 @@ export interface ExtensionsAndStickersRoutesInputs {
   cfg: Context['cfg'];
   sendJson: Send;
   extensionManager: Context['extensionManager'];
-  persistSchedulerSettings: (nextInput: Parameters<typeof normalizeSchedulerSettings>[0]) => {
-    maxAllowed: number;
-    enabled: boolean;
-    allowedExtensions: string[];
-  };
+  persistSchedulerSettings: ReturnType<typeof createRouteState>['persistSchedulerSettings'];
   log: (msg: string) => void;
   maybeSyncQqFileBridgeMcp: (targetId?: string) => void;
   url: URL;
@@ -275,7 +279,7 @@ export interface ExtensionsAndStickersRoutesInputs {
   commitStickerEntries: Context['commitStickerEntries'];
   removeUserLocalFile: (entry: Sticker) => boolean;
   scanLocalStickerEntries: Context['scanLocalStickerEntries'];
-  persistDisabledPacks: (nextList: unknown) => string[];
+  persistDisabledPacks: ReturnType<typeof createRouteState>['persistDisabledPacks'];
   installingOfficialPacks: Set<unknown>;
   saveStickerStoreSafe: Context['saveStickerStoreSafe'];
 }

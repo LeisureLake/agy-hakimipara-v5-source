@@ -23,7 +23,11 @@ function createPetLifecycle(pet: PetRuntime) {
     clearTimeout(state.unhideTimer);
     abort.abort();
     disposeArt();
+    for (const pose of pet.base.poses.values()) rig.freePose(pose);
+    pet.base.poses.clear();
+    state.current = state.previous = null;
     rig.destroy();
+    fx.setCloneImage?.(null);
     fx.clear();
     host.remove();
     if (desk) {
@@ -38,6 +42,21 @@ function createPetLifecycle(pet: PetRuntime) {
 function createPetPackets(pet: PetRuntime) {
   const { receiveArt, animator, hud, fx, STAGE } = pet.base;
   const { state } = pet;
+  function applyPetFacts(message: Extract<PetPacket, { t: 'facts' }>) {
+      if (!state.sulking) animator.setState(message.state);
+      animator.setMood({
+        quota: message.quota || 'ok',
+        late: !!message.late,
+        stashLevel: message.stashLevel ?? null,
+        stashLabel: message.stashLabel || '',
+        subagents: message.subagents || 0,
+      });
+      state.hudRows = message.hud || [];
+      if (hud.classList.contains('show')) {
+        pet.hud.renderHud();
+        pet.hud.placeHud();
+    }
+  }
   function receive(message: PetPacket) {
     state.lastMessageAt = performance.now();
     switch (message.t) {
@@ -84,19 +103,7 @@ function createPetPackets(pet: PetRuntime) {
         else if (message.name === 'settings') pet.panel.openPanel();
         break;
       case 'facts':
-        if (!state.sulking) animator.setState(message.state);
-        animator.setMood({
-          quota: message.quota || 'ok',
-          late: !!message.late,
-          stashLevel: message.stashLevel ?? null,
-          stashLabel: message.stashLabel || '',
-          subagents: message.subagents || 0,
-        });
-        state.hudRows = message.hud || [];
-        if (hud.classList.contains('show')) {
-          pet.hud.renderHud();
-          pet.hud.placeHud();
-        }
+        applyPetFacts(message);
         break;
       case 'react':
         if (message.state && !state.sulking && !state.dragging && !state.docked)
@@ -112,7 +119,7 @@ function createPetPackets(pet: PetRuntime) {
           mood: message.mood,
           ai: message.ai,
           ms: message.ms,
-          queuedAt: performance.now(),
+          queuedAt: state.lastMessageAt,
         });
         if (state.speechQueue.length > 2) state.speechQueue.shift();
         break;
@@ -288,11 +295,6 @@ function drawPet(pet: PetRuntime, dt: number, clock: number, now: number) {
     rig,
     fx,
     MARGIN,
-    bodyCtx,
-    bodyCanvas,
-    backCanvas,
-    glCanvas,
-    frontCanvas,
   } = pet.base;
   const { state } = pet;
   const frameData = animator.update(dt, clock, { vx: state.vx, vy: state.vy });
@@ -328,7 +330,7 @@ function drawPet(pet: PetRuntime, dt: number, clock: number, now: number) {
     state.pixelRatio,
     state.scale,
   );
-  const fxLayers = fx.draw(
+  fx.draw(
     dt,
     clock,
     state.scale * state.pixelRatio,
@@ -340,10 +342,4 @@ function drawPet(pet: PetRuntime, dt: number, clock: number, now: number) {
       sleeping: frameData.sleeping,
     },
   );
-  if (bodyCtx && bodyCanvas.width > 0 && bodyCanvas.height > 0) {
-    bodyCtx.clearRect(0, 0, bodyCanvas.width, bodyCanvas.height);
-    if (fxLayers?.hasBack) bodyCtx.drawImage(backCanvas, 0, 0);
-    bodyCtx.drawImage(glCanvas, 0, 0);
-    if (fxLayers?.hasFront) bodyCtx.drawImage(frontCanvas, 0, 0);
-  }
 }

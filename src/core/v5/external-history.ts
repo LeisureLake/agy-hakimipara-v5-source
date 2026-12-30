@@ -1,7 +1,8 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseV2FastEnvelope, isDefaultInternalSummaryOutput } from '../v2-hybrid-speedup.js';
+import { parseV2FastEnvelope } from './fast-envelope.js';
+import { isDefaultInternalSummaryOutput } from './reply-output-guard.js';
 import type { History, Entry, Turn } from './external-model.js';
 const MAX_EXTERNAL_CONVERSATIONS = 64;
 const MAX_EXTERNAL_MESSAGES_PER_CONV = 36;
@@ -309,15 +310,10 @@ function isPathInsideDir(childPath: string, parentDir: string) {
   return Boolean(rel && !rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
-/**
- * 从唤醒提示词的【本次消息快照】中安全提取宿主预缓存的本轮图片（仅限 state/v2-media-cache 目录内真实图片，<= 5MB，最多 4 张），
- * 让 OpenAI 兼容多模态模型与 Gemini API 无需 MCP 工具即可直接看图聊天。
- */
-export function extractPreCachedImagesFromPrompt(
-  promptText: unknown,
-  { stateDir = '', workspaceDir = '', maxImages = 4, maxBytes = 12 * 1024 * 1024 } = {},
-) {
+type MediaOptions = {stateDir?:string; workspaceDir?:string; sessionKey?:string; maxImages?:number; maxBytes?:number; signal?:AbortSignal};
+function* mediaCandidates(promptText:unknown,{stateDir='',workspaceDir='',sessionKey=''}:MediaOptions) {
   const snap = parseSnapshotFromWakePrompt(promptText);
+  if (sessionKey && [snap?.sessionKey, snap?.key].some(k=>k && k!==sessionKey)) return;
   const mediaCacheDir = stateDir ? path.join(path.resolve(stateDir), 'media-cache') : '';
   const rawList = Array.isArray(snap?.preCachedImages) ? [...snap.preCachedImages] : [];
   if (rawList.length === 0 && mediaCacheDir) {
@@ -326,40 +322,90 @@ export function extractPreCachedImagesFromPrompt(
       rawList.push({ filePath: path.join(mediaCacheDir, path.basename(baseName)) });
     }
   }
-  if (rawList.length === 0) return [];
+  if (rawList.length === 0) return;
   const allowedDirs = [
     stateDir ? path.join(path.resolve(stateDir), 'v2-media-cache') : '',
     mediaCacheDir,
     workspaceDir ? path.resolve(workspaceDir) : '',
   ].filter(Boolean);
-  if (allowedDirs.length === 0) return [];
+  if (allowedDirs.length === 0) return;
 
-  const images = [];
-  const seenPaths = new Set();
+  const seenPaths=new Set<string>();
   for (const item of rawList) {
-    if (images.length >= maxImages) break;
     const fp = String(item?.filePath || item?.path || '').trim();
     if (!fp || seenPaths.has(fp)) continue;
     if (!allowedDirs.some((dir) => isPathInsideDir(fp, dir))) continue;
+    seenPaths.add(fp);
+    yield {fp, messageId:String(item?.messageId || ''),allowedDirs};
+  }
+}
+function imageBlock(buf:Buffer,messageId:string) {
+  const mimeType=sniffImageMime(buf);
+  return mimeType ? {mimeType,base64:buf.toString('base64'),messageId} : null;
+}
+
+// Keep the synchronous public API for callers that require an immediate result.
+export function extractPreCachedImagesFromPrompt(promptText:unknown, options:MediaOptions={}) {
+  const {maxImages=4,maxBytes=12*1024*1024}=options;
+  const images=[];
+  for (const {fp,messageId} of mediaCandidates(promptText,options)) {
+    if (images.length>=maxImages) break;
     try {
-      const st = fs.lstatSync(fp);
-      if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > maxBytes) continue;
-      const buf = fs.readFileSync(fp);
-      const mimeType = sniffImageMime(buf);
-      if (!mimeType) continue;
-      seenPaths.add(fp);
-      images.push({
-        mimeType,
-        base64: buf.toString('base64'),
-        messageId: item?.messageId ? String(item.messageId) : '',
-      });
-    } catch (cause) {
-      fallbackChannel.publish('external-chat-backend:lookup:extractPreCachedImagesFromPrompt.lstatSync', cause);
+      const st=fs.lstatSync(fp);
+      if (!st.isFile() || st.size<=0 || st.size>maxBytes) continue;
+      const block=imageBlock(fs.readFileSync(fp),messageId);
+      if (block) images.push(block);
+    } catch(cause) {
+      fallbackChannel.publish('external-chat-backend:lookup:extractPreCachedImagesFromPrompt.lstatSync',cause);
     }
   }
   return images;
 }
 
+// Windows temporary paths may use an 8.3 alias. Canonicalise trusted roots
+// only; never resolve a cache link into an additional allowed directory.
+async function canonicalMediaDirs({stateDir,workspaceDir}:MediaOptions) {
+  const roots:string[]=[];
+  if(stateDir){
+    const base=await fs.promises.realpath(stateDir);
+    roots.push(path.join(base,'media-cache'),path.join(base,'v2-media-cache'));
+  }
+  if(workspaceDir)roots.push(await fs.promises.realpath(workspaceDir));
+  return roots;
+}
+
+export async function loadTurnImages(promptText:unknown, options:MediaOptions) {
+  const {signal,maxImages=4,maxBytes=12*1024*1024}=options;
+  const images=[];
+  let canonical:string[]|undefined;
+  for (const {fp,messageId,allowedDirs} of mediaCandidates(promptText,options)) {
+    if (images.length>=maxImages) break;
+    signal?.throwIfAborted();
+    try {
+      const st=await fs.promises.lstat(fp);
+      if (!st.isFile() || st.size<=0 || st.size>maxBytes) continue;
+      const resolved=await fs.promises.realpath(fp);
+      if (!allowedDirs.some(dir=>isPathInsideDir(resolved,dir))) {
+        canonical ??= await canonicalMediaDirs(options);
+        if(!canonical.some(dir=>isPathInsideDir(resolved,dir)))continue;
+      }
+      const handle=await fs.promises.open(resolved,'r');
+      try {
+        const current=await handle.stat();
+        if(current.dev!==st.dev || current.ino!==st.ino || current.size!==st.size) continue;
+        const bytes=await handle.readFile({signal});
+        if(bytes.length!==current.size)continue;
+        const block=imageBlock(bytes,messageId);
+        if(block)images.push(block);
+      } finally {await handle.close();}
+    } catch(cause) {
+      signal?.throwIfAborted();
+      fallbackChannel.publish('external-chat-backend:lookup:loadTurnImages',cause);
+    }
+  }
+  signal?.throwIfAborted();
+  return images;
+}
 /**
  * 对部分开源/第三方小模型偶发漏写 `<cat-reply>` 外壳的容错补齐：
  * - 若模型已输出 `<cat-reply>` / `<cat-silent/>` / `<lookup/>`，原样保留；

@@ -1,6 +1,6 @@
 import { filterStickerEntries, formatStickerList } from '../sticker-lib.js';
-import type { Request, Tools } from '../routes/http.js';
-import type { MediaContext, Body, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { Request, Tools } from '../contracts/http.js';
+import type { MediaContext, Body, RouteError } from '../contracts/social-v2-media-contracts.js';
 export async function handleStickerAdmin(
   ctx: MediaContext,
   req: Request,
@@ -15,10 +15,11 @@ export async function handleStickerAdmin(
     const count = Math.min(500, Math.max(1, Math.min(Number(rawCount) || 30, maxCount)));
     try {
       const synced = await ctx.syncStickerLibrary(false);
+      const entries = synced?.entries ?? ctx.stickerEntries;
       const visible =
         typeof ctx.getVisibleStickerEntries === 'function'
-          ? ctx.getVisibleStickerEntries(synced?.entries ?? ctx.stickerEntries)
-          : filterStickerEntries(synced?.entries ?? ctx.stickerEntries, {
+          ? ctx.getVisibleStickerEntries(entries)
+          : filterStickerEntries(entries, {
               includeBuiltin: ctx.cfg.socialV2?.sticker?.includeBuiltinStickers !== false,
             });
       const list = formatStickerList(visible, query, count, '', { pack });
@@ -58,8 +59,7 @@ export async function handleStickerAdmin(
       body.tags !== undefined && body.tags !== null
         ? Array.isArray(body.tags)
           ? body.tags
-              .map(String)
-              .map((s) => s.trim())
+              .map((tag) => String(tag).trim())
               .filter(Boolean)
               .slice(0, 20)
           : []

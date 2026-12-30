@@ -1,3 +1,4 @@
+import { runControl, markControlEvent } from './console-turn.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { AgSession } from '../agy/client-ls-and-external-turns.js';
 import { loadMonitor } from '../load-monitor.js';
@@ -129,6 +130,7 @@ export function _emitSessionEvent(this: AgyClientHost, sessionId: string, type: 
       },
     },
   };
+  markControlEvent(sessionId,envelope.payload.event);
   if (this._desiredFollows.size === 0 || this._desiredFollows.has(sessionId)) {
     for (const consumer of this._muxConsumers) {
       consumer.push(envelope);
@@ -147,7 +149,7 @@ export function _drainSessionQueue(this: AgyClientHost, sessionId: string) {
   session.currentTool = null;
   session.updatedAt = Date.now();
 
-  const donePromise = this._runTurn(session, job)
+  const donePromise = runControl(sessionId,job,()=>this._runTurn(session, job))
     .catch((error) => {
       this.log(`[agy-client] 会话 ${sessionId} 回合执行异常: ${(error as Error)?.message ?? error}`);
     })
@@ -172,6 +174,40 @@ export function _drainSessionQueue(this: AgyClientHost, sessionId: string) {
 
   if (session.activeTurn) {
     session.activeTurn.donePromise = donePromise;
+  }
+}
+
+// A shared note must not enter a reusable LS conversation, CLI process, or
+// external history. Keep cancellation and turn numbers on the live session.
+export function withGroupContext(
+  host: Pick<AgyClientHost,'_resolveSessionKey'|'_closeWarmProcess'|'_externalConvStore'>,
+  session: AgSession, job: Job, run: (session:AgSession,job:Job)=>Promise<void>,
+) {
+  if (!job.groupContext) return run(session,job);
+  const key=host._resolveSessionKey(session.sessionId) || session.sessionKey;
+  const material=key && (!session.sessionKey || key===session.sessionKey) && job.groupContext?.(key);
+  if(!material || material.signal.aborted) return run(session,job);
+  const isolated:AgSession={
+    ...session, conversationId:null, conversationModel:null, convTurns:0, lastPromptTokens:0,
+    _standbyBootstrapPending:false, _standbyCascadeConfig:null,
+    get activeTurn(){return session.activeTurn;},
+    set activeTurn(value){session.activeTurn=value;},
+  };
+  const recallSignal=job.recallSignal ? AbortSignal.any([job.recallSignal,material.signal]) : material.signal;
+  host._closeWarmProcess(session.sessionId);
+  try {
+    const scoped = Object.assign({},job,{recallSignal,
+      promptPreview:job.promptPreview || '本群问答', promptText:material.text+job.promptText});
+    delete scoped.groupContext;
+    return run(isolated,scoped).finally(cleanup);
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+  function cleanup() {
+    session.turnSeq=isolated.turnSeq;
+    if(isolated.conversationId)host._externalConvStore.delete(isolated.conversationId);
+    host._closeWarmProcess(session.sessionId);
   }
 }
 
@@ -246,6 +282,9 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
         cancelWaitFn?.();
       },
     };
+    const recordCancelled = () => {
+      if (job.clock) this.recordPerformance?.(job.clock, 'cancelled');
+    };
     session.activeTurn = waitTurnStub;
     // A fresh LS session can already be under construction during debounce.
     // Keep its place in the session FIFO, but only compete for execution
@@ -267,7 +306,7 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
       cancelWaitFn = null;
       if (waitTurnStub.aborted) {
         waitTurnStub.finished = true;
-        if (job.clock) this.recordPerformance?.(job.clock, 'cancelled');
+        recordCancelled();
         return;
       }
     }
@@ -278,7 +317,7 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
     const cost = estimateSlotCost(session, job, isBackground);
     const trial = this.perf?.trialSessions;
     const inTrial = !trial || trial.includes(this._resolveSessionKey?.(session.sessionId) || session.sessionKey);
-    const requestedAt = Date.now();
+    const requestedAt = cost === 'unknown' ? null : Date.now();
     const granted = await this._acquireGlobalSlot(
       (cancelFn) => {
         cancelWaitFn = cancelFn;
@@ -291,21 +330,21 @@ export async function _runTurn(this: AgyClientHost, session: AgSession, job: Job
     );
     if (!granted) {
       waitTurnStub.finished = true;
-      if (job.clock) this.recordPerformance?.(job.clock, 'cancelled');
+      recordCancelled();
       return;
     }
-    if (cost !== 'unknown') loadMonitor.sample(cost + 'SlotWaitMs', Date.now() - requestedAt);
+    if (requestedAt !== null) loadMonitor.sample(cost + 'SlotWaitMs', Date.now() - requestedAt);
     const heavy = job.wakeTiming?.content === 'image';
     loadMonitor.change('slots', 1);
     if (heavy) loadMonitor.change('heavy', 1);
     try {
       if (job.clock) Object.assign(job.clock, { slotAt: Date.now(), active: this._globalRunningSlots });
       if (waitTurnStub.aborted) {
-        if (job.clock) this.recordPerformance?.(job.clock, 'cancelled');
+        recordCancelled();
         waitTurnStub.finished = true;
         return;
       }
-      return await this._runTurnWithSlot(session, job, false);
+      return await withGroupContext(this,session,job,(s,j)=>this._runTurnWithSlot(s,j,false));
     } finally {
       loadMonitor.change('slots', -1);
       if (heavy) loadMonitor.change('heavy', -1);

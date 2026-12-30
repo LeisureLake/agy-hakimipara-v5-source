@@ -1,3 +1,4 @@
+import { writeJsonAsync } from './v5/atomic-json-writer.js';
 type Entry = { getPassword(): string | null; setPassword(token: string): void; deleteCredential(): void };
 type Config = Record<string, unknown> & { token?: string | null };
 type Platform = Parameters<typeof settings>[0];
@@ -21,37 +22,61 @@ function systemEntry(file: string): Entry {
 }
 
 export function botConfigStore({ readConfigObject, atomicWriteJson, botEntry = systemEntry }: Options) {
-  function save(file: string, config: ReturnType<typeof settings>) {
+  type BotConfig = ReturnType<typeof settings>;
+  function persist(file: string, config: BotConfig, previous: Config, online: boolean) {
     const { token, ...rest } = config;
-    const previous = fs.existsSync(file) ? readConfigObject(file) : {};
     const disk = { ...rest, tokenStored: Boolean(token) };
-    if (!token && !previous.tokenStored && !previous.token) return atomicWriteJson(file, disk);
+    const commit = () => online ? writeJsonAsync(atomicWriteJson, file, disk) : atomicWriteJson(file, disk);
+    if (!token && !previous.tokenStored && !previous.token) return commit();
     try {
       const entry = botEntry(file);
       const old = entry.getPassword();
       const changed = (old || '') !== token;
+      function undo(): never {
+        try {
+          if (changed) {
+            if (old) entry.setPassword(old);
+            else entry.deleteCredential();
+          }
+        } finally {
+          throw new Error('Bot 凭据保存失败，请检查系统凭据库和配置目录权限');
+        }
+      }
       try {
         if (changed) {
           if (token) entry.setPassword(token);
           else entry.deleteCredential();
           if ((entry.getPassword() || '') !== token) throw Error();
         }
-        atomicWriteJson(file, disk);
+        const result = commit();
+        return result?.catch(undo);
       } catch {
-        if (changed) {
-          if (old) entry.setPassword(old);
-          else entry.deleteCredential();
-        }
-        throw Error();
+        return undo();
       }
     } catch {
       throw Error('Bot 凭据保存失败，请检查系统凭据库和配置目录权限');
     }
   }
+  function save(file: string, config: BotConfig) {
+    const previous = fs.existsSync(file) ? readConfigObject(file) : {};
+    persist(file, config, previous, false);
+  }
+  async function current(file: string): Promise<Config> {
+    try {
+      const data: unknown = JSON.parse((await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error();
+      return data as Config;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+      throw Error('Bot 配置读取失败，已拒绝覆盖');
+    }
+  }
+  save.async = async (file: string, config: BotConfig) => {
+    await persist(file, config, await current(file), true);
+  };
 
-  function load(file: string, platform: Platform, { replaceToken = false } = {}) {
-    const raw = fs.existsSync(file) ? readConfigObject(file) : {};
-    if (replaceToken) return settings(platform, { ...raw, enabled: false, token: '' });
+  function read(raw: Config, file: string, platform: Platform, { replaceToken = false } = {}) {
+    if (replaceToken) return {config: settings(platform, { ...raw, enabled: false, token: '' }), migrate: false};
     if (raw.tokenStored) {
       try {
         raw.token = botEntry(file).getPassword();
@@ -61,7 +86,17 @@ export function botConfigStore({ readConfigObject, atomicWriteJson, botEntry = s
       }
     }
     const config = settings(platform, raw);
-    if (raw.token && !raw.tokenStored) save(file, config);
+    return { config, migrate: Boolean(raw.token && !raw.tokenStored) };
+  }
+  function load(file: string, platform: Platform, options = { replaceToken: false }) {
+    const raw = fs.existsSync(file) ? readConfigObject(file) : {};
+    const {config, migrate} = read(raw, file, platform, options);
+    if (migrate) save(file, config);
+    return config;
+  }
+  load.async = async (...args: Parameters<typeof load>) => {
+    const {config, migrate} = read(await current(args[0]), ...args);
+    if (migrate) await save.async(args[0], config);
     return config;
   }
   return { load, save };

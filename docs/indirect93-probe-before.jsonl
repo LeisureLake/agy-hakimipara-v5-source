@@ -1,0 +1,12 @@
+{"module":"bridge/bootstrap-fs-and-lock","sha256":"7e7ad1b2ca16adf71537316ba995ac2151ca1c25305319163256818385696697"}
+{"name":"atomicWriteJson/normal","isMainThread":true,"ms":2.5531999999999755,"firstTimerMs":4.430999999999983,"rename":1,"write":0}
+{"name":"atomicWriteJson/busy-safe","isMainThread":true,"ms":442.4045,"firstTimerMs":442.56999999999994,"rename":4,"write":0}
+{"name":"atomicWriteJson/busy-fallback","isMainThread":true,"ms":674.9981999999999,"firstTimerMs":676.8151999999999,"rename":4,"write":3}
+{"module":"console-template-assembler","sha256":"3122e30b7c1ff07e12e9e158bccf10420ed98abd55cffb33ccb6ae6e9d67f462"}
+{"module":"bridge/v5-console-response","sha256":"c2a68915f6a9bd50e82637a10e208ab6ca4f4156545aaa27075a10f9a3d0451d"}
+{"name":"consoleRead/cold","isMainThread":true,"ms":4.204300000000103,"firstTimerMs":9.563200000000052,"bytes":716897}
+{"name":"consoleCompress/cold","isMainThread":true,"ms":11.998400000000174,"firstTimerMs":12.054600000000164,"gzip":157403,"brotli":147028}
+{"name":"consoleRead/warm","isMainThread":true,"ms":0.3693000000000666,"firstTimerMs":18.37760000000003,"bytes":716897}
+{"name":"consoleCompress/warm","isMainThread":true,"ms":0.9673000000000229,"firstTimerMs":14.923099999999977,"gzip":157403,"brotli":147028}
+{"module":"v5/update-base","sha256":"6125eeab0f44e32eb78383e81e1dbd99b6e715613aeac0b75526ca756792d9c6"}
+{"name":"readGitHeadMeta","isMainThread":true,"ms":198.99569999999994,"firstTimerMs":199.06819999999993,"processes":3}

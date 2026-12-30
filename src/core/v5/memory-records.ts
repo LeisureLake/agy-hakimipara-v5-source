@@ -26,7 +26,7 @@ import type { MemoryRuntime, MemoryIdentity } from './memory-sqlite-services.js'
 import type { prepareMemoryJournal, createRecallTracking } from './memory-storage.js';
 
 export function createConversationHistory(
-  { getRoleText, db, state }: MemoryRuntime,
+  { getRoleText, getRoleName, getSelfAccount, db, state }: MemoryRuntime,
   { resolveOwnerQq, resolveOwnerWechatId, findIdentityLink }: MemoryIdentity,
 ) {
   const wordGraphCache = new Map<string, WordGraph | null>();
@@ -55,6 +55,8 @@ export function createConversationHistory(
     db,
     isClosed: () => state.closed,
     getRoleText,
+    getRoleName,
+    getSelfAccount,
     wordGraphCache,
     isPrivateMemoryScope: (...a) => isPrivateMemoryScope(...a),
     buildOwnerInteropPlan: (...a) => buildOwnerInteropPlan(...a),
@@ -254,7 +256,7 @@ export function createProfilesAndSearch(
 }
 
 export function createMemoryWriters(
-  { log, db, state }: MemoryRuntime,
+  runtime: MemoryRuntime,
   {
     resolveOwnerQq,
     resolveOwnerWechatId,
@@ -264,6 +266,7 @@ export function createMemoryWriters(
   }: MemoryIdentity,
   {
     writeAudit,
+    origins,
     stmtInsertEvent,
     stmtUpsertActivity,
     stmtSelectScopeFacts,
@@ -286,6 +289,7 @@ export function createMemoryWriters(
   { noteRoleBondTurn, applyRoleBondTagsForSession, growth }: ReturnType<typeof createDiaryAndGrowth>,
   { insertAffectionLog, vectorRecall }: ReturnType<typeof createProfilesAndSearch>,
 ) {
+  const { log, db, state } = runtime;
   const {
     privateTopic,
     reviewPrivateHabit,
@@ -302,6 +306,7 @@ export function createMemoryWriters(
     vectorRecall,
   });
   const { maybeRecordConflict, addFact, updateFact } = createFactWriter({
+    origins,
     db,
     isClosed: () => state.closed,
     markSuperseded: () => {
@@ -318,7 +323,9 @@ export function createMemoryWriters(
     resolveFirstOwnerAt,
     expandQqCompatibleScopes,
   });
-  const { recordEvent } = createEventWriter({
+  const { recordEvent, recordEventAsync } = createEventWriter({
+    runtime,
+    insertEvent:(scope,at,write)=>origins.insert('event',origins.token(scope),at,write),
     log,
     db,
     isClosed: () => state.closed,
@@ -351,6 +358,7 @@ export function createMemoryWriters(
     maybeRecordConflict,
     addFact,
     recordEvent,
+    recordEventAsync,
     reviewPrivateHabit,
     privateInteractionHint,
     setTopicApproval,

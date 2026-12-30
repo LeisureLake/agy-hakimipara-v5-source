@@ -1,11 +1,11 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Fields } from '../routes/http.js';
+import type { Fields } from '../contracts/http.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getBeijingParts } from '../agy-daily-schedule.js';
 import { normalizeCompanionConfig } from '../companion-state.js';
 import { STYLE_STATUS, normalizeGroupStyleConfig } from '../group-style.js';
-import type { ConsoleAdminRoutesInputs, RouteFailure } from '../routes/console-admin-contracts.js';
+import type { ConsoleAdminRoutesInputs, RouteFailure } from '../contracts/console-admin-contracts.js';
 
 export async function postSocialState({
   readBody,
@@ -252,7 +252,7 @@ export async function postWorkspaceReset({
   ctx.toolCallNames.clear();
   ctx.saveState();
   try {
-    fs.writeFileSync(ctx.ACTIVITY_LOG, '');
+    await fs.promises.writeFile(ctx.ACTIVITY_LOG, '');
   } catch {
     const error = '已清空会话映射，但活动日志清空失败，请检查文件权限';
     log(error);
@@ -358,6 +358,7 @@ export async function handleAgySchedule({
     return true;
   }
   const sch = ctx.agyDailySchedule;
+  const cancelled = () => req.aborted || !!req.socket?.destroyed;
   if (!sch) {
     sendJson({ ok: false, error: 'AGY 每日日程引擎尚未初始化' }, 503);
     return true;
@@ -382,8 +383,15 @@ export async function handleAgySchedule({
   }
   if (req.method === 'POST' && url.pathname === '/api/agy-schedule/config') {
     const body = await readBody();
-    const incoming = body && typeof body.config === 'object' && body.config ? body.config : body;
-    const next = sch.updateConfig(incoming || {});
+    const incoming = typeof body?.config === 'object' && body.config ? body.config : body;
+    let next;
+    try {
+      next = await sch.updateConfig.async(incoming || {}, cancelled);
+    } catch (cause) {
+      fallbackChannel.publish('workspace-settings:schedule-update-failed', cause);
+      sendJson({ ok: false, error: '日程配置未保存，请检查原文件和写入权限后重试。' }, 409, { safeError: true });
+      return true;
+    }
     log?.(
       `控制台：已更新 AGY 每日日程配置 (enabled=${next.enabled}, linkImageStudio=${next.linkImageStudio}, generateHour=${next.generateHour})`,
     );
@@ -404,7 +412,7 @@ export async function handleAgySchedule({
         specialRequest: String(body?.specialRequest || '').trim(),
         dayTypeId: String(body?.dayTypeId || '').trim(),
         force: true,
-      });
+      }, cancelled);
       sendJson({ ok: true, date: dateStr, day: generated });
     } catch (caught) {
       const err = caught as RouteFailure;
@@ -415,7 +423,7 @@ export async function handleAgySchedule({
   if (req.method === 'POST' && url.pathname === '/api/agy-schedule/save-day') {
     try {
       const body = await readBody();
-      const saved = sch.saveDay(body?.date, body || {});
+      const saved = await sch.saveDay.async(body?.date, body || {}, undefined, cancelled);
       log?.(`控制台：已保存 ${saved.date} 手动编辑日程`);
       sendJson({ ok: true, day: saved });
     } catch (caught) {

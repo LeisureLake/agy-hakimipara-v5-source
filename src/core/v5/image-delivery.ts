@@ -1,20 +1,20 @@
 import { ImageRateLimitError } from '../image-send-limits.js';
 import {
-  reserveGroupImageQuotaSync,
   reserveImagegenGuardOrReject,
   shouldRollbackImageQuota,
-} from '../routes/social-v2-wechat-file.js';
+} from './image-quota-policy.js';
+import { reserveGroupImageQuotaSync } from './routes-social-v2-wechat-file-services.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { mimeFromBuffer } from '../bridge/media-pipeline.js';
+import { mimeFromBuffer } from './media-formats.js';
 import {
   normalizeGeneratedTaskSessionKey,
   sendImageCaptionIfAny,
   verifyGeneratedImageResend,
 } from '../generated-preview.js';
-import { sniffWakePromptIntents } from '../v2-hybrid-speedup.js';
+import { sniffWakePromptIntents } from './wake-intents.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { SocialV2MediaRoutesInputs, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { SocialV2MediaRoutesInputs, RouteError } from '../contracts/social-v2-media-contracts.js';
 
 export async function getSocialV2SelfImage({
   url,
@@ -41,11 +41,14 @@ export async function getSocialV2SelfImage({
   }
   const selfPath = ctx.resolveSelfAvatarPath();
   try {
-    if (!fs.existsSync(selfPath)) {
+    const buf = await fs.promises.readFile(selfPath).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') return null;
+      throw err;
+    });
+    if (!buf) {
       sendJson({ ok: false, error: '未找到猫猫形象图片 assets/cat-avatar.png' }, 404);
       return true;
     }
-    const buf = fs.readFileSync(selfPath);
     const mimeType = mimeFromBuffer(buf) || 'image/png';
     sendJson({ ok: true, key, image: { mimeType, data: buf.toString('base64') } });
   } catch (errorValue) {
@@ -295,18 +298,18 @@ function resolveImageDelivery(
   }
   if (isDeliveryOnly) {
     const ownerQq = String(ctx.cfg?.ownerQQ ?? ctx.cfg?.ownerQq ?? ctx.cfg?.socialV2?.ownerQQ ?? '').trim();
-    const adminQqs = [
+    const adminQqs = new Set([
       ...(Array.isArray(ctx.cfg?.adminQQs) ? ctx.cfg.adminQQs : []),
       ...(Array.isArray(ctx.cfg?.socialV2?.adminQQs) ? ctx.cfg.socialV2.adminQQs : []),
     ]
       .map((x) => String(x).trim())
-      .filter(Boolean);
+      .filter(Boolean));
     const isOwnerCaller = Boolean(
       (typeof ctx.isOwnerSession === 'function' && ctx.isOwnerSession(canonicalKey)) ||
       requesterUserIds.some(
         (uid) =>
           (ownerQq && uid === ownerQq) ||
-          adminQqs.includes(uid) ||
+          adminQqs.has(uid) ||
           (typeof ctx.isOwnerUser === 'function' && ctx.isOwnerUser(uid, platform)),
       ),
     );

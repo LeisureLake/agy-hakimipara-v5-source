@@ -26,6 +26,8 @@ export interface Ports extends Scope {
   db: { prepareCached<T = HistoryRow>(sql: string): Statement<T> };
   isClosed?(): boolean;
   getRoleText?: ((scope: string) => string) | null;
+  getRoleName?: ((scope: string) => string) | null;
+  getSelfAccount?: ((scope: string) => string) | null;
   wordGraphCache?: Map<string, WordGraph | null>;
 }
 

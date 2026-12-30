@@ -605,6 +605,7 @@ export function detectSuspectedMeme({
   // 统计窗口内短句复读频次（去重同一 seq 避免 unread 与 recentMessages 重叠双计）
   const seenSeqs = new Set<string>();
   const orderedWindow = [];
+  const recentNormalizedCounts = new Map<string, number>();
   for (const m of [...humanRecent, ...humanUnread.slice(-6)]) {
     const seqKey = Number.isSafeInteger(m.seq)
       ? `seq:${m.seq}`
@@ -612,10 +613,6 @@ export function detectSuspectedMeme({
     if (seenSeqs.has(seqKey)) continue;
     seenSeqs.add(seqKey);
     orderedWindow.push(m);
-  }
-
-  const recentNormalizedCounts = new Map<string, number>();
-  for (const m of orderedWindow) {
     const { phrase } = cleanSuspectedMemePhrase(m.plain || m.text || '', { selfNames });
     if (phrase && phrase.length >= 2 && phrase.length <= 22 && !MUNDANE_CHITCHAT_EXACT_RE.test(phrase)) {
       const k = phrase.toLowerCase();

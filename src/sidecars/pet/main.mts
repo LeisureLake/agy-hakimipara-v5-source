@@ -22,29 +22,17 @@ import { Chat } from './lib/chat.mjs';
 import { promote } from './lib/fallback.mjs';
 import { DESKTOP_SCRIPT, DesktopPet } from './lib/desktop-pet.mjs';
 import {
-  ambientTriggers,
-  chooseState,
-  classifyTurnEnd,
-  festival,
-  isLate,
-  modelFamily,
-  REACTIONS,
-  timeOfDay,
+  ambientTriggers, chooseState, classifyTurnEnd, festival,
+  isLate, modelFamily, REACTIONS, timeOfDay,
 } from './lib/director.mjs';
 import { fill, resolveLanguage, UI } from './lib/lines.mjs';
-import { fromHost, type PetClient } from './lib/host-client.mjs';
+import { PetHostBinding, type PetClient } from './lib/host-client.mjs';
 import { createPetPollScope, Monitor, schedulePetTasks, stopPetServices } from './lib/monitor.mjs';
 import { PanelServer, panelPage } from './lib/panel.mjs';
 import { hagemiPaths, enterPetDataDir, readPendingUpdate, readPetVersion, readPanelPreload } from './lib/paths.mjs';
 import { buildChatFacts } from './lib/persona.mjs';
 import {
-  formatDuration,
-  isResetSoon,
-  levelForModel,
-  parseQuota,
-  quotaEvents,
-  quotaRows,
-  summarize,
+  formatDuration, isResetSoon, levelForModel, parseQuota, quotaEvents, quotaRows, summarize,
 } from './lib/quota.mjs';
 import { readArt, rendererSource } from './lib/renderer-source.mjs';
 import { SettingsStore } from './lib/settings.mjs';
@@ -80,40 +68,27 @@ const petPollScope = createPetPollScope();
 let stopping = false;
 let dormant = settings.value.masterEnabled === false;
 const budget = new Budget(join(dataDir, 'budget.json'));
-const hostClient = fromHost(process.env);
-if (!hostClient)
-  console.warn('桌宠处于离线模式，请从已连接的宿主启动。');
-const ls: PetClient = hostClient ??
-  (existsSync(new URL('./lib/ls-client.mjs', import.meta.url))
-    ? new (await import('./lib/ls-client.mjs')).LanguageServer()
-    : {
-        async call(): Promise<never> {
-          throw new Error('桌宠离线，请由已连接的宿主启动。');
-        },
-      });
+const ls = new PetHostBinding(process.env);
+if (ls.status(false) === 'awaiting_host')
+  console.warn('桌宠离线，等待宿主授权连接。独立启动时可从已连接的宿主重新打开。');
+if (ls.status(false) === 'invalid_host')
+  console.warn('桌宠离线，宿主连接配置无效。');
 const models = new ModelResolver(ls);
-const stats = new SessionStats({ ls });
+let stats = new SessionStats({ ls });
 // Models resting after a failure, shared so a model that just failed a chat is not asked for a comment.
 const cooldowns = new Map<string, { kind: string; until: number }>();
 
 let appLanguage = 'en';
-let facts: Pick<Snapshot, 'running' | 'subagents' | 'category' | 'idleMs' | 'connected' | 'longestRunMs'> &
-  Partial<Snapshot> & { quietMs: number } = {
-  longestRunMs: 0,
-  running: 0,
-  subagents: 0,
-  category: null,
-  idleMs: 0,
-  quietMs: 0,
-  connected: false,
-};
+type PetFacts = Pick<Snapshot, 'running' | 'subagents' | 'category' | 'idleMs' | 'connected' | 'longestRunMs'> &
+  Partial<Snapshot> & { quietMs: number };
+const idleFacts = (): PetFacts => ({
+  running: 0, subagents: 0, category: null, idleMs: 0, quietMs: 0, longestRunMs: 0, connected: false,
+});
+let facts = idleFacts();
 let quota = summarize([], '');
 let allBuckets: ReturnType<typeof parseQuota> = [];
-let presence: { visible: boolean; focused: boolean; idleMs: number | null } = {
-  visible: true,
-  focused: true,
-  idleMs: 0,
-};
+let presence: { visible: boolean; focused: boolean; idleMs: number | null } =
+  { visible: true, focused: true, idleMs: 0 };
 let selectedModel: { id: string; label: string; family: string } | null = null;
 let chatStats: LiveStats | null = null,
   floatingWindows = 0;
@@ -262,8 +237,13 @@ function hudRows() {
       value: `${usage.calls}/${settings.value.ai.maxPerDay} · ~${usage.tokens}`,
     });
   if (!facts.connected) {
-    const hint = lang === 'zhs' ? '请从已连接的宿主重新打开' : 'Reopen from a connected host';
-    rows.push({ label: 'Antigravity', value: hostClient ? strings.hud_unavailable : strings.hud_unavailable + ' · ' + hint });
+    const status = ls.status(false);
+    const hint = status === 'awaiting_host'
+      ? (lang === 'zhs' ? '等待宿主授权，可从宿主重新打开' : 'Awaiting authorization · reopen from host')
+      : status === 'invalid_host'
+        ? (lang === 'zhs' ? '宿主配置无效' : 'Invalid host configuration')
+        : (lang === 'zhs' ? '正在重连' : 'Reconnecting');
+    rows.push({ label: 'Antigravity', value: strings.hud_unavailable + ' · ' + hint });
   }
   return rows;
 }
@@ -427,8 +407,32 @@ async function refreshStats(focus: Parameters<SessionStats['refresh']>[0]) {
 }
 monitor.onError = (error) => {
   if (facts.connected) log(`monitor: ${(error as Error).message}`);
+  if (dormant || stopping) return;
   facts = { ...facts, connected: false };
+  publishFacts();
 };
+
+// For an embedding host only. No endpoint or authorization material traverses the renderer.
+export function attachPetHost(host: PetClient | null) {
+  if (stopping) return;
+  petPollScope.invalidate();
+  monitor.resetHost();
+  ls.attach(host);
+  monitor.longRunWarned = previousWaiting = false;
+  previousRunning = lastToolAt = compactingUntil = 0;
+  activeSince = selectedModel = chatStats = null;
+  models.configs = [];
+  cooldowns.clear();
+  stats = new SessionStats({ ls });
+  allBuckets = [];
+  quota = summarize([], '');
+  facts = idleFacts();
+  if (dormant) return;
+  publishFacts(true);
+  if (!host) return;
+  monitor.start();
+  void pollQuota();
+}
 
 async function pollQuota() {
   if (dormant || stopping) return;
@@ -569,18 +573,30 @@ function onWindows(count: number) {
   refreshPanes();
 }
 
-function syncSidecarManifest() {
-  if (!boundPanelPort) return;
-  writePetSidecarManifest(manifestDirs, {
+function sidecarStatus() {
+  return {
     pid: process.pid,
     version: SIDECAR_PKG_VERSION,
     port: boundPanelPort,
-    token: panelToken,
     dormant,
     masterEnabled: !dormant,
     where: dormant ? 'dormant' : floatingWhere() || 'pane',
     state: dormant ? 'dormant' : lastState || 'idle',
     desktop: desktop.status(),
+    facts: {
+      running: facts.running,
+      subagents: facts.subagents,
+      connected: facts.connected,
+      hostStatus: ls.status(facts.connected),
+    },
+  };
+}
+
+function syncSidecarManifest() {
+  if (!boundPanelPort) return;
+  writePetSidecarManifest(manifestDirs, {
+    ...sidecarStatus(),
+    token: panelToken,
     settings: {
       masterEnabled: !dormant,
       size: settings.value.size,
@@ -593,11 +609,6 @@ function syncSidecarManifest() {
     quota: {
       level: quota.level,
       mood: quota.mood,
-    },
-    facts: {
-      running: facts.running,
-      subagents: facts.subagents,
-      connected: facts.connected,
     },
   });
 }
@@ -705,26 +716,15 @@ async function applyMasterEnabled(nextEnabled: boolean, { resumeDesktop = false 
 async function handleAdminRequest(reqObj: PetMessage = {}) {
   const action = String(reqObj.action || 'status').trim();
   if (action === 'status') {
+    const status = sidecarStatus();
     return {
       ok: true,
-      pid: process.pid,
-      version: SIDECAR_PKG_VERSION,
-      port: boundPanelPort,
-      dormant,
-      masterEnabled: !dormant,
-      where: dormant ? 'dormant' : floatingWhere() || 'pane',
-      state: dormant ? 'dormant' : lastState || 'idle',
-      desktop: desktop.status(),
+      ...status,
       settings: settings.value,
       update: updater.state,
       chat: chat.state(),
       quota: { level: quota.level, mood: quota.mood, resetInMs: quota.resetInMs },
-      facts: {
-        running: facts.running,
-        subagents: facts.subagents,
-        connected: facts.connected,
-        lastTool: facts.lastTool || '',
-      },
+      facts: { ...status.facts, lastTool: facts.lastTool || '' },
       hud: hudRows(),
     };
   }
@@ -813,12 +813,14 @@ let greeted = false;
 function onPetMessage(message: PetMessage, from: Target) {
   switch (message.type) {
     case 'ready':
-      if ('host' in from && from.transport === panel && from.host === 'desktop') {
-        desktop.connected = true;
-        placeHer();
-      } else if ('host' in from && from.transport === panel && floatingWhere()) {
-        sendAway(from);
-        break;
+      if ('host' in from && from.transport === panel) {
+        if (from.host === 'desktop') {
+          desktop.connected = true;
+          placeHer();
+        } else if (floatingWhere()) {
+          sendAway(from);
+          break;
+        }
       }
       pets.post(from, { t: 'hello', settings: settings.value, ui: ui() });
       pets.post(from, { t: 'update', update: updater.state });

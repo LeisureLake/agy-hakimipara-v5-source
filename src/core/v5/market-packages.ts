@@ -1,3 +1,4 @@
+import { extensionStat, extensionTargets, assertExtensionUnchanged } from './extension-common.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -52,10 +53,18 @@ export function createPackageDownloader(ctx: MarketContext) {
     const target = resolvePackageDownloadUrl(loaded, entry);
     let buf;
     if ('localFile' in target && target.localFile !== undefined) {
-      if (!fs.existsSync(target.localFile)) {
-        throw new Error(`找不到本地安装包：${entry.path}`);
+      try {
+        const handle = await fs.promises.open(target.localFile, 'r');
+        try {
+          if ((await handle.stat()).size > MAX_ZIP_BYTES) throw new Error('安装包体积超过上限');
+          buf = await handle.readFile();
+        } finally {
+          await handle.close();
+        }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('找不到本地安装包：' + entry.path);
+        throw err;
       }
-      buf = fs.readFileSync(target.localFile);
       if (buf.length > MAX_ZIP_BYTES) throw new Error('安装包体积超过上限');
       ctx.progress = {
         ...(ctx.progress || {}),
@@ -99,23 +108,54 @@ export function createPackageDownloader(ctx: MarketContext) {
 
 // Both install paths atomically replace the directory. Carry forward only
 // the bounded Heart data file, never cache code or a symbolic link.
-function preserveHeartState(id: string, target: string, stage: string) {
+// Stage privately, then recheck the installed version before publishing under the market queue.
+async function writeCandidate(stage: string, files: ReadonlyMap<string, Buffer>, label: string) {
+  await fs.promises.mkdir(stage);
+  const created = new Set([stage]);
+  for (const [name, data] of files) {
+    const dest = path.resolve(stage, name);
+    if (!isInsideDir(stage, dest)) throw new Error(label + '路径越界：' + name);
+    const dir = path.dirname(dest);
+    if (!created.has(dir)) {
+      await fs.promises.mkdir(dir, { recursive: true });
+      created.add(dir);
+    }
+    await fs.promises.writeFile(dest, data);
+  }
+}
+
+export async function installedSource(root: string, id: string): Promise<SourceMeta | null> {
+  const dir = path.join(root, id);
+  if (!(await extensionStat(dir))?.isDirectory()) return null;
+  const file = path.join(dir, SOURCE_FILE);
+  if (!(await extensionStat(file))?.isFile()) return null;
+  try {
+    const parsed = JSON.parse((await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
+    return isPlainObject(parsed) ? parsed : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+async function preserveHeartState(id: string, target: string, stage: string) {
   if (id !== 'hakimi-heart') return;
-  if (fs.lstatSync(target).isSymbolicLink()) throw new Error('心情插件目录不能是符号链接');
+  if (!(await extensionStat(target))?.isDirectory()) throw new Error('心情插件目录不能是符号链接');
   const cache = path.join(target, '.hakimi-cache');
-  const dir = fs.lstatSync(cache, { throwIfNoEntry: false });
+  const dir = await extensionStat(cache);
   if (!dir) return;
   if (!dir.isDirectory()) throw new Error('心情记录目录无效或为符号链接');
   const state = path.join(cache, 'heart-v1.json');
-  const info = fs.lstatSync(state, { throwIfNoEntry: false });
+  const info = await extensionStat(state);
   if (!info) return;
   if (!info.isFile() || info.size > 8 * 1024 * 1024) throw new Error('心情记录异常，请先备份再升级');
   const dest = path.join(stage, '.hakimi-cache');
-  fs.mkdirSync(dest, { recursive: true, mode: 0o700 });
-  fs.copyFileSync(state, path.join(dest, 'heart-v1.json'), fs.constants.COPYFILE_EXCL);
+  await fs.promises.mkdir(dest, { recursive: true, mode: 0o700 });
+  await fs.promises.copyFile(state, path.join(dest, 'heart-v1.json'), fs.constants.COPYFILE_EXCL);
+  await assertExtensionUnchanged(state, info);
 }
 
-export function createPackageInstaller(ctx: MarketContext, { readSource, hasAnyExtensionTarget }: Catalog) {
+export function createPackageInstaller(ctx: MarketContext, _catalog: Catalog) {
   const { extensionManager, pluginVersion, extDir, dirOf, log } = ctx;
   async function reloadAndVerify(id: string, expected: SourceMeta | null) {
     await extensionManager.reload({
@@ -146,7 +186,7 @@ export function createPackageInstaller(ctx: MarketContext, { readSource, hasAnyE
       throw new Error('重新加载后的来源记录与预期版本不一致');
     }
   }
-  async function placePackageAtomic(entry: Display, files: Map<string, Buffer>, sourceMeta: SourceMeta) {
+  function validateCandidate(entry: Display, files: Map<string, Buffer>) {
     const manifestRaw = files.get('extension.json')?.toString('utf8') || 'null';
     let manifest: Entry | null = null;
     try {
@@ -171,46 +211,40 @@ export function createPackageInstaller(ctx: MarketContext, { readSource, hasAnyE
     if (!files.has('index.mjs') && !files.has('index.js')) {
       throw new Error('安装包缺少入口文件 index.mjs 或 index.js');
     }
+  }
 
+  async function placePackageAtomic(entry: Display, files: Map<string, Buffer>, sourceMeta: SourceMeta) {
+    validateCandidate(entry, files);
     const rootDir = extDir();
-    fs.mkdirSync(rootDir, { recursive: true });
+    await fs.promises.mkdir(rootDir, { recursive: true });
     // 与目标同一文件系统；唯一目录避免下次安装误删上一次恢复失败的备份。
-    const work = fs.mkdtempSync(path.join(rootDir, `.${entry.id}.installing-`));
+    const work = await fs.promises.mkdtemp(path.join(rootDir, `.${entry.id}.installing-`));
     const stage = path.join(work, 'candidate');
     const old = path.join(work, 'previous');
     const target = dirOf(entry.id);
     let keepBackup = false;
     try {
-      fs.mkdirSync(stage);
-      const stageRoot = path.resolve(stage);
-      for (const [name, data] of files.entries()) {
-        const dest = path.resolve(stage, name);
-        if (!isInsideDir(stageRoot, dest)) {
-          throw new Error(`安装包路径越界：${name}`);
-        }
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, data);
-      }
-      fs.writeFileSync(path.join(stage, SOURCE_FILE), `${JSON.stringify(sourceMeta, null, 2)}\n`, 'utf8');
-      const previous = readSource(entry.id);
-      if ((previous?.version || '') !== entry.installed || (!previous && hasAnyExtensionTarget(entry.id))) {
+      await writeCandidate(stage, files, '安装包');
+      await fs.promises.writeFile(path.join(stage, SOURCE_FILE), `${JSON.stringify(sourceMeta, null, 2)}\n`, 'utf8');
+      const previous = await installedSource(rootDir, entry.id);
+      if ((previous?.version || '') !== entry.installed || (!previous && (await extensionTargets(rootDir, entry.id)).length)) {
         throw new Error('本地插件在下载期间发生变化，请刷新商店后重试');
       }
       if (previous) {
-        preserveHeartState(entry.id, target, stage);
-        renameWithWinRetry(target, old);
+        await preserveHeartState(entry.id, target, stage);
+        await renameWithWinRetry(target, old);
       }
       let swapped = false;
       try {
-        renameWithWinRetry(stage, target);
+        await renameWithWinRetry(stage, target);
         swapped = true;
         if (ctx.progress) ctx.progress.stage = 'start';
         await reloadAndVerify(entry.id, sourceMeta);
       } catch (err) {
         const detail = errorDetail(err);
         try {
-          if (swapped) renameWithWinRetry(target, stage);
-          if (previous) renameWithWinRetry(old, target);
+          if (swapped) await renameWithWinRetry(target, stage);
+          if (previous) await renameWithWinRetry(old, target);
         } catch (restoreErr) {
           keepBackup = true;
           throw new Error(
@@ -229,7 +263,7 @@ export function createPackageInstaller(ctx: MarketContext, { readSource, hasAnyE
     } finally {
       if (!keepBackup) {
         try {
-          fs.rmSync(work, { recursive: true, force: true });
+          await fs.promises.rm(work, { recursive: true, force: true });
         } catch (cleanupErr) {
           log(`[market] 暂存目录清理失败 ${path.basename(work)}: ${errorDetail(cleanupErr)}`);
         }
@@ -239,13 +273,18 @@ export function createPackageInstaller(ctx: MarketContext, { readSource, hasAnyE
 
   return placePackageAtomic;
 }
+async function prepareReplacement(root: string, id: string, target: string, stage: string, overwrite: boolean) {
+  const existing = await extensionTargets(root, id);
+  if (!overwrite && existing.length) throw new Error('本地扩展已变更，请重新确认覆盖');
+  for (const { file, stat } of existing) {
+    if (stat.isSymbolicLink()) throw new Error(`目标扩展包含符号链接，已拒绝覆盖：${path.basename(file)}`);
+    if (file === target) await preserveHeartState(id, target, stage);
+  }
+  return existing;
+}
+
 export function createLocalInstaller(ctx: MarketContext) {
   const { extensionManager, extDir, dirOf, log } = ctx;
-  function listExistingExtensionTargets(id: string) {
-    const candidates = [dirOf(id), path.join(extDir(), `${id}.mjs`), path.join(extDir(), `${id}.js`)];
-    return candidates.filter((p) => fs.existsSync(p));
-  }
-
   async function reloadAndVerifyLocal(id: string, shouldExist = true) {
     await extensionManager.reload({
       changedEntry: id,
@@ -270,10 +309,10 @@ export function createLocalInstaller(ctx: MarketContext) {
     }
   }
 
-  async function placeLocalPackageAtomic(normalized: Normalized) {
+  async function placeLocalPackageAtomic(normalized: Normalized, overwrite = true) {
     const rootDir = extDir();
-    fs.mkdirSync(rootDir, { recursive: true });
-    const work = fs.mkdtempSync(path.join(rootDir, `.${normalized.id}.local-installing-`));
+    await fs.promises.mkdir(rootDir, { recursive: true });
+    const work = await fs.promises.mkdtemp(path.join(rootDir, `.${normalized.id}.local-installing-`));
     const stage = path.join(work, 'candidate');
     const backupDir = path.join(work, 'previous');
     const target = dirOf(normalized.id);
@@ -281,32 +320,18 @@ export function createLocalInstaller(ctx: MarketContext) {
     let keepBackup = false;
 
     try {
-      fs.mkdirSync(stage, { recursive: true });
-      fs.mkdirSync(backupDir, { recursive: true });
-      const stageRoot = path.resolve(stage);
-      for (const [name, data] of normalized.files.entries()) {
-        const dest = path.resolve(stage, name);
-        if (!isInsideDir(stageRoot, dest)) {
-          throw new Error(`本地安装包路径越界：${name}`);
-        }
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, data);
-      }
-
-      const existingPaths = listExistingExtensionTargets(normalized.id);
-      if (existingPaths.includes(target)) preserveHeartState(normalized.id, target, stage);
-      for (const origPath of existingPaths) {
-        if (fs.lstatSync(origPath).isSymbolicLink()) {
-          throw new Error(`目标扩展包含符号链接，已拒绝覆盖：${path.basename(origPath)}`);
-        }
-        const bakPath = path.join(backupDir, path.basename(origPath));
-        renameWithWinRetry(origPath, bakPath);
-        movedBackups.push({ origPath, bakPath });
-      }
+      await fs.promises.mkdir(backupDir);
+      await writeCandidate(stage, normalized.files, '本地安装包');
+      const existing = await prepareReplacement(rootDir, normalized.id, target, stage, overwrite);
 
       let swapped = false;
       try {
-        renameWithWinRetry(stage, target);
+        for (const { file: origPath, stat } of existing) {
+          const bakPath = path.join(backupDir, path.basename(origPath));
+          await renameWithWinRetry(origPath, bakPath, () => assertExtensionUnchanged(origPath, stat));
+          movedBackups.push({ origPath, bakPath });
+        }
+        await renameWithWinRetry(stage, target);
         swapped = true;
         ctx.progress = {
           ...(ctx.progress || {}),
@@ -318,9 +343,14 @@ export function createLocalInstaller(ctx: MarketContext) {
       } catch (err) {
         const detail = errorDetail(err);
         try {
-          if (swapped && fs.existsSync(target)) renameWithWinRetry(target, stage);
+          if (swapped) {
+            // The failed candidate may already have been removed by the loader.
+            await renameWithWinRetry(target, stage).catch((error: NodeJS.ErrnoException) => {
+              if (error?.code !== 'ENOENT') throw error;
+            });
+          }
           for (const item of movedBackups.reverse()) {
-            renameWithWinRetry(item.bakPath, item.origPath);
+            await renameWithWinRetry(item.bakPath, item.origPath);
           }
         } catch (restoreErr) {
           keepBackup = true;
@@ -342,7 +372,7 @@ export function createLocalInstaller(ctx: MarketContext) {
     } finally {
       if (!keepBackup) {
         try {
-          fs.rmSync(work, { recursive: true, force: true });
+          await fs.promises.rm(work, { recursive: true, force: true });
         } catch (cleanupErr) {
           log(`[market] 本地安装暂存清理失败 ${path.basename(work)}: ${errorDetail(cleanupErr)}`);
         }
@@ -350,5 +380,5 @@ export function createLocalInstaller(ctx: MarketContext) {
     }
   }
 
-  return { placeLocalPackageAtomic, listExistingExtensionTargets };
+  return { placeLocalPackageAtomic };
 }

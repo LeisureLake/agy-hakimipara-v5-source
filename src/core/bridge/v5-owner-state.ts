@@ -58,6 +58,7 @@ export type Snapshot = (
 export type Predicate = (key: string) => boolean;
 export type Scope = { scope: string; nowMs: number };
 export type Ports = {
+  manualGroupAccess?: boolean;
   rootDir: string;
   cfg: Config;
   socialV2: { paused: boolean; conversations: Map<string, Conversation> };
@@ -108,6 +109,7 @@ function logEntry(raw: unknown) {
 }
 
 export function normalizeOwnerPorts({
+  manualGroupAccess = false,
   rootDir,
   cfg,
   socialV2,
@@ -140,6 +142,7 @@ export function normalizeOwnerPorts({
   const checkWechatOnline = typeof isWechatOnline === 'function' ? isWechatOnline : () => false;
 
   return {
+    manualGroupAccess,
     rootDir,
     cfg,
     socialV2,
@@ -294,23 +297,11 @@ function normalizeLocalOwnerProactiveObject(st: Conversation) {
 
 function mergeSiblingOwnerProactiveInto(canonOp: Owner, siblingOp: Owner) {
   if (!siblingOp || typeof siblingOp !== 'object' || siblingOp === canonOp) return;
-  canonOp.lastChatTime = Math.max(Number(canonOp.lastChatTime) || 0, Number(siblingOp.lastChatTime) || 0);
-  canonOp.lastOwnerIncomingAt = Math.max(
-    Number(canonOp.lastOwnerIncomingAt) || 0,
-    Number(siblingOp.lastOwnerIncomingAt) || 0,
-  );
-  canonOp.lastFarewellAt = Math.max(
-    Number(canonOp.lastFarewellAt) || 0,
-    Number(siblingOp.lastFarewellAt) || 0,
-  );
-  canonOp.ownerGoodnightAt = Math.max(
-    Number(canonOp.ownerGoodnightAt) || 0,
-    Number(siblingOp.ownerGoodnightAt) || 0,
-  );
-  canonOp.tempActiveUntil = Math.max(
-    Number(canonOp.tempActiveUntil) || 0,
-    Number(siblingOp.tempActiveUntil) || 0,
-  );
+  for (const field of [
+    'lastChatTime', 'lastOwnerIncomingAt', 'lastFarewellAt', 'ownerGoodnightAt', 'tempActiveUntil',
+  ] as const) {
+    canonOp[field] = Math.max(Number(canonOp[field]) || 0, Number(siblingOp[field]) || 0);
+  }
   if (!canonOp.lastSpecialDayGreetTag && siblingOp.lastSpecialDayGreetTag) {
     canonOp.lastSpecialDayGreetTag = String(siblingOp.lastSpecialDayGreetTag);
   }
@@ -336,13 +327,15 @@ function mergeSiblingOwnerProactiveInto(canonOp: Owner, siblingOp: Owner) {
     }
   }
   if (Array.isArray(siblingOp.logs) && siblingOp.logs.length) {
-    const existingTexts = new Set(
-      (canonOp.logs || []).map((l) => `${logEntry(l).ts || 0}:${logEntry(l).text || ''}`),
-    );
+    const signature = (entry: unknown) => {
+      const { ts, text } = logEntry(entry);
+      return `${ts || 0}:${text || ''}`;
+    };
+    const existingTexts = new Set((canonOp.logs || []).map(signature));
     const mergedLogs = [...(canonOp.logs || [])];
     for (const l of siblingOp.logs) {
       if (!l || typeof l !== 'object') continue;
-      const sig = `${logEntry(l).ts || 0}:${logEntry(l).text || ''}`;
+      const sig = signature(l);
       if (!existingTexts.has(sig)) {
         existingTexts.add(sig);
         mergedLogs.push(l);
@@ -408,7 +401,7 @@ function createOwnerStore(
 }
 type OwnerStore = ReturnType<typeof createOwnerStore>;
 function createRecentContext(
-  { cfg, socialV2, getSocialV2State }: OwnerPorts,
+  { cfg, socialV2, getSocialV2State, manualGroupAccess }: OwnerPorts,
   { getOwnerCandidates }: Routing,
   { ensureOwnerProactiveState }: OwnerStore,
 ) {
@@ -423,67 +416,67 @@ function createRecentContext(
     let lastOwnerGroupActiveAt = 0;
     let lastOwnerGroupSnippet = '';
     const combined = [];
-    if (Array.isArray(qqSt?.recentMessages)) {
-      for (const m of qqSt.recentMessages.slice(-20)) {
+    for (const state of [qqSt, wxSt]) {
+      if (!Array.isArray(state?.recentMessages)) continue;
+      for (const m of state.recentMessages.slice(-20)) {
         if (m) combined.push(m);
       }
     }
-    if (Array.isArray(wxSt?.recentMessages)) {
-      for (const m of wxSt.recentMessages.slice(-20)) {
-        if (m) combined.push(m);
-      }
-    }
+    const historyTime = (m: NonNullable<Conversation['recentMessages']>[number]) => Number(m?.time || m?.at) || 0;
     // #281: 感知白名单群聊中近期与主人的互动，避免群里刚聊完私聊却误判失联/睡醒没
-    if (cfg?.socialV2?.context?.privateReadGroupMemory !== false && socialV2?.conversations instanceof Map) {
+    if (!manualGroupAccess && cfg?.socialV2?.context?.privateReadGroupMemory !== false && socialV2?.conversations instanceof Map) {
       const nowMs = Date.now();
       const recentGroupWindowMs = 6 * 3600_000;
       const snippetWindowMs = 2 * 3600_000;
-      for (const [gKey, gSt] of socialV2.conversations.entries()) {
-        if (!gSt || !isGroupSessionKey(gKey)) continue;
-        const msgs = Array.isArray(gSt.recentMessages) ? gSt.recentMessages.slice(-20) : [];
-        let groupOwnerLastAt = 0;
-        let groupOwnerLastText = '';
-        let groupAiNearOwnerAt = 0;
-        for (const m of msgs) {
-          if (!m) continue;
-          const ts = Number(m.time || m.at) || 0;
-          if (!ts || nowMs - ts > recentGroupWindowMs) continue;
-          if (m.isOwner) {
-            if (ts > groupOwnerLastAt) {
-              groupOwnerLastAt = ts;
-              groupOwnerLastText = String(m.plain || m.text || '')
-                .trim()
-                .slice(0, 60);
+      const collectGroupHistory = () => {
+        for (const [gKey, gSt] of socialV2.conversations.entries()) {
+          if (!gSt || !isGroupSessionKey(gKey)) continue;
+          const msgs = Array.isArray(gSt.recentMessages) ? gSt.recentMessages.slice(-20) : [];
+          let groupOwnerLastAt = 0;
+          let groupOwnerLastText = '';
+          let groupAiNearOwnerAt = 0;
+          for (const m of msgs) {
+            if (!m) continue;
+            const ts = historyTime(m);
+            if (!ts || nowMs - ts > recentGroupWindowMs) continue;
+            if (m.isOwner) {
+              if (ts > groupOwnerLastAt) {
+                groupOwnerLastAt = ts;
+                groupOwnerLastText = String(m.plain || m.text || '')
+                  .trim()
+                  .slice(0, 60);
+              }
+            } else if (m.isSelf && groupOwnerLastAt > 0 && Math.abs(ts - groupOwnerLastAt) <= 15 * 60_000) {
+              if (ts > groupAiNearOwnerAt) groupAiNearOwnerAt = ts;
             }
-          } else if (m.isSelf && groupOwnerLastAt > 0 && Math.abs(ts - groupOwnerLastAt) <= 15 * 60_000) {
-            if (ts > groupAiNearOwnerAt) groupAiNearOwnerAt = ts;
+          }
+          lastOwnerAt = Math.max(groupOwnerLastAt, lastOwnerAt);
+          if (groupOwnerLastAt > lastOwnerGroupActiveAt) {
+            lastOwnerGroupActiveAt = groupOwnerLastAt;
+            lastOwnerGroupSnippet = groupOwnerLastText;
+          }
+          lastAiAt = Math.max(groupAiNearOwnerAt, lastAiAt);
+          if (groupOwnerLastAt > 0 && nowMs - groupOwnerLastAt <= snippetWindowMs) {
+            for (const m of msgs.slice(-6)) {
+              if (!m || (!m.isOwner && !m.isSelf)) continue;
+              const ts = historyTime(m);
+              if (!ts || nowMs - ts > snippetWindowMs) continue;
+              const rawText = String(m.plain || m.text || '').trim();
+              if (!rawText) continue;
+              combined.push({
+                ...m,
+                text: `[群聊] ${rawText}`,
+                plain: `[群聊] ${rawText}`,
+                time: ts,
+              });
+            }
           }
         }
-        if (groupOwnerLastAt > lastOwnerAt) lastOwnerAt = groupOwnerLastAt;
-        if (groupOwnerLastAt > lastOwnerGroupActiveAt) {
-          lastOwnerGroupActiveAt = groupOwnerLastAt;
-          lastOwnerGroupSnippet = groupOwnerLastText;
-        }
-        if (groupAiNearOwnerAt > lastAiAt) lastAiAt = groupAiNearOwnerAt;
-        if (groupOwnerLastAt > 0 && nowMs - groupOwnerLastAt <= snippetWindowMs) {
-          for (const m of msgs.slice(-6)) {
-            if (!m || (!m.isOwner && !m.isSelf)) continue;
-            const ts = Number(m.time || m.at) || 0;
-            if (!ts || nowMs - ts > snippetWindowMs) continue;
-            const rawText = String(m.plain || m.text || '').trim();
-            if (!rawText) continue;
-            combined.push({
-              ...m,
-              text: `[群聊] ${rawText}`,
-              plain: `[群聊] ${rawText}`,
-              time: ts,
-            });
-          }
-        }
-      }
+      };
+      collectGroupHistory();
     }
     const lastChatTime = Math.max(Number(op.lastChatTime) || 0, lastOwnerAt, lastAiAt);
-    combined.sort((a, b) => (Number(a?.time || a?.at) || 0) - (Number(b?.time || b?.at) || 0));
+    combined.sort((a, b) => historyTime(a) - historyTime(b));
     return {
       op,
       lastOwnerAt,

@@ -392,6 +392,8 @@ for (const rel of files) {
     }
     re.lastIndex = 0;
     let m;
+    let line = 1;
+    let lineCursor = 0;
     let hits = 0;
     let attempts = 0;
     const started = Date.now();
@@ -407,7 +409,9 @@ for (const rel of files) {
       if (rule.reject && rule.reject(value)) continue;
       if (isNoise(value, rule)) continue;
       hits += 1;
-      const line = text.slice(0, m.index).split('\n').length;
+      while (lineCursor < m.index) {
+        if (text.charCodeAt(lineCursor++) === 10) line += 1;
+      }
       findings.push({
         kind: 'content',
         rule: rule.name,

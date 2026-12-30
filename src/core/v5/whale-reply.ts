@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { buildEmptyPromiseNudgePrompt, detectEmptyToolPromise } from '../empty-promise-guard.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { executeHostLookupAsync, parseV2FastEnvelope } from '../v2-hybrid-speedup.js';
+import { executeHostLookupAsync } from './host-lookup.js';
+import { parseV2FastEnvelope } from './fast-envelope.js';
 import { lookupMemeOnline } from '../web-search.js';
 import { parseWhaleModelReply } from '../whale/id-store-and-config.js';
 import { recordWechatCatchReply, resolveWhaleMentionsToWxids } from '../whale/parity-helpers.js';
@@ -22,6 +23,12 @@ type PromptTurn = SavedMessage & {
   ownerInterop: Exclude<ReturnType<InboundServices['getOwnerInteropContext']>, undefined>;
   liveRootCfg: ReturnType<InboundServices['getCfg']>;
 };
+
+function sensitiveReply(text: string, token: string | undefined, known: (value: string) => boolean) {
+  if (!text) return false;
+  const prefixLeak = Boolean(token && token.length >= 12 && text.includes(token.slice(0,12)));
+  return SENSITIVE_RE.test(text) || known(text) || prefixLeak;
+}
 
 export async function startModelReply(services: Pick<InboundServices,
   | 'rememberMsgId' | 'runtimeState' | 'hasKnownTokenFragment' | 'runSingleLearnerPrompt' | 'redactKnownTokensOnly'
@@ -52,13 +59,7 @@ export async function startModelReply(services: Pick<InboundServices,
     runtimeState.totalReplied += 1;
   };
   const enableStreamFirstBubble = Boolean(wCfg.streamFirstBubble === true || body.stream_async === true);
-  const isTextSensitive = (txt: string) => {
-    if (!txt) return false;
-    const tokPrefixLeak = Boolean(
-      wCfg.inboundToken && wCfg.inboundToken.length >= 12 && txt.includes(wCfg.inboundToken.slice(0, 12)),
-    );
-    return SENSITIVE_RE.test(txt) || hasKnownTokenFragment(txt) || tokPrefixLeak;
-  };
+  const isTextSensitive = (txt: string) => sensitiveReply(txt, wCfg.inboundToken, hasKnownTokenFragment);
 
   const firstRun = await runSingleLearnerPrompt(
     api,
@@ -518,24 +519,18 @@ export async function deliverModelReply(
     const wantPat = Boolean(parsed.pat);
     const patId = wantPat ? `pat_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}` : '';
 
-    if (parsed.silent && !wantPat && !stagedStickerJob) {
+    if (!parsed.bubbles.length && !wantPat && !stagedStickerJob) {
+      const reason = parsed.stickerRef ? 'sticker_unavailable' : 'model_silent';
       if (msgId) rememberMsgId(msgId);
       return {
         status: 200,
-        payload: { ok: true, action: 'ignore', reply: '', bubbles: [], reason: 'model_silent' },
+        payload: { ok: true, action: 'ignore', reply: '', bubbles: [], reason },
       };
     }
 
     const joined = parsed.bubbles.join('\n');
-    const tokPrefixLeak = Boolean(
-      wCfg.inboundToken && wCfg.inboundToken.length >= 12 && joined.includes(wCfg.inboundToken.slice(0, 12)),
-    );
-    if (joined && (SENSITIVE_RE.test(joined) || hasKnownTokenFragment(joined) || tokPrefixLeak)) {
+    if (sensitiveReply(joined, wCfg.inboundToken, hasKnownTokenFragment)) {
       log(`[whale-wechat] 拦截疑似含敏感信息的出站回复 (${sessionKey})`);
-      if (stagedStickerJob?.cleanupOnFinish) {
-        unlinkQuietly(stagedStickerJob.stagedFilePath);
-        stickerJobs.delete(stagedStickerJob.id);
-      }
       return {
         status: 200,
         payload: {

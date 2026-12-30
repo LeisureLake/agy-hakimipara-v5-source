@@ -7,7 +7,7 @@ import { createQzoneBrowseHistory } from '../qzone-browse-history.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Data, Feed, Check, RawComment } from './qzone-content.js';
 import fs from 'node:fs';
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from './reply-output-guard.js';
 import { SENSITIVE_RE } from '../sensitive.js';
 
 
@@ -130,6 +130,20 @@ function normalizeBrowseSettings(src: Data, base: Data) {
   };
 }
 
+function publicMaterialOption(value:unknown){
+  return typeof value==='boolean' ? {postPublic:value} : {};
+}
+function mediaPolicy(src:Data,base:Data) {
+  return {
+    ...((src.postAgent ?? base.postAgent) === true ? {postAgent:true} : {}),
+    ...((src.postNativeImage ?? base.postNativeImage) === true ? {postNativeImage:true} : {}),
+    ...((src.postSchedule ?? base.postSchedule) === false ? {postSchedule:false} : {}),
+    ...publicMaterialOption(src.postPublic ?? base.postPublic),
+    ...((src.browseVision ?? base.browseVision) === true ? {browseVision:true} : {}),
+    ...((src.browseMain ?? base.browseMain) === true ? {browseMain:true} : {}),
+  };
+}
+
 export function normalizeQzoneConfig(raw: unknown = {}, prev: unknown = DEFAULT_QZONE_CONFIG) {
   const src = isRecord(raw) ? raw : {};
   const base: Data = isRecord(prev) ? prev : DEFAULT_QZONE_CONFIG;
@@ -185,6 +199,7 @@ export function normalizeQzoneConfig(raw: unknown = {}, prev: unknown = DEFAULT_
       src.allowAutoSchedulePost !== undefined
         ? src.allowAutoSchedulePost === true
         : base.allowAutoSchedulePost === true,
+    ...mediaPolicy(src,base),
     autoPostHour: clampInt(src.autoPostHour ?? base.autoPostHour, DEFAULT_QZONE_CONFIG.autoPostHour, 0, 23),
     linkStudioSelfie:
       src.linkStudioSelfie !== undefined ? src.linkStudioSelfie !== false : base.linkStudioSelfie !== false,
@@ -570,7 +585,7 @@ function createGatewayRequest({
     if (!isAllowedQzoneImagePath(filePath, { rootDir, codeRoot })) {
       throw new Error('安全拦截：配图路径不在允许的生图工作室/媒体缓存白名单目录内');
     }
-    const buf = fs.readFileSync(path.resolve(filePath));
+    const buf = await fs.promises.readFile(path.resolve(filePath));
     const base64 = buf.toString('base64');
     const form = new URLSearchParams({
       filename: 'filename',

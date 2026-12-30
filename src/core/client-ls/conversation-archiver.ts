@@ -1,5 +1,5 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Endpoint, ArchiveOptions, Discover, ClientRpc } from '../client-ls-maintenance.js';
+import type { Endpoint, ArchiveOptions, Discover, ClientRpc, Info } from '../client-ls-maintenance.js';
 type Options = ArchiveOptions & {
   allowDeleteFallback?: boolean;
   homeDir?: string;
@@ -21,13 +21,14 @@ import { archiveWriter, cleanupRotatedArchive, shouldDeferArchiveUntilIdle } fro
 import {
   DAEMON_PRODUCT_DIRS,
   resolveGeminiRootDirs,
+  resolveGeminiRootDirsAsync,
   UNSUPPORTED_CONV_SERVICE_ADDRS,
   isUnsupportedConvServiceError,
 } from './transcript-and-trajectory.js';
 
 /**
  * 极轻量探测客户端已有会话当前最后一步的真实上下文体积（input_tokens + cache_read_tokens）。
- * 仅读取 transcript.jsonl 尾部最多 24KB，耗时 < 0.5ms，用于启动恢复与控制台实时展示。
+ * 仅读取 transcript.jsonl 尾部最多 24KB，仅供旧 API 必须立即拿到数值时使用。
  */
 export function probeTranscriptLastPromptTokens(conversationId:string, homeDir = os.homedir()) {
   const cid = String(conversationId || '').trim();
@@ -50,22 +51,71 @@ export function probeTranscriptLastPromptTokens(conversationId:string, homeDir =
         } finally {
           fs.closeSync(fd);
         }
-        const lines = chunk.split(/\r?\n/);
-        for (let i = lines.length - 1; i >= 0; i -= 1) {
-          const line = lines[i]!.trim();
-          if (!line.startsWith('{') || !line.includes('"PLANNER_RESPONSE"')) continue;
-          try {
-            const obj = JSON.parse(line);
-            if (obj?.type === 'PLANNER_RESPONSE') {
-              const total = (Number(obj.input_tokens) || 0) + (Number(obj.cache_read_tokens) || 0);
-              if (total > 0) return total;
-            }
-          } catch (cause) {
-            fallbackChannel.publish('client-ls.conversation-archiver:lookup:probeTranscriptLastPromptTokens.parse', cause);
-          }
-        }
+        const total = parseTail(chunk);
+        if (total > 0) return total;
       } catch (cause) {
         fallbackChannel.publish('client-ls.conversation-archiver:cleanup:probeTranscriptLastPromptTokens.closeSync', cause);
+      }
+    }
+  }
+  return 0;
+}
+
+function parseTail(chunk:string) {
+  const lines = chunk.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i]!.trim();
+    if (!line.startsWith('{') || !line.includes('"PLANNER_RESPONSE"')) continue;
+    try {
+      const obj = JSON.parse(line);
+      if (obj?.type === 'PLANNER_RESPONSE') {
+        const total = (Number(obj.input_tokens) || 0) + (Number(obj.cache_read_tokens) || 0);
+        if (Number.isFinite(total) && total > 0) return total;
+      }
+    } catch (cause) {
+      fallbackChannel.publish('client-ls.conversation-archiver:lookup:probeTranscriptLastPromptTokens.parse', cause);
+    }
+  }
+  return 0;
+}
+
+async function readStableTail(file:string) {
+  for (let attempt=0;attempt<2;attempt++) {
+    const fd = await fs.promises.open(file,'r');
+    try {
+      const before = await fd.stat();
+      if (!before.isFile() || !before.size) return 0;
+      const length = Math.min(before.size,24*1024);
+      const buf = Buffer.alloc(length);
+      const {bytesRead} = await fd.read(buf,0,length,before.size-length);
+      const after = await fs.promises.stat(file);
+      if (bytesRead===length && before.size===after.size && before.mtimeMs===after.mtimeMs &&
+          before.ino===after.ino && before.dev===after.dev && before.ctimeMs===after.ctimeMs)
+        return parseTail(buf.toString('utf8'));
+    } finally {
+      await fd.close();
+    }
+  }
+  return 0;
+}
+
+// Share one ordered listing within one restore or dashboard refresh only.
+export function createTokenBatch(homeDir:string) {
+  let roots:Promise<string[]>|undefined;
+  return (cid:string)=>probeTranscriptLastPromptTokensAsync(cid,homeDir,roots??=resolveGeminiRootDirsAsync(homeDir));
+}
+
+export async function probeTranscriptLastPromptTokensAsync(conversationId:string, homeDir=os.homedir(), roots?:Promise<string[]>) {
+  const cid=String(conversationId||'').trim();
+  if (!cid || cid==='.' || cid==='..' || /[/\\]/.test(cid)) return 0;
+  for (const root of await (roots ?? resolveGeminiRootDirsAsync(homeDir))) {
+    for (const product of DAEMON_PRODUCT_DIRS) {
+      try {
+        const total=await readStableTail(path.join(root,product,'brain',cid,'.system_generated','logs','transcript.jsonl'));
+        if(total>0)return total;
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code!=='ENOENT')
+          fallbackChannel.publish('client-ls.conversation-archiver:lookup:tokenTail',cause);
       }
     }
   }
@@ -88,10 +138,24 @@ export function shouldRefreshMcpOnToolError(outputText = '') {
 function createAnnotationWriter(callClientLsRpc: ClientRpc) {
   async function idleForArchive(endpoint: Endpoint, conversationId: string, fetchImpl: typeof fetch) {
     try {
-      const info = await callClientLsRpc(endpoint, 'product.v1.ConversationService/GetConversation',
-        { conversationId }, 3000, fetchImpl);
-      const states = [info.state?.runState, info.conversation?.state?.runState].filter(s => s !== undefined);
-      return states.length > 0 && states.every(s => s === 'RUN_STATE_IDLE');
+      if (!UNSUPPORTED_CONV_SERVICE_ADDRS.has(endpoint.address)) {
+        try {
+          const info = await callClientLsRpc(endpoint, 'product.v1.ConversationService/GetConversation',
+            { conversationId }, 3000, fetchImpl);
+          const states = [info.state?.runState, info.conversation?.state?.runState].filter(s => s !== undefined);
+          return states.length > 0 && states.every(s => s === 'RUN_STATE_IDLE');
+        } catch (cause) {
+          if (!isUnsupportedConvServiceError(cause)) throw cause;
+          UNSUPPORTED_CONV_SERVICE_ADDRS.add(endpoint.address);
+        }
+      }
+      // Legacy clients expose only the cascade service. Require an explicit IDLE
+      // there too, even for a post-turn retry or an unconfirmed cancellation.
+      const info: Info & { status?: string; trajectory?: { status?: string } } = await callClientLsRpc(
+        endpoint, 'exa.language_server_pb.LanguageServerService/GetCascadeTrajectory',
+        { cascadeId: conversationId }, 3000, fetchImpl);
+      const states = [info.status, info.trajectory?.status].filter(s => s !== undefined);
+      return states.length > 0 && states.every(s => s === 'CASCADE_RUN_STATUS_IDLE');
     } catch (cause) {
       fallbackChannel.publish('client-ls:archive:idle-check', cause);
       return false;
@@ -107,14 +171,15 @@ function createAnnotationWriter(callClientLsRpc: ClientRpc) {
   ) {
     const cid = String(conversationId || '').trim();
     if (!cid || !endpoint) return { ok: false, method: 'none', error: 'missing endpoint or conversationId' };
-    const guarded = archived && shouldDeferArchiveUntilIdle(endpoint);
+    const guarded = archived && shouldDeferArchiveUntilIdle(endpoint, fetchImpl);
     const blocked = { ok: false, method: 'none', error: 'idle_not_confirmed' };
     if (guarded && !(await idleForArchive(endpoint, cid, fetchImpl))) return blocked;
     if (!valid()) return { ok: false, superseded: true };
     const annotations = buildAnnotations(archived, title, tags);
     let lastErr = '';
 
-    if (!UNSUPPORTED_CONV_SERVICE_ADDRS.has(endpoint.address)) {
+    const tryConversation = !UNSUPPORTED_CONV_SERVICE_ADDRS.has(endpoint.address);
+    if (tryConversation) {
       try {
         const updRes = await callClientLsRpc(
           endpoint,
@@ -136,7 +201,7 @@ function createAnnotationWriter(callClientLsRpc: ClientRpc) {
     }
 
     // The first RPC can outlive this turn. Validate state and ownership again before fallback.
-    if (guarded && !(await idleForArchive(endpoint, cid, fetchImpl))) return blocked;
+    if (tryConversation && guarded && !(await idleForArchive(endpoint, cid, fetchImpl))) return blocked;
     if (!valid()) return { ok: false, superseded: true };
     try {
       await callClientLsRpc(

@@ -1,3 +1,5 @@
+import { consolePolicy } from '../v5/console-turn.js';
+import { suspendedByMode } from '../v5/lite-runtime-mode.js';
 import type { Incoming, Conversation, Ports } from './v5-console-contracts.js';
 export type { ReadBody, SendJson, Ports, ConsoleDependencies } from './v5-console-contracts.js';
 function describeError(e: unknown) {
@@ -7,7 +9,7 @@ function errorStatus(e: unknown) {
   return Number(e && typeof e === 'object' && 'statusCode' in e ? e.statusCode : undefined) || 500;
 }
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { verifyExtensionVoiceDeliveryTicket } from '../routes/route-guards.js';
+import { verifyExtensionVoiceDeliveryTicket } from '../v5/delivery-guards.js';
 import { classifyExternalSessionRequest } from './external-session-authorization.js';
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -303,14 +305,14 @@ function runtimeBindings(deps: Ports) {
     getConsoleAssetVer,
     isVirtualSystemFriend,
     getCfg,
-    getState,
+    getState, resolveSessionPlatform,
     getStateWritable,
     getApi,
     getIsAgyBackend,
     getDshReady,
     getCurrentMode,
     getClosedAgentPreset,
-    getSelfUserId,
+    getSelfUserId, resolveSessionRole, getSelfDisplayName,
     getStickerStoreWritable,
     getSlangStoreWritable,
     socialV2,
@@ -365,14 +367,14 @@ function runtimeBindings(deps: Ports) {
     },
     session: {
       getCfg,
-      getState,
+      getState, ...(resolveSessionPlatform ? {resolveSessionPlatform} : {}),
       getStateWritable,
       getApi,
       getIsAgyBackend,
       getDshReady,
       getCurrentMode,
       getClosedAgentPreset,
-      getSelfUserId,
+      getSelfUserId, resolveSessionRole, getSelfDisplayName,
       getStickerStoreWritable,
       getSlangStoreWritable,
       socialV2,
@@ -466,7 +468,7 @@ function createConsoleHttpServer(
 ): http.Server {
   const server: http.Server = http.createServer(async (req, res) => {
     const input = beginRequest(req, res, server);
-    if (!input || serveStatic(input)) return;
+    if (!input || await serveStatic(input)) return;
     const {
       isWallpaperWebSiteReq,
       sendJson,
@@ -500,20 +502,21 @@ function createConsoleHttpServer(
     }
 
     const consoleToken = getConsoleToken();
+    const queryToken = url.searchParams.get('token');
     const suppliedSidecarToken = String(
       req.headers['x-sidecar-token'] ??
         url.searchParams.get('sidecarToken') ??
-        (isSidecarReq ? url.searchParams.get('token') : '') ??
+        (isSidecarReq ? queryToken : '') ??
         readBridgeCookie(req, '__cat_sidecar_tok') ??
         '',
     ).trim();
     const sidecarShellGet =
       isSidecarReq &&
       req.method === 'GET' &&
-      (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/preload.js');
+      ['/', '/index.html', '/preload.js'].includes(url.pathname);
     const sidecarAuthOk =
       isSidecarReq && (sidecarShellGet || tokenEq(suppliedSidecarToken, runtimeSidecarToken));
-    const suppliedToken = String(url.searchParams.get('token') ?? req.headers['x-console-token'] ?? '');
+    const suppliedToken = String(queryToken ?? req.headers['x-console-token'] ?? '');
     const tokenMatches =
       sidecarAuthOk ||
       (() => {
@@ -523,6 +526,10 @@ function createConsoleHttpServer(
         if (a.length !== b.length) return false;
         return crypto.timingSafeEqual(a, b);
       })();
+    if (suspendedByMode(url.pathname)) {
+      sendJson({ ok: false, error: '服务暂停，请切回完整模式并重启后使用' }, 503);
+      return;
+    }
     if (req.method === 'POST' && url.pathname === '/api/generic/v1/message') {
       const ctype = String(req.headers['content-type'] ?? '');
       if (!ctype.toLowerCase().includes('application/json')) {
@@ -729,58 +736,61 @@ function agentAccess(
     sendJson({ ok: false, error: '二代模式已关闭，当前不允许执行 v2 工具' }, 403);
     return;
   }
-  if (
-    req.headers['x-agent-token'] &&
-    url.pathname.startsWith('/api/socialV2/') &&
-    currentMode !== 'reserved2' &&
-    !closedAgentMedia &&
-    !biliSharedMemPass
-  ) {
-    sendJson({ ok: false, error: '该接口仅 reserved2 模式可用' }, 403);
-    return;
-  }
-  if (req.headers['x-agent-token'] && !biliSharedMemPass) {
-    const qKey = url.searchParams.has('key') ? String(url.searchParams.get('key') || '').trim() : '';
-    const ident = resolveAgentTokenIdentity(String(req.headers['x-agent-token']));
-    if (ident?.key) {
-      const canonIdent = canonicalV2Key(ident.key) || ident.key;
-      const rawLease = activeTurnReadOnlyLeases.get(canonIdent);
-      const validLease = rawLease && rawLease.expiresAt > Date.now() ? rawLease : null;
-      if (rawLease && !validLease) activeTurnReadOnlyLeases.delete(canonIdent);
-      const scCheck = evaluateScopedMcpAccess({
-        boundKey: ident.key,
-        requestedKey: qKey || ident.key,
-        toolName: url.pathname,
-        scopedReadOnlyMcp: cfg.socialV2?.fastPath?.scopedReadOnlyMcp ?? 'auto',
-        denyWritesWithoutLease: cfg.socialV2?.fastPath?.denyWritesWithoutLease !== false,
-        turnPolicy: validLease,
-        canonicalizeKey: (k) => canonicalV2Key(k) ?? '',
-      });
-      if (!scCheck.allowed) {
-        sendJson({ ok: false, error: scCheck.reason, code: scCheck.code }, scCheck.status);
-        return;
+  const authorizeAgentRequest = () => {
+    if (
+      req.headers['x-agent-token'] &&
+      url.pathname.startsWith('/api/socialV2/') &&
+      currentMode !== 'reserved2' &&
+      !closedAgentMedia &&
+      !biliSharedMemPass
+    ) {
+      sendJson({ ok: false, error: '该接口仅 reserved2 模式可用' }, 403);
+      return;
+    }
+    if (req.headers['x-agent-token'] && !biliSharedMemPass) {
+      const qKey = url.searchParams.has('key') ? String(url.searchParams.get('key') || '').trim() : '';
+      const ident = resolveAgentTokenIdentity(String(req.headers['x-agent-token']));
+      if (ident?.key) {
+        const canonIdent = canonicalV2Key(ident.key) || ident.key;
+        const rawLease = activeTurnReadOnlyLeases.get(canonIdent);
+        const validLease = rawLease && rawLease.expiresAt > Date.now() ? rawLease : null;
+        if (rawLease && !validLease) activeTurnReadOnlyLeases.delete(canonIdent);
+        const scCheck = evaluateScopedMcpAccess({
+          boundKey: ident.key,
+          requestedKey: qKey || ident.key,
+          toolName: url.pathname,
+          scopedReadOnlyMcp: cfg.socialV2?.fastPath?.scopedReadOnlyMcp ?? 'auto',
+          denyWritesWithoutLease: cfg.socialV2?.fastPath?.denyWritesWithoutLease !== false,
+          turnPolicy: consolePolicy(activeTurnReadOnlyLeases,canonIdent,validLease),
+          canonicalizeKey: (k) => canonicalV2Key(k) ?? '',
+        });
+        if (!scCheck.allowed) {
+          sendJson({ ok: false, error: scCheck.reason, code: scCheck.code }, scCheck.status);
+          return;
+        }
       }
     }
-  }
-  if (
-    req.headers['x-agent-token'] &&
-    (adminOnlyV2Paths.includes(url.pathname) ||
-      url.pathname.startsWith('/api/memory-v2/') ||
-      (url.pathname === '/api/socialV2/feedback' && req.method === 'GET') ||
-      (url.pathname === '/api/socialV2/tool-log' && req.method === 'GET'))
-  ) {
-    sendJson({ ok: false, error: '该接口仅控制台可用' }, 403);
-    return;
-  }
-  if (
-    req.headers['x-agent-token'] &&
-    (url.pathname === '/api/stickers' || url.pathname.startsWith('/api/stickers/'))
-  ) {
-    sendJson({ ok: false, error: '该接口仅控制台可用' }, 403);
-    return;
-  }
+    if (
+      req.headers['x-agent-token'] &&
+      (adminOnlyV2Paths.includes(url.pathname) ||
+        url.pathname.startsWith('/api/memory-v2/') ||
+        (url.pathname === '/api/socialV2/feedback' && req.method === 'GET') ||
+        (url.pathname === '/api/socialV2/tool-log' && req.method === 'GET'))
+    ) {
+      sendJson({ ok: false, error: '该接口仅控制台可用' }, 403);
+      return;
+    }
+    if (
+      req.headers['x-agent-token'] &&
+      (url.pathname === '/api/stickers' || url.pathname.startsWith('/api/stickers/'))
+    ) {
+      sendJson({ ok: false, error: '该接口仅控制台可用' }, 403);
+      return;
+    }
 
-  return { closedAgentMedia };
+    return { closedAgentMedia };
+  };
+  return authorizeAgentRequest();
 }
 function allowOperations({
   req,
@@ -863,7 +873,7 @@ async function routeConsole(input: ConsoleRequest) {
     getDshReady,
     isAgyEngineReady,
     onebotHealthSnapshot,
-    getSelfUserId,
+    getSelfUserId, resolveSessionRole, getSelfDisplayName,
     boundBridgePort,
     getStateWritable,
     sqliteMemory,
@@ -901,7 +911,7 @@ async function routeConsole(input: ConsoleRequest) {
         getDshReady,
         isAgyEngineReady,
         onebotHealthSnapshot,
-        getSelfUserId,
+        getSelfUserId, resolveSessionRole, getSelfDisplayName,
         boundBridgePort,
         getStateWritable,
         sqliteMemory,

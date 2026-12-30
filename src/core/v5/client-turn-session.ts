@@ -3,8 +3,8 @@ import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { buildFirstTurnSystemEnvelope } from './client-models.js';
 import type { TranscriptEntry } from '../client-ls/transcript-and-trajectory.js';
 import type { Endpoint } from '../client-ls/model-catalog-and-bootstrap.js';
-import { registerCatClientConversation, unregisterCatClientConversation } from '../client-ls/conversation-registry.js';
-import { lookupCachedTrajectoryBaseline, rememberTrajectoryBaseline, readTranscriptState } from '../client-ls/transcript-and-trajectory.js';
+import { updateClientConversationRegistration } from '../client-ls/conversation-registry.js';
+import { lookupCachedTrajectoryBaseline, rememberTrajectoryBaseline, readTranscriptState, resolveGeminiRootDirs, resolveGeminiRootDirsAsync } from '../client-ls/transcript-and-trajectory.js';
 import { resolveFirstOutputStallTimeoutMs } from '../client-ls/first-output-stall.js';
 import type { Archive, TurnOptions } from './client-ls-runner-services.js';
 export function createTurnTiming(input: TurnOptions) {
@@ -72,7 +72,7 @@ export function openSession(input: ReturnType<typeof createTurnTiming>, candidat
 
   const shouldRegisterSandbox = registerSandbox !== undefined ? Boolean(registerSandbox) : !rawEnvelope;
   const shouldArchive = archiveConversation !== false;
-  const deferMidTurnArchive = shouldArchive && shouldDeferArchiveUntilIdle(endpoint);
+  const deferMidTurnArchive = shouldArchive && shouldDeferArchiveUntilIdle(endpoint, fetchImpl);
   const effectiveTags = Array.isArray(customTags) && customTags.length > 0 ? customTags : shouldRegisterSandbox ? ['qq-cat'] : ['im-task'];
   const convTitle = String(customTitle || '').trim() || (sessionKey ? `[QQ猫猫] ${sessionKey}` : '[QQ猫猫] 会话');
 
@@ -108,6 +108,8 @@ export function openSession(input: ReturnType<typeof createTurnTiming>, candidat
     endpoint,
     convId,
     baselineCount: 0,
+    missingTranscriptRoot: false,
+    nextRootCheck: 0,
     rawTrajBaselineLen: 0,
     maxDiskStepIdx: -1,
     effectiveModel,
@@ -138,6 +140,17 @@ export function openSession(input: ReturnType<typeof createTurnTiming>, candidat
   };
 }
 export type Session = ReturnType<typeof openSession>;
+// Caller-owned v4 transports with a bare descriptor require a first RPC in
+// the same event-loop turn when there is no local transcript. Only check
+// primary existence for that compatibility path, never enumerate profiles.
+async function readDiskBaseline({ session, homeDir, lifecycle, endpointOverride }: Session) {
+  const detached = endpointOverride && !('source' in session.endpoint || 'version' in session.endpoint || 'lsVersion' in session.endpoint || 'ideVersion' in session.endpoint);
+  const roots = detached ? resolveGeminiRootDirs(homeDir, { existingPrimaryOnly: true })
+    : await resolveGeminiRootDirsAsync(homeDir, { existingPrimaryOnly: true });
+  const disk = roots.length ? await readTranscriptState(session.convId, homeDir, () => !lifecycle.active()) : null;
+  return { missing: !roots.length, disk };
+}
+
 export async function readBaseline(input: Session) {
   const {
     session,
@@ -145,13 +158,11 @@ export async function readBaseline(input: Session) {
     stateDir,
     turnState,
     standbyBootstrap,
-    homeDir,
     metrics,
     callClientLsRpc,
     fetchImpl,
   } = input;
-  if (shouldRegisterSandbox) registerCatClientConversation(stateDir, session.convId);
-  else unregisterCatClientConversation(stateDir, session.convId);
+  if (stateDir) await updateClientConversationRegistration(stateDir, session.convId, shouldRegisterSandbox, input.lifecycle.active);
   if (turnState?.aborted) {
     return { conversationId: session.convId, model: session.effectiveModel, aborted: true as const };
   }
@@ -160,11 +171,12 @@ export async function readBaseline(input: Session) {
     session.rawTrajBaselineLen = 0;
     session.maxDiskStepIdx = -1;
   } else {
-    const read = readTranscriptState(session.convId, homeDir, () => Boolean(turnState?.aborted));
-    const disk = read instanceof Promise ? await read : read;
-    if (turnState?.aborted) {
+    const { missing, disk } = await readDiskBaseline(input);
+    if (!input.lifecycle.active()) {
       return { conversationId: session.convId, model: session.effectiveModel, aborted: true as const };
     }
+    session.missingTranscriptRoot = missing;
+    session.nextRootCheck = Date.now() + 250;
     metrics.observationBaseline = disk?.entries ?? [];
     session.baselineCount = metrics.observationBaseline.length;
     session.maxDiskStepIdx = disk?.maxStep ?? -1;
@@ -259,7 +271,7 @@ export async function createFresh(input: Session) {
   metrics.turnDispatchedAt = metrics.rpcDispatchedAt;
   session.convId = bootstrap.convId;
   session.endpoint = bootstrap.endpoint;
-  session.deferMidTurnArchive = shouldArchive && shouldDeferArchiveUntilIdle(session.endpoint);
+  session.deferMidTurnArchive = shouldArchive && shouldDeferArchiveUntilIdle(session.endpoint, input.fetchImpl);
   session.effectiveModel = bootstrap.effectiveModel;
 
   if (bootstrap.aborted || turnState?.aborted) {
@@ -278,8 +290,11 @@ export async function createFresh(input: Session) {
   if (session.convId) {
     bindClientLsCancelHook(session.endpoint, session.convId);
     reportConversationIdOnce(session.convId);
-    if (shouldRegisterSandbox) registerCatClientConversation(stateDir, session.convId);
-    else unregisterCatClientConversation(stateDir, session.convId);
+    if (stateDir) await updateClientConversationRegistration(stateDir, session.convId, shouldRegisterSandbox, input.lifecycle.active);
+    if (!input.lifecycle.active()) {
+      await rearchiveDeferredAfterStop();
+      return { conversationId: '', tempConversationId: session.convId, model: session.effectiveModel, aborted: true as const };
+    }
   }
 
   if (!session.deferMidTurnArchive) {

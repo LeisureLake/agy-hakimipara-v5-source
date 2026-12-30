@@ -75,3 +75,101 @@ export async function telegramImage(
   const url = 'https://api.telegram.org/file/bot' + config.token + '/' + file.file_path;
   return botImage(url, config, signal, avatar);
 }
+
+type TelegramFile = { file_id: string; file_size?: number };
+export interface TelegramMedia {
+  photo?: TelegramFile[];
+  sticker?: TelegramFile & { is_animated: boolean; is_video: boolean };
+  document?: TelegramFile & { mime_type?: string };
+  media_group_id?: string;
+}
+
+export function telegramPhoto(media: TelegramMedia) {
+  const fits = (p: TelegramFile) => Boolean(p.file_id) && (p.file_size ?? 0) <= 4194304;
+  const { photo, sticker, document } = media;
+  if (photo) return photo.filter(fits).at(-1);
+  if (sticker && sticker.is_video === false && sticker.is_animated === false && fits(sticker)) return sticker;
+  if (document && /^image\/(?:jpeg|png|webp)$/i.test(document.mime_type ?? '') && fits(document)) return document;
+  return;
+}
+
+type AlbumFrame = {
+  bot: string | number;
+  chat: string | number;
+  thread?: number | undefined;
+  user: string | number;
+  id: string | number;
+  text: string;
+  addressed: boolean;
+  loadImage?: ((signal: AbortSignal) => Promise<unknown>) | undefined;
+};
+
+async function loadAlbum(items: AlbumFrame[], signal: AbortSignal) {
+  const images: unknown[] = [];
+  let bytes = 0;
+  for (const item of items.slice(0, 4)) {
+    signal.throwIfAborted();
+    try {
+      const image = await item.loadImage?.(signal);
+      if (!image || typeof image !== 'object' || !('data' in image) || typeof image.data !== 'string') continue;
+      bytes += Buffer.byteLength(image.data, 'base64');
+      if (bytes > 8388608) break;
+      images.push(image);
+    } catch (cause) {
+      signal.throwIfAborted();
+      // A bad download must not discard other members or disclose the bot URL in logs.
+      if (cause instanceof Error && cause.name === 'AbortError') throw cause;
+    }
+  }
+  signal.throwIfAborted();
+  if (!images.length) throw Error('相册加载失败');
+  return images;
+}
+
+// Telegram splits an album across updates, sometimes across successive long polls.
+// Only group metadata here; the existing ACL and rate checks still precede downloads.
+export function telegramAlbums<T extends AlbumFrame, S>(signal: AbortSignal, receive: (m: T, send: S) => void) {
+  type Row = { m: T; send: S };
+  const pending = new Map<string, { rows: Row[]; timer: NodeJS.Timeout }>();
+  const done = new Set<string>();
+  const flush = (key: string) => {
+    const album = pending.get(key);
+    if (!album || signal.aborted) return;
+    clearTimeout(album.timer);
+    pending.delete(key);
+    done.add(key);
+    if (done.size > 1024) done.delete(done.values().next().value!);
+    const rows = album.rows.sort((a, b) => Number(a.m.id) - Number(b.m.id));
+    const first = rows[0]!;
+    const items = rows.map(row => row.m);
+    const caption = items.map(m => m.text.replace(/^\[图片\]\s*/, '')).filter(Boolean).join('\n');
+    receive({
+      ...first.m,
+      text: ('[图片] ' + caption).slice(0, 4096),
+      addressed: items.some(item => item.addressed),
+      loadImage: abort => loadAlbum(items, abort),
+    }, first.send);
+  };
+  const close = () => {
+    for (const item of pending.values()) clearTimeout(item.timer);
+    pending.clear();
+    done.clear();
+    signal.removeEventListener('abort', close);
+  };
+  signal.addEventListener('abort', close, { once: true });
+  const collect = (m: T, send: S, albumId?: string) => {
+    if (signal.aborted) return;
+    if (!albumId || !m.loadImage) return receive(m, send);
+    const key = JSON.stringify([m.bot, m.chat, m.thread, m.user, albumId]);
+    if (done.has(key)) return;
+    const old = pending.get(key);
+    if (old?.rows.some(row => row.m.id === m.id)) return;
+    if (old) clearTimeout(old.timer);
+    else if (pending.size >= 64) flush(pending.keys().next().value!);
+    const rows = old?.rows ?? [];
+    rows.push({ m, send });
+    pending.set(key, { rows, timer: setTimeout(() => flush(key), 500).unref() });
+    if (rows.length >= 10) flush(key);
+  };
+  return { collect, close, drain: () => { for (const key of pending.keys()) flush(key); } };
+}

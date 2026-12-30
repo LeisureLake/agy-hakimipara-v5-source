@@ -12,7 +12,7 @@ export {
   extractPublicVideo as extractVideoFromSocialUrl,
   type PublicMediaResolver,
   type PublicVideoOptions,
-} from './v5/public-video.js';
+} from './v5/public-video-engine.js';
 
 type PostRef = { fid: string; statusId: string };
 function readPostLink(source: string, depth: number): PostRef {

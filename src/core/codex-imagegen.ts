@@ -54,7 +54,7 @@ function probeWindowsMsixCodexBinary() {
   if (_msixCodexCache.ts > 0 && now - _msixCodexCache.ts < MSIX_PROBE_TTL_MS) {
     if (!_msixCodexCache.value) return '';
     try {
-      if (fs.existsSync(_msixCodexCache.value) && fs.statSync(_msixCodexCache.value).isFile()) {
+      if (fs.statSync(_msixCodexCache.value, { throwIfNoEntry: false })?.isFile()) {
         return _msixCodexCache.value;
       }
     } catch (cause) {
@@ -82,7 +82,7 @@ function probeWindowsMsixCodexBinary() {
       ]) {
         const cand = path.join(installDir, rel);
         try {
-          if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
+          if (fs.statSync(cand, { throwIfNoEntry: false })?.isFile()) {
             found = cand;
             break;
           }
@@ -113,21 +113,22 @@ export function resolveCodexBinary(configuredPath = '', envOverrides: Discovery 
     const appData = envOverrides.appData || process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
     const desktopCodexBin = path.join(localAppData, 'OpenAI', 'Codex', 'bin');
     try {
-      if (fs.existsSync(desktopCodexBin)) {
-        const entries = fs
-          .readdirSync(desktopCodexBin, { withFileTypes: true })
-          .filter((d) => d.isDirectory())
-          .map((d) => path.join(desktopCodexBin, d.name, 'codex.exe'))
-          .filter((p) => {
-            try {
-              return fs.existsSync(p) && fs.statSync(p).isFile();
-            } catch {
-              return false;
+      const latest = fs
+        .readdirSync(desktopCodexBin, { withFileTypes: true })
+        .reduce<{ file: string; time: number } | undefined>((best, entry) => {
+          if (!entry.isDirectory()) return best;
+          const file = path.join(desktopCodexBin, entry.name, 'codex.exe');
+          try {
+            const stat = fs.statSync(file, { throwIfNoEntry: false });
+            if (stat?.isFile() && (!best || stat.mtimeMs > best.time)) {
+              return { file, time: stat.mtimeMs };
             }
-          });
-        entries.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
-        candidates.push(...entries);
-      }
+          } catch (cause) {
+            fallbackChannel.publish('codex-imagegen:lookup:resolveCodexBinary.statSync', cause);
+          }
+          return best;
+        }, undefined);
+      if (latest) return latest.file;
     } catch (cause) {
       fallbackChannel.publish('codex-imagegen:lookup:resolveCodexBinary.readdirSync', cause);
     }
@@ -161,9 +162,9 @@ export function resolveCodexBinary(configuredPath = '', envOverrides: Discovery 
     }
   }
 
-  for (const c of candidates) {
+  for (const c of new Set(candidates)) {
     try {
-      if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+      if (fs.statSync(c, { throwIfNoEntry: false })?.isFile()) return c;
     } catch (cause) {
       fallbackChannel.publish('codex-imagegen:lookup:resolveCodexBinary.statSync', cause);
     }
@@ -290,54 +291,52 @@ function startImageJob(bin: string, tmpRefDir: string, refFiles: RefFile[]) {
   const child = spawn(spawnCmd, spawnArgs, spawnOpts);
   return child;
 }
-function createOutputLookup(genRoot: string) {
-  const findLatestSessionPng = (sid: string) => {
-    const sdir = path.join(genRoot, sid);
-    if (!fs.existsSync(sdir)) return '';
-    const pngs = fs
-      .readdirSync(sdir)
-      .filter((f) => f.toLowerCase().endsWith('.png'))
-      .map((f) => {
-        const full = path.join(sdir, f);
-        let stat = null;
-        try {
-          stat = fs.statSync(full);
-        } catch (cause) {
-          fallbackChannel.publish('codex-imagegen:lookup:findLatestSessionPng.statSync', cause);
-        }
-        return stat ? { full, mtimeMs: stat.mtimeMs, size: stat.size } : null;
-      })
-      .filter((p) => p !== null)
-      .sort((a, b) => b.mtimeMs - a.mtimeMs);
-    return pngs[0] && pngs[0].size > 16_384 ? pngs[0].full : '';
-  };
-
-  return findLatestSessionPng;
+async function latestSessionImage(root: string, session: string) {
+  const dir = path.join(root, session);
+  const files = await fs.promises.readdir(dir).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  });
+  let latest: { file: string; size: number; time: number } | undefined;
+  for (const name of files) {
+    if (!name.toLowerCase().endsWith('.png')) continue;
+    const file = path.join(dir, name);
+    try {
+      const stat = await fs.promises.stat(file);
+      if (stat.isFile() && (!latest || stat.mtimeMs > latest.time)) {
+        latest = { file, size: stat.size, time: stat.mtimeMs };
+      }
+    } catch (cause) {
+      fallbackChannel.publish('codex-imagegen:lookup:latestSessionImage.stat', cause);
+    }
+  }
+  return latest && latest.size > 16_384 ? latest : undefined;
 }
-function saveGeneratedImage(
+
+async function saveGeneratedImage(
   foundPngPath: string,
   outputDir: string,
   sessionId: string,
   genRoot: string,
   startedAt: number,
 ) {
-  const buf = fs.readFileSync(foundPngPath);
+  const buf = await fs.promises.readFile(foundPngPath);
   // 校验 PNG 魔数 \x89PNG\r\n\x1a\n
   if (buf.length < 24 || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) {
     throw new Error('Codex 产出的文件不是有效的 PNG 图片');
   }
 
-  fs.mkdirSync(outputDir, { recursive: true });
+  await fs.promises.mkdir(outputDir, { recursive: true });
   const outFile = path.join(
     outputDir,
     `codex_gen_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.png`,
   );
-  fs.writeFileSync(outFile, buf);
+  await fs.promises.writeFile(outFile, buf);
 
   // 提取完成后立即清理本次 Codex 会话在 ~/.codex/generated_images/<sessionId> 留下的大图缓存，防止长期挤占系统盘空间
   if (sessionId) {
     try {
-      fs.rmSync(path.join(genRoot, sessionId), { recursive: true, force: true });
+      await fs.promises.rm(path.join(genRoot, sessionId), { recursive: true, force: true });
     } catch (cause) {
       fallbackChannel.publish('codex-imagegen:cleanup:generateImageWithCodex.rmSync', cause);
     }
@@ -383,7 +382,7 @@ export async function generateImageWithCodex({
 
   const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
   const genRoot = path.join(codexHome, 'generated_images');
-  const tmpRefDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qq-cat-codex-ref-'));
+  const tmpRefDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'qq-cat-codex-ref-'));
   const refFiles: RefFile[] = [];
 
   try {
@@ -393,7 +392,7 @@ export async function generateImageWithCodex({
       if (!item?.buffer || !Buffer.isBuffer(item.buffer)) continue;
       const ext = item.mimeType === 'image/png' ? '.png' : item.mimeType === 'image/webp' ? '.webp' : '.jpg';
       const refPath = path.join(tmpRefDir, `ref_${i + 1}${ext}`);
-      fs.writeFileSync(refPath, item.buffer);
+      await fs.promises.writeFile(refPath, item.buffer);
       refFiles.push({
         filePath: refPath,
         label: String(item.label || '').trim(),
@@ -432,7 +431,6 @@ export async function generateImageWithCodex({
     let sessionId = '';
     let foundPngPath = '';
 
-    const findLatestSessionPng = createOutputLookup(genRoot);
     while (Date.now() - startedAt < timeoutMs) {
       if (!sessionId) {
         const m = combinedLog.match(/session id:\s*([0-9a-fA-F-]{8,64})/i);
@@ -440,13 +438,15 @@ export async function generateImageWithCodex({
       }
 
       if (sessionId) {
-        const cand = findLatestSessionPng(sessionId);
+        const cand = await latestSessionImage(genRoot, sessionId);
         if (cand) {
-          const sz1 = fs.statSync(cand).size;
           await sleep(400);
-          const sz2 = fs.existsSync(cand) ? fs.statSync(cand).size : 0;
-          if (sz1 > 16_384 && sz1 === sz2) {
-            foundPngPath = cand;
+          const stat = await fs.promises.stat(cand.file).catch((err: NodeJS.ErrnoException) => {
+            if (err.code === 'ENOENT') return null;
+            throw err;
+          });
+          if (stat?.size === cand.size) {
+            foundPngPath = cand.file;
             killProcessTree(child);
             break;
           }
@@ -464,11 +464,11 @@ export async function generateImageWithCodex({
         if (m?.[1]) sessionId = m[1].trim();
       }
       if (sessionId) {
-        foundPngPath = findLatestSessionPng(sessionId);
+        foundPngPath = (await latestSessionImage(genRoot, sessionId))?.file ?? '';
       }
     }
 
-    if (!foundPngPath || !fs.existsSync(foundPngPath)) {
+    if (!foundPngPath || !await fs.promises.access(foundPngPath).then(() => true, () => false)) {
       const timedOut = !exited && Date.now() - startedAt >= timeoutMs;
       const triggeredImageGen = /image_gen|imagegen/i.test(combinedLog);
       const sec = Math.round(timeoutMs / 1000);
@@ -483,10 +483,10 @@ export async function generateImageWithCodex({
       throw new Error('Codex 进程提前退出且未产出图片（可能是云端额度限流、提示词被拒或未触发 image_gen）');
     }
 
-    return saveGeneratedImage(foundPngPath, outputDir, sessionId, genRoot, startedAt);
+    return await saveGeneratedImage(foundPngPath, outputDir, sessionId, genRoot, startedAt);
   } finally {
     try {
-      fs.rmSync(tmpRefDir, { recursive: true, force: true });
+      await fs.promises.rm(tmpRefDir, { recursive: true, force: true });
     } catch (cause) {
       fallbackChannel.publish('codex-imagegen:cleanup:generateImageWithCodex.rmSync', cause);
     }

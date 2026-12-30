@@ -1,11 +1,11 @@
+import { upgradeSummary } from '../v5/upgrade-assistant.js';
+import { archiveJob } from '../v5/backup-archive.js';
+import {mentionSettings} from '../v5/mention-guard.js';
+import { ownerSettings } from '../v5/owner-control.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { Request, Response, Send, Tools, Fields } from './http.js';
+import type { Request, Response, Tools, Fields } from './http.js';
 type RouteFailure = { code?: string; message?: string; statusCode?: number; audit?: unknown };
-type Budget = {
-  checkImageBudget: (key: string) => unknown;
-  getRateLimitStatus: () => object;
-  resetRateLimits: (o: { scope: string; key: string }) => { scope: string; key: string };
-};
+import type { Budget, GuardContext } from '../v5/image-quota-policy.js';
 type Config = {
   agy?: { model?: string; sessionModelOverrides?: Record<string, unknown> };
   dsh?: { model?: string };
@@ -24,16 +24,9 @@ const host = globalThis as typeof globalThis & {
   __hakimiConfigSnapshots?: Snapshots;
   __hakimiMediaBudget?: Budget;
 };
-interface GuardContext {
-  decisionTrace?: Decision;
-  checkImageBudget?: Budget['checkImageBudget'];
-  refImageStore?: { imagegenGuard?: { rollback?: (value: unknown) => void } };
-  botPermissions?: {
-    releaseImageQuota?: (o: { groupId: string; sessionKey: string; reservation: unknown }) => void;
-  };
-}
 interface Context extends GuardContext {
   ROOT: string;
+  invalidateRolePresetCache?: () => void;
   STATE_DIR?: string;
   cfg?: Config;
   loadConfig?(): Config;
@@ -53,16 +46,6 @@ interface Context extends GuardContext {
     listFacts?(o: { scope: string; limit: number }): Fields[] | { items?: Fields[]; total?: number };
   };
 }
-type Guard = {
-  ctx: GuardContext;
-  canonicalKey: string;
-  kind?: string;
-  id: string | number;
-  promptText?: string;
-  igGuardRes?: { reservation?: unknown } | null;
-  codexReserve?: { committed?: boolean; reservation?: unknown } | null;
-  sendJson: Send;
-};
 /**
  * 控制台运维中心聚合 HTTP 路由 (src/routes/console-ops-hub.js)
  *
@@ -78,7 +61,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CODE_ROOT } from '../runtime-paths.js';
 import { parsePlatformKey } from '../platform-key.js';
-import { maxBundleBytes } from '../v5/migration-files.js';
+import { maxBundleBytes, runMigrationRequest, type MigrationRequest } from '../v5/migration-files.js';
 import { createConfigSnapshotManager } from '../config-snapshots.js';
 import { createDecisionTraceStore } from '../decision-trace.js';
 
@@ -100,23 +83,29 @@ function getDecisionStore(ctx: Context) {
   return host.__hakimiDecisionTrace;
 }
 
-function getSnapshotManager(ctx: Context) {
+const localManagers = new WeakMap<Context, Snapshots>();
+
+function getSnapshotManager(ctx: Context, request: MigrationRequest) {
   if (ctx?.configSnapshots && typeof ctx.configSnapshots.listSnapshots === 'function')
     return ctx.configSnapshots;
-  if (!host.__hakimiConfigSnapshots && ctx?.ROOT) {
-    host.__hakimiConfigSnapshots = createConfigSnapshotManager({
-      dataDir: ctx.ROOT,
-      stateDir: ctx.STATE_DIR || path.join(ctx.ROOT, 'state'),
-      maxSnapshots: 5,
-      log: ctx.log || (() => {}),
-    });
+  const shared = host.__hakimiConfigSnapshots;
+  if (!ctx?.ROOT) return shared || null;
+  const stateDir = ctx.STATE_DIR || path.join(ctx.ROOT, 'state');
+  const snapDir = path.resolve(stateDir, 'config-snapshots');
+  const target = path.resolve(ctx.ROOT, 'config.json');
+  for (const manager of [localManagers.get(ctx), shared]) {
+    if (manager?.snapDir === snapDir && manager.configPath === target) return manager;
   }
-  return host.__hakimiConfigSnapshots || null;
+  const manager = createConfigSnapshotManager({
+    dataDir: ctx.ROOT, stateDir, maxSnapshots: 5, log: ctx.log || (() => {}),
+  }, request);
+  localManagers.set(ctx, manager);
+  return manager;
 }
 
 function readJsonSafely(filePath: string): Fields | null {
   try {
-    if (!filePath || !fs.existsSync(filePath)) return null;
+    if (!filePath) return null;
     return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
   } catch {
     return null;
@@ -147,8 +136,9 @@ function collectActiveTurns(ctx: Context) {
 
   if (ctx?.v2TurnStartAt instanceof Map && ctx.v2TurnStartAt.size > 0) {
     const sessMap = ctx?.state?.sessions || {};
+    const keysBySession = new Map(Object.entries(sessMap).reverse().map(([key, sid]) => [sid, key]));
     for (const [sid, startedAt] of ctx.v2TurnStartAt.entries()) {
-      const matchedKey = Object.keys(sessMap).find((k) => sessMap[k] === sid) || '';
+      const matchedKey = keysBySession.get(sid);
       if (!matchedKey || byKey.has(matchedKey)) continue;
       const elapsedSec = Math.max(0, Math.round((now - (Number(startedAt) || now)) / 1000));
       byKey.set(matchedKey, {
@@ -202,49 +192,34 @@ function reloadCfgInPlace(ctx: Context, nextCfgObj: unknown) {
   Object.assign(ctx.cfg, nextCfgObj);
 }
 
-/**
- * 生图前置限流检查辅助函数（供 social-v2-media.js 复用，保持主路由行数精简）。
- * 命中发图滑动窗口上限时同步回滚工作室与群配额并写入决策追踪，返回 true 表示已拦截响应。
- */
-export function precheckImageBudgetOrReject({
-  ctx,
-  canonicalKey,
-  id,
-  promptText,
-  igGuardRes,
-  codexReserve,
-  sendJson,
-}: Guard) {
-  const preCheckBudget = ctx?.checkImageBudget || host.__hakimiMediaBudget?.checkImageBudget;
-  if (typeof preCheckBudget !== 'function') return false;
-  try {
-    preCheckBudget(canonicalKey);
-    return false;
-  } catch (error) {
-    const budgetErr = error as RouteFailure;
-    if (igGuardRes?.reservation) ctx?.refImageStore?.imagegenGuard?.rollback?.(igGuardRes.reservation);
-    if (codexReserve?.committed) {
-      ctx?.botPermissions?.releaseImageQuota?.({
-        groupId: String(id),
-        sessionKey: canonicalKey,
-        reservation: codexReserve.reservation,
-      });
-    }
-    (ctx?.decisionTrace || host.__hakimiDecisionTrace)?.record?.({
-      key: canonicalKey,
-      category: 'image',
-      outcome: 'blocked',
-      stage: 'image_rate_limit_precheck',
-      reason: budgetErr?.message || '生图发送频率超限（已在调用生图前拦截）',
-      detail: String(promptText || '').slice(0, 80),
-      actionHint: { label: '查看限流与清零冷却', view: 'live', targetId: 'liveActiveOpsBar' },
-    });
-    sendJson({ ok: false, error: budgetErr?.message || '生图发送频率超限，已在调用生图前拦截' }, 429);
-    return true;
-  }
-}
+export { precheckImageBudgetOrReject } from '../v5/image-quota-policy.js';
 
 type OpsRequest = Pick<Tools, 'sendJson' | 'readBody'> & { ctx: Context; req: Request; url: URL; p: string };
+async function serveConsoleAsset(url: URL, sendJson: Tools['sendJson']) {
+  const name = String(url.searchParams.get('name') || '').trim();
+  const spec = Object.hasOwn(LAZY_ASSET_FILES,name) ? LAZY_ASSET_FILES[name] : undefined;
+  if (!spec) {
+    sendJson({ ok: false, error: '未知资源名' }, 404);
+    return true;
+  }
+  let uri = lazyAssetCache.get(name);
+  if (!uri) {
+    const assetPath = path.join(CODE_ROOT, 'assets', spec.file);
+    const buf = await fs.promises.readFile(assetPath).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') return null;
+      throw err;
+    });
+    if (!buf) {
+      sendJson({ ok: false, error: '资源文件缺失' }, 404);
+      return true;
+    }
+    uri = `data:${spec.mime};base64,${buf.toString('base64')}`;
+    lazyAssetCache.set(name, uri);
+  }
+  sendJson({ ok: true, name, dataUri: uri });
+  return true;
+}
+
 export function createConsoleOpsHubRoutes(ctx: Context) {
   return async function handleConsoleOpsHubRoute(
     req: Request,
@@ -256,28 +231,10 @@ export function createConsoleOpsHubRoutes(ctx: Context) {
 
     // 1. 按需静态资源（MCP 单文件控制台二维码懒加载）
     if (req.method === 'GET' && p === '/api/console/asset') {
-      const name = String(url.searchParams.get('name') || '').trim();
-      const spec = LAZY_ASSET_FILES[name];
-      if (!spec) {
-        sendJson({ ok: false, error: '未知资源名' }, 404);
-        return true;
-      }
-      let uri = lazyAssetCache.get(name);
-      if (!uri) {
-        const assetPath = path.join(CODE_ROOT, 'assets', spec.file);
-        if (!fs.existsSync(assetPath)) {
-          sendJson({ ok: false, error: '资源文件缺失' }, 404);
-          return true;
-        }
-        const buf = fs.readFileSync(assetPath);
-        uri = `data:${spec.mime};base64,${buf.toString('base64')}`;
-        lazyAssetCache.set(name, uri);
-      }
-      sendJson({ ok: true, name, dataUri: uri });
-      return true;
+      return serveConsoleAsset(url, sendJson);
     }
 
-    if (!p.startsWith('/api/ops/')) return false;
+    if (!p.startsWith('/api/ops/')) return handleOwnerControl(ctx,req,{readBody,sendJson},p);
 
     if (!isAdminRequest(req)) {
       sendJson({ ok: false, error: '该运维接口仅控制台管理员可用' }, 403);
@@ -286,6 +243,10 @@ export function createConsoleOpsHubRoutes(ctx: Context) {
 
     const input = { ctx, req, url, p, readBody, sendJson };
     switch (p) {
+      case '/api/ops/upgrade-check':
+        return handleUpgradeCheck(input);
+      case '/api/ops/local-archive':
+        return handleLocalArchive(input);
       case '/api/ops/config-snapshots':
       case '/api/ops/config-snapshots/restore':
       case '/api/ops/migration/export':
@@ -362,12 +323,12 @@ async function handleDecisionsAndQuotas({ req, p, ctx, url, sendJson, readBody }
 async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRequest) {
   // 4. 配置自动快照与一键回滚
   if (req.method === 'GET' && p === '/api/ops/config-snapshots') {
-    const mgr = getSnapshotManager(ctx);
-    sendJson({ ok: true, snapshots: mgr ? mgr.listSnapshots() : [] });
+    const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
+    sendJson({ ok: true, snapshots: mgr ? await (mgr.listSnapshots.forConsole?.() ?? mgr.listSnapshots()) : [] });
     return true;
   }
   if (req.method === 'POST' && p === '/api/ops/config-snapshots/restore') {
-    const mgr = getSnapshotManager(ctx);
+    const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
     if (!mgr) {
       sendJson({ ok: false, error: '配置快照管理器未初始化' }, 500);
       return true;
@@ -375,10 +336,12 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const body = await readBody();
     const id = String(body?.id || '').trim();
     try {
-      const out = mgr.restoreSnapshot(id, path.join(ctx.ROOT, 'config.json'));
-      reloadCfgInPlace(ctx, out.config);
+      const out = await runMigrationRequest(
+        request => mgr.restoreSnapshot(id, mgr.configPath || path.join(ctx.ROOT, 'config.json'), request),
+        restored => reloadCfgInPlace(ctx, restored.config),
+      );
       ctx?.appendActivity?.(`[ops] 已回滚配置至快照 ${id}`);
-      sendJson({ ok: true, id: out.id, summary: out.summary });
+      sendJson({ ok: true, id: out.id, summary: out.summary, damagedConfigBackup: out.damagedConfigBackup });
     } catch (caught) {
       const err = caught as RouteFailure;
       sendJson({ ok: false, error: String(err?.message ?? err) }, 400);
@@ -388,7 +351,7 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
 
   // 5. 脱敏换机迁移包导出与导入
   if (req.method === 'POST' && p === '/api/ops/migration/export') {
-    const mgr = getSnapshotManager(ctx);
+    const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
     if (!mgr) {
       sendJson({ ok: false, error: '配置快照管理器未初始化' }, 500);
       return true;
@@ -396,12 +359,12 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     const body = await readBody();
     const pkg = readJsonSafely(path.join(CODE_ROOT, 'package.json'));
     try {
-      const bundle = mgr.exportMigrationBundle({
-        configPath: path.join(ctx.ROOT, 'config.json'),
+      const bundle = await runMigrationRequest(request => mgr.exportMigrationBundle({
+        configPath: mgr.configPath || path.join(ctx.ROOT, 'config.json'),
         includeSecrets: body?.includeSecrets === true,
         includeRoles: body?.includeRoles !== false,
         includeSlang: body?.includeSlang !== false,
-      });
+      }, request));
       if (!bundle.appVersion && pkg?.version) bundle.appVersion = String(pkg.version);
       sendJson({ ok: true, bundle });
     } catch (err) {
@@ -410,31 +373,43 @@ async function handleConfigOperations({ req, p, ctx, sendJson, readBody }: OpsRe
     return true;
   }
   if (req.method === 'POST' && p === '/api/ops/migration/import') {
-    const mgr = getSnapshotManager(ctx);
+    const mgr = await runMigrationRequest(request => getSnapshotManager(ctx, request));
     if (!mgr) {
       sendJson({ ok: false, error: '配置快照管理器未初始化' }, 500);
       return true;
     }
     const body = await readBody({ maxBytes: maxBundleBytes + 1024 * 1024 });
     try {
-      const res = mgr.importMigrationBundle(body?.bundle, {
-        configPath: path.join(ctx.ROOT, 'config.json'),
-        applyConfig: body?.applyConfig !== false,
-        applyRoles: body?.applyRoles !== false,
-        applySlang: body?.applySlang !== false,
-        mergeSecretsFromCurrent: body?.mergeSecretsFromCurrent !== false,
-      });
-      if (res.appliedConfig) {
-        const nextCfg = readJsonSafely(path.join(ctx.ROOT, 'config.json'));
-        if (nextCfg) reloadCfgInPlace(ctx, nextCfg);
-      }
+      const configPath = mgr.configPath || path.join(ctx.ROOT, 'config.json');
+      const res = await runMigrationRequest(
+        request => {
+          request.cancelled = () => req.aborted || req.socket?.destroyed === true;
+          return mgr.importMigrationBundle(body?.bundle, {
+            configPath,
+            applyConfig: body?.applyConfig !== false,
+            applyRoles: body?.applyRoles !== false,
+            applySlang: body?.applySlang !== false,
+            mergeSecretsFromCurrent: body?.mergeSecretsFromCurrent !== false,
+            recoverDamagedConfig: body?.recoverDamagedConfig === true,
+          }, request);
+        },
+        result => {
+          // Refresh before the first yield after publication, even if retired
+          // directory cleanup overlaps a later import.
+          if (result.appliedRoles) ctx.invalidateRolePresetCache?.();
+          if (result.appliedConfig) {
+            const nextCfg = readJsonSafely(configPath);
+            if (nextCfg) reloadCfgInPlace(ctx, nextCfg);
+          }
+        },
+      );
       ctx?.appendActivity?.(
         `[ops] 已导入换机迁移包（角色卡 ${res.appliedRoles} 份，黑话=${res.appliedSlang ? '已导入' : '跳过'}）`,
       );
       sendJson(res);
     } catch (caught) {
       const err = caught as RouteFailure;
-      sendJson({ ok: false, error: String(err?.message ?? err) }, 400);
+      sendJson({ ok: false, error: String(err?.message ?? err), damagedConfig: err?.code === 'DAMAGED_CONFIG' }, 400);
     }
     return true;
   }
@@ -528,4 +503,58 @@ async function handleSessionWorkspace({ req, p, url, sendJson, ctx }: OpsRequest
     return true;
   }
   return false;
+}
+
+async function handleOwnerControl(ctx:Context,req:Request,{readBody,sendJson}:Tools,p:string) {
+  if (p !== '/api/owner-control' && p !== '/api/mention-guard') return false;
+  if (!isAdminRequest(req) || !['GET','POST'].includes(req.method??'')) {
+    sendJson({ok:false,error:'仅管理员可用'},403);
+    return true;
+  }
+  try {
+    const input=req.method==='POST'?await readBody({maxBytes:128*1024}):undefined;
+    if(p==='/api/mention-guard'){
+      sendJson({ok:true,...await mentionSettings(ctx.STATE_DIR||path.join(ctx.ROOT,'state'),input)});
+      return true;
+    }
+    sendJson({ok:true,...await ownerSettings(ctx.STATE_DIR||path.join(ctx.ROOT,'state'),input)});
+  } catch {
+    sendJson({ok:false,error:'设置未确认，请检查身份、授权版本与存档后刷新'},409);
+  }
+  return true;
+}
+
+function standardArchiveRoot(ctx: Context) {
+  return ctx.ROOT && (!ctx.STATE_DIR || path.resolve(ctx.STATE_DIR) === path.resolve(ctx.ROOT, 'state'));
+}
+
+async function handleUpgradeCheck({ req, ctx, sendJson }: OpsRequest) {
+  if (req.method !== 'POST') return false;
+  if (!standardArchiveRoot(ctx)) {
+    sendJson({ ok: false, error: '自定义状态目录需要停桥后单独核对。' }, 409);
+    return true;
+  }
+  sendJson({ ok: true, archiveResult: await upgradeSummary(ctx.ROOT) });
+  return true;
+}
+
+async function handleLocalArchive({req,ctx,readBody,sendJson}: OpsRequest) {
+  if (req.method!=='POST') return false;
+  const body=await readBody({maxBytes:1024});
+  const mode=body?.mode;
+  if (!ctx.ROOT || body?.confirm!==true || (mode!=='create' && mode!=='restore' && mode!=='preview')) {
+    sendJson({ok:false,error:'请选择并确认本机操作'},400);
+    return true;
+  }
+  if (!standardArchiveRoot(ctx)) {
+    sendJson({ok:false,error:'自定义状态目录请单独停机备份'},409);
+    return true;
+  }
+  try {
+    const archiveResult=await archiveJob(ctx.ROOT,mode,String(body?.receipt??''),body?.categories);
+    sendJson({ok:true,archiveResult});
+  } catch {
+    sendJson({ok:false,error:'未写入当前目录。请选择存在的类别，检查存档完整性、格式、校验凭据、空间及权限。'},409);
+  }
+  return true;
 }

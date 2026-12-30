@@ -1,0 +1,15 @@
+﻿source,added,removed,previous_peak,current_peak,io_before,io_after,async_io,peak_v8,changes
+src/core/bridge/aux-runtime-wiring.ts,9,14,24,24,4,1,0,called,异步探测语义 CLI 的文件与权限，去重每回合目录创建，保留初始化同步建目录
+src/core/bridge/v5-companion-jobs.ts,2,1,28,27,1,0,0,called,更新通知只解析一次安装目录，异步判断可用性
+src/core/bridge/v5-media-stickers.ts,33,48,17,17,9,7,0,called,贴图快速路径和自身头像异步读取元信息，先占发送队列；URI 回退时重查发送权限。保留同步角色头像解析接口
+src/core/mcp-qq-file-bridge-shim.mts,4,4,29,29,12,8,0,called,仅临时发件箱改为异步目录、写入与清理；保留启动和同步配置逻辑
+src/core/media-normalize.ts,1,1,28,28,1,0,0,called,macOS 图像降级检查异步化，其余平台短路
+src/core/onebot-launcher.ts,17,17,22,22,3,1,0,called,OneBot 启动前文件检查异步化；并发启动复核运行状态，停止期间旧启动请求失效；同步状态查询接口不变
+src/core/owner-context.ts,2,2,22,22,2,0,0,called,异步加载配置与逐次读取外部扩展凭据。
+src/core/quota-sense-sync.ts,56,56,26,26,13,0,0,called,配额刷新先按目录合并并发再读取快照，刷新文件与快照全部改为异步 I/O，临时文件仅在失败时回收，保留拒绝覆盖链接的语义
+src/core/routes/wallpaper-routes.ts,10,24,25,22,4,1,1,called,分块异步读取，区分文件不存在与空文件。
+src/core/self-updater.ts,5,7,24,24,20,14,4,called,异步处理临时目录与依赖回滚。
+src/core/v5/ncm-track.ts,9,8,25,23,9,0,0,called,异步读取缓存状态、创建目录、写入及清理临时缓存，子进程退出时文件不存在不再触发未捕获异常，未请求网络或运行媒体任务
+src/core/v5/public-video.ts,4,1,9,9,1,0,0,called,公共视频的可选模块存在检查改为异步，找不到模块时仍走内置路径
+src/core/v5/ref-image-routes.ts,6,5,26,26,1,0,0,called,服饰图片输出直接异步读取并保留缺失错误信息，取消同步 exists 检查
+src/core/v5/role-management.ts,1,1,17,17,11,10,10,called,异步读取头像状态。

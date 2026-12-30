@@ -30,13 +30,13 @@ const viewOrder = [
   'v5-starmap-controls memory-starmap v5-memory-groups v5-memory-records v5-memory-recall v5-memory-links memory-audit-wiki',
   'v5-range-motion v5-update-dialog v5-wake-settings updater-shared whitelist-form',
   'studio-and-shared-ops v5-extension-table v5-studio-editor market-diagnostics market-install market-cards market-panels market-operations',
-  'market v5-extension-capsule v5-market-browser v5-market-library market-publish v5-sticker-cards sticker-manager',
+  'market-developer market v5-extension-capsule v5-market-browser v5-market-library market-publish v5-sticker-cards sticker-manager',
   'v5-bili-accounts v5-wallpaper-storage v5-appearance bilibili v5-wallpaper-gallery wallpaper-prism',
   'v5-douyin-playback douyin v5-douyin-controls ncm',
   'sidebar-nav-logic v5-sidebar-reorder sidebar-nav sidebar-customizer',
   'liquid-glass-optics v5-glass-controls v5-glass-droplets v5-glass-springs v5-glass-surface',
   'liquid-glass liquid-glass-toggle v5-glass-selects v5-glass-popovers liquid-glass-enhancers',
-  'v5-ops-panels ops-hub',
+  'v5-owner-control v5-ops-panels ops-hub',
 ].flatMap(group => group.split(' '));
 const viewRank = new Map(viewOrder.map((name, index) => [name, index]));
 const deferredView = /<script src="\/views\/([a-z0-9-]+)\.js" defer><\/script>/g;

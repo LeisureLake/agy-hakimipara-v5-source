@@ -1,4 +1,4 @@
-import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import { evaluateReplyGuard } from '../v5/reply-output-guard.js';
 import { fallbackChannel, createBiliServices } from '../v5/routes-bilibili-services.js';
 import type { RouteFailure, Input, Context, RouteRequest, Caller, AgentRequest } from '../v5/routes-bilibili-services.js';
 export type { RouteFailure, AgentRequest } from '../v5/routes-bilibili-services.js';

@@ -3,13 +3,14 @@ import type { Envelope } from './mux-pending-and-notices.js';
 import { recordReplySuccess } from '../reply-completion.js';
 import { assembleStreamingHandler } from '../v5/mux-streaming.js';
 import { raceAutoVoiceWithTimeout, resolveAutoVoiceTimeoutMs } from './outbound-reply-pipeline.js';
-import { createMuxSessionState } from '../v5/mux-session-state.js';
+import { createMuxSessionState } from './v5-mux-session-state.js';
 import { truncateText } from '../md-to-plain.js';
-import { parseV2FastEnvelope, extractAndStripHakimiScoreBlocks } from '../v2-hybrid-speedup.js';
+import { parseV2FastEnvelope } from '../v5/fast-envelope.js';
+import { extractAndStripHakimiScoreBlocks } from '../v5/turn-rollover.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { shouldConvertReplyToAutoVoice } from '../group-enhancements.js';
 import type { Guard, StreamState, Sent, Ports, MuxAssembly } from './v5-envelope-contracts.js';
-import { reasonIsValid, describeError } from './v5-envelope-context.js';
+import { handleControl, reasonIsValid, describeError } from './v5-envelope-context.js';
 
 import { envelopeServices, startCompletion, newProgress, type Turn, type Completed, type Reply } from './v5-envelope-context.js';
 import { makePlan, nudge, rejectUnsafe, chooseBubbles, completeTurn, type Plan, type Batch } from './v5-envelope-plan.js';
@@ -141,6 +142,14 @@ function createEnvelopeHandler(parts: MuxAssembly, state: ReturnType<typeof crea
     trackTurnEvent,
     handleMuxControlRequestFrame,
   } = services;
+  function releaseBiliTurn(id: string) {
+    const turns = biliRuntime.activeTurns;
+    const cur = turns.get(id);
+    if (cur === undefined) return;
+    const remaining = (typeof cur === 'object' ? Number(cur?.count) || 0 : 1) - 1;
+    if (remaining <= 0) turns.delete(id);
+    else turns.set(id, { count: remaining, updatedAt: Date.now() });
+  }
   return async function processMuxEnvelope(envelope: Envelope) {
     const frame = envelope?.payload;
     if (!frame) return;
@@ -157,18 +166,15 @@ function createEnvelopeHandler(parts: MuxAssembly, state: ReturnType<typeof crea
     }
     if (frame.type === 'session/event') {
       recordSessionUsage(frame.sessionId, frame.event);
-      if (biliRuntime.activeTurns.has(frame.sessionId) && frame.event?.type === 'turn/end') {
-        const cur = biliRuntime.activeTurns.get(frame.sessionId);
-        const nextCount = (typeof cur === 'object' ? Number(cur?.count) || 0 : 1) - 1;
-        if (nextCount <= 0) biliRuntime.activeTurns.delete(frame.sessionId);
-        else biliRuntime.activeTurns.set(frame.sessionId, { count: nextCount, updatedAt: Date.now() });
-      }
+      if (frame.event.type === 'turn/end') releaseBiliTurn(frame.sessionId);
       const key = reverse.get(frame.sessionId);
       if (!key) {
         handleLearnerSessionEvent(frame);
         return;
       }
       if (!isCurrentSession(key, frame.sessionId)) return;
+      const controlled=handleControl({services,key,frame,cfg,currentMode,socialV2},trackTurnEvent);
+      if(controlled)return controlled;
       if (frame.event.type === 'turn/start') {
         startTurn(frame, key, currentMode, socialV2);
       }
@@ -176,9 +182,11 @@ function createEnvelopeHandler(parts: MuxAssembly, state: ReturnType<typeof crea
         recordToolEvent(frame, key);
       }
       if (frame.event.type === 'assistant/text_delta') processStreamingDelta({ frame, key, cfg, api, currentMode, social, socialV2 });
-      const { ended } = trackTurnEvent(frame.sessionId, frame.event);
+      const { ended, persisted, acknowledge } = trackTurnEvent(frame.sessionId, frame.event);
+      if (persisted) await persisted;
       if (ended && reasonIsValid(ended)) {
-        return finishTurn({ services, frame, key, ended, cfg, api, isAgyBackend, currentMode, social, socialV2 });
+        await finishTurn({ services, frame, key, ended, cfg, api, isAgyBackend, currentMode, social, socialV2 });
+        if (isCurrentSession(key, frame.sessionId)) await acknowledge();
       }
     } else {
       await handleMuxControlRequestFrame(envelope, frame);
@@ -591,6 +599,7 @@ async function sendTextTail(input: Pick<Delivery,
   if (trackTail) ownerContext?.beginTailDelivery(key);
   let firstFastEmitted = false;
   const deferredTailLive: string[] = [];
+  const liveContext = { sessionId: frame.sessionId, key, turnId: endedTurnId, streamed: false };
   if (clock && bubbles.length) clock.readyAt ??= Date.now();
   const sentFast = await sendMessagesV2(key, bubbles, delays, actualReplyId, null, {
     forwardMode: isIdiomWakeReply ? (idiomPackForward ? 'force' : 'never') : undefined,
@@ -607,13 +616,7 @@ async function sendTextTail(input: Pick<Delivery,
       if (!firstFastEmitted) {
         deferredTailLive.push(msg);
       } else {
-        emitFastReplyLive(api, {
-          sessionId: frame.sessionId,
-          key,
-          turnId: endedTurnId,
-          text: msg,
-          streamed: false,
-        });
+        emitFastReplyLive(api, { ...liveContext, text: msg });
       }
     },
     onTailBubbleFailed: () => {
@@ -641,13 +644,7 @@ async function sendTextTail(input: Pick<Delivery,
   recordSentMessagesV2(key, sentFast);
   firstFastEmitted = true;
   if (sentFast.length > 0 || deferredTailLive.length > 0) {
-    emitFastReplyLive(api, {
-      sessionId: frame.sessionId,
-      key,
-      turnId: endedTurnId,
-      entries: [...sentFast, ...deferredTailLive],
-      streamed: false,
-    });
+    emitFastReplyLive(api, { ...liveContext, entries: [...sentFast, ...deferredTailLive] });
   }
   progress.acceptedTailCnt = sentFast.length + (sentFast?.tailScheduled ? Number(sentFast.queuedTailCount) || 0 : 0);
   if (shouldSendFastSticker && sentFast.length > 0 && !(sentFast?.tailScheduled && useFastRet)) {

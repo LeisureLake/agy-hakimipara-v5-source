@@ -1,0 +1,5 @@
+# Preserve the exact source snapshot, including mixed Windows and Unix line endings.
+* -text
+*.ts whitespace=cr-at-eol
+*.mts whitespace=cr-at-eol
+*.mjs whitespace=cr-at-eol

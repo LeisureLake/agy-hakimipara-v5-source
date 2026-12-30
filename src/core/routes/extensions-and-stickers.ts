@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { inOrder } from '../v5/atomic-json-writer.js';
 import { fallbackChannel, createRouteState } from '../v5/routes-extensions-and-stickers-services.js';
 import type {
   RouteFailure,
@@ -191,15 +193,17 @@ async function handleExtensions(request: RouteRequest) {
     });
     return true;
   }
-  if (req.method === 'POST' && url.pathname === '/api/extensions/scheduler')
-    return postExtensionsScheduler({
-      readBody,
+  if (req.method === 'POST' && url.pathname === '/api/extensions/scheduler') {
+    const body = await readBody();
+    return inOrder(path.join(ROOT, 'config.json'), () => postExtensionsScheduler({
+      readBody: async () => body,
       cfg,
       sendJson,
       extensionManager,
       persistSchedulerSettings,
       log,
-    });
+    }));
+  }
   const maybeSyncQqFileBridgeMcp = (targetId = '') => {
     if (targetId && targetId !== 'qq-file-bridge') return;
     try {
@@ -286,6 +290,7 @@ function handleStickerLibrary(request: RouteRequest) {
 
   if (req.method === 'POST' && url.pathname === '/api/stickers/auto-tag')
     return postStickersAutoTag({
+      ctx, cfg,
       readBody,
       syncStickerLibrary,
       getStickerEntries,

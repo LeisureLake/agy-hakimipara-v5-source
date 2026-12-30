@@ -7,7 +7,18 @@ export interface Fallback {
   disableThinking: boolean;
 }
 
-export interface SemanticAuxConfig {
+export interface MemoryOptions {
+  memoryModelBackend:'inherit'|'antigravity'|'openai-compatible';
+  memoryAntigravityModel:string;
+  memoryOpenaiBaseUrl:string;
+  memoryOpenaiApiKey:string;
+  memoryOpenaiModel:string;
+  memoryModelFallbackToDefault:boolean;
+  autoMemberConsolidateEnabled:boolean;
+  autoMemberConsolidateMaxMembers:number;
+  autoMemberConsolidateMinPending:number;
+}
+export interface SemanticAuxConfig extends MemoryOptions {
   enabled: boolean;
   deleteCompletedSemanticTurn: boolean;
   backend: 'antigravity' | 'openai-compatible';

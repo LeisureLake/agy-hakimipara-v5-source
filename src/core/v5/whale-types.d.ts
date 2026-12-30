@@ -3,7 +3,7 @@ import type { Conversation, WhaleInput, ContactOptions } from '../whale/parity-h
 import type { History, AdminDeps, DietState, Vision } from '../whale/extension-and-admin-dispatch.js';
 import type http from 'node:http';
 import type { normalizeRepeatChainConfig } from '../group-enhancements.js';
-import type { executeHostLookupAsync } from '../v2-hybrid-speedup.js';
+import type { executeHostLookupAsync } from './host-lookup.js';
 import type { createWhaleOutboxAndTransport } from '../whale/outbox-and-transport.js';
 import type { dispatchWhaleExtensionInbound } from '../whale/extension-and-admin-dispatch.js';
 export type Req = http.IncomingMessage;

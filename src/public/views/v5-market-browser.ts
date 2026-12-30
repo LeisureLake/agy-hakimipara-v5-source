@@ -394,10 +394,9 @@ async function handleMarketAction(body: HTMLElement, target: HTMLElement) {
     return;
   }
 
-  const quickPathBtn = (
-    target.id === 'mktQuickLocalInstallBtn' ? target : target.closest?.('#mktQuickLocalInstallBtn')
-  ) as HTMLButtonElement | null;
-  if (quickPathBtn && !quickPathBtn.disabled) {
+  const actionBtn = target.closest?.<HTMLButtonElement>('#mktQuickLocalInstallBtn,#mktSaveSourceBtn,#mktCreateScaffoldBtn')
+    ?? (target as HTMLButtonElement);
+  if (actionBtn.id === 'mktQuickLocalInstallBtn' && !actionBtn.disabled) {
     const localPath =
       (document.getElementById('mktQuickLocalPath') as HTMLInputElement | null)?.value?.trim() || '';
     if (!localPath) {
@@ -408,10 +407,7 @@ async function handleMarketAction(body: HTMLElement, target: HTMLElement) {
     return;
   }
 
-  const saveSourceBtn = (
-    target.id === 'mktSaveSourceBtn' ? target : target.closest?.('#mktSaveSourceBtn')
-  ) as HTMLButtonElement | null;
-  if (saveSourceBtn && !saveSourceBtn.disabled) {
+  if (actionBtn.id === 'mktSaveSourceBtn' && !actionBtn.disabled) {
     const sourceMode = (document.getElementById('mktSourceMode') as HTMLInputElement | null)?.value || 'auto';
     const registryUrl = (document.getElementById('mktRegistryUrl') as HTMLInputElement | null)?.value || '';
     const allowRemoteImages = (document.getElementById('mktAllowRemoteImages') as HTMLInputElement | null)
@@ -431,10 +427,7 @@ async function handleMarketAction(body: HTMLElement, target: HTMLElement) {
     return;
   }
 
-  const scaffoldBtn = (
-    target.id === 'mktCreateScaffoldBtn' ? target : target.closest?.('#mktCreateScaffoldBtn')
-  ) as HTMLButtonElement | null;
-  if (scaffoldBtn && !scaffoldBtn.disabled) {
+  if (actionBtn.id === 'mktCreateScaffoldBtn' && !actionBtn.disabled) {
     const id = (document.getElementById('mktNewId') as HTMLInputElement | null)?.value?.trim() || '';
     const name = (document.getElementById('mktNewName') as HTMLInputElement | null)?.value?.trim() || '';
     const module = (document.getElementById('mktNewModule') as HTMLInputElement | null)?.value || 'ops';

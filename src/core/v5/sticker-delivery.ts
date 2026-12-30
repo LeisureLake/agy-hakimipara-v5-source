@@ -8,7 +8,7 @@ import {
   stickerForScope,
 } from '../sticker-lib.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { SocialV2MediaRoutesInputs, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { SocialV2MediaRoutesInputs, RouteError } from '../contracts/social-v2-media-contracts.js';
 
 export async function postSocialV2StickerNote({
   ctx,
@@ -174,24 +174,20 @@ export async function postSocialV2SendSticker({
     sendJson({ ok: false, error: '静默模式已开启，当前不允许发送' }, 403);
     return true;
   }
-  if (
-    replyToMessageId !== undefined &&
-    replyToMessageId !== null &&
-    String(replyToMessageId).trim() !== '' &&
-    !/^-?[1-9]\d*$/.test(String(replyToMessageId).trim())
-  ) {
+  const replyId = String(replyToMessageId ?? '').trim();
+  if (replyId && !/^-?[1-9]\d*$/.test(replyId)) {
     sendJson({ ok: false, error: 'replyToMessageId 必须是非零整数（消息 id 可能为负数）' }, 400);
     return true;
   }
   let quotedInfo = null;
   let actualReplyToMessageId = replyToMessageId;
-  if (replyToMessageId !== undefined && replyToMessageId !== null && String(replyToMessageId).trim() !== '') {
+  if (replyId) {
     const stForReply = ctx.getSocialV2State(key);
     const resolved = await ctx.resolveReplyTargetV2(
       stForReply,
       kind,
       id,
-      String(replyToMessageId).trim(),
+      replyId,
       platform,
     );
     if (!resolved) {
@@ -392,79 +388,82 @@ export async function postSocialV2CollectSticker({
     sendJson({ ok: false, error: target.error }, target.status);
     return true;
   }
-  const st = ctx.getSocialV2State(key);
-  const collectCfg = ctx.cfg.socialV2?.sticker?.collect ?? {};
-  if (collectCfg.enabled === false) {
-    sendJson({ ok: false, error: 'AI 收藏表情功能已关闭' }, 403);
-    return true;
-  }
-  const now = Date.now();
-  const maxPerMinute = Math.max(0, Number(collectCfg.maxPerMinute) || 0);
-  const maxPerHour = Math.max(0, Number(collectCfg.maxPerHour) || 0);
-  const recentMinute = (st.stickerCollectTimes || []).filter((t) => now - t < 60000).length;
-  const recentHour = (st.stickerCollectTimes || []).filter((t) => now - t < 3600000).length;
-  if (
-    (maxPerMinute > 0 && recentMinute + 1 > maxPerMinute) ||
-    (maxPerHour > 0 && recentHour + 1 > maxPerHour)
-  ) {
-    sendJson({ ok: false, error: '收藏表情太频繁了，请过一会儿再偷图' }, 429);
-    return true;
-  }
-  st.stickerCollectTimes = st.stickerCollectTimes || [];
-  st.stickerCollectTimes.push(now);
-  if (st.stickerCollectTimes.length > 500) st.stickerCollectTimes = st.stickerCollectTimes.slice(-500);
-  try {
-    const result = await ctx.collectStickerV2(key, {
-      messageId: messageRef,
-      imageIndex,
-      imageUrl,
-      fallbackUrl,
-      remark,
-      tags,
-      usage,
-      compress,
-      maxEdge,
-    });
-    if (result.deduplicated) {
-      const dupSlotIdx = st.stickerCollectTimes.indexOf(now);
-      if (dupSlotIdx >= 0) st.stickerCollectTimes.splice(dupSlotIdx, 1);
+  const collectSticker = async () => {
+    const st = ctx.getSocialV2State(key);
+    const collectCfg = ctx.cfg.socialV2?.sticker?.collect ?? {};
+    if (collectCfg.enabled === false) {
+      sendJson({ ok: false, error: 'AI 收藏表情功能已关闭' }, 403);
+      return true;
     }
-    ctx.saveSocialV2State();
-    ctx.log(
-      `[sticker] AI ${result.deduplicated ? '收藏命中已有库存(跳过重复上传)' : '收藏表情'} ${key}: ${result.emojiId} (${result.via || 'unknown'})${result.remark ? '（备注：' + result.remark + '）' : ''}${result.compressNote ? ' [' + result.compressNote + ']' : ''}`,
-    );
-    ctx.appendActivity(
-      `${key} [sticker] AI ${result.deduplicated ? '复用已有表情' : '收藏表情'}：${result.remark || result.emojiId}`,
-    );
-    sendJson({
-      ok: true,
-      key,
-      sticker: result.entry,
-      emojiId: result.emojiId,
-      remark: result.remark,
-      compressed: Boolean(result.compressed),
-      compressNote: result.compressNote || '',
-      via: result.via || 'qq_official',
-      deduplicated: Boolean(result.deduplicated),
-      ...(result.deduplicated
-        ? {
-            note: `库存中已存在同款或高度相似表情（id=${result.emojiId}），已自动跳过重复上传并复用已有收藏`,
-          }
-        : {}),
-      ...(result.duplicateOf ? { duplicateOf: result.duplicateOf } : {}),
-      ...(result.matchReason ? { matchReason: result.matchReason } : {}),
-      ...(result.matchDistance !== undefined ? { matchDistance: result.matchDistance } : {}),
-    });
-  } catch (errorValue) {
-    const error = errorValue as RouteError;
-    const idx = st.stickerCollectTimes.indexOf(now);
-    if (idx >= 0) st.stickerCollectTimes.splice(idx, 1);
+    const now = Date.now();
+    const maxPerMinute = Math.max(0, Number(collectCfg.maxPerMinute) || 0);
+    const maxPerHour = Math.max(0, Number(collectCfg.maxPerHour) || 0);
+    const recentMinute = (st.stickerCollectTimes || []).filter((t) => now - t < 60000).length;
+    const recentHour = (st.stickerCollectTimes || []).filter((t) => now - t < 3600000).length;
+    if (
+      (maxPerMinute > 0 && recentMinute + 1 > maxPerMinute) ||
+      (maxPerHour > 0 && recentHour + 1 > maxPerHour)
+    ) {
+      sendJson({ ok: false, error: '收藏表情太频繁了，请过一会儿再偷图' }, 429);
+      return true;
+    }
+    st.stickerCollectTimes = st.stickerCollectTimes || [];
+    st.stickerCollectTimes.push(now);
     if (st.stickerCollectTimes.length > 500) st.stickerCollectTimes = st.stickerCollectTimes.slice(-500);
-    ctx.saveSocialV2State();
-    ctx.log(`[sticker] AI 收藏表情失败 ${key}: ${error?.message ?? error}`);
-    sendJson({ ok: false, error: `收藏表情失败：${error?.message ?? error}` }, 500);
-  }
-  return true;
+    try {
+      const result = await ctx.collectStickerV2(key, {
+        messageId: messageRef,
+        imageIndex,
+        imageUrl,
+        fallbackUrl,
+        remark,
+        tags,
+        usage,
+        compress,
+        maxEdge,
+      });
+      if (result.deduplicated) {
+        const dupSlotIdx = st.stickerCollectTimes.indexOf(now);
+        if (dupSlotIdx >= 0) st.stickerCollectTimes.splice(dupSlotIdx, 1);
+      }
+      ctx.saveSocialV2State();
+      ctx.log(
+        `[sticker] AI ${result.deduplicated ? '收藏命中已有库存(跳过重复上传)' : '收藏表情'} ${key}: ${result.emojiId} (${result.via || 'unknown'})${result.remark ? '（备注：' + result.remark + '）' : ''}${result.compressNote ? ' [' + result.compressNote + ']' : ''}`,
+      );
+      ctx.appendActivity(
+        `${key} [sticker] AI ${result.deduplicated ? '复用已有表情' : '收藏表情'}：${result.remark || result.emojiId}`,
+      );
+      sendJson({
+        ok: true,
+        key,
+        sticker: result.entry,
+        emojiId: result.emojiId,
+        remark: result.remark,
+        compressed: Boolean(result.compressed),
+        compressNote: result.compressNote || '',
+        via: result.via || 'qq_official',
+        deduplicated: Boolean(result.deduplicated),
+        ...(result.deduplicated
+          ? {
+              note: `库存中已存在同款或高度相似表情（id=${result.emojiId}），已自动跳过重复上传并复用已有收藏`,
+            }
+          : {}),
+        ...(result.duplicateOf ? { duplicateOf: result.duplicateOf } : {}),
+        ...(result.matchReason ? { matchReason: result.matchReason } : {}),
+        ...(result.matchDistance !== undefined ? { matchDistance: result.matchDistance } : {}),
+      });
+    } catch (errorValue) {
+      const error = errorValue as RouteError;
+      const idx = st.stickerCollectTimes.indexOf(now);
+      if (idx >= 0) st.stickerCollectTimes.splice(idx, 1);
+      if (st.stickerCollectTimes.length > 500) st.stickerCollectTimes = st.stickerCollectTimes.slice(-500);
+      ctx.saveSocialV2State();
+      ctx.log(`[sticker] AI 收藏表情失败 ${key}: ${error?.message ?? error}`);
+      sendJson({ ok: false, error: `收藏表情失败：${error?.message ?? error}` }, 500);
+    }
+    return true;
+  };
+  return await collectSticker();
 }
 
 export async function getSocialV2StickerList({

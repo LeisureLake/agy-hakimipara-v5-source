@@ -154,13 +154,10 @@ async function postWechatWhaleLauncherAction({ adapter, sendJson, readBody, ctx,
       };
       needPersist = true;
     }
+    const previousOwner = String(prevWechat.ownerWechatId || '');
     const hasOwnerPatch = typeof body?.ownerWechatId === 'string';
-    const nextOwnerWechatId = hasOwnerPatch
-      ? (body.ownerWechatId as string).trim()
-      : String(prevWechat.ownerWechatId || '');
-    if (hasOwnerPatch && nextOwnerWechatId !== String(prevWechat.ownerWechatId || '')) {
-      needPersist = true;
-    }
+    const nextOwnerWechatId = hasOwnerPatch ? (body.ownerWechatId as string).trim() : previousOwner;
+    if (nextOwnerWechatId !== previousOwner) needPersist = true;
     if (needPersist) {
       const nextWhale = normalizeWhaleWebhookConfig(patchWhale, prevWhale);
       if (nextWhale.inboundToken) ctx.rememberProtectedCredential?.(nextWhale.inboundToken);

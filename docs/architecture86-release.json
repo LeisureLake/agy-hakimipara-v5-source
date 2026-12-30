@@ -1,0 +1,568 @@
+{
+  "mode": "dry-run",
+  "target": "beta",
+  "status": "blocked",
+  "resume": false,
+  "started": "2026-12-29T08:58:30.316Z",
+  "platform": "win32",
+  "versions": {
+    "node": "v24.23.0",
+    "npm": "11.21.3",
+    "git": "git version 2.56.1.windows.2",
+    "ffmpeg": "ffmpeg version N-129609-g8538c65284-20261206"
+  },
+  "gates": [
+    {
+      "name": "source-1",
+      "command": "node --version",
+      "started": "2026-12-29T08:58:51.418Z",
+      "elapsedMs": 70,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "5ccd65232e9d16366e7e6cafcb578d06b79b39de98f63f95b4e04bd153a739b5"
+    },
+    {
+      "name": "source-2",
+      "command": "npm --version",
+      "started": "2026-12-29T08:58:51.489Z",
+      "elapsedMs": 192,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "7e4aa9d98050b37cb1b6c15be8025386cf609c8be5b990b91f5385f4cbd53a11"
+    },
+    {
+      "name": "source-3",
+      "command": "git --version",
+      "started": "2026-12-29T08:58:51.682Z",
+      "elapsedMs": 90,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "ca0ce155c586e677223df70dd0f012466c6d147a282c9c910f0a0a5773e75443"
+    },
+    {
+      "name": "source-4",
+      "command": "ffmpeg -version",
+      "started": "2026-12-29T08:58:51.773Z",
+      "elapsedMs": 94,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "4d03e3bb52ff48fe50f637c571d4ac1443a9537a89c305ad9447c7613e0f2951"
+    },
+    {
+      "name": "source-5",
+      "command": "npm ci --no-audit --no-fund",
+      "started": "2026-12-29T08:58:51.868Z",
+      "elapsedMs": 2838,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "b8ba65122e81c55719be029238be4bd2e133d20c9af8635b1960f115fa6d7ca0"
+    },
+    {
+      "name": "source-6",
+      "command": "npm run baseline",
+      "started": "2026-12-29T08:58:54.706Z",
+      "elapsedMs": 3825,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "baf0618f6e3bfcfd15f717ecc3d20038b09dce8b99c87c5a3da4159481cc22e5"
+    },
+    {
+      "name": "source-7",
+      "command": "npm run build:standalone",
+      "started": "2026-12-29T08:58:58.532Z",
+      "elapsedMs": 28153,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "69fe04ac68d5840b1521501eb8883c49af029fbcc8b1672ec4a88cf458730680"
+    },
+    {
+      "name": "source-8",
+      "command": "npm run build",
+      "started": "2026-12-29T08:59:26.686Z",
+      "elapsedMs": 25938,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "5d45c05cc2c168b3e65b21994972debd5cdd504ce58a04805d2261ec0318a80f"
+    },
+    {
+      "name": "source-9",
+      "command": "npm run check:boundaries",
+      "started": "2026-12-29T08:59:52.625Z",
+      "elapsedMs": 7705,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "d76b97967b9543c11802ef48d03a880c739a6b08d7b0612ada98379820318154"
+    },
+    {
+      "name": "source-10",
+      "command": "node tools/check-complexity74.mjs",
+      "started": "2026-12-29T09:00:00.332Z",
+      "elapsedMs": 1669,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "b80162eb69e0e5941306db564d828a4af765cfb54450b3815aea19e2ddf45053"
+    },
+    {
+      "name": "source-11",
+      "command": "node tools/check-focus79.mjs",
+      "started": "2026-12-29T09:00:02.002Z",
+      "elapsedMs": 1849,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "99ee8fb4268102d17639cc10237c2cedfd6056ed2233a33575fb2079e53b8234"
+    },
+    {
+      "name": "source-12",
+      "command": "node tools/audit-io-inventory76.mjs --check",
+      "started": "2026-12-29T09:00:03.852Z",
+      "elapsedMs": 1652,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "730b6cb43271944dcdbf3921e22702c8e07c0b958192d0f08f5bcfe57b438a43"
+    },
+    {
+      "name": "source-13",
+      "command": "node tools/check-deltas77.mjs",
+      "started": "2026-12-29T09:00:05.505Z",
+      "elapsedMs": 3342,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "dc4f1582a28207a7542cff45785878592b8525d27b8c88c234185bae51ab9062"
+    },
+    {
+      "name": "source-14",
+      "command": "npm run check:quality",
+      "started": "2026-12-29T09:00:08.848Z",
+      "elapsedMs": 6793,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "d080ba6770277be6281e776339b67d73048c4ab1195416347f31dcc9dbb30910"
+    },
+    {
+      "name": "source-15",
+      "command": "node tools/check-maintenance80.mjs",
+      "started": "2026-12-29T09:00:15.642Z",
+      "elapsedMs": 3661,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "c010b5bd3114a269b5f5e9fcbbc1df351103ad69499b3b28b72f3ae42af62792"
+    },
+    {
+      "name": "source-16",
+      "command": "node tools/check-runtime81.mjs",
+      "started": "2026-12-29T09:00:19.304Z",
+      "elapsedMs": 3424,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "368808bc12d332d99bd17a1231a3efdca907687b4862c8fe775baeba4db7eb88"
+    },
+    {
+      "name": "source-17",
+      "command": "node --import ./dist/test-environment.js --test dist/tests/*.test.js",
+      "started": "2026-12-29T09:00:22.729Z",
+      "elapsedMs": 4232,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "9195af107cf0a26e88abd9275d99157f1d4b7820023e9f2bff3e23000c451f95",
+      "counts": {
+        "cancelled": 0,
+        "skipped": 0,
+        "tests": 419,
+        "pass": 419,
+        "fail": 0,
+        "todo": 0
+      }
+    },
+    {
+      "name": "source-18",
+      "command": "node --test tools/audit-*.test.mjs tools/audit-storage.mjs tools/audit-wechat-map.mjs tools/review-*.test.mjs",
+      "started": "2026-12-29T09:00:26.962Z",
+      "elapsedMs": 16639,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "d9278450a0f7d50bc8664d953e59366605a1e64035916abe535350fa40d5c150",
+      "counts": {
+        "tests": 592,
+        "pass": 592,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    {
+      "name": "source-19",
+      "command": "node tools/verify-migration-v4910.mjs",
+      "started": "2026-12-29T09:00:43.602Z",
+      "elapsedMs": 503,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "41d323d8e09d7fdfef1eceda346bbe79642b5783d0414c0ef300b6c546046ae3"
+    },
+    {
+      "name": "source-20",
+      "command": "node dist/standalone-check.js",
+      "started": "2026-12-29T09:00:44.105Z",
+      "elapsedMs": 4180,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "61a1ce988cda276f2c5307c38e7a9b0e36f138d5692df3a876151014a8b9f9a7",
+      "counts": {
+        "tests": 164,
+        "pass": 164,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    {
+      "name": "source-21",
+      "command": "node tools/verify-browser78.mjs",
+      "started": "2026-12-29T09:00:48.286Z",
+      "elapsedMs": 10097,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "a879b5f50bfda5df87505828c6db8c7d5655034524cab83e703fba84a615f116"
+    },
+    {
+      "name": "source-22",
+      "command": "node tools/verify-browser79.mjs",
+      "started": "2026-12-29T09:00:58.384Z",
+      "elapsedMs": 7915,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "f5db862dd91f4f3c8b6bfe82a9090d34af36385fad14c41b95289be314c76ccc"
+    },
+    {
+      "name": "source-23",
+      "command": "node tools/bench-manifest80.mjs",
+      "started": "2026-12-29T09:01:06.300Z",
+      "elapsedMs": 217,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "762d6a88c6ae76f6b1f183bc17845f101979dd0a7dd3850b644e0167c32dbb35"
+    },
+    {
+      "name": "source-24",
+      "command": "node tools/bench-poll81.mjs",
+      "started": "2026-12-29T09:01:06.518Z",
+      "elapsedMs": 644,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "e1c0d66444192037ddf881299e71ccd7c8e0d7d70d36570b8d0fea81f2bf86e2"
+    },
+    {
+      "name": "source-25",
+      "command": "node tools/bench-pack83.mjs",
+      "started": "2026-12-29T09:01:07.163Z",
+      "elapsedMs": 1962,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "49db91de78e769fac78e2a08a20a6a59fb7059890b84f5ad49a2b1d88f69ba5b"
+    },
+    {
+      "name": "source-26",
+      "command": "node tools/bench-delivery.mjs",
+      "started": "2026-12-29T09:01:09.126Z",
+      "elapsedMs": 532,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "a2be3a2f67b346dce7d86eceb467227d31983cc74129edfa8f343f3f31c2bef3"
+    },
+    {
+      "name": "source-27",
+      "command": "node tools/bench-workload79.mjs",
+      "started": "2026-12-29T09:01:09.659Z",
+      "elapsedMs": 1354,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "93e44feaca49561d1fbff86e43143e4ab74ffb441cb2819a4eddcde2b3826031"
+    },
+    {
+      "name": "source-28",
+      "command": "node tools/bench-wake79.mjs",
+      "started": "2026-12-29T09:01:11.014Z",
+      "elapsedMs": 394,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "05c17025acb8d7c4d6239ebae496f7b8a0ec8e8b0e292ba0be581708869ae5b1"
+    },
+    {
+      "name": "source-29",
+      "command": "npm --prefix .runtime-ts run perf:gate",
+      "started": "2026-12-29T09:01:11.409Z",
+      "elapsedMs": 1113,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "3284a7752a4ecc15754c556d8148764137134247dbd95e684bffbb107757c56b"
+    },
+    {
+      "name": "source-30",
+      "command": "npm --prefix .runtime-ts run perf:soak -- 20",
+      "started": "2026-12-29T09:01:12.523Z",
+      "elapsedMs": 20712,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "7b7a40c6c5760fc128282cedcb94f50bdeb96d05dcc568cb8d1e508d65f8c58c"
+    },
+    {
+      "name": "source-31",
+      "command": "node tools/audit-io86.mjs --check",
+      "started": "2026-12-29T09:01:33.236Z",
+      "elapsedMs": 2615,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "8c864a337358aef1647d2105e5930e195047f58aa4f8fe43224f516e44118552"
+    },
+    {
+      "name": "source-32",
+      "command": "python -X utf8 tools/verify-browser81.py",
+      "started": "2026-12-29T09:01:35.852Z",
+      "elapsedMs": 4398,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "1c8ffb3b5c7c8db91659a1f89692d38fcb5b13dcc1a00dbde263d3520c73465c"
+    },
+    {
+      "name": "source-33",
+      "command": "python -X utf8 tools/verify-owner-browser86.py",
+      "started": "2026-12-29T09:01:40.250Z",
+      "elapsedMs": 5986,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "909b34871f9a83cd502330c5b908d0593fce32d1c89c3696394e2cb7783d6d37"
+    },
+    {
+      "name": "source-34",
+      "command": "python -X utf8 tools/verify-lite86.py",
+      "started": "2026-12-29T09:01:46.236Z",
+      "elapsedMs": 3902,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "9a1051a7448ba1140488ae517bf37d4b1efaf1b73f4532e5a5e995e76bc627d3"
+    },
+    {
+      "name": "module-inventory",
+      "command": "node tools/verify-maintenance.mts --details",
+      "started": "2026-12-29T09:01:50.139Z",
+      "elapsedMs": 2401,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "0fc3739f016e0cb85c7a3575551ec57b93c1983489a17eb266d76b0d55d8a916"
+    },
+    {
+      "name": "io-inventory",
+      "command": "node tools/audit-io-inventory76.mjs",
+      "started": "2026-12-29T09:01:52.543Z",
+      "elapsedMs": 1338,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "06d5db6c8857b45f1584907079747106344dad312d5c51f715abe7d142509a7f"
+    },
+    {
+      "name": "windows-release",
+      "command": "npm run check:release:windows",
+      "started": "2026-12-29T09:01:53.884Z",
+      "elapsedMs": 187346,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "8ff6caf74f67cda4331db5fe5781bd8166b60ba304818868b9cbccac35782ef8"
+    },
+    {
+      "name": "source-clean",
+      "command": "git diff --check",
+      "started": "2026-12-29T09:05:01.235Z",
+      "elapsedMs": 116,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "tracked-privacy",
+      "command": "node scripts/privacy-scan.mjs --tracked-only --json",
+      "started": "2026-12-29T09:05:11.228Z",
+      "elapsedMs": 1583,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "4a46101b4ca6731967e5f6bdcbd9b08dd15b5e9a72b81436be13789be5376893"
+    },
+    {
+      "name": "history-privacy",
+      "command": "node scripts/privacy-scan.mjs --tracked-only --history --json",
+      "started": "2026-12-29T09:05:12.812Z",
+      "elapsedMs": 1901,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "3f49a2211a9a742da0d6fdeecf49b9e72ab5ac506bc0bb1806f5bf70d06346cf"
+    },
+    {
+      "name": "install",
+      "command": "npm ci --no-audit --no-fund",
+      "started": "2026-12-29T09:05:14.826Z",
+      "elapsedMs": 2910,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "a1da1bb4da1584d031ba7a0996ef8c0ac384efc9eb13ef8be9bae4e6db5b254e"
+    },
+    {
+      "name": "offline-imports",
+      "command": "node src/bridge.js --check-imports",
+      "started": "2026-12-29T09:05:17.806Z",
+      "elapsedMs": 675,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "2624bdc9eab7c48f543bccc345351d0efc84d76d47c3e575a0028d4c8b74b56f"
+    },
+    {
+      "name": "runtime",
+      "command": "npm run check:runtime",
+      "started": "2026-12-29T09:05:18.482Z",
+      "elapsedMs": 586,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "9990f01c7512b78e6f1cb74eb4f6983040f941fe78925e96977b9434cfd3bce0",
+      "counts": {
+        "tests": 33,
+        "pass": 33,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    {
+      "name": "package-tests",
+      "command": "npm test",
+      "started": "2026-12-29T09:05:19.069Z",
+      "elapsedMs": 166767,
+      "code": 0,
+      "signal": null,
+      "outputSha256": "7fbc512c1c63b1a08e67a0a0242fe2d603aae2d282ff01efd7341fb8fd4de781"
+    }
+  ],
+  "writes": [],
+  "blockers": [
+    "private-fast-forward-unverified"
+  ],
+  "destinations": {
+    "source": "LeisureLake/agy-hakimipara-v5-source",
+    "public": "LeisureLake/agy-hakimipara"
+  },
+  "source": {
+    "commit": "3bda538b82c6c85af1901490b66507a714a61fd7",
+    "outside": {
+      "docs/ASTRA-OWNER-GROUP-BRIDGE.md": "34cd4934d8597b2f788ccebd256204f6e438375e1bbd2fe04f1c1693d19480f2",
+      "docs/ASTRA-V5-RELEASE-PLAN.md": "130a71d100f9899f851433ff387bd71ca9733da5f6220db7e33cce2c93358adb",
+      "docs/GITHUB-ISSUES-PR-V5-AUDIT.md": "4e7be805395faa1c66f360e7bc7f94fb50a51d1741cd19fd8417f1112df5730f",
+      "docs/V5-SYNC-IO-BASELINE85.csv": "20c4b7a9489b0a21a22444b1aeb8fea6cd71c88304c08f1c69df71cf8f8b8c99"
+    }
+  },
+  "privateBase": "c03a2bd926c93b063842734fc6e96a7f402ac448",
+  "publicBase": "3d92e4335fa113a58d2de444beb312a953c0ac1a",
+  "sourcePrivacy": {
+    "tracked": 2540,
+    "personalPaths": 0,
+    "credentialFiles": 0
+  },
+  "original": {
+    "tag": "8b8878eab1ced5b8e4d557e9f41afa59c7604b84",
+    "singer": "0169d308a15d46ef653d45cd5d1766f4657e8663",
+    "suites": 196,
+    "fixtures": 8
+  },
+  "privateConfirmed": true,
+  "remote": {
+    "source": "c03a2bd926c93b063842734fc6e96a7f402ac448",
+    "public": "3d92e4335fa113a58d2de444beb312a953c0ac1a"
+  },
+  "modules": {
+    "files": 973,
+    "emptyCatches": 0,
+    "functionsOver150": 0,
+    "sourceFilesOver1000": 0,
+    "filesWithFunctionOver1000": 0,
+    "atLeast95": 973
+  },
+  "io": {
+    "module": 0,
+    "sync": 916,
+    "async": 8
+  },
+  "failedGroups": [],
+  "windows": {
+    "filename": "windows.json",
+    "passed": 196,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "timedOut": 0,
+    "todo": 0,
+    "missing": 0,
+    "registry": "0169d308a15d46ef653d45cd5d1766f4657e8663",
+    "subtests": 1390,
+    "exitCodeOnly": 44
+  },
+  "runtimeInstall": {
+    "old": true,
+    "current": true,
+    "includeDeps": true,
+    "consoleAssets": 142
+  },
+  "fingerprint": "e9ab8b7e1a34c2695ea065e3f713241cd8176d2af30f7c0ee367a18684f7a09b",
+  "version": "5.0.0-beta.1",
+  "stage": {
+    "tree": "25f464c046caf48deb28e678a25a50b5a3a9c8c8",
+    "normalized": 2,
+    "tracked": 1362,
+    "added": 38,
+    "modified": 572,
+    "deleted": 0,
+    "fingerprint": "30b5ac960be75a3bf67f45ea9f555ac4c200a0c110d2aed5fcdb493e81d5574f",
+    "originalTests": 196,
+    "fixtures": 8
+  },
+  "privacy": {
+    "tracked": 1362,
+    "hits": 0,
+    "source": "git ls-files",
+    "rules": [],
+    "historyHits": 0
+  },
+  "beforeInstall": {
+    "old": true,
+    "current": true,
+    "includeDeps": false,
+    "consoleAssets": 142
+  },
+  "afterInstall": {
+    "old": true,
+    "current": true,
+    "includeDeps": true,
+    "consoleAssets": 142
+  },
+  "failedPackageGroups": [],
+  "package": {
+    "filename": "package.json",
+    "passed": 196,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "timedOut": 0,
+    "todo": 0,
+    "missing": 0,
+    "registry": "0169d308a15d46ef653d45cd5d1766f4657e8663",
+    "subtests": 1390,
+    "exitCodeOnly": 44
+  },
+  "proposal": {
+    "source": "3bda538b82c6c85af1901490b66507a714a61fd7",
+    "target": "beta",
+    "privateBase": "c03a2bd926c93b063842734fc6e96a7f402ac448",
+    "publicBase": "3d92e4335fa113a58d2de444beb312a953c0ac1a",
+    "tree": "25f464c046caf48deb28e678a25a50b5a3a9c8c8",
+    "artifact": "edf76cc75cb9baa7fc1ea4eaf2c7335350d9c7af"
+  },
+  "localChecks": "passed",
+  "finished": "2026-12-29T09:08:31.194Z"
+}

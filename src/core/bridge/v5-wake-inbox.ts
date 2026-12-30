@@ -1,6 +1,6 @@
 declare const currentMode: string;
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import { notifySessionUnreadAdvancement } from '../routes/http-abort-and-error-helpers.js';
+import { notifySessionUnreadAdvancement } from '../v5/session-activity.js';
 import { rememberIncomingRef } from './group-member-reply-resolver.js';
 import { sanitizeDisplayName } from '../memory-sqlite.js';
 import { truncateText, truncateTextTail } from '../md-to-plain.js';
@@ -130,10 +130,23 @@ export function createWakeInbox(services: Pick<WakeServices,
       userId,
       quoteTargetIsSelf,
       habitEvidence,
+      waitForMemory: extraMeta?.waitForMemory,
     } satisfies ReceivedMessage;
   }
   return prepareIncoming;
 }
+function refreshTopics(st: Conversation, plainContent: string, textContent: string) {
+  const lowerPlain = String(plainContent ?? textContent ?? '');
+  for (const t of st.activeTopics || []) {
+    if (!t || typeof t !== 'object') continue;
+    const prefix = String(t.text || '').slice(0, 10);
+    const topicHit = prefix.length > 0 && lowerPlain.includes(prefix);
+    const participantHit =
+      Array.isArray(t.participants) && t.participants.some((p) => p && lowerPlain.includes(String(p)));
+    if (topicHit || participantHit) t.lastMentionAt = Date.now();
+  }
+}
+
 export function recordWakeMessage(
   services: Pick<WakeServices,
   | 'checkOwnerChat' | 'onOwnerPrivateIncomingV2' | 'observeIncomingSlangReactionV2'
@@ -156,6 +169,7 @@ export function recordWakeMessage(
     userId,
     quoteTargetIsSelf,
     habitEvidence,
+    waitForMemory,
   }: ReceivedMessage,
 ) {
   const {
@@ -221,16 +235,9 @@ export function recordWakeMessage(
     st.recentMessages.splice(0, st.recentMessages.length - recentLimit);
   st.unread.push(msg);
   if (st.unread.length > unreadLimit) st.unread.splice(0, st.unread.length - unreadLimit);
-  const lowerPlain = String(plainContent ?? textContent ?? '');
-  for (const t of st.activeTopics || []) {
-    if (!t || typeof t !== 'object') continue;
-    const topicHit =
-      String(t.text || '').length > 0 && lowerPlain.includes(String(t.text || '').slice(0, 10));
-    const participantHit =
-      Array.isArray(t.participants) && t.participants.some((p) => p && lowerPlain.includes(String(p)));
-    if (topicHit || participantHit) t.lastMentionAt = Date.now();
-  }
-  const bfImages = canBackfillVision(cfg) && isGroupSessionKey(key) ? pickBackfillableImages(safeMedia) : [];
+  refreshTopics(st, plainContent, textContent);
+  const groupSession = isGroupSessionKey(key);
+  const bfImages = canBackfillVision(cfg) && groupSession ? pickBackfillableImages(safeMedia) : [];
   if (bfImages.length > 0 && runtimeDb) {
     msg.visionStatus = 'queued';
     try {
@@ -254,12 +261,16 @@ export function recordWakeMessage(
       fallbackChannel.publish('bridge.wake-prompt-and-scheduler:notify:appendSocialV2Message.enqueueTask', cause);
     }
   }
+  // Social history is restored before pending L0 recovery. The legacy importer
+  // must not replay modern inbox rows, especially those excluded by policy.
+  const remember = cfg.socialV2?.memoryV2?.enabled !== false && !ownerContext?.isTargetKey?.(key);
+  if (waitForMemory || !remember) Object.assign(msg, { skipMemoryBackfill: true });
   saveSocialV2State({ key });
-  if (cfg.socialV2?.memoryV2?.enabled !== false && !ownerContext?.isTargetKey?.(key)) {
+  if (remember) {
     const evNick = sender && sender !== '私聊' ? sender : '';
-    sqliteMemory.recordEvent({
+    const event = {
       scope: key,
-      groupId: isGroupSessionKey(key) ? parsePlatformKey(key)?.id || '' : '',
+      groupId: groupSession ? parsePlatformKey(key)?.id || '' : '',
       userId: userId != null ? String(userId) : '',
       nickname: evNick,
       text: interactionText,
@@ -267,7 +278,13 @@ export function recordWakeMessage(
       isDirectToBot: Boolean(quoteTargetIsSelf),
       habitEvidence,
       ts: msg.time,
-    });
+    };
+    if (waitForMemory && sqliteMemory.recordEventAsync) waitForMemory(
+      sqliteMemory.recordEventAsync({ ...event, messageId: msg.messageId }).catch(() => {
+        fallbackChannel.publish('bridge.wake-inbox:memory-write', new Error('L0 事件未能持久化'));
+      }),
+    );
+    else sqliteMemory.recordEvent(event);
   }
   return msg;
 }
@@ -285,6 +302,7 @@ interface ReceivedMessage {
   userId: Id | null;
   quoteTargetIsSelf: boolean;
   habitEvidence: boolean;
+  waitForMemory?: Extra['waitForMemory'];
 }
 export type { AppendMessage } from './v5-wake-types.js';
 

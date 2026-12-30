@@ -224,6 +224,13 @@ async function saveModelAndEffortNow() {
     msg.textContent = '自动保存中…';
     msg.className = 'meta';
   }
+  const refreshAfterSave = async () => {
+    await refreshDshModel(false, { keepMsg: true });
+    pulseElementClass(document.getElementById('dshModelText'), 'is-ms-chip-pulse', 600);
+    pulseElementClass(document.getElementById('msActiveEffortChip'), 'is-ms-chip-pulse', 600);
+    if (typeof renderV2WakeMonitor === 'function') void renderV2WakeMonitor();
+    refresh();
+  };
   try {
     if (scopeKey && typeof saveSessionModelOverride === 'function') {
       const r = await saveSessionModelOverride(scopeKey, { model, effort });
@@ -240,11 +247,7 @@ async function saveModelAndEffortNow() {
       }
       if (typeof showConsoleToast === 'function')
         showConsoleToast(`已为 ${info.displayName} 切换为 ${savedModel}`);
-      await refreshDshModel(false, { keepMsg: true });
-      pulseElementClass(document.getElementById('dshModelText'), 'is-ms-chip-pulse', 600);
-      pulseElementClass(document.getElementById('msActiveEffortChip'), 'is-ms-chip-pulse', 600);
-      if (typeof renderV2WakeMonitor === 'function') void renderV2WakeMonitor();
-      refresh();
+      await refreshAfterSave();
       return;
     }
 
@@ -260,11 +263,7 @@ async function saveModelAndEffortNow() {
       }
       updateLiveModelChip(savedModel, r.reasoningEffort || effort);
       if (typeof showConsoleToast === 'function') showConsoleToast(`全局模型已自动保存为 ${savedModel}`);
-      await refreshDshModel(false, { keepMsg: true });
-      pulseElementClass(document.getElementById('dshModelText'), 'is-ms-chip-pulse', 600);
-      pulseElementClass(document.getElementById('msActiveEffortChip'), 'is-ms-chip-pulse', 600);
-      if (typeof renderV2WakeMonitor === 'function') void renderV2WakeMonitor();
-      refresh();
+      await refreshAfterSave();
     } else if (msg) {
       msg.textContent = '保存失败：' + (r.error || '未知错误');
       msg.className = 'meta err';
@@ -335,12 +334,14 @@ if (__ovSilentSeg) {
 (document.getElementById('silentToggle') as HTMLInputElement | null)?.addEventListener('change', function () {
   void setOverviewSilentMode((this as HTMLInputElement).checked ? 'silent' : 'active');
 });
-document.getElementById('tsSend')!.addEventListener('click', async () => {
-  const r = await api('/api/test-send', 'POST', {
+document.getElementById('tsSend')!.addEventListener('click', async ev => {
+  const payload = {
     kind: (document.getElementById('tsKind') as HTMLInputElement).value,
     id: (document.getElementById('tsId') as HTMLInputElement).value.trim(),
     message: (document.getElementById('tsMsg') as HTMLInputElement).value,
-  });
+  };
+  if (window.__catTouchClicks?.has(ev) && !await uiConfirm('确认向目标 ' + payload.id + ' 发送测试消息？')) return;
+  const r = await api('/api/test-send', 'POST', payload);
   document.getElementById('tsMsg2')!.textContent = r.ok
     ? '✅ 已发送 message_id=' + r.message_id
     : '❌ ' + (r.error || '失败');

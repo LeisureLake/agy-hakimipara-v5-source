@@ -114,6 +114,7 @@ async function startCascade(
     confirmed,
   }: ReturnType<typeof prepareBootstrap>,
 ) {
+  const effectiveModel = targetModel || 'flash';
   if (diagNotes.length > 0) {
     log(`[client-ls] CreateConversation 未就绪 (${diagNotes.join('；')})，切换 StartCascade 底层通道…`);
   }
@@ -121,7 +122,7 @@ async function startCascade(
     return {
       convId: '',
       endpoint: activeEndpoint,
-      effectiveModel: targetModel || 'flash',
+      effectiveModel,
       aborted: true,
     };
   }
@@ -132,7 +133,7 @@ async function startCascade(
     return {
       convId: '',
       endpoint: activeEndpoint,
-      effectiveModel: targetModel || 'flash',
+      effectiveModel,
       aborted: true,
     };
   }
@@ -142,7 +143,7 @@ async function startCascade(
       return {
         convId: '',
         endpoint: activeEndpoint,
-        effectiveModel: targetModel || 'flash',
+        effectiveModel,
         aborted: true,
       };
     }
@@ -170,7 +171,7 @@ async function startCascade(
         return {
           convId: casId,
           endpoint: activeEndpoint,
-          effectiveModel: targetModel || 'flash',
+          effectiveModel,
           aborted: true,
         };
       }

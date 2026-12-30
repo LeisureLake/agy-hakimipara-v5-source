@@ -19,6 +19,21 @@ function createStep(session: WatchSession, stopAutonomousWatch: StopWatch) {
   const { runtime, getConfig, clock, cdp, decideFn, state, getRoleName, log, recordObservation, onShareToMemory } = session;
   let activeStepEpoch: number | null = null;
   let decisionPending = false;
+  function watchObservation(
+    state: NonNullable<Awaited<ReturnType<NonNullable<typeof cdp>['observeVideo']>>>['state'],
+    decision: { topic: string; signal: string; comment: string },
+  ) {
+    return {
+      url: state?.canonicalUrl || state?.url || '',
+      title: state?.title || state?.pageTitle || '',
+      author: state?.author || '',
+      danmaku: state?.danmaku || [],
+      topic: decision.topic,
+      signal: decision.signal,
+      comment: decision.comment,
+    };
+  }
+
   async function runOneWatchStep(nowMs = Date.now()) {
     if (!runtime.running) return;
     if (nowMs >= runtime.expiresAt) {
@@ -95,15 +110,7 @@ function createStep(session: WatchSession, stopAutonomousWatch: StopWatch) {
       runtime.lastDecision = decision;
       runtime.stepsDone += 1;
 
-      const recorded = recordObservation({
-        url: obs?.state?.canonicalUrl || obs?.state?.url || '',
-        title: obs?.state?.title || obs?.state?.pageTitle || '',
-        author: obs?.state?.author || '',
-        danmaku: obs?.state?.danmaku || [],
-        topic: decision.topic,
-        signal: decision.signal,
-        comment: decision.comment,
-      });
+      const recorded = recordObservation(watchObservation(obs?.state, decision));
 
       if (
         decision.worthSharing &&

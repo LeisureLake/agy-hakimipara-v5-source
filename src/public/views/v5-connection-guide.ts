@@ -231,13 +231,19 @@ function buildObStatusChip(label: string, value: unknown, { warn = false } = {})
   return chip;
 }
 
-function renderObStatusCard(r: ObConsoleReply, w: WhitelistSnapshot) {
+function obStatusNodes() {
   const dotEl = document.getElementById('obStatusDot') as HTMLInputElement;
   const titleEl = document.getElementById('obStatusTitle') as HTMLInputElement;
   const subEl = document.getElementById('obStatusSub') as HTMLInputElement;
   const chipsEl = document.getElementById('obStatusChips') as HTMLInputElement;
   const connectSec = document.getElementById('section-onboarding-step2') as HTMLInputElement;
   if (!dotEl || !titleEl || !subEl || !chipsEl || !connectSec) return;
+  return { dotEl, titleEl, subEl, chipsEl };
+}
+function renderObStatusCard(r: ObConsoleReply, w: WhitelistSnapshot) {
+  const nodes = obStatusNodes();
+  if (!nodes) return;
+  const { dotEl, titleEl, subEl, chipsEl } = nodes;
 
   const ob = r?.onebot || {};
   const connected = Boolean(
@@ -262,25 +268,25 @@ function renderObStatusCard(r: ObConsoleReply, w: WhitelistSnapshot) {
   }
   subEl.className = 'meta';
 
-  chipsEl.replaceChildren();
+  const chips: HTMLElement[] = [];
   const presetObj = obPresetsCache.find((x) => x.id === ob.preset);
   let fwText = presetObj?.title || ob.preset || '未选择';
   if (r?.implementation?.app_name) {
     const ver = r.implementation.app_version ? ` ${r.implementation.app_version}` : '';
     fwText += ` · ${r.implementation.app_name}${ver}`;
   }
-  chipsEl.appendChild(buildObStatusChip('框架', fwText));
+  chips.push(buildObStatusChip('框架', fwText));
 
   const modeLabel = isRev ? '反向 WS' : ob.mode === 'hybrid' ? '正向 WS + HTTP' : '正向 WS';
   let addrText = isRev ? r?.reverseWsUrl || '' : ob.wsUrl || '未填';
   if (ob.mode === 'hybrid' && ob.httpUrl) addrText += ` + ${ob.httpUrl}`;
-  chipsEl.appendChild(buildObStatusChip('连接', `${modeLabel} ${addrText}`.trim()));
+  chips.push(buildObStatusChip('连接', `${modeLabel} ${addrText}`.trim()));
 
-  chipsEl.appendChild(buildObStatusChip('Token', ob.hasToken ? '已设置' : '未设置', { warn: !ob.hasToken }));
+  chips.push(buildObStatusChip('Token', ob.hasToken ? '已设置' : '未设置', { warn: !ob.hasToken }));
 
   const groupsCnt = Array.isArray(w?.allow?.groups) ? w.allow.groups.length : 0;
   const privateCnt = Array.isArray(w?.allow?.private) ? w.allow.private.length : 0;
-  chipsEl.appendChild(
+  chips.push(
     buildObStatusChip('白名单', `${groupsCnt} 个群 · ${privateCnt} 个私聊`, {
       warn: groupsCnt === 0 && privateCnt === 0,
     }),
@@ -309,7 +315,8 @@ function renderObStatusCard(r: ObConsoleReply, w: WhitelistSnapshot) {
     agyText = '备用 API 已就绪';
     agyWarn = false;
   }
-  chipsEl.appendChild(buildObStatusChip('AI 引擎', agyText, { warn: agyWarn }));
+  chips.push(buildObStatusChip('AI 引擎', agyText, { warn: agyWarn }));
+  chipsEl.replaceChildren(...chips);
 
   const manualDetails = document.getElementById('obManualPresetDetails') as HTMLDetailsElement;
   if (manualDetails) {

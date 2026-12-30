@@ -1,4 +1,5 @@
-import type { Bot, Ports, Sessions } from './qq-types.js';
+import {groupContext} from './shared-group-context.js';
+import type { Bot, Ports, Sessions, Row } from './qq-types.js';
 
 export type QueueAssembly = {
   outboundHost: Pick<Ports,
@@ -19,13 +20,13 @@ export type QueueAssembly = {
     | 'isOwnerQqSessionKey' | 'isOwnerPrivateSessionKey' | 'getOwnerInteropContext' | 'allowed'
   >;
   conversationFlow: Pick<Ports,
-    | 'saveSocialV2State' | 'disarmPendingWakeLease' | 'resolveSessionRole'
+    | 'groupStateDir' | 'saveSocialV2State' | 'disarmPendingWakeLease' | 'resolveSessionRole'
     | 'isSessionAllowedInCurrentMode' | 'isDirectedAtAi' | 'rememberSelfSentMessageId'
     | 'markGroupMuted' | 'sessionPolicy' | 'readRoleState' | 'proactiveTargetEnabled'
     | 'ensureSession' | 'enqueueForRetry'
   >;
   wakeContext: Pick<Ports,
-    | 'getSocialV2State' | 'extractContextQueryV2' | 'wakeReasonSeq' | 'buildWakePromptV2'
+    | 'getSocialV2State' | 'extractContextQueryV2' | 'wakeReasonSeq' | 'buildWakePromptV2' | 'prepareWakePromptV2'
     | 'buildWakeSnapshotV2' | 'preCacheWakeSnapshotImages' | 'currentRoleHint'
     | 'buildContextBlock' | 'withSlangContext' | 'resolveMediaList'
   >;
@@ -92,6 +93,8 @@ export function createQueueBase(parts: QueueAssembly) {
     sessionPolicy: parts.conversationFlow.sessionPolicy,
     isSessionAllowedInCurrentMode: parts.conversationFlow.isSessionAllowedInCurrentMode,
     readRoleState: parts.conversationFlow.readRoleState,
+    groupContext: (key:string,row?:Row) => groupContext(parts.conversationFlow.groupStateDir??'',key,
+      String(parts.botIdentity.getSelfUserId()??''),parts.conversationFlow.resolveSessionRole(key)??'',row),
     resolveSessionRole: parts.conversationFlow.resolveSessionRole,
     isDirectedAtAi: parts.conversationFlow.isDirectedAtAi,
     saveSocialV2State: parts.conversationFlow.saveSocialV2State,
@@ -101,6 +104,7 @@ export function createQueueBase(parts: QueueAssembly) {
     enqueueForRetry: parts.conversationFlow.enqueueForRetry,
     getSocialV2State: parts.wakeContext.getSocialV2State,
     extractContextQueryV2: parts.wakeContext.extractContextQueryV2,
+    prepareWakePromptV2: parts.wakeContext.prepareWakePromptV2,
     buildWakePromptV2: parts.wakeContext.buildWakePromptV2,
     buildWakeSnapshotV2: parts.wakeContext.buildWakeSnapshotV2,
     preCacheWakeSnapshotImages: parts.wakeContext.preCacheWakeSnapshotImages,

@@ -3,7 +3,7 @@ import type { Endpoint } from '../client-ls/model-catalog-and-bootstrap.js';
 import { archiveWriter, shouldDeferArchiveUntilIdle } from '../client-ls-maintenance.js';
 import os from 'node:os';
 import { performanceOptions } from '../turn-performance.js';
-import { extractSafeSentencePrefix } from '../v2-hybrid-speedup.js';
+import { extractSafeSentencePrefix } from './fast-envelope.js';
 
 export type Fields = Record<string, unknown>;
 
@@ -175,7 +175,7 @@ export function hasPendingGuidedBubble(text: unknown) {
   return !extractSafeSentencePrefix(body + tail);
 }
 
-export { shouldDeferArchiveUntilIdle } from '../client-ls-maintenance.js';
+export { archiveHintForLegacyCaller as shouldDeferArchiveUntilIdle } from '../client-ls-maintenance.js';
 
 export function normalizeTurnOptions({
   perf,

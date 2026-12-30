@@ -316,16 +316,17 @@ export function handleDnd5eSkillCheck({
 
   let sheetBonus = 0;
   let bonusNote = '';
-  if (attrs[normSkill] !== undefined) {
-    const rawVal = Number(attrs[normSkill]);
+  const value = attrs[normSkill];
+  const abKey = DND_SKILL_TO_ABILITY[normSkill];
+  if (value !== undefined) {
+    const rawVal = Number(value);
     if (DND_ABILITY_KEYS.has(normSkill) && rawVal >= 1 && rawVal <= 30) {
       sheetBonus = Math.floor((rawVal - 10) / 2);
       bonusNote = `(属性${rawVal}调整${sheetBonus >= 0 ? `+${sheetBonus}` : sheetBonus})`;
     } else {
       sheetBonus = rawVal;
     }
-  } else if (DND_SKILL_TO_ABILITY[normSkill] && attrs[DND_SKILL_TO_ABILITY[normSkill]] !== undefined) {
-    const abKey = DND_SKILL_TO_ABILITY[normSkill];
+  } else if (abKey && attrs[abKey] !== undefined) {
     const abVal = Number(attrs[abKey]);
     sheetBonus = Math.floor((abVal - 10) / 2);
     bonusNote = `(${abKey.toUpperCase()}${abVal}调整)`;
@@ -337,35 +338,38 @@ export function handleDnd5eSkillCheck({
   const totalMod = sheetBonus + extraMod + buffMod;
   const modStr = totalMod === 0 ? '' : totalMod > 0 ? ` + ${totalMod}` : ` - ${Math.abs(totalMod)}`;
 
-  const lines = [];
-  let critEvent = null;
+  const lines: string[] = [];
+  let critEvent: {type: string; skill: string; roll: number; total: number; label: string; who: typeof who} | null = null;
   let copySlot = '';
-  for (let i = 0; i < repeat; i += 1) {
-    const d1 = rollSingleDie(20);
-    const d2 = advMode ? rollSingleDie(20) : d1;
-    const nat = advMode === 'adv' ? Math.max(d1, d2) : advMode === 'dis' ? Math.min(d1, d2) : d1;
-    const finalTotal = nat + totalMod;
-    const diceDesc = advMode
-      ? `2d20${advMode === 'adv' ? '优势' : '劣势'}[${d1},${d2}]→${nat}`
-      : `1d20(${nat})`;
-    const natTag = nat === 20 ? ' 🌟自然20！' : nat === 1 ? ' 💀自然1！' : '';
-    const passed = nat === 20 || (nat !== 1 && (dcTarget === null || finalTotal >= dcTarget));
-    const dcTag = dcTarget !== null ? ` / DC${dcTarget} → ${passed ? '✅成功' : '❌失败'}` : '';
-    lines.push(`${diceDesc}${modStr}${bonusNote} = ${finalTotal}${natTag}${dcTag}`);
-    if (nat === 20) copySlot = 'crit_success';
-    else if (nat === 1) copySlot = 'fumble';
-    else if (dcTarget !== null && !copySlot) copySlot = passed ? 'regular' : 'fail';
-    if ((nat === 20 || nat === 1) && !critEvent) {
-      critEvent = {
-        type: 'dnd_check',
-        skill: skillRaw,
-        roll: nat,
-        total: finalTotal,
-        label: nat === 20 ? '🌟 自然20' : '💀 自然1',
-        who,
-      };
+  const rollChecks = () => {
+    for (let i = 0; i < repeat; i += 1) {
+      const d1 = rollSingleDie(20);
+      const d2 = advMode ? rollSingleDie(20) : d1;
+      const nat = advMode === 'adv' ? Math.max(d1, d2) : advMode === 'dis' ? Math.min(d1, d2) : d1;
+      const finalTotal = nat + totalMod;
+      const diceDesc = advMode
+        ? `2d20${advMode === 'adv' ? '优势' : '劣势'}[${d1},${d2}]→${nat}`
+        : `1d20(${nat})`;
+      const natTag = nat === 20 ? ' 🌟自然20！' : nat === 1 ? ' 💀自然1！' : '';
+      const passed = nat === 20 || (nat !== 1 && (dcTarget === null || finalTotal >= dcTarget));
+      const dcTag = dcTarget !== null ? ` / DC${dcTarget} → ${passed ? '✅成功' : '❌失败'}` : '';
+      lines.push(`${diceDesc}${modStr}${bonusNote} = ${finalTotal}${natTag}${dcTag}`);
+      if (nat === 20) copySlot = 'crit_success';
+      else if (nat === 1) copySlot = 'fumble';
+      else if (dcTarget !== null && !copySlot) copySlot = passed ? 'regular' : 'fail';
+      if ((nat === 20 || nat === 1) && !critEvent) {
+        critEvent = {
+          type: 'dnd_check',
+          skill: skillRaw,
+          roll: nat,
+          total: finalTotal,
+          label: nat === 20 ? '🌟 自然20' : '💀 自然1',
+          who,
+        };
+      }
     }
-  }
+  };
+  rollChecks();
 
   const body = repeat === 1 ? lines[0] : '\n' + lines.map((l, i) => `#${i + 1}: ${l}`).join('\n');
   if (isHidden) {

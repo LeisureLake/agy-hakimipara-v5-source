@@ -13,55 +13,68 @@ import { ensureRuntimeInitialized, resolveNodeRuntimeExecutable } from '../runti
 import { isSafeGitBranchName, normalizeUpdaterConfig, resolveUpdaterTarget } from '../self-updater.js';
 import { PROCESS_BOOT_AT, PROCESS_BOOT_ID, computeBridgeCodeFingerprint, readLiveSidecarGuardian, spawnReplacementBridgeDetached } from '../bridge-lifecycle.js';
 
+// Keep the staging directory alive until every in-flight copy settles.
+async function copyUpdateFiles(root: string, stage: string, files: string[], optional = false) {
+  for (let i = 0; i < files.length; i += 4) {
+    const batch = files.slice(i, i + 4);
+    const results = await Promise.allSettled(batch.map(rel =>
+      fs.promises.copyFile(path.join(root, rel), path.join(stage, rel))));
+    for (const result of results) {
+      if (result.status === 'fulfilled') continue;
+      if (optional && (result.reason as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw result.reason;
+    }
+  }
+}
+
 /**
  * 在线热更新前静默备份用户配置、角色状态与角色卡，防止升级中断或外部覆盖导致配置丢失。
  * 保留最近 5 份快照。
  */
-function backupUserDataBeforeUpdate(dataDir: string, log: Context['log']) {
+async function backupUserDataBeforeUpdate(dataDir: string, log: Context['log']) {
   if (!dataDir) return;
+  const backupsRoot = path.join(dataDir, 'state', 'update-backups');
+  let pending = '';
   try {
-    const backupsRoot = path.join(dataDir, 'state', 'update-backups');
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const snapDir = path.join(backupsRoot, `backup-${stamp}-${process.pid}`);
-    fs.mkdirSync(snapDir, { recursive: true });
-    for (const rel of [
-      'config.json',
-      path.join('state', 'current-role.json'),
-      path.join('state', 'mode.json'),
-    ]) {
-      const src = path.join(dataDir, rel);
-      if (fs.existsSync(src)) {
-        const dst = path.join(snapDir, rel);
-        fs.mkdirSync(path.dirname(dst), { recursive: true });
-        fs.copyFileSync(src, dst);
-      }
+    await fs.promises.mkdir(backupsRoot, { recursive: true });
+    pending = await fs.promises.mkdtemp(path.join(backupsRoot, '.pending-'));
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const snapDir = path.join(backupsRoot, 'backup-' + stamp + '-' + path.basename(pending).slice(-6));
+    await fs.promises.mkdir(path.join(pending, 'state'));
+    await copyUpdateFiles(dataDir, pending, ['config.json', 'state/current-role.json', 'state/mode.json'], true);
+    const roles = await fs.promises.readdir(path.join(dataDir, 'roles'), { withFileTypes: true }).catch(
+      (err: NodeJS.ErrnoException) => {
+        if (err.code === 'ENOENT') return null;
+        throw err;
+      },
+    );
+    if (roles) {
+      await fs.promises.mkdir(path.join(pending, 'roles'));
+      const files = roles.filter(entry => entry.isFile() && entry.name.endsWith('.md'))
+        .map(entry => path.join('roles', entry.name));
+      await copyUpdateFiles(dataDir, pending, files);
     }
-    const rolesSrcDir = path.join(dataDir, 'roles');
-    if (fs.existsSync(rolesSrcDir)) {
-      const rolesDstDir = path.join(snapDir, 'roles');
-      fs.mkdirSync(rolesDstDir, { recursive: true });
-      for (const entry of fs.readdirSync(rolesSrcDir, { withFileTypes: true })) {
-        if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
-        fs.copyFileSync(path.join(rolesSrcDir, entry.name), path.join(rolesDstDir, entry.name));
-      }
-    }
-    const allSnaps = fs
-      .readdirSync(backupsRoot, { withFileTypes: true })
+    await fs.promises.rename(pending, snapDir);
+    pending = '';
+    const allSnaps = (await fs.promises.readdir(backupsRoot, { withFileTypes: true }))
       .filter((d) => d.isDirectory() && d.name.startsWith('backup-'))
       .map((d) => d.name)
       .sort();
     while (allSnaps.length > 5) {
       const oldest = allSnaps.shift()!;
       try {
-        fs.rmSync(path.join(backupsRoot, oldest), { recursive: true, force: true });
+        await fs.promises.rm(path.join(backupsRoot, oldest), { recursive: true, force: true });
       } catch (cause) {
         fallbackChannel.publish('routes.usage-and-system:cleanup:backupUserDataBeforeUpdate.rmSync', cause);
       }
     }
     log?.(`[updater] 已在更新前自动备份用户配置与角色卡 -> ${snapDir}`);
   } catch (caught) {
-    const err = caught as RouteFailure;
-    log?.(`[updater] 更新前自动备份警告（已忽略，继续更新）: ${err?.message ?? err}`);
+    const full = (caught as NodeJS.ErrnoException)?.code === 'ENOSPC';
+    throw Error(full ? '更新前备份空间不足，请释放空间后重试' : '更新前备份失败，请检查文件与权限后重试');
+  } finally {
+    if (pending) await fs.promises.rm(pending, { recursive: true, force: true }).catch(cause =>
+      fallbackChannel.publish('routes.usage-and-system:cleanup:pending-backup', cause));
   }
 }
 
@@ -105,6 +118,10 @@ export function createUsageAndSystemRoutes(ctx: Context) {
     }
   };
 }
+function pathExists(file: string) {
+  return fs.promises.access(file).then(() => true, () => false);
+}
+
 async function handleVersion({
   req,
   url,
@@ -120,6 +137,7 @@ async function handleVersion({
 }: SystemRequest) {
   if (req.method === 'GET' && url.pathname === '/api/system/version') {
     const ownerState = resolveOwnerState();
+    const consoleAssetVer = typeof getConsoleAssetVer === 'function' ? getConsoleAssetVer() : '';
     sendJson({
       ok: true,
       bootId: PROCESS_BOOT_ID,
@@ -129,8 +147,9 @@ async function handleVersion({
       codeFingerprint: computeBridgeCodeFingerprint(CODE_ROOT),
       restarting: Boolean(ownerState.restarting),
       ownerState: ownerState.snapshot(),
-      uiAssetVer: typeof getConsoleAssetVer === 'function' ? getConsoleAssetVer() : '',
-      local: getLocalVersionInfo(CODE_ROOT),
+      uiAssetVer: consoleAssetVer,
+      consoleAssetVer,
+      local: await getLocalVersionInfo(CODE_ROOT),
       updaterConfig: normalizeUpdaterConfig(cfg?.updater),
       installedDir: getInstalledPluginDir(),
     });
@@ -182,13 +201,14 @@ async function handleVersion({
         sendJson({ ok: false, error: `非法的分支名称：${qBranch}` }, 400, { safeError: true });
         return true;
       }
-      const targetRoot = fs.existsSync(getInstalledPluginDir()) ? getInstalledPluginDir() : CODE_ROOT;
+      const installedDir = getInstalledPluginDir();
+      const targetRoot = await pathExists(installedDir) ? installedDir : CODE_ROOT;
       const rawUpd = cfg?.updater && typeof cfg.updater === 'object' ? (cfg.updater as Fields) : {};
       const hasExplicitCfgChannel =
         typeof rawUpd.betaEnabled === 'boolean' || Boolean(rawUpd.channel) || Boolean(rawUpd.branch);
       let effChannel = qChannel;
       if (!effChannel && !qBranch && !hasExplicitCfgChannel) {
-        const localInfo = getLocalVersionInfo(targetRoot);
+        const localInfo = await getLocalVersionInfo(targetRoot);
         if (/^5\.\d+\.\d+-(?:beta|alpha|rc)(?:$|[.-])/i.test(String(localInfo?.version || ''))) {
           effChannel = 'beta';
         }
@@ -356,7 +376,7 @@ async function prepareUpdate(
     typeof rawUpd.betaEnabled === 'boolean' || Boolean(rawUpd.channel) || Boolean(rawUpd.branch);
   let effReqCh = reqCh;
   if (!effReqCh && !reqBr && !hasExplicitCfgChannel) {
-    const localInfo = ctx.getLocalVersionInfo?.(fs.existsSync(targetPluginDir) ? targetPluginDir : CODE_ROOT);
+    const localInfo = await ctx.getLocalVersionInfo?.(await pathExists(targetPluginDir) ? targetPluginDir : CODE_ROOT);
     if (/^5\.\d+\.\d+-(?:beta|alpha|rc)(?:$|[.-])/i.test(String(localInfo?.version || ''))) {
       effReqCh = 'beta';
     }
@@ -440,7 +460,7 @@ function createPostApply(
   const schedulePostApply = () => {
     const postApplyTimer = setTimeout(() => {
       void (async () => {
-        if (fs.existsSync(ROOT)) {
+        if (await pathExists(ROOT)) {
           try {
             ensureRuntimeInitialized(ROOT);
           } catch (cause) {
@@ -490,7 +510,7 @@ function createPostApply(
           ownerState.restarting = true;
           log('[updater] 在线更新完成，正在平滑退出子进程以便守护器加载新版代码…');
           try {
-            host.__qqCatGracefulStopSubsystems?.({ closeServers: true });
+            await host.__qqCatGracefulStopSubsystems?.({ closeServers: true });
           } catch (cause) {
             fallbackChannel.publish(
               'routes.usage-and-system:fallback:schedulePostApply.__qqCatGracefulStopSubsystems', cause,
@@ -506,7 +526,7 @@ function createPostApply(
           } catch (cause) {
             fallbackChannel.publish('routes.usage-and-system:write:schedulePostApply.saveSocialV2State', cause);
           }
-          releaseLock();
+          await releaseLock();
           const stateDir = ROOT ? path.join(ROOT, 'state') : '';
           const hasLiveSidecar = Boolean(
             process.env.QQ_CAT_SIDECAR_MODE && readLiveSidecarGuardian(stateDir).alive,
@@ -518,7 +538,7 @@ function createPostApply(
           ) {
             try {
               const nextBridge = path.join(
-                fs.existsSync(targetPluginDir) ? targetPluginDir : CODE_ROOT,
+                await pathExists(targetPluginDir) ? targetPluginDir : CODE_ROOT,
                 'src',
                 'bridge.js',
               );
@@ -559,7 +579,7 @@ function createPipeline(
   setProgress: SetProgress,
 ) {
   const executeUpdatePipeline = async () => {
-    backupUserDataBeforeUpdate(ROOT, log);
+    await backupUserDataBeforeUpdate(ROOT, log);
     const res = await performOnlineUpdate({
       codeRoot: CODE_ROOT,
       targetPluginDir,

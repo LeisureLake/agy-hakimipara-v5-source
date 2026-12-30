@@ -14,7 +14,7 @@ import {
 import type { PluginCallback } from '../extensions/manifest-utils.js';
 import { replyCommandContext, verifiedOwnerInput } from '../extensions/reply-subscriptions.js';
 import { runObservation } from '../plugin-host.js';
-import { createExtensionVoiceDeliveryTicket } from '../routes/route-guards.js';
+import { createExtensionVoiceDeliveryTicket } from './delivery-guards.js';
 import { ACTION_TIMEOUT_MS, HOOK_TIMEOUT_MS, noSource, reason } from './extension-common.js';
 interface Lane {
   running: boolean;
@@ -502,20 +502,36 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
     getMenuCatalog,
     hasMatchingMenuConsumer,
   } = runtime;
+  function commandReply<T>(res: { recordToHistory?: unknown; historySummary?: unknown; reply?: unknown; recordUserMessage?: unknown }, extensionId: T) {
+    const recordToHistory = res.recordToHistory === true;
+    const historySummary = recordToHistory ? sanitizeExtensionHistoryText(res.historySummary) : '';
+    return {
+      handled: true,
+      extensionId,
+      reply: typeof res.reply === 'string' ? res.reply : '',
+      ...(recordToHistory
+        ? {
+            recordToHistory: true,
+            ...(res.recordUserMessage === false ? { recordUserMessage: false } : {}),
+          }
+        : {}),
+      ...(historySummary ? { historySummary } : {}),
+    };
+  }
   async function dispatchCommand(text: string, ctx: Context, replySource: Source, targetExtensionId = '') {
     await lifecycle.servingBarrier;
     const raw = String(text ?? '').trim();
     if (!raw.startsWith('/')) return { handled: false };
     const cleanTargetId = String(targetExtensionId || '').trim();
-    const [cmdToken = '', ...restParts] = raw.split(/\s+/);
-    const hasActiveCandidate = () =>
-      [...registry.values()].some(
-        (rec) =>
-          !rec.loadFailed &&
-          !disabledIds.has(rec.id) &&
-          (!cleanTargetId || rec.id === cleanTargetId) &&
-          Boolean(rec.commands?.[cmdToken]),
-      );
+    const cmdToken = raw.split(/\s+/, 1)[0]!;
+    const hasActiveCandidate = () => {
+      for (const rec of registry.values()) {
+        if (rec.loadFailed || disabledIds.has(rec.id)) continue;
+        if (cleanTargetId && rec.id !== cleanTargetId) continue;
+        if (rec.commands?.[cmdToken]) return true;
+      }
+      return false;
+    };
     if (!hasActiveCandidate()) {
       if (!pendingReloads.size) return { handled: false };
       await lifecycle.reloadChain;
@@ -554,20 +570,7 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
           }
         }
         if (res?.handled || res?.matched) {
-          const recordToHistory = res.recordToHistory === true;
-          const historySummary = recordToHistory ? sanitizeExtensionHistoryText(res.historySummary) : '';
-          return {
-            handled: true,
-            extensionId: res.extensionId || res.pluginId,
-            reply: typeof res.reply === 'string' ? res.reply : '',
-            ...(recordToHistory
-              ? {
-                  recordToHistory: true,
-                  ...(res.recordUserMessage === false ? { recordUserMessage: false } : {}),
-                }
-              : {}),
-            ...(historySummary ? { historySummary } : {}),
-          };
+          return commandReply(res, res.extensionId || res.pluginId);
         }
       } catch (err) {
         log(`[extensions] 沙箱命令 ${cmdToken} 调用异常: ${reason(err)}`);
@@ -575,7 +578,7 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
       return { handled: false };
     }
 
-    const argsText = restParts.join(' ');
+    const argsText = raw.slice(cmdToken.length).trim().replace(/\s+/g, ' ');
     for (const rec of registry.values()) {
       if (rec.loadFailed || disabledIds.has(rec.id) || (cleanTargetId && rec.id !== cleanTargetId)) continue;
       const handler = rec.commands?.[cmdToken];
@@ -597,20 +600,7 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
         );
         rec.hitCount = (rec.hitCount || 0) + 1;
         if (isPlainObject(res) && (res.handled || res.reply)) {
-          const recordToHistory = res.recordToHistory === true;
-          const historySummary = recordToHistory ? sanitizeExtensionHistoryText(res.historySummary) : '';
-          return {
-            handled: true,
-            extensionId: rec.id,
-            reply: typeof res.reply === 'string' ? res.reply : '',
-            ...(recordToHistory
-              ? {
-                  recordToHistory: true,
-                  ...(res.recordUserMessage === false ? { recordUserMessage: false } : {}),
-                }
-              : {}),
-            ...(historySummary ? { historySummary } : {}),
-          };
+          return commandReply(res, rec.id);
         }
       } catch (err) {
         rec.errorCount = (rec.errorCount || 0) + 1;

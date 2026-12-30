@@ -1,5 +1,6 @@
 import { isExternalChatBackendMode } from '../external-chat-backend.js';
-import { resolveTurnReadOnlyPolicy, syncWakeImageTaskLease, computeTurnReadOnlyLeaseMs } from '../v2-hybrid-speedup.js';
+import { resolveTurnReadOnlyPolicy, computeTurnReadOnlyLeaseMs } from '../v5/turn-access-policy.js';
+import { syncWakeImageTaskLease } from '../v5/wake-intents.js';
 import { looksLikeUnfinished } from '../v2-wait.js';
 import { isPrivateSessionKey } from '../platform-key.js';
 import type { PromptOptions } from './v5-wake-types.js';
@@ -108,7 +109,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
   | 'formatMemoryV2' | 'isOwnerPrivateSessionKey' | 'isOwnerQqSessionKey' | 'getOwnerInteropContext' | 'cfg'
   | 'socialV2' | 'allowed' | 'canonicalV2Key' | 'resolveLinkedPeer' | 'resolveSessionRole'
   | 'ownerContext' | 'sharedMemory'
->, turn: ResolveWakeIdentityResult) {
+>, turn: ResolveWakeIdentityResult, legacyGroupContext = false) {
   const {
     formatMemoryV2,
     isOwnerPrivateSessionKey,
@@ -137,13 +138,14 @@ export function collectWakeHistory(services: Pick<WakeServices,
     key,
   } = turn;
 
+  const onlyRelevant = onDemandActive && reason !== 'bootstrap';
+  const direct = Number(directSeq) > 0;
   // 只为可省略的旧条目准备短版，原文仍用于既有指纹去重，完整快照不参与此预算。
   const shortHistory: { text?: string } | null =
-    compactHistory && useDiet && Number(directSeq) > 0 ? {} : null;
+    compactHistory && useDiet && direct ? {} : null;
   const rawMemoryText = providerActive ? '' : formatMemoryV2(st, contextQuery, shortHistory);
   const memoryText =
-    onDemandActive &&
-    reason !== 'bootstrap' &&
+    onlyRelevant &&
     rawMemoryText &&
     !hasQueryRelevanceOverlap(rawMemoryText, contextQuery)
       ? ''
@@ -160,7 +162,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
   const legacySkipped = Boolean(
     useDiet &&
     Number.isSafeInteger(directSeq) &&
-    Number(directSeq) > 0 &&
+    direct &&
     legacySig &&
     (legacySig === dietCursor?.lastLegacySig || shownSig === dietCursor?.lastLegacySig) &&
     (dietCursor?.legacySkips || 0) < 3,
@@ -182,6 +184,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
   const rawCrossGroupLine = providerActive
     ? ''
     : buildWakeCrossSessionMemoryBlock({
+        legacyGroupContext,
         key,
         cfg,
         socialV2,
@@ -201,8 +204,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
     isOwnerMemorySession &&
     /^(?:proactiveCheck|ownerMorningAlarm|ownerEventAlarm|ownerStartupCheck)/i.test(String(reason || ''));
   const crossGroupLine =
-    onDemandActive &&
-    reason !== 'bootstrap' &&
+    onlyRelevant &&
     !isProactiveOwnerWake &&
     rawCrossGroupLine &&
     !hasQueryRelevanceOverlap(rawCrossGroupLine, contextQuery)
@@ -214,7 +216,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
         isOwnerSession: isOwnerMemorySession,
         isGroupSession: isGroupSessionKey(key),
         contextQuery,
-        onlyRelevant: onDemandActive && reason !== 'bootstrap',
+        onlyRelevant,
       });
   return Object.assign(turn, { activeOwnerInterop, sharedMemLine, crossGroupLine, memoryLine });
 }
@@ -244,12 +246,10 @@ export function selectWakeMemories(services: Pick<WakeServices, 'sqliteMemory' |
   if (isFreshRotation || reason === 'bootstrap') {
     sqliteMemory.clearRecentInjections?.(key);
   }
-  const lastIncomingMsg = [...(Array.isArray(scopedSt.recentMessages) ? scopedSt.recentMessages : [])]
-    .reverse()
-    .find((m) => m && !m.isSelf);
-  const recentHumanLines = (Array.isArray(scopedSt.recentMessages) ? scopedSt.recentMessages : [])
-    .filter((m) => m && !m.isSelf)
-    .slice(-4)
+  const humans = scopedSt.recentMessages?.filter(m => m && !m.isSelf) ?? [];
+  const target = (m: typeof humans[number]) => m && !m.isSelf && m.seq === turn.triggerSeq;
+  const lastIncomingMsg = humans.find(target) ?? (providerActive ? undefined : st.unread?.find(target)) ?? humans.at(-1);
+  const recentHumanLines = humans.slice(-4)
     .map((m) => String(m.plain || m.text || ''));
   const specBundle =
     !providerActive && !onDemandActive && !isFreshRotation && reason !== 'bootstrap'
@@ -291,53 +291,56 @@ export function selectWakeMemories(services: Pick<WakeServices, 'sqliteMemory' |
             ),
           })
       : '';
-  const sqliteMemLine = sqliteMemText ? `${sqliteMemText}\n\n` : '';
-  const providerMemText = providerActive ? buildProviderMemoryBlock(effectiveMaskCtx) : '';
-  const providerMemLine = providerMemText ? `${providerMemText}\n\n` : '';
-  const sqliteMemSig = hashDietTextSig(sqliteMemLine);
-  const sharedMemSig = hashDietTextSig(sharedMemLine);
-  const sqliteSkipped = Boolean(
-    useDiet &&
-    sqliteMemSig &&
-    dietCursor &&
-    dietCursor?.lastSqliteMemSig === sqliteMemSig &&
-    (Number(dietCursor?.sqliteSkipStreak) || 0) < 3,
-  );
-  const sharedSkipped = Boolean(
-    useDiet &&
-    sharedMemSig &&
-    dietCursor &&
-    dietCursor?.lastSharedMemSig === sharedMemSig &&
-    (Number(dietCursor?.sharedSkipStreak) || 0) < 3,
-  );
-  if (dietMeta && typeof dietMeta === 'object') {
-    dietMeta.sqliteMemSig = sqliteMemSig;
-    dietMeta.sharedMemSig = sharedMemSig;
-    dietMeta.sqliteSkipped = sqliteSkipped;
-    dietMeta.sharedSkipped = sharedSkipped;
-  }
-  const interactionHint =
-    !providerActive &&
-    cfg.socialV2?.memoryV2?.enabled !== false &&
-    lastIncomingMsg &&
-    scopedSt.unread?.some((m) => m.seq === lastIncomingMsg.seq && !m.isSelf) &&
-    !['proactiveCheck', 'ownerEventAlarm', 'ownerMorningAlarm', 'timeout', 'replyCheck'].includes(reason)
-      ? sqliteMemory.privateInteractionHint?.(key, lastIncomingMsg) ||
-        ((checkOwnerChat(key) || isGroupSessionKey(key)) &&
-          sqliteMemory.growth?.hint(key, lastIncomingMsg.plain, Date.now(), lastIncomingMsg.time))
-      : '';
-  const effSqliteMemLine =
-    (sqliteSkipped ? '' : sqliteMemLine) + (interactionHint ? `【本次相处提示】${interactionHint}\n\n` : '');
-  const effSharedMemLine = sharedSkipped ? '' : sharedMemLine;
-  return Object.assign(turn, {
-    specBundle,
-    recentHumanLines,
-    lastIncomingMsg,
-    providerMemLine,
-    effSharedMemLine,
-    effSqliteMemLine,
-    sqliteMemText,
-  });
+  const selectMemoryLines = () => {
+    const sqliteMemLine = sqliteMemText ? `${sqliteMemText}\n\n` : '';
+    const providerMemText = providerActive ? buildProviderMemoryBlock(effectiveMaskCtx) : '';
+    const providerMemLine = providerMemText ? `${providerMemText}\n\n` : '';
+    const sqliteMemSig = hashDietTextSig(sqliteMemLine);
+    const sharedMemSig = hashDietTextSig(sharedMemLine);
+    const sqliteSkipped = Boolean(
+      useDiet &&
+      sqliteMemSig &&
+      dietCursor &&
+      dietCursor?.lastSqliteMemSig === sqliteMemSig &&
+      (Number(dietCursor?.sqliteSkipStreak) || 0) < 3,
+    );
+    const sharedSkipped = Boolean(
+      useDiet &&
+      sharedMemSig &&
+      dietCursor &&
+      dietCursor?.lastSharedMemSig === sharedMemSig &&
+      (Number(dietCursor?.sharedSkipStreak) || 0) < 3,
+    );
+    if (dietMeta && typeof dietMeta === 'object') {
+      dietMeta.sqliteMemSig = sqliteMemSig;
+      dietMeta.sharedMemSig = sharedMemSig;
+      dietMeta.sqliteSkipped = sqliteSkipped;
+      dietMeta.sharedSkipped = sharedSkipped;
+    }
+    const interactionHint =
+      !providerActive &&
+      cfg.socialV2?.memoryV2?.enabled !== false &&
+      lastIncomingMsg &&
+      scopedSt.unread?.some((m) => m.seq === lastIncomingMsg.seq && !m.isSelf) &&
+      !['proactiveCheck', 'ownerEventAlarm', 'ownerMorningAlarm', 'timeout', 'replyCheck'].includes(reason)
+        ? sqliteMemory.privateInteractionHint?.(key, lastIncomingMsg) ||
+          ((checkOwnerChat(key) || isGroupSessionKey(key)) &&
+            sqliteMemory.growth?.hint(key, lastIncomingMsg.plain, Date.now(), lastIncomingMsg.time))
+        : '';
+    const effSqliteMemLine =
+      (sqliteSkipped ? '' : sqliteMemLine) + (interactionHint ? `【本次相处提示】${interactionHint}\n\n` : '');
+    const effSharedMemLine = sharedSkipped ? '' : sharedMemLine;
+    return Object.assign(turn, {
+      specBundle,
+      recentHumanLines,
+      lastIncomingMsg,
+      providerMemLine,
+      effSharedMemLine,
+      effSqliteMemLine,
+      sqliteMemText,
+    });
+  };
+  return selectMemoryLines();
 }
 export type SelectWakeMemoriesResult = ReturnType<typeof selectWakeMemories>;
 export function describeWakeStatus<T extends ComposeSleepGuidanceResult>(services: Pick<WakeServices,
@@ -419,54 +422,57 @@ export function describeWakeStatus<T extends ComposeSleepGuidanceResult>(service
     : agyDailySchedule.buildPromptInjection(key, undefined, { compact: useCompactLife });
   const scheduleLine = scheduleText ? `${scheduleText}\n\n` : '';
   const groupStyleText = isGroupSessionKey(key) ? groupStyleManager.buildPromptInjection(key) : '';
-  const groupStyleLine = groupStyleText ? `${groupStyleText}\n\n` : '';
-  const wc = st.wakeConfig || {};
-  const wcTr = wc.triggers || {};
-  const wcMode = wc.mode === 'active' ? '活跃' : '潜水';
-  const wcTime = wc.infinite
-    ? '无限'
-    : wc.sleepUntil && Number.isFinite(Date.parse(String(wc.sleepUntil)))
-      ? `有限至 ${new Date(wc.sleepUntil).toLocaleString()}`
-      : '未设时间';
-  const wcTriggers = [];
-  if (wcTr.atMention) wcTriggers.push('@');
-  if (wcTr.nameMention) wcTriggers.push('名字');
-  if (Array.isArray(wcTr.keywords) && wcTr.keywords.length) wcTriggers.push('关键词');
-  if (wcTr.question) wcTriggers.push('提问');
-  if (wcTr.poke) wcTriggers.push('拍一拍');
-  if (Array.isArray(wcTr.speakerIds) && wcTr.speakerIds.length)
-    wcTriggers.push(`指定成员(${wcTr.speakerIds.length}:${wcTr.speakerIds.join(',')})`);
-  if (wcTr.anyMessage) wcTriggers.push('任意消息');
-  if (Number(wcTr.probability) > 0) wcTriggers.push(`概率${wcTr.probability}`);
-  const wakeLine = `【当前唤醒】${wcMode}，${wcTime}${wcTriggers.length ? `；触发：${wcTriggers.join('/')}` : ''}\n\n`;
-  const initialPromptText =
-    !providerActive && (reason === 'bootstrap' || isFreshRotation) ? formatInitialPromptV2(key) : '';
-  const initialPromptLine = initialPromptText ? `${initialPromptText}\n\n` : '';
-  const effCgForKey = resolveEffectiveContextGuard(cfg.agy?.contextGuard, key);
-  const carryoverLine = isFreshRotation
-    ? buildCarryoverDigestV2(scopedSt, effCgForKey.carryoverMessages ?? 14, snapshotRecent)
-    : '';
-  const skipLegacyTimeSense =
-    checkOwnerChat(key) &&
-    (reason === 'proactiveCheck' || reason === 'ownerEventAlarm' || reason === 'ownerMorningAlarm');
-  const timeSenseLine = skipLegacyTimeSense
-    ? ''
-    : buildTimeSenseLine(
-        scopedSt,
-        thinShellActive ? { thinShell: true } : useDiet || onDemandActive ? { compact: true } : undefined,
-      );
-  return Object.assign(turn, {
-    wakeLine,
-    companionLine,
-    scheduleLine,
-    groupStyleLine,
-    isLifeDetailQuery,
-    initialPromptLine,
-    carryoverLine,
-    statusLine,
-    timeSenseLine,
-    ownerCircContext,
-  });
+  const describeGroupActivity = () => {
+    const groupStyleLine = groupStyleText ? `${groupStyleText}\n\n` : '';
+    const wc = st.wakeConfig || {};
+    const wcTr = wc.triggers || {};
+    const wcMode = wc.mode === 'active' ? '活跃' : '潜水';
+    const wcTime = wc.infinite
+      ? '无限'
+      : wc.sleepUntil && Number.isFinite(Date.parse(String(wc.sleepUntil)))
+        ? `有限至 ${new Date(wc.sleepUntil).toLocaleString()}`
+        : '未设时间';
+    const wcTriggers = [];
+    if (wcTr.atMention) wcTriggers.push('@');
+    if (wcTr.nameMention) wcTriggers.push('名字');
+    if (Array.isArray(wcTr.keywords) && wcTr.keywords.length) wcTriggers.push('关键词');
+    if (wcTr.question) wcTriggers.push('提问');
+    if (wcTr.poke) wcTriggers.push('拍一拍');
+    if (Array.isArray(wcTr.speakerIds) && wcTr.speakerIds.length)
+      wcTriggers.push(`指定成员(${wcTr.speakerIds.length}:${wcTr.speakerIds.join(',')})`);
+    if (wcTr.anyMessage) wcTriggers.push('任意消息');
+    if (Number(wcTr.probability) > 0) wcTriggers.push(`概率${wcTr.probability}`);
+    const wakeLine = `【当前唤醒】${wcMode}，${wcTime}${wcTriggers.length ? `；触发：${wcTriggers.join('/')}` : ''}\n\n`;
+    const initialPromptText =
+      !providerActive && (reason === 'bootstrap' || isFreshRotation) ? formatInitialPromptV2(key) : '';
+    const initialPromptLine = initialPromptText ? `${initialPromptText}\n\n` : '';
+    const effCgForKey = resolveEffectiveContextGuard(cfg.agy?.contextGuard, key);
+    const carryoverLine = isFreshRotation
+      ? buildCarryoverDigestV2(scopedSt, effCgForKey.carryoverMessages ?? 14, snapshotRecent)
+      : '';
+    const skipLegacyTimeSense =
+      checkOwnerChat(key) &&
+      (reason === 'proactiveCheck' || reason === 'ownerEventAlarm' || reason === 'ownerMorningAlarm');
+    const timeSenseLine = skipLegacyTimeSense
+      ? ''
+      : buildTimeSenseLine(
+          scopedSt,
+          thinShellActive ? { thinShell: true } : useDiet || onDemandActive ? { compact: true } : undefined,
+        );
+    return Object.assign(turn, {
+      wakeLine,
+      companionLine,
+      scheduleLine,
+      groupStyleLine,
+      isLifeDetailQuery,
+      initialPromptLine,
+      carryoverLine,
+      statusLine,
+      timeSenseLine,
+      ownerCircContext,
+    });
+  };
+  return describeGroupActivity();
 }
 export type DescribeWakeStatusResult = ReturnType<typeof describeWakeStatus>;
 
@@ -483,6 +489,7 @@ export function createWakeRequest(
     dietMeta = null,
     maxPromptChars = Infinity,
     directSeq = null,
+    triggerSeq = 0,
     snapshotRecent = [],
     episodeLine = '',
     providerScopeContext = null,
@@ -490,6 +497,7 @@ export function createWakeRequest(
 ) {
   return {
     key,
+    triggerSeq,
     providerScopeContext,
     episodeLine,
     rotatedReason,

@@ -7,7 +7,7 @@ import type {
   normalizeExternalApiConfig,
 } from '../external-chat-backend.js';
 import type { archiveClientConversationQuietly } from '../client-ls-runner.js';
-import type { createAsyncAtomicJsonWriter } from '../v2-hybrid-speedup.js';
+import type { createAsyncAtomicJsonWriter } from './atomic-json-writer.js';
 import type { AgJob, AgSession, TurnHost } from '../agy/client-ls-and-external-turns.js';
 import type { WarmEntry } from '../agy/cli-turn-executor.js';
 

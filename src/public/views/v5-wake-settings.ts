@@ -1,16 +1,16 @@
 async function requestContactCache(manual: boolean) {
   const requestEpoch = { ...contactCacheViewEpoch };
-  const btn = document.getElementById('obLoadContactsBtn') as HTMLButtonElement | null;
-  const msg = document.getElementById('obContactsMsg');
-  if (manual && btn) btn.disabled = true;
-  if (manual && msg) {
+  const btn = manual ? document.getElementById('obLoadContactsBtn') as HTMLButtonElement | null : null;
+  const msg = manual ? document.getElementById('obContactsMsg') : null;
+  if (btn) btn.disabled = true;
+  if (msg) {
     msg.textContent = '正在从 OneBot 机器人读取群与好友列表…';
     msg.className = 'meta';
   }
   try {
     const r = await api('/api/onebot/contacts');
     if (!r || !r.ok) {
-      if (manual && msg) {
+      if (msg) {
         msg.textContent =
           '⚠️ ' + (r?.error || 'OneBot 尚未连接，当前仅展示已配置白名单与已有会话（也可展开下方手动输入群号）');
         msg.className = 'meta err';
@@ -30,21 +30,24 @@ async function requestContactCache(manual: boolean) {
         if (plat === 'qq') namePatch[`group:${gid}`] = g.group_name;
       }
     }
-    for (const f of r.friends || []) {
-      const uid = String(f.user_id || '').trim();
-      if (!uid) continue;
-      const plat = f.platform === 'wechat' ? 'wechat' : 'qq';
-      if (requestEpoch[plat] !== contactCacheViewEpoch[plat]) continue;
-      if (plat === 'qq' && r.self && String(r.self.user_id) === uid) continue;
-      if (plat === 'wechat' && r.wechatSelf && String(r.wechatSelf.user_id) === uid) continue;
-      const metaKey = f.contactKey || `${plat}:${uid}`;
-      obLoadedFriendsMeta.set(metaKey, f);
-      const fname = f.remark || f.nickname;
-      if (fname) {
-        namePatch[`${plat}:private:${uid}`] = fname;
-        if (plat === 'qq') namePatch[`private:${uid}`] = fname;
+    const indexFriends = () => {
+      for (const f of r.friends || []) {
+        const uid = String(f.user_id || '').trim();
+        if (!uid) continue;
+        const plat = f.platform === 'wechat' ? 'wechat' : 'qq';
+        if (requestEpoch[plat] !== contactCacheViewEpoch[plat]) continue;
+        if (plat === 'qq' && r.self && String(r.self.user_id) === uid) continue;
+        if (plat === 'wechat' && r.wechatSelf && String(r.wechatSelf.user_id) === uid) continue;
+        const metaKey = f.contactKey || `${plat}:${uid}`;
+        obLoadedFriendsMeta.set(metaKey, f);
+        const fname = f.remark || f.nickname;
+        if (fname) {
+          namePatch[`${plat}:private:${uid}`] = fname;
+          if (plat === 'qq') namePatch[`private:${uid}`] = fname;
+        }
       }
-    }
+    };
+    indexFriends();
     if (typeof applyLiveSessionNames === 'function' && Object.keys(namePatch).length > 0) {
       applyLiveSessionNames(namePatch);
     }
@@ -57,19 +60,19 @@ async function requestContactCache(manual: boolean) {
     }
     if (typeof evaluateObQuotaRisk === 'function') evaluateObQuotaRisk();
     if (typeof renderUnifiedSessionsTable === 'function') renderUnifiedSessionsTable();
-    if (manual && msg) {
+    if (msg) {
       const gLen = r.groups?.length || 0;
       const fLen = r.friends?.length || 0;
       msg.textContent = `✅ 已同步 ${gLen} 个群聊、${fLen} 位好友（在下方列表切到「未启用」或「全部」即可开启新群白名单）。`;
       msg.className = 'meta ok';
     }
   } catch (err) {
-    if (manual && msg) {
+    if (msg) {
       msg.textContent = '❌ ' + ((err as Error)?.message ?? err);
       msg.className = 'meta err';
     }
   } finally {
-    if (manual && btn) btn.disabled = false;
+    if (btn) btn.disabled = false;
   }
 }
 

@@ -289,7 +289,7 @@ async function postJson(url:URL, addresses:string[], options:Post) {
   for (let i = 0; i < attempts; i += 1) {
     const remaining = deadline - Date.now();
     if (remaining <= 500) break;
-    const budget = attempts === 1 ? options.timeoutMs : Math.min(remaining, Math.ceil(options.timeoutMs / 2));
+    const budget = Math.min(remaining, Math.ceil(options.timeoutMs / attempts));
     try {
       return await postJsonOnce(url, list[i]!, { ...options, timeoutMs: budget });
     } catch (error) {

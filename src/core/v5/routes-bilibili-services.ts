@@ -1,8 +1,8 @@
-import type { ConfigFiles } from '../routes/http.js';
-import type { Request, Tools, Fields } from '../routes/http.js';
+import type { ConfigFiles } from '../contracts/http.js';
+import type { Request, Tools, Fields } from '../contracts/http.js';
 import type * as Bili from '../bili-client.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
-import type { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
+import type { evaluateReplyGuard } from './reply-output-guard.js';
 
 export { fallbackChannel };
 

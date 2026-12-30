@@ -335,7 +335,7 @@ const CLIENT_LS_SLIM_TOOL_DESCRIPTIONS: Record<string, string> = Object.freeze({
   qq_send_bili_digest_forward: '将 B 站视频链接、MP4 文件与省流总结打包成合并转发聊天记录发送到当前会话（支持 throughSeq 一步收尾）。',
   music_listen: '解析歌曲，必要时用 read_file 读取返回的音频（必传 token，无需传 key）。',
   music_search: '搜索歌曲（必传 token，无需传 key）。',
-  qq_share_music: '搜歌并向当前会话发送可播放音乐分享卡片（支持 comment 与 throughSeq）。',
+  qq_share_music: '搜歌并向当前会话发送歌曲链接或音乐分享卡片（支持 comment 与 throughSeq）。',
   qq_compose_music: '向 AI 编曲工坊提交结构化乐谱 JSON 后台编译 MIDI 并渲染音频发回当前会话（免角色卡、防聊天刷屏截断）。',
   desktop_hakimi_memory_list: '【仅限IDE编程窗口·聊天会话禁调】无会话key时读共享记忆（聊天请调qq_shared_memory_list）。',
   desktop_hakimi_memory_add: '【仅限IDE编程窗口·聊天会话禁调】无会话key时写共享记忆（聊天请调qq_shared_memory_add）。',
@@ -600,12 +600,11 @@ if (cfg.socialV2?.tools?.getImages !== false) {
         const content = [];
         const textParts = [];
         for (const img of images) {
-          if (img?.data && img?.mimeType) {
-            textParts.push(`[${img.kind === 'face' ? '表情' : '图片'}${img.index ?? ''}${img.text ? ' ' + img.text : ''}]`);
-            content.push({ type: 'image', mimeType: img.mimeType, data: img.data });
-          } else {
-            textParts.push(`[${img.kind === 'face' ? '表情' : '图片'}${img.index ?? ''}${img.text ? ' ' + img.text : '（获取失败）'}]`);
-          }
+          const available = img?.data && img?.mimeType;
+          const label = img?.kind === 'face' ? '表情' : '图片';
+          const detail = img?.text ? ' ' + img.text : available ? '' : '（获取失败）';
+          textParts.push(`[${label}${img?.index ?? ''}${detail}]`);
+          if (available) content.push({ type: 'image', mimeType: img.mimeType, data: img.data });
         }
         if (data?.selfReferenceImage?.data && data?.selfReferenceImage?.mimeType) {
           content.push({

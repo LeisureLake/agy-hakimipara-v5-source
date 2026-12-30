@@ -1,3 +1,4 @@
+import { parseStoredSessionScope } from '../platform-key.js';
 export interface Sticker {
   id: string;
   md5?: string;
@@ -16,12 +17,14 @@ export interface Sticker {
   usage?: string;
   tags?: string[] | undefined;
   disabled?: boolean;
+  hiddenReason?: string;
   source?: string;
   builtin?: boolean;
   noteScope?: string;
   tagsCustomized?: boolean;
   descCustomized?: boolean;
   collectedScope?: string;
+  imagePublic?: boolean;
   useCount?: number;
   lastUsedAt?: number;
   lastContext?: string;
@@ -154,6 +157,7 @@ export function getStickerPrivacyScope(entry: Partial<Sticker>) {
   if (entry.collectedScope && entry.collectedScope !== 'global') {
     return normalizeNoteScope(entry.collectedScope);
   }
+  if (entry.imagePublic === true && entry.collectedScope === 'global') return 'global';
   const nScope = normalizeNoteScope(entry.noteScope);
   if (
     nScope !== 'global' &&
@@ -202,6 +206,15 @@ export function filterStickerEntries(
   });
 }
 
+function stickerScopes(entry: Record<string,unknown>){
+  return {
+    ...(entry.disabled === true && ['dedup', 'deleted'].includes(String(entry.hiddenReason))
+      ? { hiddenReason: String(entry.hiddenReason) } : {}),
+    noteScope: normalizeNoteScope(entry.noteScope),
+    ...(entry.imagePublic === true && entry.collectedScope === 'global' ? {imagePublic:true} : {}),
+    ...(entry.collectedScope ? { collectedScope: normalizeNoteScope(entry.collectedScope) } : {}),
+  };
+}
 export function normalizeStickerEntry(raw: unknown) {
   const entry = isRecord(raw) ? raw : {};
   const id = String(entry.id || entry.emoji_id || entry.resId || '').trim();
@@ -249,8 +262,7 @@ export function normalizeStickerEntry(raw: unknown) {
     // 现在按会话记账：AI 在哪个会话写下的备注，就只在那个会话（以及全局）可见。
     // 兼容：**没有** noteScope 的旧条目一律视为 'global'（保持既有行为不变，
     // 不因为升级让已有备注突然消失）。
-    noteScope: normalizeNoteScope(entry.noteScope),
-    ...(entry.collectedScope ? { collectedScope: normalizeNoteScope(entry.collectedScope) } : {}),
+    ...stickerScopes(entry),
     ...(entry.pendingSync === true ? { pendingSync: true } : {}),
     useCount: Math.max(0, Number(entry.useCount) || 0),
     lastUsedAt: Number(entry.lastUsedAt) || 0,
@@ -265,27 +277,6 @@ const NOTE_SCOPE_QUARANTINE = 'invalid:';
 const QUARANTINED_NOTE_SCOPE_MAX = NOTE_SCOPE_QUARANTINE.length + 40;
 
 /**
- * 解析合法的备注会话归属（内部辅助）：
- * - `group:<id>` / `qq:group:<id>` / `private:<id>` / `qq:private:<id>` -> `group:<id>` / `private:<id>`
- * - `wechat:group:<id>` / `wechat:private:<id>` -> `wechat:<kind>:<id>`（与 QQ 数字 ID 严格隔离）
- */
-function parseValidNoteScope(raw: unknown) {
-  const s = String(raw ?? '').trim();
-  const qqMatch = /^(?:qq:)?(group|private):(\d{1,20})$/.exec(s);
-  if (qqMatch) {
-    const id = Number(qqMatch[2]);
-    if (Number.isSafeInteger(id) && id > 0) return `${qqMatch[1]}:${id}`;
-    return '';
-  }
-  const wxMatch = /^wechat:(group|private):(\d{1,20})$/.exec(s);
-  if (wxMatch) {
-    const id = Number(wxMatch[2]);
-    if (Number.isSafeInteger(id) && id > 0) return `wechat:${wxMatch[1]}:${id}`;
-  }
-  return '';
-}
-
-/**
  * 判断隔离态 scope 是否属于历史 `qq:`/`wechat:` 前缀误隔离条目（可自动迁移恢复）。
  */
 function recoverQuarantinedNoteScope(rawScope: unknown) {
@@ -293,7 +284,7 @@ function recoverQuarantinedNoteScope(rawScope: unknown) {
   if (!s.startsWith(NOTE_SCOPE_QUARANTINE)) return '';
   const inner = s.slice(NOTE_SCOPE_QUARANTINE.length);
   if (!/^(?:qq|wechat):/.test(inner)) return '';
-  return parseValidNoteScope(inner);
+  return parseStoredSessionScope(inner);
 }
 
 /**
@@ -309,7 +300,7 @@ export function normalizeNoteScope(value: unknown) {
     if (recovered) return recovered;
     return s.slice(0, QUARANTINED_NOTE_SCOPE_MAX);
   }
-  const parsed = parseValidNoteScope(s);
+  const parsed = parseStoredSessionScope(s);
   if (parsed) return parsed;
   return `${NOTE_SCOPE_QUARANTINE}${s.slice(0, 40)}`;
 }

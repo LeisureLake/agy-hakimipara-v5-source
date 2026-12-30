@@ -68,15 +68,59 @@ import {
   formatHistoryRow,
 } from '../v5/promise-history.js';
 type ReadyPorts = Pick<Ports, 'db'> & { isClosed: () => boolean };
-function createPersonalFacts({ db, isClosed }: ReadyPorts, getRoleText: Ports['getRoleText']) {
+type SelfIdentity = Pick<Ports, 'getRoleText' | 'getRoleName' | 'getSelfAccount'>;
+
+// Keep the existing UNIQUE(scope,category,subject_key) constraint. Neither role changes
+// nor a new bot login may update or evict another identity's statements.
+function resolveSelfIdentity(scope: string, identity: SelfIdentity) {
+  const session = /^(?:group|private):\d+$/.test(scope) ? 'qq:' + scope : scope;
+  if (!/^(?:(?:qq|wechat):(?:group|private):[^\s:]+|desktop:pet|ext:bot~(?:telegram|discord):[^:\s]+:(?:dm|group):[^:\s]+(?::[^:\s]+)?)$/.test(session)) return;
+  try {
+    const role = identity.getRoleName?.(session);
+    const account = identity.getSelfAccount ? identity.getSelfAccount(session) : 'local';
+    if (typeof role !== 'string' || !role.trim() || typeof account !== 'string' || !account.trim()) return;
+    return { session, key: 'self:v1:' + JSON.stringify([session, account, role]) };
+  } catch (cause) {
+    fallbackChannel.publish('memory.self-promises-and-history:identity', cause);
+    return;
+  }
+}
+
+function createPersonalFacts({ db, isClosed }: ReadyPorts, identity: SelfIdentity) {
+  const { getRoleText } = identity;
+  // Old standalone engines have a single implicit persona. Only that API keeps
+  // global capture. The live bridge supplies role and account resolvers.
+  const legacy = !identity.getRoleName && !identity.getSelfAccount;
+
+  function readScopes(scope: string, forPrompt: boolean) {
+    if (scope.startsWith('self:v1:')) return [];
+    if (legacy) return [...new Set([...expandQqCompatibleScopes(scope), 'global'])];
+    // Historical globals remain available for explicit inspection and deletion.
+    if (scope === 'global') return forPrompt ? [] : ['global'];
+    const identityKey = resolveSelfIdentity(scope, identity);
+    return identityKey ? [identityKey.key] : [];
+  }
+
+  function writeScope(scope: string, fromEvent: boolean, roleText: string) {
+    const session = String(scope || 'global').trim() || 'global';
+    if (session.startsWith('self:v1:')) return;
+    const target = legacy ? { session, key: fromEvent ? 'global' : session } : resolveSelfIdentity(session, identity);
+    if (!target) return;
+    return {
+      key: target.key,
+      roleText: roleText || (typeof getRoleText === 'function' ? String(getRoleText(target.session) || '') : ''),
+    };
+  }
+
   function recordSelfFactsFromReply(
     replyText = '',
-    { scope = 'global', roleText = '', nowMs = Date.now() } = {},
+    { scope = 'global', roleText = '', fromEvent = false, nowMs = Date.now() } = {},
   ) {
     if (isClosed()) return { ok: false, added: 0, updated: 0, items: [] };
-    const sc = String(scope || 'global').trim() || 'global';
-    const effRole = roleText || (typeof getRoleText === 'function' ? String(getRoleText(sc) || '') : '');
-    const extracted = extractSelfFactsFromReply(replyText, { roleText: effRole });
+    const target = writeScope(scope, fromEvent, roleText);
+    if (!target) return { ok: false, added: 0, updated: 0, items: [] };
+    const sc = target.key;
+    const extracted = extractSelfFactsFromReply(replyText, { roleText: target.roleText });
     if (!extracted.length) return { ok: true, added: 0, updated: 0, items: [] };
     const ts = Number(nowMs) || Date.now();
     let added = 0;
@@ -153,10 +197,11 @@ function createPersonalFacts({ db, isClosed }: ReadyPorts, getRoleText: Ports['g
     return { ok: true, added, updated, items: savedItems };
   }
 
-  function listSelfFacts({ scope = 'global', category = '', limit = 30 } = {}) {
+  function listSelfFacts({ scope = 'global', category = '', limit = 30, forPrompt = false } = {}) {
     if (isClosed()) return [];
     const sc = String(scope || 'global').trim() || 'global';
-    const scopes = sc === 'global' ? ['global'] : [...new Set([...expandQqCompatibleScopes(sc), 'global'])];
+    const scopes = readScopes(sc, forPrompt);
+    if (!scopes.length) return [];
     const holders = scopes.map(() => '?').join(', ');
     const lim = Math.min(80, Math.max(1, Math.round(Number(limit) || 30)));
     const cat = String(category || '').trim();
@@ -654,13 +699,15 @@ export function createSelfPromisesAndHistoryMethods({
   db,
   isClosed = () => false,
   getRoleText = null,
+  getRoleName = null,
+  getSelfAccount = null,
   wordGraphCache = new Map<string, WordGraph | null>(),
   isPrivateMemoryScope,
   buildOwnerInteropPlan,
 }: Ports) {
   const storage = { db, isClosed };
   return {
-    ...createPersonalFacts(storage, getRoleText),
+    ...createPersonalFacts(storage, { getRoleText, getRoleName, getSelfAccount }),
     ...createPromiseWriter(storage),
     ...createPromiseQueries(storage),
     ...createSpecialDays(storage),

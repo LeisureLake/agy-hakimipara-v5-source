@@ -1,7 +1,7 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import path from 'node:path';
 import { normalizeContextGuardConfig } from '../agy-client.js';
-import type { SessionsAndLiveRoutesInputs, RouteFailure } from '../routes/sessions-and-live-contracts.js';
+import type { SessionsAndLiveRoutesInputs, RouteFailure } from '../contracts/sessions-and-live-contracts.js';
 
 export async function getContextGuard({
   req,
@@ -60,6 +60,25 @@ export async function getContextGuard({
   return true;
 }
 
+async function prepareCompactTargets(
+  api: SessionsAndLiveRoutesInputs['api'], state: SessionsAndLiveRoutesInputs['state'], target: string,
+) {
+  const entries: [string,string][] = target ? [] : Object.entries(state.sessions);
+  if (target) {
+    const sid = state.sessions[target] || (target.startsWith('bili-') ? target : '');
+    if (!sid) return entries;
+    entries.push([target, sid]);
+    await api.preparePromptTokens?.(sid);
+  } else {
+    for (const ls of api.getLiveStatus?.()?.sessions ?? []) {
+      const sid = String(ls?.sessionId || '');
+      if (sid.startsWith('bili-')) entries.push([sid,sid]);
+    }
+    if (entries.length) await api.preparePromptTokens?.();
+  }
+  return entries.filter(([key,id]) => state.sessions[key] === id || (key === id && key.startsWith('bili-')));
+}
+
 export async function postContextGuardCompact({
   req,
   sendJson,
@@ -91,21 +110,7 @@ export async function postContextGuardCompact({
   const compacted = [];
   const skipped = [];
 
-  const candidates: [string, string][] = [];
-  if (!compactAll && targetKey) {
-    const sid = state.sessions[targetKey] || (targetKey.startsWith('bili-') ? targetKey : '');
-    if (sid) candidates.push([targetKey, sid]);
-  } else {
-    for (const [k, sid] of Object.entries(state.sessions)) {
-      candidates.push([k, sid]);
-    }
-    const liveSessions = api.getLiveStatus?.()?.sessions ?? [];
-    for (const ls of liveSessions) {
-      const sid = String(ls?.sessionId || '');
-      if (sid.startsWith('bili-')) candidates.push([sid, sid]);
-    }
-  }
-
+  const candidates = await prepareCompactTargets(api, state, compactAll ? '' : targetKey);
   for (const [k, sid] of candidates) {
     const stats = api.getSessionContextStats(sid);
     if (
@@ -252,9 +257,8 @@ export async function postSessionReset({
   const rawKey = String(body.key ?? '').trim();
   const key = (typeof ctx.canonicalV2Key === 'function' ? ctx.canonicalV2Key(rawKey) : '') || rawKey;
   const oldSessionId = (key && state.sessions?.[key]) || (rawKey && state.sessions?.[rawKey]) || '';
-  const hasV2ConversationForReset = Boolean(
-    (key && ctx.socialV2?.conversations?.has?.(key)) || (rawKey && ctx.socialV2?.conversations?.has?.(rawKey)),
-  );
+  const resetKeys = rawKey && rawKey !== key ? [key, rawKey] : [key];
+  const hasV2ConversationForReset = resetKeys.some((candidate) => candidate && ctx.socialV2?.conversations?.has?.(candidate));
   if (!key || (!oldSessionId && !hasV2ConversationForReset)) {
     sendJson({ ok: false, error: '会话不存在' }, 404);
     return true;
@@ -269,7 +273,7 @@ export async function postSessionReset({
   } else {
     ctx.sessionEpoch = (Number(ctx.sessionEpoch) || 0) + 1;
   }
-  for (const candidateKey of new Set([key, rawKey].filter(Boolean))) {
+  for (const candidateKey of resetKeys) {
     delete state.sessions?.[candidateKey];
     if (state.sessionPolicies) delete state.sessionPolicies[candidateKey];
     const pe = ctx.pending?.get?.(candidateKey);

@@ -1,7 +1,7 @@
 import { mapWakeReasonToPreviewTag, summarizePromptForLivePreview } from '../agy-client.js';
-import { watchWakeMessages } from '../bridge/message-intake.js';
-import { selectWakeWindow, waitForWakeInputs } from '../bridge/send-chain-utils.js';
-import { canBudgetHistory, classifyTurnComplexity } from '../bridge/simple-question-budget.js';
+import { watchWakeMessages } from './message-intake.js';
+import { selectWakeWindow, waitForWakeInputs } from './send-chain-utils.js';
+import { canBudgetHistory, classifyTurnComplexity } from './simple-question-budget.js';
 import { truncateText } from '../md-to-plain.js';
 import { isPrivateSessionKey } from '../platform-key.js';
 import { sanitizeUntrustedText } from '../qq-model-view.js';
@@ -64,8 +64,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
   let deltaAnchorRecent = 2;
   const only = wakeState.unread?.length === 1 ? wakeState.unread[0] : null;
   const fast = cfg.socialV2?.fastPath;
-  const privateBudget =
-    fast?.enabled !== false &&
+  const canUseFastSnapshot = () => (fast?.enabled !== false &&
     !providerActive &&
     !opts.retry &&
     !opts.lookupContinuation &&
@@ -85,7 +84,9 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
     only.plain === only.text &&
     (!only.tail || only.tail === only.text)
       ? classifyTurnComplexity(only.plain)
-      : null;
+      : null);
+  const privateBudget =
+    canUseFastSnapshot();
   if (
     privateBudget &&
     useDeltaSeenFilter &&
@@ -103,6 +104,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
   });
 
   return {
+    effectiveWakeTriggerSeq,
     wakeState,
     wakeToken,
     auditSections,
@@ -117,6 +119,27 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
 }
 
 export type WakeSnapshot = ReturnType<typeof selectSnapshot>;
+
+function visibleHumans(snapshot: WakeSnapshot) {
+  const shown=new Set(snapshot.wakeSnapshot?.messages?.map(m=>m.seq));
+  return (snapshot.wakeState.unread || []).filter(row=>!row.isSelf && shown.has(row.seq));
+}
+function selectQuestion(rows:Row[],trigger:number){
+  return rows.find(row=>row.seq===trigger) ?? rows.findLast(row=>
+    /上午|下午|早上|昨天|前天|记得|之前|说过|答应|当时|上次/.test(row.plain || row.text)) ?? rows.at(-1);
+}
+export function groupWakeContext(base:Pick<DeliveryServices,'isAgyBackend'|'groupContext'>,turn:Turn, snapshot:WakeSnapshot|undefined, promptLength:number) {
+  const {key,opts,providerActive}=turn;
+  if(!base.isAgyBackend || !snapshot?.wakeSnapshot || opts.silent || opts.lookupContinuation || providerActive || !/^qq:group:\d+$/.test(key))return {};
+  const shown=visibleHumans(snapshot);
+  const question=shown.find(row=>row.seq===snapshot.effectiveWakeTriggerSeq) ?? shown.at(-1);
+  const groupContext=base.groupContext?.(key,question);
+  if(!groupContext)return {};
+  return {groupContext:(session:string)=>{
+    const result=groupContext(session);
+    return result && result.text.length+promptLength<=turn.promptCharBudget ? result : undefined;
+  }};
+}
 
 function startRecall(base: Pick<DeliveryServices,
   | 'isAgyBackend' | 'cfg' | 'sqliteMemory' | 'extractContextQueryV2' | 'inputPlan'
@@ -156,7 +179,7 @@ function startRecall(base: Pick<DeliveryServices,
       : '';
   const slangContextQuery =
     wakeContextQuery || (typeof extractContextQueryV2 === 'function' ? extractContextQueryV2(wakeState) : '');
-  const recallSignal = watchWakeMessages(visionRows);
+  const recallSignal = watchWakeMessages(visionRows, snapshot.effectiveWakeTriggerSeq);
   const plan = inputPlan(key, wakeState, wakeContextQuery, opts.wakeReason, visionRows);
   const deferVision = !wakeSnapshot || plan.deferVision;
   const reuse =
@@ -232,54 +255,52 @@ export type Recalled = ReturnType<typeof finishRecall>;
 export type Guidance = { guidedWake: boolean; snapBlock: string };
 
 function buildWakeText(
-  base: Pick<DeliveryServices, 'cfg' | 'sqliteMemory' | 'buildWakePromptV2' | 'getSelfUserId' | 'isAgyBackend'>,
+  base: Pick<DeliveryServices, 'cfg' | 'sqliteMemory' | 'buildWakePromptV2' | 'prepareWakePromptV2' | 'getSelfUserId' | 'isAgyBackend'>,
   turn: Turn,
   opts: WakeOptions,
   snapshot: WakeSnapshot,
   tasks: Recall,
   recalled: Recalled,
   guidance: Guidance,
+  buildWakePromptV2 = base.buildWakePromptV2,
 ) {
-  const { cfg, sqliteMemory, buildWakePromptV2, getSelfUserId, isAgyBackend } = base;
+  const { cfg, sqliteMemory, getSelfUserId, isAgyBackend } = base;
 
   const { key, providerActive, rotatedReason, dietMeta, activeSessionStats, promptCharBudget } = turn;
   const { wakeState, wakeSnapshot, dietEligible, dietCursor, auditSections, fast, privateBudget } = snapshot;
   const { guidedWake, snapBlock } = guidance;
   const { precomputedFacts, preCachedImages } = recalled;
   const { wakeTiming } = tasks;
-  const shownSeqs = new Set(wakeSnapshot?.messages?.map((m) => m.seq));
-  const shownRows = (wakeState.unread || []).filter((m) => shownSeqs.has(m.seq) && !m.isSelf);
-  const question =
-    shownRows.findLast((m) =>
-      /上午|下午|早上|昨天|前天|记得|之前|说过|答应|当时|上次/.test(m.plain || m.text),
-    ) || shownRows.at(-1);
   let episode = null;
   if (
     !providerActive &&
     cfg.socialV2?.memoryV2?.enabled !== false &&
     cfg.socialV2?.memoryV2?.groupEpisodes !== false &&
-    question &&
     typeof sqliteMemory?.episodes?.recall === 'function'
   ) {
-    const hit = sqliteMemory.episodes.recall({
-      key,
-      query: question.plain || question.text || '',
-      speaker: String(question.userId || ''),
-      before: Math.min(...shownRows.map((m) => m.time || Date.now())),
-      fresh: !!rotatedReason || opts.wakeReason === 'bootstrap',
-    });
-    if (hit && (hit.explicit || !dietEligible || hit.block !== dietCursor?.lastEpisode)) episode = hit;
+    const shownRows = visibleHumans(snapshot);
+    const question = selectQuestion(shownRows,snapshot.effectiveWakeTriggerSeq);
+    if (question) {
+      const hit = sqliteMemory.episodes.recall({
+        key,
+        query: question.plain || question.text || '',
+        speaker: String(question.userId || ''),
+        before: Math.min(...shownRows.map((m) => m.time || Date.now())),
+        fresh: !!rotatedReason || opts.wakeReason === 'bootstrap',
+      });
+      if (hit && (hit.explicit || !dietEligible || hit.block !== dietCursor?.lastEpisode)) episode = hit;
+    }
   }
   dietMeta.episode = episode;
+  const guidedWithoutExplicitRecall = guidedWake && !episode?.explicit;
   let promptText = buildWakePromptV2(key, opts.wakeReason, {
     providerScopeContext: providerActive ? providerActive.context : null,
     compactHistory: Boolean(
       cfg.socialV2?.fastPath?.simpleQuestionCompact === true &&
       dietEligible &&
-      guidedWake &&
+      guidedWithoutExplicitRecall &&
       wakeSnapshot &&
       !activeSessionStats?.running &&
-      !episode?.explicit &&
       canBudgetHistory(
         key,
         wakeState,
@@ -295,6 +316,7 @@ function buildWakeText(
         getSelfUserId?.(),
       ),
     ),
+    triggerSeq: snapshot.effectiveWakeTriggerSeq,
     snapshotRecent: wakeSnapshot?.recent,
     episodeLine: episode?.block || '',
     maxPromptChars: isAgyBackend && snapBlock ? promptCharBudget - snapBlock.length : Infinity,
@@ -312,16 +334,15 @@ function buildWakeText(
   dietMeta.guidedWake = guidedWake;
   const activeBackendMode = String(cfg.agy?.backendMode || '').toLowerCase();
   const quick = activeBackendMode === 'gemini-api' ? fast?.geminiQuickModel : fast?.openaiQuickModel;
+  const quickModel = typeof quick === 'string' ? quick.trim() : '';
   if (
-    guidedWake &&
-    typeof quick === 'string' &&
-    quick.trim() &&
+    guidedWithoutExplicitRecall &&
+    quickModel &&
     !opts.silent &&
-    !episode?.explicit &&
     !preCachedImages.length &&
     ['simple_question', 'greeting'].includes(privateBudget?.tier ?? '')
   ) {
-    dietMeta.quickModel = quick.trim();
+    dietMeta.quickModel = quickModel;
     dietMeta.quickProvider = activeBackendMode === 'gemini-api' ? 'gemini-api' : 'openai-compat';
   }
   promptText += snapBlock;
@@ -345,7 +366,7 @@ function previewWake(
       typeof mapWakeReasonToPreviewTag === 'function'
         ? mapWakeReasonToPreviewTag(opts.wakeReason)
         : 'message';
-    const trigSeq = typeof wakeReasonSeq === 'function' ? wakeReasonSeq(opts.wakeReason) : 0;
+    const trigSeq = opts.triggerSeq || opts.retry?.triggerSeq || wakeReasonSeq?.(opts.wakeReason) || 0;
     const unreadIn = (Array.isArray(wakeState?.unread) ? wakeState.unread : []).filter((m) => m && !m.isSelf);
     const recentIn = (Array.isArray(wakeState?.recentMessages) ? wakeState.recentMessages : []).filter(
       (m) => m && !m.isSelf,

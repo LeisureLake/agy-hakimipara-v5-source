@@ -97,13 +97,14 @@ function groupOverviewTurns(r: OvLiveResult) {
     const sessionKey = String(ev.key || ev.sessionId || '').trim();
     if (!sessionKey) continue;
     const turnKey = ev.turnId ? String(ev.turnId) : `${sessionKey}:turn`;
+    const ts = Number(ev.ts) || 0;
     let item = byTurn.get(turnKey);
     if (!item) {
       item = {
         turnKey,
         sessionKey,
-        model: ev.model ? String(ev.model) : '',
-        ts: Number(ev.ts) || 0,
+        model: '',
+        ts,
         state: 'running',
         stateLabel: '思考中',
         didReply: false,
@@ -114,9 +115,30 @@ function groupOverviewTurns(r: OvLiveResult) {
       byTurn.set(turnKey, item);
     }
     if (ev.model) item.model = String(ev.model);
-    const ts = Number(ev.ts) || 0;
     if (ts > item.ts) item.ts = ts;
     const type = String(ev.type || '');
+    const finishOverviewTurn = () => {
+      item.state = 'done';
+      if (ev.status === 'ABORTED') {
+        item.stateLabel = '已中止';
+        item.displayLine = '本轮已中止';
+      } else {
+        const respClean = cleanOvLiveSnippet(ev.response);
+        const candidate = item.replyPreview || cleanOvLiveSnippet(item.replyText) || respClean;
+        if (item.didReply || (candidate && !isOvDivingReceipt(candidate))) {
+          item.stateLabel = item.sessionKey === 'slang:learner' ? '已完成' : '已回复';
+          item.displayLine =
+            candidate && !isOvDivingReceipt(candidate)
+              ? candidate
+              : item.sessionKey === 'slang:learner'
+                ? '已完成黑话学习'
+                : '已完成本轮回复';
+        } else {
+          item.stateLabel = item.sessionKey === 'slang:learner' ? '已完成' : '潜水';
+          item.displayLine = item.sessionKey === 'slang:learner' ? '已完成黑话学习' : '本轮选择潜水';
+        }
+      }
+    };
     if (type === 'turn_start' || type === 'init' || type === 'thinking_delta') {
       item.state = 'running';
       item.stateLabel = '思考中';
@@ -153,28 +175,7 @@ function groupOverviewTurns(r: OvLiveResult) {
         item.stateLabel = '思考中';
         item.displayLine = item.replyPreview ? item.replyPreview : '正在思考…';
       }
-    } else if (type === 'turn_end') {
-      item.state = 'done';
-      if (ev.status === 'ABORTED') {
-        item.stateLabel = '已中止';
-        item.displayLine = '本轮已中止';
-      } else {
-        const respClean = cleanOvLiveSnippet(ev.response);
-        const candidate = item.replyPreview || cleanOvLiveSnippet(item.replyText) || respClean;
-        if (item.didReply || (candidate && !isOvDivingReceipt(candidate))) {
-          item.stateLabel = item.sessionKey === 'slang:learner' ? '已完成' : '已回复';
-          item.displayLine =
-            candidate && !isOvDivingReceipt(candidate)
-              ? candidate
-              : item.sessionKey === 'slang:learner'
-                ? '已完成黑话学习'
-                : '已完成本轮回复';
-        } else {
-          item.stateLabel = item.sessionKey === 'slang:learner' ? '已完成' : '潜水';
-          item.displayLine = item.sessionKey === 'slang:learner' ? '已完成黑话学习' : '本轮选择潜水';
-        }
-      }
-    } else if (type === 'turn_error') {
+    } else if (type === 'turn_end') { finishOverviewTurn(); } else if (type === 'turn_error') {
       item.state = 'error';
       item.stateLabel = '出错';
       const errClean = cleanOvLiveSnippet(ev.error, 140);
@@ -308,7 +309,7 @@ async function updateOverviewPreview(box: OvControl) {
     if (!r || typeof r !== 'object') return;
     showOverviewTurns(box, r);
   } catch {
-  
+
     globalThis.noteFallback?.('overview-dashboard:fallback:refreshOverviewLivePreview.api');
   } finally {
     __ovLivePreviewInFlight = false;

@@ -57,10 +57,13 @@ export function createIdiomAnalyzerRoutes(ctx: Context) {
     url: URL,
     { readBody, sendJson }: Helpers,
   ) {
+    const sendConfig = (config: ReturnType<typeof getCfg>) => {
+      const dictMeta = getIdiomDictMeta();
+      sendJson({ ok: true, config, dictCount: dictMeta.totalCount, dictMeta });
+    };
     if (req.method === 'GET' && url.pathname === '/api/idiom-analyzer/config') {
       if (!requireAdmin(req, sendJson)) return true;
-      const dictMeta = getIdiomDictMeta();
-      sendJson({ ok: true, config: getCfg(), dictCount: dictMeta.totalCount, dictMeta });
+      sendConfig(getCfg());
       return true;
     }
 
@@ -79,8 +82,7 @@ export function createIdiomAnalyzerRoutes(ctx: Context) {
       ctx.log?.(
         `控制台：已保存成语解析配置 (enabled=${next.enabled}, keywords=${next.triggerKeywords.length}, whitelist=${next.llmWhitelist.length})`,
       );
-      const dictMeta = getIdiomDictMeta();
-      sendJson({ ok: true, config: next, dictCount: dictMeta.totalCount, dictMeta });
+      sendConfig(next);
       return true;
     }
 

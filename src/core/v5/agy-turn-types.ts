@@ -58,6 +58,7 @@ export type Reuse = {
 };
 type Standby = { cascadeId: string; createdAt: number; requestedModel?: string; cascadeConfig?: object | null };
 export interface TurnHost {
+  _sessions?: ReadonlyMap<string,AgSession>;
   defaultModel: string;
   defaultEffort: string;
   workspaceDir: string;

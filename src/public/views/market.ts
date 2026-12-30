@@ -696,24 +696,26 @@ window.renderExtensionCapsulePage = function renderExtensionCapsulePage(extId, {
     <button type="button" class="small is-subtle-danger" data-ext-cap-remove="${id}" data-ext-local="${ext.source === 'market' ? '0' : '1'}">卸载</button>`;
 
   const guideState = ext.hasSetupGuide ? extGuideCache.get(ext.id) : null;
-  const guideHtml = ext.hasSetupGuide
-    ? `<div data-ext-guide-slot="${id}">${renderSetupGuideHtml(ext, guideState || { loading: ext.enabled && !ext.loadFailed })}</div>`
-    : '';
+  const renderCapsuleDetails = () => {
+    const showGuide = ext.hasSetupGuide && ext.enabled && !ext.loadFailed;
+    const guideHtml = showGuide
+      ? `<div data-ext-guide-slot="${id}">${renderSetupGuideHtml(ext, guideState || { loading: true })}</div>`
+      : '';
 
-  const bodyControls = ext.loadFailed
-    ? `<div class="lg-callout-banner is-warn u-mt-8">加载错误：${esc(ext.lastError || '未知错误')}</div>`
-    : ext.enabled
-      ? `<div class="ext-capsule-sections">
+    const bodyControls = ext.loadFailed
+      ? `<div class="lg-callout-banner is-warn u-mt-8">加载错误：${esc(ext.lastError || '未知错误')}</div>`
+      : ext.enabled
+        ? `<div class="ext-capsule-sections">
             ${guideHtml}
             ${buildExtensionSettingsHtml(ext, { idPrefix: 'ext_cap_cfg_' })}
             ${buildExtensionActionsHtml(ext)}
             ${buildExtensionCommandHtml(ext)}
             <div class="meta" data-ext-debug-out="${id}" style="white-space:pre-wrap;word-break:break-word"></div>
           </div>`
-      : `<div class="u-mt-10">${renderMarketEmptyState({ icon: 'sparkle', title: '当前扩展处于停用状态', hint: '点击右上角「启用」按钮即可热加载并恢复功能', compact: true })}</div>`;
+        : `<div class="u-mt-10">${renderMarketEmptyState({ icon: 'sparkle', title: '当前扩展处于停用状态', hint: '点击右上角「启用」按钮即可热加载并恢复功能', compact: true })}</div>`;
 
-  const headIcon = resolveMarketPluginVisualIcon(ext, ext.source === 'local' ? 'terminal' : 'puzzle');
-  pageEl.innerHTML = `
+    const headIcon = resolveMarketPluginVisualIcon(ext, ext.source === 'local' ? 'terminal' : 'puzzle');
+    pageEl.innerHTML = `
     <div class="ext-capsule-head">
       <div style="min-width:0;flex:1">
         <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
@@ -742,23 +744,23 @@ window.renderExtensionCapsulePage = function renderExtensionCapsulePage(extId, {
     </div>
     ${bodyControls}`;
 
-  bindExtensionCapsuleActions(pageEl, clean);
-  bindExtensionDetailControls(pageEl, {
-    onAfterAction: async () => {
-      if (ext.hasSetupGuide) await fetchExtensionSetupGuide(ext.id, { force: true });
-    },
-  });
-  const guideSlot = pageEl.querySelector(`[data-ext-guide-slot="${cssAttrEsc(ext.id)}"]`);
-  if (guideSlot) {
-    bindSetupGuideEvents(guideSlot);
-  }
-  if (ext.hasSetupGuide && ext.enabled && !ext.loadFailed && (forceGuide || !guideState)) {
-    void fetchExtensionSetupGuide(ext.id, { force: forceGuide });
-  }
-  if (hasOnTick && !ext.loadFailed)
-    loadExtSched(() => {
-      if (currentConsolePage === `ext:${clean}`) window.renderExtensionCapsulePage?.(clean);
+    bindExtensionCapsuleActions(pageEl, clean);
+    bindExtensionDetailControls(pageEl, {
+      onAfterAction: async () => {
+        if (ext.hasSetupGuide) await fetchExtensionSetupGuide(ext.id, { force: true });
+      },
     });
+    if (showGuide) {
+      const guideSlot = pageEl.querySelector(`[data-ext-guide-slot="${cssAttrEsc(ext.id)}"]`);
+      if (guideSlot) bindSetupGuideEvents(guideSlot);
+      if (forceGuide || !guideState) void fetchExtensionSetupGuide(ext.id, { force: forceGuide });
+    }
+    if (hasOnTick && !ext.loadFailed)
+      loadExtSched(() => {
+        if (currentConsolePage === `ext:${clean}`) window.renderExtensionCapsulePage?.(clean);
+      });
+  };
+  renderCapsuleDetails();
 };
 
 function bindExtensionCapsuleActions(pageEl: HTMLElement, clean: string) {
@@ -928,6 +930,31 @@ async function openExtensionMarket({ tab = 'browse', module = '', highlightId = 
   await refreshExtensionMarket({ force: false });
 }
 
+function openDeveloperCenter(submit=false) {
+  if (currentConsolePage !== 'market') setConsolePage('market', { focus: true });
+  const previous = marketTab || 'browse', position = window.scrollY;
+  try {
+    if(typeof window.showDeveloper!=='function'){
+      showConsoleToast('开发者中心脚本未就绪，请刷新控制台后重试');
+      return;
+    }
+    if(currentConsolePage !== 'market' || document.getElementById('developerCenter')) return;
+    setMarketTab('source',{animate:false,keepHighlight:true});
+    window.showDeveloper(submit,action=>{
+      setMarketTab(previous,{animate:false,keepHighlight:true});
+      window.scrollTo(0,position);
+      if(action==='install')openLocalInstallModal();
+      if(action==='publish'&&!document.getElementById('modPublishModalOverlay')?.classList.contains('open')){
+        void openModPublishModal('').catch(()=>showConsoleToast('投稿工作台暂时无法打开，请重试'));
+      }
+    });
+  } catch (error) {
+    console.warn('开发者中心初始化失败',error instanceof Error?error.name:'UnknownError');
+    showConsoleToast('开发者中心初始化失败，请刷新控制台后重试');
+  }
+}
+for(const id of ['marketDeveloperBtn','marketDeveloperMobile'])
+  document.getElementById(id)?.addEventListener?.('click',()=>void openDeveloperCenter());
 window.openExtensionMarket = openExtensionMarket;
 window.refreshExtensionMarket = refreshExtensionMarket;
 window.uninstallMarketExtension = uninstallMarketExtension;

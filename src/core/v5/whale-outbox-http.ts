@@ -202,79 +202,82 @@ async function handleStickers(state: Pick<Routes,
     return true;
   }
 
-  if (req.method === 'GET' && pathname === '/api/stickers/gate') {
-    pruneExpiredOutboxItems();
-    const wantId = String(urlObj?.searchParams?.get('id') ?? '').trim();
-    const jobs = [];
-    if (wantId) {
-      const job = stickerJobs.get(wantId);
-      if (job) jobs.push({ id: job.id, status: job.status, generation: job.generation });
-    } else {
-      for (const job of stickerJobs.values()) {
-        if (job.status === 'pending' || job.status === 'sending') {
-          jobs.push({ id: job.id, status: job.status, generation: job.generation });
+  const handleStickerRequest = async () => {
+    if (req.method === 'GET' && pathname === '/api/stickers/gate') {
+      pruneExpiredOutboxItems();
+      const wantId = String(urlObj?.searchParams?.get('id') ?? '').trim();
+      const jobs = [];
+      if (wantId) {
+        const job = stickerJobs.get(wantId);
+        if (job) jobs.push({ id: job.id, status: job.status, generation: job.generation });
+      } else {
+        for (const job of stickerJobs.values()) {
+          if (job.status === 'pending' || job.status === 'sending') {
+            jobs.push({ id: job.id, status: job.status, generation: job.generation });
+          }
         }
       }
+      sendJson({ ok: true, enabled: wCfg.enabled !== false, generation: stickerGeneration, jobs }, 200);
+      return true;
     }
-    sendJson({ ok: true, enabled: wCfg.enabled !== false, generation: stickerGeneration, jobs }, 200);
-    return true;
-  }
 
-  if (req.method === 'POST' && pathname === '/api/stickers/ack') {
-    const body: Fields = await readBody().catch(() => ({}));
-    const id = String(body?.id ?? '').trim();
-    const statusStr = String(body?.status || 'confirmed').trim();
-    const errorStr = String(body?.error || '')
-      .trim()
-      .slice(0, 180);
-    const job = id ? stickerJobs.get(id) : null;
-    if (job) {
-      job.status = statusStr;
-      job.error = errorStr;
-      const succeeded = statusStr === 'confirmed' || statusStr === 'unconfirmed';
-      if (succeeded) runtimeState.totalStickersSent += 1;
-      job.waiters?.forEach((w) => w({ ok: succeeded, status: statusStr, error: errorStr }));
-      job.waiters = [];
-      if (job.cleanupOnFinish && statusStr !== 'unconfirmed') {
-        unlinkQuietly(job.stagedFilePath);
-      } else if (job.cleanupOnFinish) {
-        const p = job.stagedFilePath;
-        setTimeout(() => unlinkQuietly(p), 30_000).unref?.();
+    if (req.method === 'POST' && pathname === '/api/stickers/ack') {
+      const body: Fields = await readBody().catch(() => ({}));
+      const id = String(body?.id ?? '').trim();
+      const statusStr = String(body?.status || 'confirmed').trim();
+      const errorStr = String(body?.error || '')
+        .trim()
+        .slice(0, 180);
+      const job = id ? stickerJobs.get(id) : null;
+      if (job) {
+        job.status = statusStr;
+        job.error = errorStr;
+        const succeeded = statusStr === 'confirmed' || statusStr === 'unconfirmed';
+        if (succeeded) runtimeState.totalStickersSent += 1;
+        job.waiters?.forEach((w) => w({ ok: succeeded, status: statusStr, error: errorStr }));
+        job.waiters = [];
+        if (job.cleanupOnFinish && statusStr !== 'unconfirmed') {
+          unlinkQuietly(job.stagedFilePath);
+        } else if (job.cleanupOnFinish) {
+          const p = job.stagedFilePath;
+          setTimeout(() => unlinkQuietly(p), 30_000).unref?.();
+        }
+        stickerJobs.delete(id);
       }
-      stickerJobs.delete(id);
+      sendJson({ ok: true, id, status: statusStr }, 200);
+      return true;
     }
-    sendJson({ ok: true, id, status: statusStr }, 200);
-    return true;
-  }
 
-  if (req.method === 'POST' && pathname === '/api/stickers/cancel') {
-    const body: Fields = await readBody().catch(() => ({}));
-    const id = String(body?.id ?? '').trim();
-    const chatUsername = String(body?.chatUsername ?? '').trim();
-    const job = id ? stickerJobs.get(id) : null;
-    if (job) {
-      job.status = 'cancelled';
-      job.waiters?.forEach((w) => w({ ok: false, status: 'cancelled' }));
-      job.waiters = [];
-      if (job.cleanupOnFinish) unlinkQuietly(job.stagedFilePath);
-      stickerJobs.delete(id);
-    }
-    sendJson(
-      {
-        ok: true,
-        item: {
-          id,
-          generation: job?.generation || stickerGeneration,
-          chatUsername: job?.chatUsername || chatUsername,
-          status: 'cancelled',
+    if (req.method === 'POST' && pathname === '/api/stickers/cancel') {
+      const body: Fields = await readBody().catch(() => ({}));
+      const id = String(body?.id ?? '').trim();
+      const chatUsername = String(body?.chatUsername ?? '').trim();
+      const job = id ? stickerJobs.get(id) : null;
+      if (job) {
+        job.status = 'cancelled';
+        job.waiters?.forEach((w) => w({ ok: false, status: 'cancelled' }));
+        job.waiters = [];
+        if (job.cleanupOnFinish) unlinkQuietly(job.stagedFilePath);
+        stickerJobs.delete(id);
+      }
+      sendJson(
+        {
+          ok: true,
+          item: {
+            id,
+            generation: job?.generation || stickerGeneration,
+            chatUsername: job?.chatUsername || chatUsername,
+            status: 'cancelled',
+          },
         },
-      },
-      200,
-    );
-    return true;
-  }
+        200,
+      );
+      return true;
+    }
 
-  return false;
+    return false;
+  };
+  return await handleStickerRequest();
 }
 async function handleReminders(state: Pick<Routes,
   | 'collectDueRemindersAndAsyncTexts' | 'parseLongPollWaitMs' | 'waitOnOutboxSignal' | 'reminderPollWaiters' | 'textOutboxQueue'
@@ -605,17 +608,17 @@ async function acknowledgeAction(state: Pick<Routes,
       }
       act.waiters?.forEach((w) => w({ ok, error: errStr, ...(sentMsgId ? { sentMsgId } : {}) }));
       act.waiters = [];
+      bridgeActionQueue.delete(id);
       if (act.cleanupOnFinish) {
         unlinkQuietly(act.stagedFilePath);
         if (act.stagedSubDir) {
           try {
-            fs.rmdirSync(act.stagedSubDir);
+            await fs.promises.rmdir(act.stagedSubDir);
           } catch (cause) {
             fallbackChannel.publish('whale.outbox-and-transport:fallback:handleOutboxHttpRoutes.rmdirSync', cause);
           }
         }
       }
-      bridgeActionQueue.delete(id);
     }
     sendJson({ ok: true, accepted: true, ...(sentMsgId ? { sentMsgId } : {}) }, 200);
     return true;

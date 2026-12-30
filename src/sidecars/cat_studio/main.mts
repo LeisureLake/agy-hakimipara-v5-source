@@ -176,7 +176,7 @@ type SidecarRoute = {
   trustedCorsHeaders: Record<string, string>;
   isWallpaperWebSiteReq: boolean;
 };
-function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }: SidecarRoute) {
+async function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }: SidecarRoute) {
   if (req.method === 'GET' && pathname === '/preload.js') {
     res.writeHead(200, {
       'content-type': 'application/javascript; charset=utf-8',
@@ -213,7 +213,7 @@ function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }:
       return true;
     }
     try {
-      const buf = fs.readFileSync(hitPath);
+      const buf = await fs.promises.readFile(hitPath);
       res.writeHead(200, {
         'content-type': 'image/jpeg',
         'cache-control': 'public, max-age=86400',
@@ -235,7 +235,7 @@ function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }:
       return true;
     }
     try {
-      const cssBuf = fs.readFileSync(path.join(codeRoot, 'public', 'styles', fileName));
+      const cssBuf = await fs.promises.readFile(path.join(codeRoot, 'public', 'styles', fileName));
       res.writeHead(200, {
         'content-type': 'text/css; charset=utf-8',
         ...BASE_SECURITY_HEADERS,
@@ -257,7 +257,7 @@ function serveSidecarAsset({ req, res, pathname, codeRoot, trustedCorsHeaders }:
       return true;
     }
     try {
-      const jsBuf = fs.readFileSync(path.join(codeRoot, 'public', 'views', fileName));
+      const jsBuf = await fs.promises.readFile(path.join(codeRoot, 'public', 'views', fileName));
       res.writeHead(200, {
         'content-type': 'application/javascript; charset=utf-8',
         ...BASE_SECURITY_HEADERS,
@@ -362,6 +362,19 @@ function forwardVerifiedRequest(
 
   req.pipe(upReq);
 }
+function validateLocalHost(req: http.IncomingMessage, res: http.ServerResponse, sidecarPort: number) {
+  // 1. Host 头校验（防 DNS Rebinding）
+  if (!isAllowedSidecarHost(req.headers.host, sidecarPort)) {
+    const safeHost = String(req.headers.host || '')
+      .replace(/[\r\n\0]+/g, ' ')
+      .slice(0, 120);
+    console.warn(`[cat_studio] 拒绝未授权 Host 头: ${safeHost || '(空)'}`);
+    res.writeHead(403, { 'content-type': 'application/json; charset=utf-8', ...BASE_SECURITY_HEADERS });
+    res.end(JSON.stringify({ ok: false, error: 'Host 头不被允许：拒绝非本机回环访问' }));
+    return false;
+  }
+  return true;
+}
 export function createSidecarRequestHandler({
   sidecarPort = 0,
   sidecarToken = '',
@@ -384,27 +397,19 @@ export function createSidecarRequestHandler({
     }
     const pathname = urlObj.pathname;
 
-    // 1. Host 头校验（防 DNS Rebinding）
-    if (!isAllowedSidecarHost(req.headers.host, sidecarPort)) {
-      const safeHost = String(req.headers.host || '')
-        .replace(/[\r\n\0]+/g, ' ')
-        .slice(0, 120);
-      console.warn(`[cat_studio] 拒绝未授权 Host 头: ${safeHost || '(空)'}`);
-      res.writeHead(403, { 'content-type': 'application/json; charset=utf-8', ...BASE_SECURITY_HEADERS });
-      res.end(JSON.stringify({ ok: false, error: 'Host 头不被允许：拒绝非本机回环访问' }));
-      return;
-    }
+    if (!validateLocalHost(req, res, sidecarPort)) return;
 
     // 2. Origin 白名单校验（禁止任意外站 CORS 反射与 Private Network Access）
     const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
     const isWallpaperWebSiteReq =
-      (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') &&
+      ['GET', 'HEAD', 'OPTIONS'].includes(req.method ?? '') &&
       /^\/api\/ui-prefs\/wallpaper\/web-site\/[0-9a-f]{48}(?:\/|$)/i.test(pathname);
     const currentBridgePort = Number(readBridgePortFn()) || 3120;
+    const opaqueWallpaper = isWallpaperWebSiteReq && reqOrigin === 'null';
     if (
       reqOrigin &&
       !isAllowedSidecarOrigin(reqOrigin, sidecarPort, currentBridgePort) &&
-      !(isWallpaperWebSiteReq && reqOrigin === 'null')
+      !opaqueWallpaper
     ) {
       res.writeHead(403, { 'content-type': 'application/json; charset=utf-8', ...BASE_SECURITY_HEADERS });
       res.end(JSON.stringify({ ok: false, error: 'Origin 不在 Sidecar 允许白名单内' }));
@@ -412,7 +417,7 @@ export function createSidecarRequestHandler({
     }
 
     const trustedCorsHeaders: Record<string, string> = {};
-    if (reqOrigin && !(isWallpaperWebSiteReq && reqOrigin === 'null')) {
+    if (reqOrigin && !opaqueWallpaper) {
       trustedCorsHeaders['access-control-allow-origin'] = reqOrigin;
       trustedCorsHeaders.vary = 'Origin';
     }
@@ -443,7 +448,7 @@ export function createSidecarRequestHandler({
     }
 
     const route = { req, res, urlObj, pathname, codeRoot, trustedCorsHeaders, isWallpaperWebSiteReq };
-    if (serveSidecarAsset(route)) return;
+    if (await serveSidecarAsset(route)) return;
     const bridgePort = Number(await ensureBackendAliveFn()) || 3120;
     const consoleToken = String(readConsoleTokenFn() || '').trim();
     const providedSidecarTok = String(

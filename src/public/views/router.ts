@@ -118,59 +118,71 @@ function createPageLifecycle() {
   return { booted: new Set<string>(), contactsFetched: false, sliderFrame: 0, cancel, hydrate };
 }
 const pageLifecycle = createPageLifecycle();
+function bootOverview() {
+  if (typeof refreshSessions === 'function') void refreshSessions();
+  if (typeof refreshOverviewLivePreview === 'function') void refreshOverviewLivePreview();
+  if (!pageLifecycle.contactsFetched && typeof fetchContactsQuietly === 'function') {
+    pageLifecycle.contactsFetched = true;
+    void fetchContactsQuietly({ manual: false });
+  }
+}
+const pageBootHandlers: Record<string, () => void> = {
+  overview: bootOverview,
+  'persona': () => {
+    if (typeof refreshRoles === 'function') void refreshRoles();
+    if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
+    if (typeof refreshSimPrompt === 'function') void refreshSimPrompt();
+  },
+  'memory': () => {
+    if (typeof refreshSqliteMemoryOverview === 'function') void refreshSqliteMemoryOverview();
+    if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
+  },
+  'bilibili': () => {
+    if (typeof refreshBiliAdmin === 'function') void refreshBiliAdmin({ verify: true, fillForm: true });
+  },
+  telegram: () => void loadChatBotSettings('telegram'),
+  discord: () => void loadChatBotSettings('discord'),
+  'wechat': () => {
+    if (typeof loadWechatDualPanel === 'function')
+      void loadWechatDualPanel({ fillForm: true, loadContacts: true });
+  },
+  'ncm': () => {
+    if (typeof refreshNcmAdmin === 'function') void refreshNcmAdmin({ fillForm: true });
+  },
+  'ownerControl': () => { void initOwnerControl(); },
+  'sessions': () => {
+    if (typeof refreshSessions === 'function') void refreshSessions();
+    if (typeof loadSecurity === 'function') void loadSecurity();
+    if (typeof loadRemoteTaskPanel === 'function') void loadRemoteTaskPanel({ fillForm: true });
+    if (typeof loadJoinRequestsPanel === 'function') void loadJoinRequestsPanel({ fillForm: true });
+  },
+  'social-v2': () => {
+    if (typeof loadV2Config === 'function') void loadV2Config({ preserveFocused: true });
+    if (typeof refreshV2Activity === 'function') void refreshV2Activity();
+    if (typeof loadV2ToolLog === 'function') void loadV2ToolLog();
+    if (typeof loadQzoneStatus === 'function') void loadQzoneStatus({ fillForm: true });
+  },
+  'slang': () => {
+    if (typeof refreshSlang === 'function') void refreshSlang();
+    if (typeof loadSlangConfig === 'function') void loadSlangConfig();
+  },
+  'operations': () => {
+    if (typeof refreshPresets === 'function') void refreshPresets();
+    if (typeof refreshSimPrompt === 'function') void refreshSimPrompt();
+  },
+  'usage': () => {
+    if (typeof refreshUsage === 'function') void refreshUsage();
+    if (typeof refreshUsageChart === 'function') void refreshUsageChart();
+    if (typeof refreshUsageRecent === 'function') void refreshUsageRecent();
+  },
+};
+
 function ensurePageBootLoaded(page: string) {
   const rawPage = normalizeConsolePage(page);
   page = rawPage === 'access' ? 'sessions' : rawPage;
   if (!window.__allViewsBootstrapped || pageLifecycle.booted.has(page)) return;
   pageLifecycle.booted.add(page);
-  if (page === 'overview') {
-    if (typeof refreshSessions === 'function') void refreshSessions();
-    if (typeof refreshOverviewLivePreview === 'function') void refreshOverviewLivePreview();
-    if (!pageLifecycle.contactsFetched && typeof fetchContactsQuietly === 'function') {
-      pageLifecycle.contactsFetched = true;
-      void fetchContactsQuietly({ manual: false });
-    }
-  } else if (page === 'persona') {
-    if (typeof refreshRoles === 'function') void refreshRoles();
-    if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
-    if (typeof refreshSimPrompt === 'function') void refreshSimPrompt();
-  } else if (page === 'memory') {
-    if (typeof refreshSqliteMemoryOverview === 'function') void refreshSqliteMemoryOverview();
-    if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
-  } else if (page === 'bilibili') {
-    if (typeof refreshBiliAdmin === 'function') void refreshBiliAdmin({ verify: true, fillForm: true });
-  } else if (page === 'telegram' || page === 'discord') {
-    void loadChatBotSettings(page);
-  } else if (page === 'wechat') {
-    if (typeof loadWechatDualPanel === 'function')
-      void loadWechatDualPanel({ fillForm: true, loadContacts: true });
-  } else if (page === 'ncm') {
-    if (typeof refreshNcmAdmin === 'function') void refreshNcmAdmin({ fillForm: true });
-  } else if (page === 'sessions') {
-    if (typeof refreshSessions === 'function') void refreshSessions();
-    if (typeof loadSecurity === 'function') void loadSecurity();
-    if (typeof loadRemoteTaskPanel === 'function') void loadRemoteTaskPanel({ fillForm: true });
-    if (typeof loadJoinRequestsPanel === 'function') void loadJoinRequestsPanel({ fillForm: true });
-  } else if (page === 'social-v2') {
-    if (typeof loadV2Config === 'function') void loadV2Config({ preserveFocused: true });
-    if (typeof refreshV2Activity === 'function') void refreshV2Activity();
-    if (typeof loadV2ToolLog === 'function') void loadV2ToolLog();
-    if (typeof loadQzoneStatus === 'function') void loadQzoneStatus({ fillForm: true });
-  } else if (page === 'slang') {
-    if (typeof refreshSlang === 'function') void refreshSlang();
-    if (typeof loadSlangConfig === 'function') void loadSlangConfig();
-  } else if (page === 'access') {
-    if (typeof loadSecurity === 'function') void loadSecurity();
-    if (typeof loadRemoteTaskPanel === 'function') void loadRemoteTaskPanel({ fillForm: true });
-    if (typeof loadJoinRequestsPanel === 'function') void loadJoinRequestsPanel({ fillForm: true });
-  } else if (page === 'operations') {
-    if (typeof refreshPresets === 'function') void refreshPresets();
-    if (typeof refreshSimPrompt === 'function') void refreshSimPrompt();
-  } else if (page === 'usage') {
-    if (typeof refreshUsage === 'function') void refreshUsage();
-    if (typeof refreshUsageChart === 'function') void refreshUsageChart();
-    if (typeof refreshUsageRecent === 'function') void refreshUsageRecent();
-  }
+  if (Object.hasOwn(pageBootHandlers, page)) pageBootHandlers[page]!();
 }
 window.ensurePageBootLoaded = ensurePageBootLoaded;
 
@@ -328,69 +340,72 @@ function setConsolePage(page: string, { updateHash = true, focus = false, target
   // Keep the first WeChat status/contact render out of the navigation animation.
   const deferWechatBoot = page === 'wechat' && isInteractiveSwitch && (updateHash || focus);
   if (!deferWechatBoot) ensurePageBootLoaded(page);
-  revealConsoleSections(page, prevPage, target, isExtPage);
-  markActiveNavigation(page);
-  const bc = document.getElementById('breadcrumbPage') as RouteControl;
-  const pageTitleText = isExtPage
-    ? activeExt?.capsuleLabel || activeExt?.name || activeExtId || '扩展插件'
-    : consolePages[page]![0]!;
-  const pageDescText = isExtPage ? activeExt?.description || `扩展插件 ${activeExtId}` : consolePages[page]![2]!;
-  if (bc) bc.textContent = pageTitleText;
-  (document.getElementById('pageTitle') as RouteControl).textContent = pageTitleText;
-  (document.getElementById('pageDescription') as RouteControl).textContent = pageDescText;
-  document.title = pageTitleText + ' · AGY哈基米控制台';
-  if (isExtPage && typeof window.renderExtensionCapsulePage === 'function') {
-    window.renderExtensionCapsulePage(activeExtId);
-  }
-  if (updateHash && location.hash !== '#' + page) history.pushState({}, '', '#' + page);
-  closeConsoleSearch();
-  // 所有文本与显隐 DOM 写入已全部完成，集中读取侧栏与主画布几何尺寸（全局单次布局计算）
-  if (typeof window.syncPrimaryNavThumb === 'function') {
-    window.syncPrimaryNavThumb({ immediate: !window.__allViewsBootstrapped });
-  }
-  // 触发当前页面所有顶层卡片按侧边栏相对上下方向执行纵向空间同频滑移与焦平面凝结
-  triggerPageCardCascade(page, { dirY: navMotion.dirY, span: navMotion.span });
-
-  scheduleIndicatorFrame(page);
-  if (page === 'overview') tickBridgeUptimeDisplay();
-  if (page !== 'bilibili' && typeof stopBiliQrPollLoop === 'function') stopBiliQrPollLoop();
-
-  const runPageHydration = () => hydrateActivePage(page, deferWechatBoot);
-
-  if (page === 'market' && typeof renderMarketPage === 'function') {
-    if (isInteractiveSwitch && (updateHash || focus)) {
-      setTimeout(() => {
-        if (currentConsolePage === 'market') renderMarketPage();
-      }, 180);
-    } else {
-      renderMarketPage();
+  const activatePageContent = () => {
+    revealConsoleSections(page, prevPage, target, isExtPage);
+    markActiveNavigation(page);
+    const bc = document.getElementById('breadcrumbPage') as RouteControl;
+    const pageTitleText = isExtPage
+      ? activeExt?.capsuleLabel || activeExt?.name || activeExtId || '扩展插件'
+      : consolePages[page]![0]!;
+    const pageDescText = isExtPage ? activeExt?.description || `扩展插件 ${activeExtId}` : consolePages[page]![2]!;
+    if (bc) bc.textContent = pageTitleText;
+    (document.getElementById('pageTitle') as RouteControl).textContent = pageTitleText;
+    (document.getElementById('pageDescription') as RouteControl).textContent = pageDescText;
+    document.title = pageTitleText + ' · AGY哈基米控制台';
+    if (isExtPage && typeof window.renderExtensionCapsulePage === 'function') {
+      window.renderExtensionCapsulePage(activeExtId);
     }
-  }
+    if (updateHash && location.hash !== '#' + page) history.pushState({}, '', '#' + page);
+    closeConsoleSearch();
+    // 所有文本与显隐 DOM 写入已全部完成，集中读取侧栏与主画布几何尺寸（全局单次布局计算）
+    if (typeof window.syncPrimaryNavThumb === 'function') {
+      window.syncPrimaryNavThumb({ immediate: !window.__allViewsBootstrapped });
+    }
+    // 触发当前页面所有顶层卡片按侧边栏相对上下方向执行纵向空间同频滑移与焦平面凝结
+    triggerPageCardCascade(page, { dirY: navMotion.dirY, span: navMotion.span });
 
-  // 用户主动交互切页期间：
-  // 1) 将后台 API 拉取推迟至 340ms（等主卡片弹簧与侧栏水滴完全落稳后再静默执行，彻底消除 155ms 撞在动画半山腰的二次掉帧）；
-  // 2) 20 秒热缓存：刚访问过的页面来回切换时 0 请求、0 列表重建，秒切满帧；首屏引导与无哈希程序跳转则同步直发。
-  pageLifecycle.hydrate(
-    page,
-    isInteractiveSwitch && (updateHash || focus),
-    deferWechatBoot && !pageLifecycle.booted.has(page),
-    runPageHydration,
-  );
+    scheduleIndicatorFrame(page);
+    if (page === 'overview') tickBridgeUptimeDisplay();
+    if (page !== 'bilibili' && typeof stopBiliQrPollLoop === 'function') stopBiliQrPollLoop();
 
-  // 实时围观仅在 live 页且前台可见时建立 SSE 流，切离页面立即释放连接，杜绝占满 Chromium 同源 6 连接上限。
-  if (page === 'live' && !document.hidden && typeof ensureLiveStream === 'function') {
-    ensureLiveStream();
-    if (typeof scheduleLiveAutoScroll === 'function') scheduleLiveAutoScroll();
-  } else if (page !== 'live' && typeof teardownLiveStream === 'function') {
-    teardownLiveStream();
-  }
-  if (focus) {
-    (document.getElementById('mainContent') as RouteControl).focus({ preventScroll: true });
-    (document.getElementById(target || 'mainContent') as RouteControl)?.scrollIntoView({
-      block: 'start',
-      behavior: 'instant',
-    });
-  }
+    const runPageHydration = () => hydrateActivePage(page, deferWechatBoot);
+
+    if (page === 'market' && typeof renderMarketPage === 'function') {
+      if (isInteractiveSwitch && (updateHash || focus)) {
+        setTimeout(() => {
+          if (currentConsolePage === 'market') renderMarketPage();
+        }, 180);
+      } else {
+        renderMarketPage();
+      }
+    }
+
+    // 用户主动交互切页期间：
+    // 1) 将后台 API 拉取推迟至 340ms（等主卡片弹簧与侧栏水滴完全落稳后再静默执行，彻底消除 155ms 撞在动画半山腰的二次掉帧）；
+    // 2) 20 秒热缓存：刚访问过的页面来回切换时 0 请求、0 列表重建，秒切满帧；首屏引导与无哈希程序跳转则同步直发。
+    pageLifecycle.hydrate(
+      page,
+      isInteractiveSwitch && (updateHash || focus),
+      deferWechatBoot && !pageLifecycle.booted.has(page),
+      runPageHydration,
+    );
+
+    // 实时围观仅在 live 页且前台可见时建立 SSE 流，切离页面立即释放连接，杜绝占满 Chromium 同源 6 连接上限。
+    if (page === 'live' && !document.hidden && typeof ensureLiveStream === 'function') {
+      ensureLiveStream();
+      if (typeof scheduleLiveAutoScroll === 'function') scheduleLiveAutoScroll();
+    } else if (page !== 'live' && typeof teardownLiveStream === 'function') {
+      teardownLiveStream();
+    }
+    if (focus) {
+      (document.getElementById('mainContent') as RouteControl).focus({ preventScroll: true });
+      (document.getElementById(target || 'mainContent') as RouteControl)?.scrollIntoView({
+        block: 'start',
+        behavior: 'instant',
+      });
+    }
+  };
+  activatePageContent();
 }
 const __origSetConsolePage = setConsolePage;
 globalThis.setConsolePage = function wrappedSetConsolePage(page: string, opts?: RouteOptions) {
@@ -407,6 +422,15 @@ window.setConsolePage = setConsolePage;
 function hydrateActivePage(page: string, deferWechatBoot: boolean) {
   if (currentConsolePage !== page) return;
   if (deferWechatBoot) ensurePageBootLoaded(page);
+  const hydrateSocialSettings = () => {
+    if (typeof loadV2Config === 'function' && !(typeof v2Dirty !== 'undefined' && v2Dirty && v2Dirty.size > 0)) {
+      void loadV2Config({ preserveFocused: true });
+    }
+    if (typeof loadVoiceLibrary === 'function') loadVoiceLibrary();
+    if (typeof renderV2WakeMonitor === 'function') void renderV2WakeMonitor();
+    if (typeof loadSilenceJudge === 'function') void loadSilenceJudge();
+    if (!cgFormInitialized && typeof refreshSessions === 'function') void refreshSessions();
+  };
   if (page === 'overview') {
     if (typeof loadOnboardingConfig === 'function') void loadOnboardingConfig();
     void refreshOverviewCostMetric();
@@ -447,15 +471,7 @@ function hydrateActivePage(page: string, deferWechatBoot: boolean) {
       wlContactsAutoFetched = true;
       void fetchContactsQuietly({ manual: false });
     }
-  } else if (page === 'social-v2') {
-    if (typeof loadV2Config === 'function' && !(typeof v2Dirty !== 'undefined' && v2Dirty && v2Dirty.size > 0)) {
-      void loadV2Config({ preserveFocused: true });
-    }
-    if (typeof loadVoiceLibrary === 'function') loadVoiceLibrary();
-    if (typeof renderV2WakeMonitor === 'function') void renderV2WakeMonitor();
-    if (typeof loadSilenceJudge === 'function') void loadSilenceJudge();
-    if (!cgFormInitialized && typeof refreshSessions === 'function') void refreshSessions();
-  } else if (page === 'onboarding') {
+  } else if (page === 'social-v2') { hydrateSocialSettings(); } else if (page === 'onboarding') {
     if (typeof loadOnboardingConfig === 'function') loadOnboardingConfig();
   }
 }
@@ -532,7 +548,6 @@ function initialNavState() {
 type NavThumbState = ReturnType<typeof initialNavState>;
 type NavOffsetFn = (el: HTMLElement) => {x: number; y: number};
 function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, getNavOffset: NavOffsetFn) {
-  let cachedTrackItems: HTMLElement[] | null = null;
   function queryNavTrackItems() {
     return Array.from(nav.querySelectorAll?.<HTMLElement>('.nav-item, .nav-label') || []).filter(
       (el) =>
@@ -543,12 +558,6 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
         !(el.classList?.contains?.('nav-item') && el.closest?.<HTMLElement>('.nav-module-group.is-collapsed')),
     );
   }
-  function getNavTrackItems() {
-    if (cachedTrackItems) return cachedTrackItems;
-    cachedTrackItems = queryNavTrackItems();
-    return cachedTrackItems;
-  }
-
   let cachedNavBtns: { el: HTMLElement; top: number; bottom: number; h: number }[] | null = null;
   const state = { live: false };
   const lastNavVars: Record<string, string> = Object.create(null);
@@ -561,8 +570,7 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
     v <= 0.004 ? '0' : v >= 0.992 ? '1' : (Math.round(v * steps) / steps).toFixed(3);
 
   function refreshCachedNavBtns() {
-    cachedTrackItems = queryNavTrackItems();
-    cachedNavBtns = cachedTrackItems
+    cachedNavBtns = queryNavTrackItems()
       .filter((b) => b.classList?.contains?.('nav-item'))
       .map((el) => {
         const p = getNavOffset(el);
@@ -573,6 +581,7 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
   function clearNavOverlapVars() {
     nav.querySelectorAll?.<HTMLElement>('.nav-item').forEach((el) => {
       if (el.style?.getPropertyValue?.('--lg-nav-cov')) el.style.removeProperty('--lg-nav-cov');
+      delete el._lgLastCov;
     });
   }
 
@@ -591,7 +600,6 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
   function resetOverlap() {
     clearNavOverlapVars();
     cachedNavBtns = null;
-    cachedTrackItems = null;
   }
   function hideLive() {
     if (state.live) {
@@ -600,20 +608,19 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
     }
   }
   const renderThumb = createThumbRenderer(nav, thumb, st, {
-    getNavTrackItems, setNavVar, qNavVal, syncNavOverlapVars, resetOverlap, state,
+    setNavVar, qNavVal, syncNavOverlapVars, resetOverlap, state,
   });
   return {renderThumb, resetOverlap, hideLive, refreshCachedNavBtns};
 }
 
 function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, paint: {
-  getNavTrackItems: () => HTMLElement[];
   setNavVar: (prop: string, val: string) => void;
   qNavVal: (v: number, steps?: number) => string;
   syncNavOverlapVars: (top: number, bottom: number) => void;
   resetOverlap: () => void;
   state: { live: boolean };
 }) {
-  const { getNavTrackItems, setNavVar, qNavVal, syncNavOverlapVars, resetOverlap, state } = paint;
+  const { setNavVar, qNavVal, syncNavOverlapVars, resetOverlap, state } = paint;
   let lastNavW = -1;
   let lastNavH = -1;
   let lastNavDrag = false;
@@ -647,8 +654,6 @@ function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbStat
     );
     const bubbleScale = 1 + 0.036 * liftClamped;
     const isLive = Boolean(st.pressing || st.dragging || liftClamped > 0.03 || flight > 0.04 || dist > 0.5);
-    const liveTextLens = Boolean(st.pressing || st.dragging || flight > 0.12 || dist > 3);
-
     if (Math.abs(curW - lastNavW) >= 0.25) {
       thumb.style.width = `${curW.toFixed(1)}px`;
       lastNavW = curW;
@@ -674,24 +679,6 @@ function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbStat
     if (lastNavDrag !== dragNow) {
       lastNavDrag = dragNow;
       nav.classList?.toggle?.('is-nav-dragging', dragNow);
-    }
-    if (typeof window.__lgSyncDropletLens === 'function') {
-      const lensOn = Boolean(isLive && liveTextLens);
-      const filterBaseW = Math.max(24, st.tw || st.w || curW);
-      window.__lgSyncDropletLens(nav, {
-        active: lensOn,
-        items: lensOn ? getNavTrackItems() : null,
-        x: curX,
-        y: curTop,
-        w: curW,
-        h: curH,
-        filterW: filterBaseW,
-        filterH: baseH,
-        sx: bubbleScale,
-        sy: bubbleScale,
-        skewDeg: 0,
-        radiusPx: 11,
-      });
     }
   }
   return renderThumb;
@@ -800,9 +787,8 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
       if (thumb.style.opacity !== '0') thumb.style.opacity = '0';
       st.hiddenWhileInactive = true;
       hideLive();
-      if (typeof window.__lgSyncDropletLens === 'function') {
-        window.__lgSyncDropletLens(nav, { active: false, items: null });
-      }
+      // 抽屉切走时也要清掉主题或旧版脚本留下的透镜和文字遮罩。
+      window.__lgSyncDropletLens?.(nav, { active: false, items: null });
       return;
     }
     const wasHidden = Boolean(st.hiddenWhileInactive);
@@ -855,9 +841,6 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
       st.lastTs = 0;
       resetOverlap();
       renderThumb();
-      if (typeof window.__lgSyncDropletLens === 'function') {
-        window.__lgSyncDropletLens(nav, { active: false, items: null });
-      }
       return;
     }
     const deltaY = st.ty - st.y;
@@ -879,7 +862,7 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
   const nav = document.getElementById("mainNav") as RouteNav;
   if (!nav?.__lgNav?.stepSpring) return;
   const {sync, _state: st, getNavOffset, stepSpring} = nav.__lgNav;
-  // 支持按住当前激活导航项上下拖拽轻拂快速掠过选页（按压瞬间化为 Apple 零底影清透水晶透镜，曲边掠过标题实时折射色散）
+  // 支持按住当前激活导航项上下拖拽轻拂快速掠过选页。只移动玻璃底板，避免镜像遮住真实文字。
   bindNavDrag(nav, st, sync, getNavOffset, stepSpring);
   // A page switch can change the scrollbar and sidebar width in the first frame.
   // Re-measure the target without cancelling an in-flight spring.

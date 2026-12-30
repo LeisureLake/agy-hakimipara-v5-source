@@ -316,7 +316,7 @@ function renderFactRowHtml(f: MemoryFact, { allowArchive = true } = {}) {
     : isNoInject
       ? '<span class="mem-kind-pill apple-badge-indigo" title="永久保留、永不自动清理，且绝不自动注入对话上下文（0 Token）">📌 永久不注入</span>'
       : '';
-  return `<div class="mem-fact-item" data-fact-id="${f.id}">
+  const factCardHtml = () => (`<div class="mem-fact-item" data-fact-id="${f.id}">
     <div class="mem-fact-main">
       <div style="flex:1;min-width:0">
         <div><span class="mem-cat-pill">${esc(f.category || '其他')}</span>${kindPill}${noInjectPill}${f.visibility === 'dm' ? '<span class="mem-remark-badge">私聊</span> ' : ''}${esc(f.content)}</div>
@@ -356,7 +356,8 @@ function renderFactRowHtml(f: MemoryFact, { allowArchive = true } = {}) {
       <button type="button" class="small primary" data-fact-save="${f.id}">保存条目</button>
     </div>`
     }
-  </div>`;
+  </div>`);
+  return factCardHtml();
 }
 
 let memRecallsReqSeq = 0;
@@ -715,24 +716,26 @@ async function loadMemV20Tab() {
           : '<span class="meta">暂无已登记生日或纪念日。聊天自然提及或上方手动登记后自动追踪公历/农历倒计时。</span>';
       }
       if (promList) {
+        const renderedAt = Date.now();
         promList.innerHTML = promises.length
           ? promises
               .map((p) => {
+                const dueAt = Number(p.due_at);
                 const isOpen = p.status === 'open';
                 const actorTag =
                   p.actor === 'bot'
                     ? '<span class="pill b">猫猫答应</span>'
                     : '<span class="pill">对方约好</span>';
                 const stTag = isOpen
-                  ? Number(p.due_at) > 0 && Number(p.due_at) <= Date.now()
+                  ? dueAt > 0 && dueAt <= renderedAt
                     ? '<span class="pill y">已到点待兑现</span>'
                     : '<span class="pill g">进行中</span>'
                   : p.status === 'done'
                     ? '<span class="pill">已核销</span>'
                     : '<span class="pill">已取消</span>';
                 const dueTxt =
-                  Number(p.due_at) > 0
-                    ? ` · 约定时间 ${new Date(Number(p.due_at)).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}`
+                  dueAt > 0
+                    ? ` · 约定时间 ${new Date(dueAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}`
                     : '';
                 const btns = isOpen
                   ? `<div class="row" style="gap:4px"><button type="button" class="small primary" data-v20-promise-act="complete" data-v20-promise-id="${Number(p.id)}">核销</button><button type="button" class="small is-subtle-danger" data-v20-promise-act="cancel" data-v20-promise-id="${Number(p.id)}">取消</button></div>`

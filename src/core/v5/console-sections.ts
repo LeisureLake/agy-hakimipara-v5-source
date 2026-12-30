@@ -64,6 +64,8 @@ const MCP_SLIM_SECTIONS = [
   'section-reference',
   'section-slang',
   'section-image-studio',
+  'ovClientLsSpeedupDrawer',
+  'ovStabilityDiagDrawer',
   'section-join-requests',
   'section-v2-trpg',
   'section-v2-tabletop',
@@ -82,6 +84,15 @@ const MCP_SLIM_SECTIONS = [
   'section-shared-memory',
   'section-douyin-social',
   'section-semantic-aux',
+  'section-bili-auth',
+  'section-bili-config',
+  'section-remote-task',
+  'section-maintenance',
+  'section-douyin-now',
+  'section-ncm-config',
+  'section-generic-channel',
+  'section-douyin-browser',
+  'section-douyin-config',
 ];
 
 /**
@@ -94,33 +105,34 @@ export function packConsoleSections(html: string) {
     const marker = `id="${id}"`;
     const idIdx = out.indexOf(marker);
     if (idIdx < 0) continue;
-    const openStart = out.lastIndexOf('<section', idIdx);
+    const tag = id.startsWith('section-') ? 'section' : 'details';
+    const openStart = out.lastIndexOf('<'+tag, idIdx);
     if (openStart < 0) continue;
     const openEnd = out.indexOf('>', idIdx);
     if (openEnd < 0) continue;
     const openTag = out.slice(openStart, openEnd + 1);
     if (openTag.includes('data-mcp-html=')) continue;
-    // 按标签深度匹配对应 </section>
+    // Match nested sections and details without consuming adjacent controls.
     let depth = 1;
     let cursor = openEnd + 1;
     let closeStart = -1;
     while (depth > 0 && cursor < out.length) {
-      const nextOpen = out.indexOf('<section', cursor);
-      const nextClose = out.indexOf('</section>', cursor);
+      const nextOpen = out.indexOf('<'+tag, cursor);
+      const nextClose = out.indexOf('</'+tag+'>', cursor);
       if (nextClose < 0) break;
       if (nextOpen >= 0 && nextOpen < nextClose) {
-        const chAfter = out[nextOpen + 8];
-        if (chAfter === ' ' || chAfter === '>' || chAfter === '\n' || chAfter === '\r' || chAfter === '\t') {
+        const chAfter = out.charAt(nextOpen + tag.length + 1);
+        if (/[\t\n\r >]/.test(chAfter)) {
           depth += 1;
         }
-        cursor = nextOpen + 8;
+        cursor = nextOpen + tag.length + 1;
       } else {
         depth -= 1;
         if (depth === 0) {
           closeStart = nextClose;
           break;
         }
-        cursor = nextClose + 10;
+        cursor = nextClose + tag.length + 3;
       }
     }
     if (closeStart < 0) continue;

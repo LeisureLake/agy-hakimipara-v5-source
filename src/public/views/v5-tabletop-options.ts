@@ -55,7 +55,8 @@ function renderTabletopStatus(data: TabletopStatus = {}) {
       tablesBox.innerHTML =
         '<span class="meta">当前暂无进行中的桌游桌局（群内发送 <code>.海龟汤</code>、<code>.谁是卧底</code> 或 <code>.数字炸弹</code> 即可开桌）。</span>';
     } else {
-      tablesBox.replaceChildren();
+      const tableRows: HTMLElement[] = [];
+      const renderedAt = Date.now();
       for (const t of tables) {
         const gType = t.gameType || t.game || '';
         const row = document.createElement('div');
@@ -65,7 +66,7 @@ function renderTabletopStatus(data: TabletopStatus = {}) {
         const title = document.createElement('strong');
         const gameLabel =
           t.gameLabel || (gType === 'turtle_soup' ? '海龟汤' : gType === 'number_bomb' ? '数字炸弹' : '谁是卧底');
-        const remainMin = Math.max(1, Math.ceil(Math.max(0, (Number(t.expiresAt) || 0) - Date.now()) / 60000));
+        const remainMin = Math.max(1, Math.ceil(Math.max(0, (Number(t.expiresAt) || 0) - renderedAt) / 60000));
         title.textContent = `[${gameLabel}] ${t.sessionKey} · 入座 ${t.playerCount || 0} 人 · 距自动散桌约 ${remainMin} 分钟`;
         const disbandBtn = document.createElement('button');
         disbandBtn.type = 'button';
@@ -87,8 +88,9 @@ function renderTabletopStatus(data: TabletopStatus = {}) {
               : `阶段：${t.phase === 'lobby' ? '等待入座' : t.phase === 'describe' ? `第 ${t.round} 轮发言` : `第 ${t.round} 轮投票`}`;
         desc.textContent = `${detail}${names ? ` · 座位：${names}` : ''}`;
         row.append(top, desc);
-        tablesBox.appendChild(row);
+        tableRows.push(row);
       }
+      tablesBox.replaceChildren(...tableRows);
     }
   }
 
@@ -97,7 +99,7 @@ function renderTabletopStatus(data: TabletopStatus = {}) {
     if (!packs.length) {
       packsBox.innerHTML = '<span class="meta">暂无已装载题包。</span>';
     } else {
-      packsBox.replaceChildren();
+      const packRows: HTMLElement[] = [];
       for (const p of packs) {
         const row = document.createElement('div');
         row.className = 'wake-monitor-item';
@@ -121,8 +123,9 @@ function renderTabletopStatus(data: TabletopStatus = {}) {
         desc.className = 'meta';
         desc.textContent = `海龟汤 ${p.soupCount || 0} 题 · 谁是卧底词对 ${p.pairCount ?? p.undercoverCount ?? 0} 组`;
         row.append(top, desc);
-        packsBox.appendChild(row);
+        packRows.push(row);
       }
+      packsBox.replaceChildren(...packRows);
     }
   }
 }

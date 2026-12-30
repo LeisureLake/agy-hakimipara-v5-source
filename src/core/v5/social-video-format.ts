@@ -99,6 +99,38 @@ export async function probeVideoDurationSecViaFfprobe(
   return 0;
 }
 
+export function decode(value: string) {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+export function cleanText(value: string) {
+  return decode(value.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ''))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+export function absolute(raw: string, base: string) {
+  try {
+    const url = new URL(
+      decode(
+        raw
+          .trim()
+          .replace(/\\u002F/gi, '/')
+          .replace(/\\\//g, '/'),
+      ),
+      base,
+    );
+    if (!/^https?:$/.test(url.protocol) || /\.m3u8$/i.test(url.pathname)) return '';
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
 // Select publicly playable streams without depending on the network client.
 type Data = Record<string, unknown>;
 
@@ -181,3 +213,11 @@ export function publicWeiboStreams(post: Data, normalize: (url: string) => strin
   }
   return fid ? { urls: [], durationSec: 0, fid } : null;
 }
+
+export type MediaDescriptor = {
+  title?: string;
+  author?: string;
+  durationSec?: number;
+  platform?: string;
+  urls: readonly string[];
+};

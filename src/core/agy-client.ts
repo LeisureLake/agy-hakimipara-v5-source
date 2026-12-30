@@ -18,7 +18,7 @@ import { spawn as nodeSpawn, execFile as nodeExecFile } from 'node:child_process
 import { proxyAwareFetch } from './system-proxy.js';
 import { archiveClientConversationQuietly } from './client-ls-runner.js';
 import { ExternalConversationStore, normalizeExternalApiConfig } from './external-chat-backend.js';
-import { createAsyncAtomicJsonWriter } from './v2-hybrid-speedup.js';
+import { createAsyncAtomicJsonWriter } from './v5/atomic-json-writer.js';
 import {
   AGY_ACCEPTED_EFFORT_OPTIONS,
   AGY_BACKEND_MODES,
@@ -374,7 +374,7 @@ export class AgyApiClient implements AgyClientHost {
   _binaryExists() {
     if (!this.binaryPath) return false;
     try {
-      return fs.existsSync(this.binaryPath) && fs.statSync(this.binaryPath).isFile();
+      return fs.statSync(this.binaryPath, { throwIfNoEntry: false })?.isFile() === true;
     } catch {
       return false;
     }
@@ -407,6 +407,10 @@ export class AgyApiClient implements AgyClientHost {
     } catch {
       return '';
     }
+  }
+
+  preparePromptTokens(sessionId?: string) {
+    return sessionsOps.preparePromptTokens(this,sessionId);
   }
 
   _loadState() {

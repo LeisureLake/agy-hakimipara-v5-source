@@ -482,7 +482,6 @@ function createMarketIndex({
   function readSource(id: string): SourceMeta | null {
     try {
       const p = path.join(dirOf(id), SOURCE_FILE);
-      if (!fs.existsSync(p)) return null;
       const parsed = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
       return isPlainObject(parsed) ? parsed : null;
     } catch {
@@ -581,15 +580,16 @@ function createRegistryReader(
   fetcher: MarketContext['fetcher'],
   retryMs: number,
 ) {
-  function readLocalCatalogIndex() {
+  async function readLocalCatalogIndex() {
     if (!resolvedLocalCatalogDir) {
       throw new Error('未配置本地示例市场目录');
     }
     const idxFile = path.join(resolvedLocalCatalogDir, 'index.json');
-    if (!fs.existsSync(idxFile)) {
-      throw new Error('本地示例市场索引 index.json 不存在');
-    }
-    const index: Index = JSON.parse(fs.readFileSync(idxFile, 'utf8').replace(/^\uFEFF/, ''));
+    const text = await fs.promises.readFile(idxFile, 'utf8').catch((err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') throw new Error('本地示例市场索引 index.json 不存在');
+      throw err;
+    });
+    const index: Index = JSON.parse(text.replace(/^\uFEFF/, ''));
     if (index?.schema !== MARKET_SCHEMA_VERSION) {
       throw new Error('本地市场索引 schema 版本不兼容');
     }
@@ -627,7 +627,7 @@ function createRegistryReader(
     } catch (err) {
       if (mcfg.sourceMode !== 'auto' || !mcfg.hasLocalCatalog) throw err;
       return {
-        ...readLocalCatalogIndex(),
+        ...await readLocalCatalogIndex(),
         fallbackUsed: true,
         fallbackReason: errorDetail(err),
       };

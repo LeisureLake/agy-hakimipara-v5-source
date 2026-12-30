@@ -147,8 +147,9 @@ export function auditAndBuildRegistryDir(
 ) {
   const { extBaseDir, pkgBaseDir, indexPath, readmePath, prevIndex, prevById, allDirs } =
     readRegistryWorkspace(registryDir, repo, branch);
+  const selectedIds = new Set(targetIds);
   const auditTargets =
-    targetIds.length > 0 ? allDirs.filter((id) => targetIds.includes(id)) : allDirs;
+    targetIds.length > 0 ? allDirs.filter((id) => selectedIds.has(id)) : allDirs;
 
   const reports = [];
   let allOk = true;
@@ -209,8 +210,7 @@ export function auditAndBuildRegistryDir(
 
     const modNorm = normalizeExtensionModule(manifest.module || prev?.module || 'ops');
     const unchanged = Boolean(prev && prev.version === ver && prev.sha256 === sha256);
-    const entry: Module =
-      unchanged && prev
+    const createRegistryEntry = () => (unchanged && prev
         ? { ...prev }
         : {
             id: extId,
@@ -235,7 +235,9 @@ export function auditAndBuildRegistryDir(
             sizeBytes: zipBuf.length,
             publishedAt: String(prev?.publishedAt || manifest.publishedAt || today),
             updatedAt: today,
-          };
+          });
+    const entry: Module =
+      createRegistryEntry();
     // 已发布的包也要从现有清单回填展示字段，保留原有发布时间、统计和包校验值。
     for (const key of ['icon', 'menuCommands', 'previewChat', 'screenshots']) {
       if (audit.marketMetadata[key]) entry[key] = audit.marketMetadata[key];
@@ -244,7 +246,7 @@ export function auditAndBuildRegistryDir(
 
     builtModules.push({ entry, zipBuf, zipFileName });
 
-    if (!targetIds.length || targetIds.includes(extId)) {
+    if (!targetIds.length || selectedIds.has(extId)) {
       reports.push({ id: extId, entry, audit, fileCount: entries.length });
     }
   }

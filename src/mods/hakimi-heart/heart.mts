@@ -108,9 +108,10 @@ function active(s: HeartState, table: Table, t: number, n: number) {
     return (s.host?.[table === 'topics' ? 'interests' : 'habits'] || []).filter(
       (k) => !s.blocked.includes(k),
     );
+  const cutoff = date(t - 29 * DAY);
   return Object.keys(s[table]).filter(
     (k) =>
-      !s.blocked.includes(k) && (s[table][k]?.filter((d) => d >= date(t - 29 * DAY)).length ?? 0) >= n,
+      !s.blocked.includes(k) && (s[table][k]?.filter((d) => d >= cutoff).length ?? 0) >= n,
   );
 }
 function interests(s: HeartState, t: number) {

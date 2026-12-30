@@ -29,10 +29,10 @@ export async function discardResponse(response: Response | null | undefined) {
     recordOperationFailure('bili.http', 'discardResponse', error);
   }
 }
-export function cleanupVideoWorkspace(directory: string) {
+export async function cleanupVideoWorkspace(directory: string) {
   if (!directory) return;
   try {
-    fs.rmSync(directory, { recursive: true, force: true });
+    await fs.promises.rm(directory, { recursive: true, force: true });
   } catch (error) {
     recordOperationFailure('bili.cache', 'removeWorkspace', error);
   }
@@ -68,6 +68,10 @@ type MediaOptions = {
   mediaCacheDir: () => string;
   resolveShortUrlIfNeeded: (rawInput: unknown) => Promise<string>;
 };
+function mediaDeadline(timeoutMs: number, parent?: AbortSignal) {
+  const timeout = AbortSignal.timeout(Math.max(10_000, Number(timeoutMs) || 25_000));
+  return parent ? AbortSignal.any([timeout, parent]) : timeout;
+}
 function createByteReader(options: MediaOptions) {
   const { throttle, fetchImpl } = options;
   // ── 安全下载受限体积媒体流 & FFmpeg 3×3 九宫格雪碧图提取 ─────────────────
@@ -78,7 +82,9 @@ function createByteReader(options: MediaOptions) {
       maxBytes = 20 * 1024 * 1024,
       rangeBytes = 0,
       timeoutMs = 25_000,
-    } = {},
+      signal,
+    }: { referer?: string | undefined; maxBytes?: number | undefined; rangeBytes?: number | undefined;
+      timeoutMs?: number | undefined; signal?: AbortSignal | undefined } = {},
   ) {
     const targetUrl = String(rawUrl || '').startsWith('//') ? `https:${rawUrl}` : String(rawUrl || '');
     const u = new URL(targetUrl);
@@ -107,7 +113,7 @@ function createByteReader(options: MediaOptions) {
       res = await fetchImpl(currentUrl.href, {
         headers,
         redirect: 'manual',
-        signal: AbortSignal.timeout(Math.max(10_000, Number(timeoutMs) || 25_000)),
+        signal: mediaDeadline(timeoutMs, signal),
       });
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers?.get?.('location') || '';
@@ -281,10 +287,10 @@ function createVisualBuilder(
             ? prefetchedMp4
             : await fetchSampledVideoBuffer({ bvid, cid, cred, wbiImg, referer });
         if (mp4Buf.length > 16 * 1024) {
-          tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-bili-grid-'));
+          tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'hakimi-bili-grid-'));
           const inMp4 = path.join(tmpDir, 'sample.mp4');
           const outJpg = path.join(tmpDir, 'grid.jpg');
-          fs.writeFileSync(inMp4, mp4Buf);
+          await fs.promises.writeFile(inMp4, mp4Buf);
           const effDur = Math.max(9, Math.min(Number(durationSec) || 45, 360));
           const stepSec = Math.max(1, Math.floor(effDur / 9));
           const vf = `select='isnan(prev_selected_t)+gte(t-prev_selected_t,${stepSec})',scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2,tile=3x3`;
@@ -303,17 +309,18 @@ function createVisualBuilder(
             '5',
             outJpg,
           ]);
-          if (fs.existsSync(outJpg)) {
-            const jpgBuf = fs.readFileSync(outJpg);
-            if (jpgBuf.length > 0 && jpgBuf.length <= 2 * 1024 * 1024) {
-              return {
-                mode: 'grid-3x3',
-                mimeType: 'image/jpeg',
-                bytes: jpgBuf.length,
-                base64: jpgBuf.toString('base64'),
-                note: `FFmpeg 3×3 九宫格画面抽帧（步长约 ${stepSec}s）`,
-              };
-            }
+          const jpgBuf = await fs.promises.readFile(outJpg).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT') throw error;
+            return null;
+          });
+          if (jpgBuf && jpgBuf.length > 0 && jpgBuf.length <= 2 * 1024 * 1024) {
+            return {
+              mode: 'grid-3x3',
+              mimeType: 'image/jpeg',
+              bytes: jpgBuf.length,
+              base64: jpgBuf.toString('base64'),
+              note: `FFmpeg 3×3 九宫格画面抽帧（步长约 ${stepSec}s）`,
+            };
           }
         }
       } catch (cause) {
@@ -321,7 +328,7 @@ function createVisualBuilder(
 
         fallbackChannel.publish('bili-client:write:buildVideoVisual.writeFileSync', cause);
       } finally {
-        cleanupVideoWorkspace(tmpDir);
+        await cleanupVideoWorkspace(tmpDir);
       }
     }
 
@@ -548,6 +555,7 @@ function createWatchNoteWriter(
     };
     cacheObj.entries[cacheKey] = nextEntry;
     saveVideoCache(cacheObj);
+    const fileExpiry = Number(nextEntry.fileExpiresAt);
     return {
       ok: true,
       key: cacheKey,
@@ -560,10 +568,10 @@ function createWatchNoteWriter(
       noteUpdatedAt: new Date(curNow).toISOString(),
       noteExpiresAt: new Date(noteExpiresAt).toISOString(),
       fileCached: Boolean(
-        nextEntry.filePath && Number(nextEntry.fileExpiresAt) > curNow && fs.existsSync(nextEntry.filePath),
+        nextEntry.filePath && fileExpiry > curNow && await fs.promises.access(nextEntry.filePath).then(() => true, () => false),
       ),
-      ...(Number(nextEntry.fileExpiresAt) > curNow
-        ? { fileExpiresAt: new Date(Number(nextEntry.fileExpiresAt)).toISOString() }
+      ...(fileExpiry > curNow
+        ? { fileExpiresAt: new Date(fileExpiry).toISOString() }
         : {}),
     };
   }
@@ -572,6 +580,7 @@ function createWatchNoteWriter(
 function createPlayRequest(options: MediaOptions) {
   const { now, apiGetJson } = options;
   async function requestPlayUrl({
+    signal,
     bvid,
     aid,
     cid,
@@ -588,7 +597,7 @@ function createPlayRequest(options: MediaOptions) {
     const urlStr = wbiImg
       ? `${API_ORIGIN}/x/player/wbi/playurl?${signWbi(base, wbiImg, now())}`
       : `${API_ORIGIN}/x/player/playurl?${new URLSearchParams(base).toString()}`;
-    return apiGetJson(urlStr, { cred, referer });
+    return apiGetJson(urlStr, { cred, referer, signal });
   }
   return requestPlayUrl;
 }

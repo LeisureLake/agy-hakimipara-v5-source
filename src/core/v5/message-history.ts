@@ -1,4 +1,4 @@
-import type { SocialV2CoreRoutesInputs } from '../routes/social-v2-core-contracts.js';
+import type { SocialV2CoreRoutesInputs } from '../contracts/social-v2-core-contracts.js';
 
 export async function getSocialV2Unread({
   url,

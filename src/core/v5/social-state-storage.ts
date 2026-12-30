@@ -110,7 +110,7 @@ export type Persisted = Partial<Omit<Conversation, 'wakeConfig' | 'ownerProactiv
   ownerProactive?: Partial<OwnerState> | undefined;
 };
 type Meta = { paused: boolean; quarantinedConversations?: Record<string, object> };
-type Snapshot = Meta & { conversations: Record<string, Persisted> };
+type Snapshot = Meta & { pendingRuntimeAt?: number; conversations: Record<string, Persisted> };
 export type DbSnapshot = {
   meta: Partial<Meta> | null;
   conversations: Record<string, Persisted>;
@@ -130,7 +130,7 @@ interface Options {
   initialPromptsFile: string;
   runtimeDb?: {
     loadAllSessionStates?(): DbSnapshot | null;
-    upsertSessionStatesBatch?(conversations: Snapshot['conversations'], meta: Meta, now: number, options: { pruneMissing: boolean }): number;
+    upsertSessionStatesBatch?(conversations: Snapshot['conversations'], meta: Meta, now: number, options: { pruneMissing: boolean; noWait?: boolean }): number;
   };
   slowWorkerPool?: { stringifyJsonOffThread(snap: object): Promise<string> };
   seenForwardIds: Map<string, Set<string>>;
@@ -204,6 +204,7 @@ function createSnapshotCodec({
         obj.quarantinedConversations[qk] = qVal;
       }
     }
+    const snapshotTime = Date.now();
     for (const key of keys) {
       const st = socialV2.conversations.get(key)!;
       obj.conversations[key] = {
@@ -227,7 +228,7 @@ function createSnapshotCodec({
         ...(st.providerScopeId ? { providerScopeId: String(st.providerScopeId) } : {}),
         activeTopics: Array.isArray(st.activeTopics) ? st.activeTopics.slice(-50) : [],
         pendingThoughts: Array.isArray(st.pendingThoughts) ? st.pendingThoughts.slice(-50) : [],
-        mutedUntil: st.mutedUntil > Date.now() ? st.mutedUntil : 0,
+        mutedUntil: st.mutedUntil > snapshotTime ? st.mutedUntil : 0,
         postMuteWaitExplicitAt: Boolean(st.postMuteWaitExplicitAt),
         memberImpressions: st.memberImpressions && typeof st.memberImpressions === 'object' ? st.memberImpressions : {},
         ownerProactive: st.ownerProactive
@@ -256,7 +257,7 @@ function createSnapshotCodec({
     const { conversations, ...meta } = obj;
     try {
       const written = runtimeDb?.upsertSessionStatesBatch?.(conversations, meta, Date.now(), {
-        pruneMissing,
+        pruneMissing, noWait: true,
       });
       return written === Object.keys(conversations).length;
     } catch (error) {
@@ -317,6 +318,7 @@ function createFingerprints(
     } else {
       tracked.baseline = null;
       // Keep the JSON fallback intact and repair SQLite from current memory, never an old delta.
+      if (runtimeDb?.upsertSessionStatesBatch) obj.pendingRuntimeAt = Date.now();
       if (runtimeDb?.upsertSessionStatesBatch && tracked.retryCount < 3) {
         tracked.retryTimer = setTimeout(buildSocialV2SnapshotObject, 1000 * 2 ** tracked.retryCount++);
         tracked.retryTimer.unref?.();
@@ -326,6 +328,15 @@ function createFingerprints(
   }
 
   return { buildJsonOnlySnapshotObject, buildSocialV2SnapshotObject, updateFingerprintsFromObject };
+}
+// A fresh profile without sessions has only two small fields. Avoid spawning
+// a worker for this snapshot, keeping large or quarantined data off-thread.
+function isEmptySnapshot(value: object) {
+  if (!('conversations' in value) || 'quarantinedConversations' in value) return false;
+  const sessions = value.conversations;
+  if (!sessions || typeof sessions !== 'object') return false;
+  for (const key in sessions) if (Object.hasOwn(sessions, key)) return false;
+  return true;
 }
 function createCommit(
   {
@@ -403,7 +414,7 @@ function createCommit(
   const socialV2AsyncWriter = createAsyncAtomicJsonWriter(socialV2File, {
     debounceMs: 350,
     syncWriteFn: (file, data) => atomicWriteJson(file, data, { allowInPlace: false }),
-    serializeOffThread: (snap) => (slowWorkerPool ? slowWorkerPool.stringifyJsonOffThread(snap) : `${JSON.stringify(snap, null, 2)}\n`),
+    serializeOffThread: (snap) => (slowWorkerPool && !isEmptySnapshot(snap) ? slowWorkerPool.stringifyJsonOffThread(snap) : `${JSON.stringify(snap, null, 2)}\n`),
     log,
   });
 

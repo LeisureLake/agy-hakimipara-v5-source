@@ -2,7 +2,8 @@ import { releaseWake, registerWake } from '../v5/wake-ownership.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { mdToPlain } from '../md-to-plain.js';
 import { parsePlatformKey, isPrivateSessionKey } from '../platform-key.js';
-import { computeTurnReadOnlyLeaseMs, evaluateReplyGuard, sanitizeInterceptPreview, notifyInterceptedReply } from '../v2-hybrid-speedup.js';
+import { computeTurnReadOnlyLeaseMs } from '../v5/turn-access-policy.js';
+import { evaluateReplyGuard, sanitizeInterceptPreview, notifyInterceptedReply } from '../v5/reply-output-guard.js';
 import { sanitizeMemeLookupTerm } from '../web-search.js';
 import { SENSITIVE_RE } from '../sensitive.js';
 import { type Legacy, errorMessage, type MuxPorts } from './v5-mux-contracts.js';
@@ -243,6 +244,12 @@ async function deliverLegacyReply(ports: Pick<MuxPorts,
     resetExitingFarewell(`社交模式：${key} 退场发言被拦截，回到观望`);
     return;
   }
+  async function sendOne(message: string) {
+    const receipt = await sendToQQ(key, message, { ai: true });
+    const delivered = typeof receipt === 'boolean' ? receipt : lastSendSucceeded(key);
+    if (!delivered) throw new Error('QQ 单条回复未送达，保留交付游标');
+    ownerContext?.recordDeliveredText?.(key, [message]);
+  }
   if (isSocialEnabled()) {
     const timeline = planSocialTimeline(plain, cfg.social);
     const messages = timeline.main;
@@ -254,8 +261,7 @@ async function deliverLegacyReply(ports: Pick<MuxPorts,
       const delivered = await sendBurstToQQ(key, messages, cfg.social);
       if (delivered?.length) ownerContext?.recordDeliveredText?.(key, delivered);
     } else {
-      await sendToQQ(key, messages[0], { ai: true });
-      if (lastSendSucceeded(key)) ownerContext?.recordDeliveredText?.(key, [messages[0]]);
+      await sendOne(messages[0]);
     }
     const st = socialState(key);
     if (isFarewell) {
@@ -275,8 +281,7 @@ async function deliverLegacyReply(ports: Pick<MuxPorts,
   } else {
     log(`agent 回复 (${key}) ${plain.length} 字`);
     appendActivity(`${key} agent 回复：${plain.slice(0, 80)}${plain.length > 80 ? '…' : ''}`);
-    await sendToQQ(key, plain, { ai: true });
-    if (lastSendSucceeded(key)) ownerContext?.recordDeliveredText?.(key, [plain]);
+    await sendOne(plain);
   }
 }
 async function recoverThinkingGuard(ports: Pick<TurnServices,
@@ -366,7 +371,19 @@ async function recoverThinkingGuard(ports: Pick<TurnServices,
   }
   return false;
 }
-export async function handleLegacyOrFallbackTurnEnd(ports: TurnServices, event: Legacy) {
+export interface LegacyHandlers {
+  lifecycle: Pick<TurnServices,
+    | 'clearPendingRoamCover' | 'getCfg' | 'getCurrentMode' | 'getSocialV2' | 'socialState'
+    | 'log' | 'isSilentMarker' | 'SILENT_MARKER' | 'isSocialEnabled' | 'reportTurnFailure'
+    | 'shouldBlockSilentReply' | 'appendActivity' | 'sendToQQ'
+  >;
+  fallback: Parameters<typeof forwardFallback>[0];
+  reply: Parameters<typeof deliverLegacyReply>[0];
+  recovery: Parameters<typeof recoverThinkingGuard>[0];
+}
+
+export async function handleLegacyOrFallbackTurnEnd(services: LegacyHandlers, event: Legacy) {
+  const ports = services.lifecycle;
   const { key, ended, isFarewell, sendToolSucceeded, fastEnvelopeHandled, fastEnvelopeMatched } = event;
   const { clearPendingRoamCover } = ports;
   const {
@@ -398,7 +415,8 @@ export async function handleLegacyOrFallbackTurnEnd(ports: TurnServices, event: 
   };
 
   const context = { cfg, socialV2, resetExitingFarewell };
-  if (ended.reason.kind === 'completed' && ended.text.trim()) {
+  const replyText = ended.text.trim();
+  if (ended.reason.kind === 'completed' && replyText) {
     const plain = mdToPlain(ended.text);
     if (!plain.trim()) {
       log(`agent 回复为空（仅格式/空白）(${key})`);
@@ -422,22 +440,23 @@ export async function handleLegacyOrFallbackTurnEnd(ports: TurnServices, event: 
       return;
     }
     if (!isSocialEnabled() && currentMode === 'reserved2') {
-      return forwardFallback(ports, event, plain, context);
+      return forwardFallback(services.fallback, event, plain, context);
     }
-    return deliverLegacyReply(ports, event, plain, context);
+    return deliverLegacyReply(services.reply, event, plain, context);
   } else if (ended.reason.kind === 'error') {
     clearPendingRoamCover(key);
+    const errorMessage = String(ended.reason?.message || ended.reason?.error?.message || '');
     const isThinkingGuard =
       Boolean(ended.reason?.thinkingGuardTripped || ended.reason?.error?.thinkingGuardTripped) ||
-      /单步思考超过防卡死上限/.test(String(ended.reason?.message || ended.reason?.error?.message || ''));
+      /单步思考超过防卡死上限/.test(errorMessage);
     const isToolStall = Boolean(ended.reason?.toolStallTripped || ended.reason?.error?.toolStallTripped);
     if (isToolStall) {
       const detail = ended.reason?.error || { message: ended.reason?.message || '客户端工具调用超时' };
       await reportTurnFailure(key, 'error', detail, !sendToolSucceeded);
     } else if (isThinkingGuard) {
-      log(`🛡️ 触发防长思考熔断 (${key})：${ended.reason?.message || ended.reason?.error?.message || ''}`);
+      log(`🛡️ 触发防长思考熔断 (${key})：${errorMessage}`);
       if (currentMode === 'reserved2') {
-        if (await recoverThinkingGuard(ports, event, context)) return;
+        if (await recoverThinkingGuard(services.recovery, event, context)) return;
       } else if (!sendToolSucceeded && !shouldBlockSilentReply(key)) {
         appendActivity(`${key} 🛡️ 防长思考熔断：思考过长已中止，自动脱身`);
         await sendToQQ(key, '差点把脑子想冒烟了，这道硬核证明本猫不硬推啦～', { ai: true }).catch((cause) => fallbackChannel.publish('bridge.v5-mux-legacy:notify:handleLegacyOrFallbackTurnEnd.sendToQQ', cause));
@@ -449,7 +468,7 @@ export async function handleLegacyOrFallbackTurnEnd(ports: TurnServices, event: 
   } else if (ended.reason.kind === 'aborted') {
     await reportTurnFailure(key, 'aborted');
     resetExitingFarewell(`社交模式：${key} 退场发言中止，回到观望`);
-  } else if (!ended.text.trim()) {
+  } else if (!replyText) {
     log(`回合完成但无文本 (${key})`);
     resetExitingFarewell(`社交模式：${key} 退场回合无文本，回到观望`);
   }

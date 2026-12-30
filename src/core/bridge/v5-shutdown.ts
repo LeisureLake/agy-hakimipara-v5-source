@@ -1,3 +1,4 @@
+import { stopBridgeMode } from '../v5/lite-runtime-mode.js';
 import { stopRuntimeTimers } from './v5-resource-scope.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 type Stop = () => void | Promise<unknown>;
@@ -71,6 +72,7 @@ export function createGracefulShutdownController({
   let exitPromise: Promise<void> | null = null;
 
   async function runStopSequence({ closeServers = true } = {}) {
+    stopBridgeMode();
     const pendingAsync = [];
     for (const fn of getStopHooks()) {
       if (typeof fn !== 'function') continue;
@@ -130,7 +132,7 @@ export function createGracefulShutdownController({
       fallbackChannel.publish('bridge.lifecycle-and-whale-wiring:cleanup:runStopSequence.closeSqliteMemory', cause);
     }
     try {
-      closeRuntimeDb();
+      await closeRuntimeDb();
     } catch (cause) {
       fallbackChannel.publish('bridge.lifecycle-and-whale-wiring:cleanup:runStopSequence.closeRuntimeDb', cause);
     }
@@ -169,7 +171,7 @@ export function createGracefulShutdownController({
         fallbackChannel.publish('bridge.lifecycle-and-whale-wiring:write:exitBridgeGracefully.saveState', cause);
       }
       try {
-        releaseLock();
+        await releaseLock();
       } catch (cause) {
         fallbackChannel.publish('bridge.lifecycle-and-whale-wiring:cleanup:exitBridgeGracefully.releaseLock', cause);
       }

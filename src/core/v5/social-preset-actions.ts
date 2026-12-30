@@ -13,8 +13,8 @@ import { maskTtsConfig } from '../v5/tts-core.js';
 import { DEFAULT_KAOMOJI_CONFIG, normalizeKaomojiConfig } from '../kaomoji-lib.js';
 import { DEFAULT_QQ_FACE_CONFIG, normalizeQqFaceConfig } from '../qq-faces.js';
 
-import type { Fields, Tools } from '../routes/http.js';
-import type { Social, RootConfig, HelperContext } from '../routes/social-v2-route-helpers-contracts.js';
+import type { Fields, Tools } from '../contracts/http.js';
+import type { Social, RootConfig, HelperContext } from '../contracts/social-v2-route-helpers-contracts.js';
 import type { PresetTools } from './routes-social-v2-route-helpers-services.js';
 type PresetAction = PresetTools & {
   MAX_CUSTOM_PRESETS: number;
@@ -265,13 +265,15 @@ function applyPreset(input: PresetAction) {
   const liveSessionWakes = normalizeSessionWakeOverridesMap(restoredV2.wake?.sessionWakeOverrides);
 
   mergePresetFields(input, snap.socialV2, restoredV2);
+  const restoredWake = restoredV2.wake;
+  const hasWake = isPlainObj(restoredWake);
   if (
     isPlainObj(snap.socialV2.wake) &&
     snap.socialV2.wake.privateMessageMergeWaitMs === undefined &&
     snap.socialV2.wake.messageMergeWaitMs !== undefined &&
-    isPlainObj(restoredV2.wake)
+    hasWake
   ) {
-    restoredV2.wake.privateMessageMergeWaitMs = Math.min(
+    restoredWake.privateMessageMergeWaitMs = Math.min(
       30000,
       Math.max(200, Math.round(Number(snap.socialV2.wake.messageMergeWaitMs) || 600)),
     );
@@ -284,9 +286,9 @@ function applyPreset(input: PresetAction) {
   ) {
     restoredV2.send.stickerGapMs = 900;
   }
-  if (isPlainObj(restoredV2.wake)) {
-    restoredV2.wake.sessionHintOverrides = liveSessionHints;
-    restoredV2.wake.sessionWakeOverrides = liveSessionWakes;
+  if (hasWake) {
+    restoredWake.sessionHintOverrides = liveSessionHints;
+    restoredWake.sessionWakeOverrides = liveSessionWakes;
   }
   restoredV2.customPreset = stripNestedPresetFieldsFromSnapshot(snap);
   restoredV2.customPresets = clonePlainJson(presetsList);

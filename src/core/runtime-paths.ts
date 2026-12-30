@@ -180,13 +180,14 @@ export function resolveNodeRuntimeExecutable({
   const binName = isWin ? 'node.exe' : 'node';
 
   const rawExec = String(execPath || '').trim();
-  const normForBase = isWin ? rawExec.replace(/\//g, '\\') : rawExec;
+const normForBase = isWin ? rawExec.replace(/\//g, '\\') : rawExec;
+function isNativeNode() {
   const execBase = normForBase ? p.basename(normForBase).toLowerCase() : '';
   const currentNodeCompatible = !versions?.node || isNodeVersionStringCompatible(versions.node);
-  const isStandaloneNodeExec =
-    !versions?.electron && currentNodeCompatible && (execBase === 'node' || execBase === 'node.exe');
+  return !versions?.electron && currentNodeCompatible && (execBase === 'node' || execBase === 'node.exe');
+}
 
-  if (rawExec && isStandaloneNodeExec) {
+  if (rawExec && isNativeNode()) {
     return {
       command: rawExec,
       env: {},
@@ -203,26 +204,17 @@ export function resolveNodeRuntimeExecutable({
 
   const candidates = candidateDirs.map((dir) => p.join(dir, binName));
 
+  const addRuntime = (root: string | undefined, ...parts: string[]) => {
+    const dir = String(root || '').trim();
+    if (dir && p.isAbsolute(dir)) candidates.push(p.join(dir, ...parts, binName));
+  };
+  if (isWin) addRuntime(env?.NVM_SYMLINK);
+  addRuntime(env?.VOLTA_HOME, 'bin');
   if (isWin) {
-    if (env?.NVM_SYMLINK && p.isAbsolute(String(env.NVM_SYMLINK).trim())) {
-      candidates.push(p.join(String(env.NVM_SYMLINK).trim(), binName));
-    }
-    if (env?.VOLTA_HOME && p.isAbsolute(String(env.VOLTA_HOME).trim())) {
-      candidates.push(p.join(String(env.VOLTA_HOME).trim(), 'bin', binName));
-    }
-    if (env?.ProgramFiles && p.isAbsolute(String(env.ProgramFiles).trim())) {
-      candidates.push(p.join(String(env.ProgramFiles).trim(), 'nodejs', binName));
-    }
-    if (env?.['ProgramFiles(x86)'] && p.isAbsolute(String(env['ProgramFiles(x86)']).trim())) {
-      candidates.push(p.join(String(env['ProgramFiles(x86)']).trim(), 'nodejs', binName));
-    }
-    if (env?.LOCALAPPDATA && p.isAbsolute(String(env.LOCALAPPDATA).trim())) {
-      candidates.push(p.join(String(env.LOCALAPPDATA).trim(), 'Programs', 'nodejs', binName));
-    }
+    addRuntime(env?.ProgramFiles, 'nodejs');
+    addRuntime(env?.['ProgramFiles(x86)'], 'nodejs');
+    addRuntime(env?.LOCALAPPDATA, 'Programs', 'nodejs');
   } else {
-    if (env?.VOLTA_HOME && p.isAbsolute(String(env.VOLTA_HOME).trim())) {
-      candidates.push(p.join(String(env.VOLTA_HOME).trim(), 'bin', binName));
-    }
     candidates.push('/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node');
   }
 

@@ -1,3 +1,48 @@
+interface Window {
+  __catTouchCanceled?: (event: Event) => boolean;
+  __catTouchClicks?: WeakSet<MouseEvent>;
+}
+
+// Track taps in capture phase without preventing browser scrolling or zoom.
+// Older WebViews send MouseEvent for touch clicks; keyboard activation has detail 0.
+(function bindTouchGuard() {
+  if (!window.addEventListener || window.__catTouchClicks) return;
+  const clicks = window.__catTouchClicks = new WeakSet<MouseEvent>();
+  let point: {id: number; x: number; y: number; moved: boolean; canceled: boolean; ended: number} | undefined;
+  const passive = { capture: true, passive: true };
+  const cancel = () => { if (point && !point.ended) point.canceled = true; };
+  window.__catTouchCanceled = ev => !!point?.canceled && (ev as PointerEvent).pointerId === point.id;
+  window.addEventListener('pointerdown', ev => {
+    if (ev.pointerType !== 'touch') { point = undefined; return; }
+    if (ev.isPrimary === false) { cancel(); return; }
+    point = {id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false, canceled: false, ended: 0};
+  }, passive);
+  function track(ev: PointerEvent) {
+    if (!point || ev.pointerId !== point.id || point.ended) return;
+    const dx = Math.abs(ev.clientX - point.x);
+    const dy = Math.abs(ev.clientY - point.y);
+    if (Math.hypot(dx, dy) >= 10) point.moved = true;
+    if (dy >= 8 && dy >= dx) point.canceled = true;
+    if (ev.type === 'pointercancel') point.canceled = true;
+    if (ev.type !== 'pointermove') point.ended = performance.now();
+  }
+  window.addEventListener('pointermove', track, passive);
+  window.addEventListener('pointerup', track, passive);
+  window.addEventListener('pointercancel', track, passive);
+  window.addEventListener('scroll', cancel, passive);
+  window.addEventListener('blur', cancel);
+  window.addEventListener('click', ev => {
+    const kind = (ev as PointerEvent).pointerType;
+    if (!ev.detail || (kind && kind !== 'touch')) return;
+    const recent = point?.ended && performance.now() - point.ended < 650;
+    if (kind !== 'touch' && !recent) return;
+    clicks.add(ev);
+    if (!recent || !point || (!point.moved && !point.canceled)) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  }, true);
+})();
+
 function bindBottomDockEvents(host: RouteControl) {
   if (!host.__lgWheelBound && typeof host.addEventListener === 'function') {
     host.__lgWheelBound = true;
@@ -59,17 +104,11 @@ function revealConsoleSections(page: string, prevPage: string, target: string, i
     ) {
       if (typeof setV2AddonTab === 'function') setV2AddonTab(target, { animate: false });
       setV2MainTab('addons', { animate: false });
-    } else if (target === 'v2OwnerProactivePage') {
+    } else if (['v2OwnerProactivePage', 'v2FriendProactivePage', 'v2GroupProactivePage', 'v2FeatureHub'].includes(target)) {
       setV2MainTab('features', { animate: false });
-      if (typeof openOwnerProactivePage === 'function') void openOwnerProactivePage();
-    } else if (target === 'v2FriendProactivePage') {
-      setV2MainTab('features', { animate: false });
-      if (typeof openFriendProactivePage === 'function') void openFriendProactivePage();
-    } else if (target === 'v2GroupProactivePage') {
-      setV2MainTab('features', { animate: false });
-      if (typeof openProactiveGroups === 'function') void openProactiveGroups();
-    } else if (target === 'v2FeatureHub') {
-      setV2MainTab('features', { animate: false });
+      if (target === 'v2OwnerProactivePage' && typeof openOwnerProactivePage === 'function') void openOwnerProactivePage();
+      if (target === 'v2FriendProactivePage' && typeof openFriendProactivePage === 'function') void openFriendProactivePage();
+      if (target === 'v2GroupProactivePage' && typeof openProactiveGroups === 'function') void openProactiveGroups();
     } else {
       setV2MainTab(typeof currentV2MainTab === 'string' ? currentV2MainTab : 'wake', { animate: false });
     }
@@ -208,7 +247,8 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
   let lastMoveT = 0;
   let dragVy = 0;
   let dragNavSnapshot: RouteNavSnapshot | null = null;
-  const abortThumbDragForReorder = () => {
+  const cancelThumbDrag = () => {
+    if (dragPtrId == null) return;
     dragNavSnapshot = null;
     dragPtrId = null;
     window.__lgNavDragging = false;
@@ -258,7 +298,7 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
   window.addEventListener?.('pointermove', (ev) => {
     if (dragPtrId == null || (ev.pointerId != null && ev.pointerId !== dragPtrId)) return;
     if (document.documentElement?.dataset?.sidebarDragging === '1') {
-      abortThumbDragForReorder();
+      cancelThumbDrag();
       return;
     }
     const dy = ev.clientY - startY;
@@ -282,7 +322,7 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
   const finishDrag = (ev: PointerEvent) => {
     if (dragPtrId == null || (ev?.pointerId != null && ev.pointerId !== dragPtrId)) return;
     if (document.documentElement?.dataset?.sidebarDragging === '1') {
-      abortThumbDragForReorder();
+      cancelThumbDrag();
       return;
     }
     const wasDragging = st.dragging;
@@ -336,5 +376,12 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
     }
   };
   window.addEventListener?.('pointerup', finishDrag);
-  window.addEventListener?.('pointercancel', finishDrag);
+  window.addEventListener?.('pointercancel', ev => {
+    if (ev.pointerId === dragPtrId) cancelThumbDrag();
+  });
+  window.addEventListener?.('blur', cancelThumbDrag);
+  window.addEventListener?.('pagehide', cancelThumbDrag);
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.hidden) cancelThumbDrag();
+  });
 }

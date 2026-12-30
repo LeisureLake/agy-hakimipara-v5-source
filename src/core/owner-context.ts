@@ -94,7 +94,7 @@ export async function loadOwnerProvider(
   const file = path.join(dir, 'provider.json');
   let config: { id: string; credentialFile?: string };
   try {
-    config = JSON.parse(fs.readFileSync(file, 'utf8'));
+    config = JSON.parse(await fs.promises.readFile(file, 'utf8'));
   } catch (e) {
     if (isRecord(e) && e.code === 'ENOENT') return null;
     throw new Error('无法读取 owner-context/provider.json');
@@ -112,7 +112,7 @@ export async function loadOwnerProvider(
   manager.startWatch();
   async function invoke(action: string, input: Query | Completion) {
     if (credentialFile) {
-      const token = fs.readFileSync(credentialFile, 'utf8').trim();
+      const token = (await fs.promises.readFile(credentialFile, 'utf8')).trim();
       if (!token) throw new Error('外部上下文扩展凭证为空');
       protect?.(token);
     }

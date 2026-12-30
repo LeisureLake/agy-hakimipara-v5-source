@@ -139,7 +139,10 @@ function createAdopter(options: AdoptionOptions) {
     if (preview.avatarDataUrl) {
       const b64 = preview.avatarDataUrl.replace(/^data:[^;]+;base64,/i, '');
       const avBuf = Buffer.from(b64, 'base64');
-      storedAvatar = storeAvatarBytes(avBuf, preview.avatarMime === 'image/svg+xml' ? 'avatar.svg' : '');
+      storedAvatar = {
+        ...storeAvatarBytes(avBuf, preview.avatarMime === 'image/svg+xml' ? 'avatar.svg' : ''),
+        buffer: avBuf,
+      };
     }
 
     const nowIso = new Date().toISOString();
@@ -190,10 +193,9 @@ function createAdopter(options: AdoptionOptions) {
     if (syncSelfRef && storedAvatar) {
       if (storedAvatar.isRaster) {
         try {
-          const avBuf = fs.readFileSync(storedAvatar.filePath);
           const syncRes = syncRoleAvatarToSelfRef({
             roleName: targetName,
-            avatarBuffer: avBuf,
+            avatarBuffer: storedAvatar.buffer,
             avatarFileName: storedAvatar.fileName,
             roleMeta: extractRoleMetadata(fullDoc, targetName),
           });

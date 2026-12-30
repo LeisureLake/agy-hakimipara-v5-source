@@ -1,3 +1,4 @@
+import { mentionedMemberHints } from './mentioned-members.js';
 import type { Id, Search, Profile, Ports } from './prompt-injection-contracts.js';
 export type { Profile, Ports } from './prompt-injection-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
@@ -433,7 +434,7 @@ function appendPersonalContext(
 ) {
   const qTrim = String(query || '').trim();
   if (qTrim) {
-    const selfRows = listSelfFacts({ scope: sc || 'global', limit: 24 });
+    const selfRows = listSelfFacts({ scope: sc || 'global', limit: 24, forPrompt: true });
     if (selfRows.length > 0) {
       const askingSelf = isAskingAboutCatSelf(qTrim);
       const qLow = qTrim.toLowerCase();
@@ -464,14 +465,15 @@ function appendPersonalContext(
     if (openPromises.length > 0) {
       const qToks = qTrim ? new Set(tokenizeMultilingual(qTrim).filter((t) => t.length >= 2)) : new Set();
       let shownPromises = 0;
+      const promiseNow = Number(nowMs) || Date.now();
       for (const p of openPromises) {
         const dueAt = Number(p.due_at) || 0;
-        const isDueSoon = dueAt > 0 && dueAt <= (Number(nowMs) || Date.now()) + 12 * 3600_000;
+        const isDueSoon = dueAt > 0 && dueAt <= promiseNow + 12 * 3600_000;
         const hasLexOverlap =
           qToks.size > 0 && tokenizeMultilingual(p.content).some((t) => t.length >= 2 && qToks.has(t));
         if (!isDueSoon && !hasLexOverlap) continue;
         const actorLabel = p.actor === 'bot' ? '你答应过' : '对方约好';
-        const dueNote = dueAt > 0 ? (dueAt <= (Number(nowMs) || Date.now()) ? '·已到点' : '·即将到期') : '';
+        const dueNote = dueAt > 0 ? (dueAt <= promiseNow ? '·已到点' : '·即将到期') : '';
         lines.push(`- [未了约定${dueNote}] ${actorLabel}：${p.content}`);
         shownPromises += 1;
         if (shownPromises >= 2) break;
@@ -680,6 +682,7 @@ export function createPromptInjectionMethods(ports: Ports) {
     const prompt = { ...speakers, lines };
     appendPersonalContext(services, prompt);
     appendProfile(services, prompt, lines);
+    lines.push(...mentionedMemberHints(services.db, prompt));
     const hints = appendRelationshipHints(services, prompt);
     return deliverPrompt(services, { ...prompt, ...hints });
   }

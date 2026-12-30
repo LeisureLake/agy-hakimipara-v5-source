@@ -2,13 +2,13 @@ import {
   DEFAULT_GITHUB_REPO,
   DEFAULT_BRANCH,
   isSafeGitBranchName,
-  resolveRepoSlug,
+  resolveRepoSlugAsync,
   type Fields,
   fallbackChannel,
   type UpdateError,
   DEFAULT_BETA_BRANCH,
-  requireUpdateChannel,
-  getLocalVersionInfo,
+  requireUpdateChannelAsync,
+  getLocalVersionInfoAsync,
   normalizeUpdateChannel,
   inferUpdateChannel,
   requireStandaloneVersion,
@@ -28,7 +28,7 @@ export async function fetchRemoteLatestInfo({
   if (!isSafeGitBranchName(branch)) {
     throw new Error(`非法的更新分支名称：${branch}`);
   }
-  const slug = resolveRepoSlug(CODE_ROOT, repo);
+  const slug = await resolveRepoSlugAsync(CODE_ROOT, repo);
   const headers = {
     'User-Agent': 'agy-hakimipara-updater',
     Accept: 'application/vnd.github+json',
@@ -217,8 +217,8 @@ export async function checkPluginUpdate({
   betaBranch = DEFAULT_BETA_BRANCH,
   fetchImpl = proxyAwareFetch,
 } = {}) {
-  const standalone = requireUpdateChannel(codeRoot, codeRoot, repo);
-  const local = getLocalVersionInfo(codeRoot);
+  const standalone = await requireUpdateChannelAsync(codeRoot, codeRoot, repo);
+  const local = await getLocalVersionInfoAsync(codeRoot);
   const safeBetaBranch = isSafeGitBranchName(betaBranch) ? String(betaBranch).trim() : DEFAULT_BETA_BRANCH;
   const explicitBranch = String(branch || '').trim();
   const effectiveChannel = channel
@@ -228,17 +228,18 @@ export async function checkPluginUpdate({
       : 'stable';
   const effectiveBranch = explicitBranch || (effectiveChannel === 'beta' ? safeBetaBranch : DEFAULT_BRANCH);
 
+  const sourceRepo = repo || local.repo;
   let remote;
   try {
     remote = await fetchRemoteLatestInfo({
-      repo: repo || local.repo,
+      repo: sourceRepo,
       branch: effectiveBranch,
       fetchImpl,
     });
   } catch (errValue) {
     const err = errValue as UpdateError;
     if (err?.code === 'BRANCH_NOT_FOUND' && effectiveChannel === 'beta') {
-      const slug = resolveRepoSlug(codeRoot, repo || local.repo);
+      const slug = await resolveRepoSlugAsync(codeRoot, sourceRepo);
       return {
         ok: true,
         channel: 'beta',

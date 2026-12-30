@@ -1,3 +1,4 @@
+import { registerGroupMemory } from './v5/group-memory.js';
 import { buildCjkFtsTerms, cosineSimilarity, extractMemberFactsFromTexts, filterEventsWithAntiFeedbackFirewall, passesMemoryQualityGate, sanitizeDisplayName } from './memory/text-and-member-heuristics.js';
 import { openMemoryDatabase, createMemoryIdentity } from './v5/memory-sqlite-services.js';
 import type { Settings, MemoryRuntime, MemoryIdentity } from './v5/memory-sqlite-services.js';
@@ -131,7 +132,7 @@ function createMemoryServices(settings: Settings) {
 
 export function createSqliteMemoryEngine(settings: Settings = {}) {
   const { runtime, identity, tracking, history, diary, profiles, writes, search, maintenance, reports, lifecycle } = createMemoryServices(settings);
-  return {
+  const engine = registerGroupMemory({
     dbPath: runtime.dbPath,
     getSqlitePragmaSnapshot: lifecycle.getSqlitePragmaSnapshot,
     setQuerySlangFn: runtime.setQuerySlangFn,
@@ -145,6 +146,7 @@ export function createSqliteMemoryEngine(settings: Settings = {}) {
     getSchemaVersion: identity.getSchemaVersion,
     createHotBackup: identity.createHotBackup,
     recordEvent: writes.recordEvent,
+    recordEventAsync: writes.recordEventAsync,
     recordSelfFactsFromReply: history.recordSelfFactsFromReply,
     resolveRoleBondPeerKey: diary.resolveRoleBondPeerKey,
     getRoleBond: diary.getRoleBond,
@@ -260,5 +262,8 @@ export function createSqliteMemoryEngine(settings: Settings = {}) {
     backfillFromSocialV2: reports.backfillFromSocialV2,
     getOverview: reports.getOverview,
     close: lifecycle.close,
-  };
+  }, runtime);
+  // Internal inbox capability. Keep the enumerable v4 plugin API stable.
+  Object.defineProperty(engine, 'recordEventAsync', { enumerable: false });
+  return engine;
 }

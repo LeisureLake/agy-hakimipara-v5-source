@@ -1,6 +1,6 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { TrajectoryStep, TranscriptEntry } from '../client-ls/transcript-and-trajectory.js';
-import { readTranscriptEntries, createTrajectoryReader, formatCascadeErrorMessage } from '../client-ls/transcript-and-trajectory.js';
+import { resolveGeminiRootDirsAsync, readPollingTranscript, createTrajectoryReader, formatCascadeErrorMessage } from '../client-ls/transcript-and-trajectory.js';
 import { shouldRefreshMcpOnToolError } from '../client-ls/conversation-archiver.js';
 import type { Fields, Tool, Guard } from './client-ls-runner-services.js';
 import type { Session } from './client-turn-session.js';
@@ -189,14 +189,10 @@ export function createThinking(input: ReturnType<typeof createOutput>) {
           thinkingStartByStep.set(idx, Date.now());
         }
         const prev = streamedThinkingByStep.get(idx) || '';
-        if (!prev) {
-          if (liveThinking.trim()) {
-            noteFirstDelta();
-            streamedThinkingByStep.set(idx, liveThinking);
-            onThinking?.(liveThinking, idx);
-            output.sawRunningOrNewStep = true;
-          }
-        } else if (liveThinking.length > prev.length && liveThinking.startsWith(prev)) {
+        const extendsPrevious = prev
+          ? liveThinking.length > prev.length && liveThinking.startsWith(prev)
+          : Boolean(liveThinking.trim());
+        if (extendsPrevious) {
           noteFirstDelta();
           const delta = liveThinking.slice(prev.length);
           streamedThinkingByStep.set(idx, liveThinking);
@@ -254,10 +250,6 @@ function processPlanner(input: Thinking, entry: TranscriptEntry, stepNo: number,
     onToolCall,
     pendingToolBatch,
     toolTimeoutFor,
-    noteFirstText,
-    streamedResponseByStep,
-    onTextDelta,
-    onAssistantStep,
   } = input;
   output.sawPlannerSuccess = true;
   output.lastSystemError = '';
@@ -308,6 +300,11 @@ function processPlanner(input: Thinking, entry: TranscriptEntry, stepNo: number,
     });
   }
 
+  recordAssistantOutput(input, entry, stepNo, source);
+}
+
+function recordAssistantOutput(input: Thinking, entry: TranscriptEntry, stepNo: number, source: string) {
+  const { output, noteFirstText, streamedResponseByStep, onTextDelta, onAssistantStep } = input;
   const inTok = Number(entry.input_tokens) || 0;
   const cacheTok = Number(entry.cache_read_tokens) || 0;
   const outTok = Number(entry.output_tokens) || 0;
@@ -419,9 +416,34 @@ export function createTranscript(input: Thinking) {
     return idx;
   };
 
-  const consumeAvailableSteps = (fallbackTrajSteps: TrajectoryStep[] | null = null) => {
+  // A scheduled missing-root retry must not stall an already live trajectory.
+  // An actual file event or a final reconciliation does need the fresh result.
+  let pendingRoot: Promise<void> | undefined;
+  async function probeMissingRoot() {
+    try {
+      const roots = await resolveGeminiRootDirsAsync(homeDir, { existingPrimaryOnly: true });
+      if (lifecycle.active()) session.missingTranscriptRoot = !roots.length;
+    } catch (cause) {
+      fallbackChannel.publish('client-ls:lookup:probeMissingRoot', cause);
+    } finally {
+      pendingRoot = undefined;
+    }
+  }
+
+  const prepareAvailableSteps = async (forceRootProbe = false) => {
+    if (!lifecycle.active()) return () => false;
+    if (session.missingTranscriptRoot && (forceRootProbe || Date.now() >= session.nextRootCheck)) {
+      session.nextRootCheck = Date.now() + 250;
+      pendingRoot ??= probeMissingRoot();
+      if (forceRootProbe) await pendingRoot;
+      if (!lifecycle.active()) return () => false;
+    }
+    const disk = session.missingTranscriptRoot ? null : await readPollingTranscript(session.convId, homeDir, () => !lifecycle.active());
+    return (fallbackTrajSteps: TrajectoryStep[] | null = null) => applySteps(disk?.entries ?? [], fallbackTrajSteps);
+  };
+
+  function applySteps(diskEntries: TranscriptEntry[], fallbackTrajSteps: TrajectoryStep[] | null) {
     if (!lifecycle.active()) return false;
-    const diskEntries = readTranscriptEntries(session.convId, homeDir);
     if (diskEntries.length > 0 || output.usingDiskTranscript) {
       output.usingDiskTranscript = true;
       output.processedIdx = processEntryList(diskEntries, output.processedIdx, 'transcript');
@@ -434,7 +456,12 @@ export function createTranscript(input: Thinking) {
       return output.trajectoryReader.progressed;
     }
     return false;
-  };
-  return { ...input, consumeAvailableSteps };
+  }
+
+  async function consumeAvailableSteps(steps: TrajectoryStep[] | null = null, forceRootProbe = false) {
+    const consume = await prepareAvailableSteps(forceRootProbe);
+    return consume(steps);
+  }
+  return { ...input, consumeAvailableSteps, prepareAvailableSteps };
 }
 export type ActiveTurn = ReturnType<typeof createTranscript>;

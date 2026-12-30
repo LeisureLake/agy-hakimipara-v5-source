@@ -1,5 +1,7 @@
 type Fields = Record<string, unknown>;
 type RpcPayload = Fields & {
+  consoleControl?: import('../v5/console-turn.js').ControlFactory;
+  groupContext?: import('../v5/shared-group-context.js').GroupContext;
   wakeTiming?: Fields & { retryCount?: number };
   model?: string;
   agentPreset?: string;
@@ -11,6 +13,8 @@ export type QueueEntry = {
   requestId: string;
   promptText: string;
   promptPreview: string;
+  botImages?: BotTurnImage[];
+  botImageGuide?: string;
   silent: boolean;
   lookupContinuation: boolean;
   priority: string;
@@ -20,6 +24,8 @@ export type QueueEntry = {
   quickProvider: string;
   quickModel: string;
   recallSignal: AbortSignal | null;
+  consoleControl?: import('../v5/console-turn.js').ControlFactory;
+  groupContext?: import('../v5/shared-group-context.js').GroupContext;
   rawEnvelope: boolean;
   incomingBiliDmReply?: { mid: string; attempted: boolean };
   registerSandbox?: boolean;
@@ -61,6 +67,7 @@ interface RpcClient {
   _fetch: typeof fetch;
   _err(code: string, message: string): Fault;
   _ok<T>(value: T): Structured<T>;
+  preparePromptTokens?(id:string): Promise<void>;
   _ensureSessionRecord(id: string, opts?: { workspaceId: string; cwd: string; agentPreset: string }): RpcSession;
   _closeWarmProcess(id: string): void;
   _closeStandbyWarmProcess(id: string): void;
@@ -78,6 +85,7 @@ type WithFacades = RpcClient & ReturnType<typeof createAgyRpcFacades>;
  * AgyApiClient DSH 兼容 RPC 路由与工作区/会话/预设门面构建器 (src/agy/unary-rpc-router.js)
  */
 import path from 'node:path';
+import { botPrompt, type BotTurnImage } from '../v5/bot-turn-images.js';
 import { randomUUID } from 'node:crypto';
 import { archiveClientConversationQuietly } from '../client-ls-runner.js';
 import { AGY_ACCEPTED_EFFORT_OPTIONS, EFFORT_LABELS, normalizeEffortValue, promptContentToText } from './prompt-budget-and-preview.js';
@@ -252,6 +260,11 @@ function createWorkspaceRpc(client: RpcClient) {
 
   return { agentPresets, settings, workspace };
 }
+function queuePrompt(sessionId: string, payload: RpcPayload) {
+  const content = payload.content ?? payload.text ?? '';
+  return botPrompt(sessionId, content) ?? { promptText: promptContentToText(content) };
+}
+
 export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { slotHeadStartMs: ReadonlyMap<string, number> }) {
   const { agentPresets, settings, workspace } = createWorkspaceRpc(client);
   const sessions = {
@@ -280,6 +293,7 @@ export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { sl
         cwd: ws?.path || client.workspaceDir,
         agentPreset: payload?.agentPreset || 'qq-chat-v2',
       });
+      await client.preparePromptTokens?.(sessionId);
       return client._ok({
         sessionId: session.sessionId,
         session: {
@@ -339,8 +353,8 @@ export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { sl
     prompt: async (payload: RpcPayload = {}) => {
       const sessionId = String(payload?.sessionId || '');
       if (!sessionId) return client._err('session/invalid', 'sessionId is required');
-      const promptText = promptContentToText(payload?.content ?? payload?.text ?? '');
-      if (!promptText) return client._err('session/empty-prompt', 'prompt content is empty');
+      const prompt = queuePrompt(sessionId, payload);
+      if (!prompt.promptText) return client._err('session/empty-prompt', 'prompt content is empty');
       const promptPreview = typeof payload?.promptPreview === 'string' ? payload.promptPreview.trim() : '';
       const requestId = typeof payload?.requestId === 'string' && payload.requestId ? payload.requestId : randomUUID();
       const lookupContinuation = payload.lookupContinuation === true && slotHeadStartMs.has(payload.priority ?? '');
@@ -348,7 +362,7 @@ export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { sl
       const session = client._ensureSessionRecord(sessionId);
       session.queue.push({
         requestId,
-        promptText,
+        ...prompt,
         promptPreview,
         silent: Boolean(payload?.silent),
         lookupContinuation,
@@ -366,6 +380,8 @@ export function createAgyRpcFacades(client: RpcClient, { slotHeadStartMs }: { sl
             ? payload.quickModel
             : '',
         recallSignal: payload.recallSignal instanceof AbortSignal ? payload.recallSignal : null,
+        ...(typeof payload.consoleControl==='function'?{consoleControl:payload.consoleControl}:{}),
+        ...(typeof payload.groupContext==='function' ? {groupContext:payload.groupContext} : {}),
         rawEnvelope: payload.rawEnvelope === true,
         ...(typeof payload.incomingBiliDmMid === 'string' &&
         /^\d{1,20}$/.test(payload.incomingBiliDmMid) &&

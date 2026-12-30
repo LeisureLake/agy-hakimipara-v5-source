@@ -59,28 +59,39 @@ function localImagePath(ref: string) {
 /** Only an exact filename in an explicitly opted-in export directory is accepted.
  * No history scans or inference from nearby files or times. */
 export function readPlainImage(directory: string, ref: string): Buffer | null {
-  if (!directory || !ref) return null;
   try {
-    const local = localImagePath(ref);
-    if (
-      !local ||
-      /^[\\/]{2}/.test(local) ||
-      !['', '.tmp', '.png', '.jpg', '.jpeg', '.gif', '.webp'].includes(path.extname(local).toLowerCase())
-    )
-      return null;
-    const configured = path.resolve(directory);
-    const candidate = path.resolve(configured, local);
-    if (path.relative(configured, path.dirname(candidate)) !== '' || path.basename(candidate).includes(':'))
-      return null;
+    return readCheckedImage(directory, ref);
+  } catch {
+    return null;
+  }
+}
+
+class ImagePolicyError extends Error {}
+function deniedImage(): never {
+  throw new ImagePolicyError('微信图片未获授权，消息未发送');
+}
+
+function readCheckedImage(directory: string, ref: string): Buffer | null {
+  const local = localImagePath(ref);
+  if (!directory || !local || /^[\\/]{2}/.test(local)) deniedImage();
+  const configured = path.resolve(directory);
+  const candidate = path.resolve(configured, local);
+  if (path.relative(configured, path.dirname(candidate)) !== '' || path.basename(candidate).includes(':'))
+    deniedImage();
+  if (!['', '.tmp', '.png', '.jpg', '.jpeg', '.gif', '.webp'].includes(path.extname(local).toLowerCase()))
+    deniedImage();
+  try {
     const dir = fs.realpathSync.native(configured);
     const target = path.join(dir, path.basename(candidate));
     const link = fs.lstatSync(target);
-    if (!link.isFile() || link.nlink !== 1 || link.size < 3 || link.size > MAX_IMAGE_BYTES) return null;
+    if (!link.isFile() || link.nlink !== 1) deniedImage();
+    if (link.size > MAX_IMAGE_BYTES) throw new ImagePolicyError('微信图片过大，消息未发送');
+    if (link.size < 3) return null;
     const fd = fs.openSync(target, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
     try {
       const st = fs.fstatSync(fd);
       if (st.dev !== link.dev || st.ino !== link.ino || !st.isFile() || st.size !== link.size || st.nlink !== 1)
-        return null;
+        deniedImage();
       const data = Buffer.alloc(st.size);
       for (let n = 0; n < data.length;) {
         const chunk = fs.readSync(fd, data, n, data.length - n, n);
@@ -93,10 +104,24 @@ export function readPlainImage(directory: string, ref: string): Buffer | null {
     } finally {
       fs.closeSync(fd);
     }
-  } catch {
-    return null;
+  } catch (err) {
+    if (err instanceof ImagePolicyError) throw err;
+    if (isRecord(err) && err.code === 'ENOENT') return null;
+    deniedImage();
   }
 }
+
+// Keep the same local path scope as the parser. For delivery, stage validated
+// bytes so the driver never needs to reopen the original user-supplied path.
+export function readOutgoingImage(directory: string, ref: string) {
+  if (/^https?:\/\//i.test(ref)) return null;
+  const local = localImagePath(ref);
+  if (!local || /^[\\/]{2}/.test(local)) deniedImage();
+  if (directory) return readCheckedImage(directory, ref);
+  const candidate = path.resolve(local);
+  return readCheckedImage(path.dirname(candidate), candidate);
+}
+
 type LocalImageReader = (ref: string) => Buffer | null;
 
 export function parseOneBotMessage(
@@ -124,9 +149,10 @@ export function parseOneBotMessage(
           : localReader
             ? localReader(ref)
             : readPlainImage(path.dirname(path.resolve(direct)), path.resolve(direct));
+      if (buf && buf.length > MAX_IMAGE_BYTES) throw Error('微信图片过大');
       const ext = buf && plainImageSuffix(buf);
       if (!buf || !ext) {
-        if (localReader) throw Error('图片未获授权、不可用或格式不支持');
+        if (localReader && !onImageRejected) throw Error('图片未获授权、不可用或格式不支持');
         return;
       }
       pendingBytes += buf.length;
@@ -156,8 +182,7 @@ export function parseOneBotMessage(
     }
   };
 
-  // Legacy parser clients may inspect a partial result, but an actual send
-  // must not acknowledge a dropped image or silently send just its caption.
+  // A missing or malformed image is recoverable. Policy errors propagate above.
   const materializeImage = (ref: unknown) => {
     const before = images.length;
     tryImage(ref);
@@ -418,14 +443,14 @@ export function attachmentScope(msg: Incoming, roots: string[], now: number, isE
       const imgYm = path.join(msgAttachChat, 'Image', ym);
       const thYm = path.join(msgAttachChat, 'Thumb', ym);
       try {
-        if (fs.existsSync(imgYm) && fs.statSync(imgYm).isDirectory()) {
+        if (fs.statSync(imgYm, { throwIfNoEntry: false })?.isDirectory()) {
           scopedDirs.push({ dir: imgYm, priority: 2, chatHash });
         }
       } catch {
         traceFallback('sidecars.wechat-bridge.bridge:lookup:_resolveMsgAttachDatImage.statSync');
       }
       try {
-        if (fs.existsSync(thYm) && fs.statSync(thYm).isDirectory()) {
+        if (fs.statSync(thYm, { throwIfNoEntry: false })?.isDirectory()) {
           scopedDirs.push({ dir: thYm, priority: 1, chatHash });
         }
       } catch {
@@ -447,7 +472,7 @@ export function attachmentScope(msg: Incoming, roots: string[], now: number, isE
         if (!ent.isDirectory()) continue;
         const maDir = path.join(root, ent.name, 'FileStorage', 'MsgAttach');
         try {
-          if (fs.existsSync(maDir) && fs.statSync(maDir).isDirectory()) {
+          if (fs.statSync(maDir, { throwIfNoEntry: false })?.isDirectory()) {
             attachAccounts.push({ acc: ent.name, maDir });
           }
         } catch {
@@ -469,14 +494,14 @@ export function attachmentScope(msg: Incoming, roots: string[], now: number, isE
       const imgYm = path.join(base, 'Image', ym);
       const thYm = path.join(base, 'Thumb', ym);
       try {
-        if (fs.existsSync(imgYm) && fs.statSync(imgYm).isDirectory()) {
+        if (fs.statSync(imgYm, { throwIfNoEntry: false })?.isDirectory()) {
           scopedDirs.push({ dir: imgYm, priority: 2, chatHash: hd.name });
         }
       } catch {
         traceFallback('sidecars.wechat-bridge.bridge:lookup:_resolveMsgAttachDatImage.statSync');
       }
       try {
-        if (fs.existsSync(thYm) && fs.statSync(thYm).isDirectory()) {
+        if (fs.statSync(thYm, { throwIfNoEntry: false })?.isDirectory()) {
           scopedDirs.push({ dir: thYm, priority: 1, chatHash: hd.name });
         }
       } catch {

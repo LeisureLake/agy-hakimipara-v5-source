@@ -72,7 +72,12 @@ for (const f of fixturePaths) {
 }
 const fixtureHashes = Object.fromEntries(fixturePaths.map((f) => [f, sha(blobs.get(f))]));
 console.log({ eol, mismatched, fixtureHashes });
-const scratch = fs.mkdtempSync(path.resolve("..", "QA-Hakimi-")),
+// Use the same short, MSYS-compatible root as the public Windows runner
+// on hosted machines. Native media tests retain a separate user temp root.
+const hostRoot = process.env.GITHUB_ACTIONS === "true"
+  ? path.join(process.env.SystemRoot || "C:/Windows", "Temp")
+  : path.resolve("..");
+const scratch = fs.mkdtempSync(path.join(hostRoot, "QA-Hakimi-")),
   app = path.join(scratch, "app");
 for (const k of [
   "AZURE_SPEECH_KEY",
@@ -101,7 +106,7 @@ for (const k of [
 }
 env.QQ_CAT_SIDECAR_MODE = "0";
 // Windows desktop tooling needs native Python. The singer integration also needs POSIX symlinks.
-let winEnv;
+let winEnv, mediaTemp;
 const results = [],
   stamp = new Date().toISOString();
 async function run(file, group) {
@@ -150,6 +155,14 @@ async function run(file, group) {
     counts,
   });
   console.log("tag", group.length, file, code, JSON.stringify(counts));
+  if (code !== 0 || timedOut || counts.skipped || counts.fail || counts.cancelled || counts.todo) {
+    console.error("Failed suite", JSON.stringify(group.at(-1)));
+    // Only synthetic runner output, bounded to the assertion and its location.
+    const lines = out.split(/\r?\n/).filter(line =>
+      /^(?:✖|not ok|\s*(?:AssertionError|Error:|at TestContext|code:|# fail|# skipped))/.test(line)
+    );
+    console.error(lines.slice(-12).map(line => line.slice(0, 230)).join("\n"));
+  }
   if (code !== 0 || counts.skipped || file.includes("v462-phase2-issue254"))
     console.log(out.slice(0, 6000));
 }
@@ -182,6 +195,10 @@ registerHooks({resolve(specifier, context, nextResolve) {
     [key]: nativeBin + path.delimiter + env[key],
     PYTHONUTF8: "1",
   };
+  if (process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_TEMP) {
+    mediaTemp = fs.mkdtempSync(path.join(fs.realpathSync.native(process.env.RUNNER_TEMP), "QA-Media-"));
+    winEnv.TMP = winEnv.TEMP = mediaTemp;
+  }
   env[key] = bin + path.delimiter + env[key];
   env.PYTHONUTF8 = "1";
   env.MSYS = "winsymlinks:sys";
@@ -216,9 +233,15 @@ registerHooks({resolve(specifier, context, nextResolve) {
   const probe = `
 import os,sys, tempfile,pathlib, importlib.util
 from pathlib import Path
-drive=sys.argv[1][0].lower()
-alias=os.path.join(os.getcwd(),drive.upper()+':')
-os.symlink('/cygdrive/'+drive,alias)
+# MSYS2 mounts drives as /c, while the extracted interpreter uses /cygdrive/c.
+# Resolve the actual drive root and verify identity before installing the local alias.
+if sys.argv[1][1:2] == ':':
+    drive = sys.argv[1][0].lower()
+    candidates = [Path('/' + drive), Path('/cygdrive') / drive]
+    mount = next((p for p in candidates if p.is_dir() and os.path.samefile(p, drive + ':/')), None)
+    if mount is None:
+        raise RuntimeError('Missing MSYS drive mount for ' + drive)
+    os.symlink(mount, Path.cwd() / (drive.upper() + ':'))
 spec=importlib.util.spec_from_file_location('singer',sys.argv[1])
 assert spec.loader.get_data(spec.origin)==Path(sys.argv[1]).read_bytes()
 with tempfile.TemporaryDirectory() as d:
@@ -278,5 +301,6 @@ with tempfile.TemporaryDirectory() as d:
   )
     process.exitCode = 1;
 } finally {
+  if (mediaTemp) fs.rmSync(mediaTemp, { recursive: true, force: true, maxRetries: 5 });
   fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5 });
 }

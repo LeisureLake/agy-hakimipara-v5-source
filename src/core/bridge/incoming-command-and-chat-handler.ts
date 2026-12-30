@@ -98,6 +98,7 @@ export function createIncomingCommandAndChatHandler(options: Options) {
 
 export function assembleIncomingCommandAndChatHandler(services: InboundSources) {
   const { receiver, dispatch } = createRuntime(services);
+  const { ownerControl } = receiver;
   const {
     getBot,
     getSelfUserId,
@@ -127,6 +128,7 @@ export function assembleIncomingCommandAndChatHandler(services: InboundSources) 
     try {
       const prep = await preprocessIncomingMessage(kind, id, event, cfg, ticket);
       if (!prep || prep.handled || ticket.recalled) return;
+      if (ownerControl && await ownerControl(kind, id, event, ticket)) return;
       return await dispatchIncoming(dispatch, kind, id, event, cfg, receivedAt, prep, ticket);
     } finally {
       ticket.release?.();
@@ -360,7 +362,7 @@ async function runConversation(runtime: ConversationPorts, message: IncomingMess
   });
 }
 async function handleSocialTurn(runtime: SocialPorts, turn: SocialTurn) {
-  const recorded = recordIncoming(runtime.record, turn);
+  const recorded = await recordIncoming(runtime.record, turn);
   if (!recorded) return;
   const state = resolveTurnState(runtime.state, recorded);
   if (await tryVideo(runtime.video, state)) return;

@@ -58,7 +58,6 @@ export function parseZdicHtml(word: string, html: string) {
   }
 
   const pinyin = stripTags(html.match(/class="meta-pinyin"[^>]*>([^<]+)/)?.[1] || '');
-  const xxjsSection = html.match(/<section[^>]*id="xxjs"[\s\S]*?<\/section>/)?.[0] || '';
   const gyjsSection = html.match(/<section[^>]*id="gyjs"[\s\S]*?<\/section>/)?.[0] || '';
   const cyjsSection = html.match(/<section[^>]*data-section="成语"[\s\S]*?<\/section>/)?.[0] || '';
 
@@ -69,8 +68,10 @@ export function parseZdicHtml(word: string, html: string) {
     );
     if (cyExp) explanation = stripTags(cyExp[1]!);
   }
-  if (!explanation && xxjsSection) {
-    const xxExp = xxjsSection.match(/class="xxjs-item__def"[^>]*>([\s\S]*?)<\/div>/);
+  let details: string | undefined;
+  const detailedSection = () => (details ??= html.match(/<section[^>]*id="xxjs"[\s\S]*?<\/section>/)?.[0] || '');
+  if (!explanation) {
+    const xxExp = detailedSection().match(/class="xxjs-item__def"[^>]*>([\s\S]*?)<\/div>/);
     if (xxExp) explanation = stripTags(xxExp[1]!);
   }
   if (!explanation && gyjsSection) {
@@ -98,8 +99,8 @@ export function parseZdicHtml(word: string, html: string) {
       if (gyInlineQuote) example = cleanZdicExample(gyInlineQuote[1]!);
     }
   }
-  if (!example && xxjsSection) {
-    const xxAlso = xxjsSection.match(/class="xxjs-also__text"[^>]*>([\s\S]*?)<\/(?:span|div)>/);
+  if (!example) {
+    const xxAlso = detailedSection().match(/class="xxjs-also__text"[^>]*>([\s\S]*?)<\/(?:span|div)>/);
     if (xxAlso) example = cleanZdicExample(xxAlso[1]!);
   }
   if (!example && cyjsSection) {

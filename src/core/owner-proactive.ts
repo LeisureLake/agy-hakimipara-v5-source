@@ -756,24 +756,26 @@ function addPersonalEvents({
   }
 
   // 5) 记忆回响与沉睡记忆拾起 (memory_echo)
-  const dormantContent = dormantFact?.content ? String(dormantFact.content).trim() : '';
-  const cleanMem = String(memoryHint || dormantContent || '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 110);
-  if (cleanMem && elapsedMin >= 110) {
-    const isDormant = !memoryHint && Boolean(dormantContent);
-    pushCandidate(
-      'memory_echo',
-      isDormant ? 80 : 77,
-      `结合${isDormant ? '沉睡记忆拾起' : '记忆线索'}「${cleanMem}」触发自然惦记`,
-      `突然想起和主人有关的这件旧事/喜好（参考：${cleanMem}），顺嘴提一句或问个近况，像平时脑子里装着他的事一样自然。`,
-      '只挑其中一个小切口随口一提，不要把整条记忆背诵出来。',
-    );
+  if (elapsedMin >= 110) {
+    const dormantContent = dormantFact?.content ? String(dormantFact.content).trim() : '';
+    const cleanMem = String(memoryHint || dormantContent || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 110);
+    if (cleanMem) {
+      const isDormant = !memoryHint && Boolean(dormantContent);
+      pushCandidate(
+        'memory_echo',
+        isDormant ? 80 : 77,
+        `结合${isDormant ? '沉睡记忆拾起' : '记忆线索'}「${cleanMem}」触发自然惦记`,
+        `突然想起和主人有关的这件旧事/喜好（参考：${cleanMem}），顺嘴提一句或问个近况，像平时脑子里装着他的事一样自然。`,
+        '只挑其中一个小切口随口一提，不要把整条记忆背诵出来。',
+      );
+    }
   }
 
-  const activeTransient = getActiveTransientUserState(transientUserState || op?.transientUserState, nowTs);
-  if (activeTransient && elapsedMin >= 35 && !candidates.some((c) => c.category === 'follow_up')) {
+  const activeTransient = elapsedMin >= 35 && getActiveTransientUserState(transientUserState || op?.transientUserState, nowTs);
+  if (activeTransient && !candidates.some((c) => c.category === 'follow_up')) {
     pushCandidate(
       'follow_up',
       83,

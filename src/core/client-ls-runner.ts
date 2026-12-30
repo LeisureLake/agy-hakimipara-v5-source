@@ -19,7 +19,7 @@ export type {
 } from './v5/client-ls-runner-services.js';
 import { createTurnTiming, openSession, createFresh, readBaseline, type Session } from './v5/client-turn-session.js';
 import { createOutput, createThinking, createTranscript, type ActiveTurn } from './v5/client-turn-transcript.js';
-import { createCadence, readCycle, type PollResult } from './v5/client-turn-poll.js';
+import { createCadence, createTurnWatcher, readCycle, type PollResult } from './v5/client-turn-poll.js';
 import { checkGuards, updateRunning, checkFinal } from './v5/client-turn-guards.js';
 import { finalizeTurn } from './v5/client-turn-result.js';
 import { fallbackChannel } from './runtime-error-telemetry.js';
@@ -58,6 +58,7 @@ import {
   forgetTrajectoryBaseline,
   resolveTranscriptFile,
   readTranscriptEntries,
+  readTranscriptState,
   createTranscriptFileWatcher,
   convertTrajectoryStepsToEntries,
   createTrajectoryReader,
@@ -160,12 +161,10 @@ export async function executeClientLsTurn(options: ClientTurnOptions = {}): Retu
         firstOutputRetryCount += 1;
         const stallSec = Math.max(1, Math.round((Number(err.elapsedMs) || 0) / 1000));
         const logFn = typeof options.log === 'function' ? options.log : () => {};
-        const retryDelayMs =
-          options.firstOutputRetryDelayMs !== undefined &&
-          Number.isFinite(Number(options.firstOutputRetryDelayMs)) &&
-          Number(options.firstOutputRetryDelayMs) >= 0
-            ? Number(options.firstOutputRetryDelayMs)
-            : DEFAULT_FIRST_OUTPUT_RETRY_DELAY_MS;
+        const configuredDelay = Number(options.firstOutputRetryDelayMs);
+        const retryDelayMs = Number.isFinite(configuredDelay) && configuredDelay >= 0
+          ? configuredDelay
+          : DEFAULT_FIRST_OUTPUT_RETRY_DELAY_MS;
         if (retryDelayMs > 0) {
           await waitAbortableRetryDelay(retryDelayMs, options.turnState);
         }
@@ -177,7 +176,7 @@ export async function executeClientLsTurn(options: ClientTurnOptions = {}): Retu
           };
         }
         const prevConvId = String(err.conversationId || attemptOptions.conversationId || '').trim();
-        const requireIdle = shouldDeferArchiveUntilIdle(err.endpoint);
+        const requireIdle = shouldDeferArchiveUntilIdle(err.endpoint, options.fetchImpl);
         const stillRunning = prevConvId
           ? await isCascadeStillRunningOnEndpoint(err.endpoint, prevConvId, {
               turnState: options.turnState ?? {},
@@ -291,7 +290,7 @@ async function sendExisting(input: Session) {
             prompt: sendPayload.items[0]!.text,
             timeline,
             read: () => readTranscriptEntries(session.convId, homeDir),
-            watch: () => createTranscriptFileWatcher(session.convId, homeDir),
+            watch: () => createTurnWatcher(session.convId, homeDir),
             cancelled: () => turnState?.aborted || !archive.current(),
           })
         : null;
@@ -346,7 +345,7 @@ async function sendExisting(input: Session) {
   }
 }
 async function waitNext(input: PollResult) {
-  const { thinkingStartByStep, output, needsFirstBubble, basePollMs, session, turnState, metrics, consumeAvailableSteps } = input.turn;
+  const { thinkingStartByStep, output, needsFirstBubble, basePollMs, session } = input.turn;
   const {
     resolveFastProbeMs,
     inFirstBubbleSprint,
@@ -381,18 +380,56 @@ async function waitNext(input: PollResult) {
     : awaitingBubble && nextProbeMs > 0
       ? Math.min(effectivePollMs, nextProbeMs)
       : effectivePollMs;
+  if (!alignProbes) return transcriptWatcher.wait(sleepMs);
+  return waitForAlignedProbe(input, nextProbeAt, sleepMs);
+}
+
+async function waitForAlignedProbe(input: PollResult, nextProbeAt: number, sleepMs: number) {
+  const { transcriptWatcher, turn: { needsFirstBubble, turnState } } = input;
   let wakeKind = await transcriptWatcher.wait(sleepMs);
-  if (alignProbes && wakeKind === 'timeout' && !turnState?.aborted && Date.now() < nextProbeAt) {
+  // An attach or partial write can wake us before the next trajectory probe.
+  // Drain disk immediately without spending another status RPC on an unchanged turn.
+  while (wakeKind === 'fs_event' && Date.now() < nextProbeAt && input.turn.lifecycle.active()) {
+    await consumeWake(input.turn, wakeKind);
+    if (!needsFirstBubble() || !input.turn.lifecycle.active()) return 'consumed';
+    wakeKind = await transcriptWatcher.wait(Math.max(5, nextProbeAt - Date.now()));
+  }
+  if (wakeKind === 'timeout' && !turnState?.aborted && Date.now() < nextProbeAt) {
     wakeKind = await transcriptWatcher.wait(5);
   }
-  if (!input.turn.lifecycle.active()) return;
-  let { fsWatchWakes } = metrics;
+  return wakeKind;
+}
+
+// 文件唤醒和定时轮询只读同一份快照，消费后再记录有效唤醒。
+async function consumeWake(input: ActiveTurn, wakeKind: string) {
+  const consumeAvailableSteps = await input.prepareAvailableSteps(wakeKind === 'fs_event');
+  if (!input.lifecycle.active()) return;
+  let { fsWatchWakes } = input.metrics;
   if (wakeKind === 'fs_event') {
     fsWatchWakes += 1;
     consumeAvailableSteps();
-    metrics.fsWatchWakes = fsWatchWakes;
+    input.metrics.fsWatchWakes = fsWatchWakes;
+  } else {
+    consumeAvailableSteps();
   }
 }
+
+async function waitForImageCallback(input: PollResult) {
+  const { turn, transcriptWatcher, effectivePollMs } = input;
+  const { output, effAsyncImageGraceMs, log, absoluteMaxDeadline } = turn;
+  if (!output.invokedAsyncImageSubagent || output.sentGeneratedImageInTurn || output.asyncImageSubagentWoke) return false;
+  const now = Date.now();
+  const deadline = (output.asyncImageWaitStartedAt || now) + effAsyncImageGraceMs;
+  if (now >= deadline) return false;
+  if (!output.waitingForAsyncImageSubagent) {
+    output.waitingForAsyncImageSubagent = true;
+    log('[client-ls] 本轮已派发异步 image-generator 子代理且尚未发图，保持监听等待成图回调并继续发送…');
+    output.idleDeadline = Math.min(absoluteMaxDeadline, Math.max(output.idleDeadline, deadline));
+  }
+  await transcriptWatcher.wait(effectivePollMs);
+  return true;
+}
+
 async function runPollLoop(input: ActiveTurn) {
   const {
     createTrajectoryProbe,
@@ -407,13 +444,12 @@ async function runPollLoop(input: ActiveTurn) {
     baseTimeoutMs,
     consumeAvailableSteps,
     basePollMs,
-    effAsyncImageGraceMs,
-    log,
   } = input;
   const probe = createTrajectoryProbe(session.endpoint, session.convId, fetchImpl, perf.reuseTrajectory);
-  const transcriptWatcher = createTranscriptFileWatcher(session.convId, homeDir);
+  const transcriptWatcher = createTurnWatcher(session.convId, homeDir);
   const pollLoopStartedAt = Date.now();
   let lastKnownRunState = '';
+  let wakeKind = 'initial';
   try {
     while (input.lifecycle.active()) {
       metrics.pollTicks += 1;
@@ -424,7 +460,8 @@ async function runPollLoop(input: ActiveTurn) {
         throw timeoutErr;
       }
 
-      consumeAvailableSteps();
+      if (wakeKind !== 'consumed') await consumeWake(input, wakeKind);
+      if (!input.lifecycle.active()) break;
 
       const cycle = { turn: input, probe, transcriptWatcher, pollLoopStartedAt, ...createCadence(input, pollLoopStartedAt, lastKnownRunState) };
       const sample = await readCycle(cycle);
@@ -432,44 +469,31 @@ async function runPollLoop(input: ActiveTurn) {
       const result = { ...cycle, ...sample };
       const { runState, latestTrajSteps } = sample;
       if (runState) lastKnownRunState = runState;
-      const { effectivePollMs } = cycle;
       const waitingOnApproval = await checkGuards(result);
       if (!input.lifecycle.active()) break;
       if (runState === 'RUN_STATE_RUNNING' || waitingOnApproval) {
         updateRunning(result);
       } else if (runState === 'RUN_STATE_IDLE') {
         if (output.sawRunningOrNewStep) {
-          consumeAvailableSteps(latestTrajSteps);
+          await consumeAvailableSteps(latestTrajSteps, true);
+          if (!input.lifecycle.active()) break;
           if (!output.sawPlannerSuccess) {
             await transcriptWatcher.wait(Math.min(35, basePollMs));
             if (!input.lifecycle.active()) break;
-            consumeAvailableSteps(latestTrajSteps);
+            await consumeAvailableSteps(latestTrajSteps, true);
+            if (!input.lifecycle.active()) break;
           }
-          if (output.invokedAsyncImageSubagent && !output.sentGeneratedImageInTurn && !output.asyncImageSubagentWoke) {
-            const waitedMs = Date.now() - (output.asyncImageWaitStartedAt || Date.now());
-            if (waitedMs < effAsyncImageGraceMs) {
-              if (!output.waitingForAsyncImageSubagent) {
-                output.waitingForAsyncImageSubagent = true;
-                log('[client-ls] 本轮已派发异步 image-generator 子代理且尚未发图，保持监听等待成图回调并继续发送…');
-                output.idleDeadline = Math.min(
-                  absoluteMaxDeadline,
-                  Math.max(output.idleDeadline, (output.asyncImageWaitStartedAt || Date.now()) + effAsyncImageGraceMs),
-                );
-              }
-              await transcriptWatcher.wait(effectivePollMs);
-              continue;
-            }
-          }
+          if (await waitForImageCallback(result)) continue;
           break;
         }
         output.idlePollsAfterNewUserInput += 1;
-        const progressed = consumeAvailableSteps(latestTrajSteps);
+        const progressed = await consumeAvailableSteps(latestTrajSteps, true);
         if (progressed || output.idlePollsAfterNewUserInput >= 6) {
           break;
         }
       }
 
-      await waitNext(result);
+      wakeKind = await waitNext(result);
     }
     await checkFinal(input);
   } finally {
@@ -533,7 +557,9 @@ async function pollWithRetry(input: ActiveTurn) {
       output.lastSystemError = '';
       output.sawRunningOrNewStep = false;
       output.idlePollsAfterNewUserInput = 0;
-      session.baselineCount = readTranscriptEntries(session.convId, homeDir).length;
+      const disk = await readTranscriptState(session.convId, homeDir, () => !input.lifecycle.active());
+      if (!input.lifecycle.active()) return abortedSession(input);
+      session.baselineCount = disk?.entries.length ?? 0;
       output.processedIdx = session.baselineCount;
       output.inFlightMinStepIdx = Math.max(session.rawTrajBaselineLen, session.baselineCount);
       try {

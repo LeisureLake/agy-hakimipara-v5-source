@@ -1,0 +1,323 @@
+{
+  "candidate": "e0f6bc7fbd738cee951ccaaea7938f1ac7031de1",
+  "lite": {
+    "runtime": "v24.23.0",
+    "platform": "win32",
+    "rounds": 3,
+    "idle": 2500,
+    "samples": 12,
+    "rows": [
+      {
+        "mode": "full",
+        "bootMs": 845.2753000000002,
+        "rssMiB": 174.12109375,
+        "cpuPct": 0,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 1,
+        "timers": 24,
+        "lagP95ms": 15.761407,
+        "lagP99ms": 16.048127,
+        "lagMaxMs": 16.187391,
+        "replyP95ms": 30.41939999999886
+      },
+      {
+        "mode": "lite",
+        "bootMs": 781.3828999999987,
+        "rssMiB": 179.828125,
+        "cpuPct": 0,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 0,
+        "timers": 13,
+        "lagP95ms": 15.908863,
+        "lagP99ms": 16.089087,
+        "lagMaxMs": 16.138239,
+        "replyP95ms": 30.779100000001563
+      },
+      {
+        "mode": "full",
+        "bootMs": 1577.5767000000014,
+        "rssMiB": 180.16015625,
+        "cpuPct": 0.6397153778340942,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 1,
+        "timers": 24,
+        "lagP95ms": 15.917055,
+        "lagP99ms": 16.072703,
+        "lagMaxMs": 16.310271,
+        "replyP95ms": 26.962200000001758
+      },
+      {
+        "mode": "full",
+        "bootMs": 910.1807999999983,
+        "rssMiB": 175.7421875,
+        "cpuPct": 0,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 1,
+        "timers": 24,
+        "lagP95ms": 15.859711,
+        "lagP99ms": 16.064511,
+        "lagMaxMs": 16.826367,
+        "replyP95ms": 28.47200000000157
+      },
+      {
+        "mode": "lite",
+        "bootMs": 784.229800000001,
+        "rssMiB": 179.66796875,
+        "cpuPct": 0,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 0,
+        "timers": 13,
+        "lagP95ms": 15.810559,
+        "lagP99ms": 16.113663,
+        "lagMaxMs": 16.203775,
+        "replyP95ms": 30.226500000004307
+      },
+      {
+        "mode": "full",
+        "bootMs": 876.2862000000023,
+        "rssMiB": 175.859375,
+        "cpuPct": 0.6371835213987136,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 1,
+        "timers": 24,
+        "lagP95ms": 15.720447,
+        "lagP99ms": 15.949823,
+        "lagMaxMs": 16.179199,
+        "replyP95ms": 29.149199999999837
+      },
+      {
+        "mode": "full",
+        "bootMs": 847.6186000000016,
+        "rssMiB": 173.4921875,
+        "cpuPct": 0.6364336295984916,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 1,
+        "timers": 24,
+        "lagP95ms": 15.843327,
+        "lagP99ms": 16.072703,
+        "lagMaxMs": 16.531455,
+        "replyP95ms": 30.351999999998952
+      },
+      {
+        "mode": "lite",
+        "bootMs": 706.0348999999987,
+        "rssMiB": 179.70703125,
+        "cpuPct": 0.5975412135129883,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 0,
+        "timers": 13,
+        "lagP95ms": 15.654911,
+        "lagP99ms": 15.802367,
+        "lagMaxMs": 15.900671,
+        "replyP95ms": 30.38420000000042
+      },
+      {
+        "mode": "full",
+        "bootMs": 851.3665999999939,
+        "rssMiB": 180.25,
+        "cpuPct": 0.6390223979746825,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 1,
+        "timers": 24,
+        "lagP95ms": 15.859711,
+        "lagP99ms": 16.162815,
+        "lagMaxMs": 16.220159,
+        "replyP95ms": 30.013999999995576
+      }
+    ],
+    "averages": {
+      "full": {
+        "bootMs": 984.7173666666663,
+        "rssMiB": 176.60416666666666,
+        "cpuPct": 0.425392487800997,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 1,
+        "timers": 24,
+        "lagP95ms": 15.826943,
+        "lagP99ms": 16.06178033333333,
+        "lagMaxMs": 16.375807,
+        "replyP95ms": 29.22813333333276
+      },
+      "lite": {
+        "bootMs": 757.2158666666661,
+        "rssMiB": 179.734375,
+        "cpuPct": 0.19918040450432942,
+        "handles": 5,
+        "workers": 0,
+        "pluginHosts": 0,
+        "timers": 13,
+        "lagP95ms": 15.791444333333333,
+        "lagP99ms": 16.001705666666666,
+        "lagMaxMs": 16.080895,
+        "replyP95ms": 30.463266666668762
+      }
+    }
+  },
+  "wake": {
+    "unread": 12000,
+    "shown": 500,
+    "samples": 300,
+    "measurements": {
+      "provider": {
+        "current": {
+          "medianUs": 0.6000000000199179,
+          "p95Us": 1.1999999999829924,
+          "p99Us": 2.4999999999977263
+        },
+        "previous": {
+          "medianUs": 173.99999999997817,
+          "p95Us": 230.700000000013,
+          "p99Us": 259.50000000000273
+        }
+      },
+      "disabled": {
+        "current": {
+          "medianUs": 0.49999999998817657,
+          "p95Us": 1.2000000000398359,
+          "p99Us": 2.0999999999844476
+        },
+        "previous": {
+          "medianUs": 163.89999999995553,
+          "p95Us": 210.9999999999559,
+          "p99Us": 249.30000000000518
+        }
+      },
+      "enabled": {
+        "current": {
+          "medianUs": 175.00000000001137,
+          "p95Us": 217.10000000001628,
+          "p99Us": 264.4999999999982
+        },
+        "previous": {
+          "medianUs": 170.80000000004247,
+          "p95Us": 233.6999999999989,
+          "p99Us": 283.9999999999918
+        }
+      }
+    }
+  },
+  "pack": {
+    "files": 238,
+    "sha256": "89164d788010a8b88947e0b0bfd0ab538aab57cfc2e49a14024683cebfe2e316",
+    "initial": {
+      "calls": {
+        "writeFileSync": 0,
+        "unlinkSync": 0,
+        "readdirSync": 0,
+        "lstatSync": 6,
+        "renameSync": 1
+      },
+      "ticks": 49,
+      "maxGapMs": 15.58,
+      "durationMs": 265.104
+    },
+    "replacements": [
+      {
+        "calls": {
+          "writeFileSync": 0,
+          "unlinkSync": 0,
+          "readdirSync": 0,
+          "lstatSync": 8,
+          "renameSync": 2
+        },
+        "ticks": 67,
+        "maxGapMs": 15.67,
+        "durationMs": 289.163
+      },
+      {
+        "calls": {
+          "writeFileSync": 0,
+          "unlinkSync": 0,
+          "readdirSync": 0,
+          "lstatSync": 8,
+          "renameSync": 2
+        },
+        "ticks": 67,
+        "maxGapMs": 15.728,
+        "durationMs": 296.51
+      },
+      {
+        "calls": {
+          "writeFileSync": 0,
+          "unlinkSync": 0,
+          "readdirSync": 0,
+          "lstatSync": 8,
+          "renameSync": 2
+        },
+        "ticks": 67,
+        "maxGapMs": 16.153,
+        "durationMs": 287.843
+      }
+    ]
+  },
+  "tar": [
+    {
+      "mode": "sync",
+      "size": 16801852,
+      "submitMs": 212.96350000000007,
+      "elapsedMs": 213.05610000000001,
+      "ticks": 0,
+      "maxGapMs": 213.0815,
+      "rssSampleMiB": 33.65234375,
+      "abortMs": 0,
+      "cleanupMs": 59.98129999999992
+    },
+    {
+      "mode": "worker",
+      "size": 16801883,
+      "submitMs": 6.658799999999985,
+      "elapsedMs": 265.357,
+      "ticks": 19,
+      "maxGapMs": 17.530700000000024,
+      "rssSampleMiB": 47.65234375,
+      "abortMs": 0,
+      "cleanupMs": 117.45500000000004
+    },
+    {
+      "mode": "cancel",
+      "size": 16801876,
+      "submitMs": 5.282100000000014,
+      "elapsedMs": 12.906799999999976,
+      "ticks": 2,
+      "maxGapMs": 5.657600000000002,
+      "rssSampleMiB": 18.8515625,
+      "abortMs": 7.624199999999973,
+      "cleanupMs": 1.6850999999999772
+    }
+  ],
+  "reminderBaseline": [
+    {
+      "writes": 1,
+      "totalAttempts": 3,
+      "msToTimer": 78.1603
+    },
+    {
+      "writes": 4,
+      "totalAttempts": 12,
+      "msToTimer": 306.9435
+    }
+  ],
+  "reminderRouteMs": 8.7607,
+  "soak": {
+    "seconds": 600.0,
+    "messages": 618480.0,
+    "samples": 122.0,
+    "p5PeerBlocked": 38775.0,
+    "p5MaintRuns": 484.0,
+    "eventLoopP95Ms": 31.57,
+    "heapCapacityKiB": 113920.0,
+    "heapKiB": 646.0,
+    "externalKiB": -0.0,
+    "rssKiB": 77012.0
+  }
+}

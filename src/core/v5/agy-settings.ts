@@ -29,7 +29,7 @@ import type {
   Inspection,
   BotHome,
   SpawnSpec,
-} from '../routes/console-admin-transports-and-roles-contracts.js';
+} from '../contracts/console-admin-transports-and-roles-contracts.js';
 
 type AgyConfigRoute = Pick<
   ConsoleAdminTransportsAndRolesRoutesInputs,
@@ -44,6 +44,16 @@ type AgyConfigRoute = Pick<
   | 'atomicWriteJson'
   | 'log'
 >;
+function describeQuota(live: NonNullable<ReturnType<NonNullable<AgyConfigRoute['api']['getLiveStatus']>>>) {
+  return {
+    quotaFallbackActive: Boolean(live.quotaFallbackActive),
+    quotaFallbackBackend: live.quotaFallbackBackend || '',
+    quotaFallbackReason: live.quotaFallbackReason || '',
+    quotaPercent: live.quotaPercent ?? null,
+    quotaThresholdPercent: live.quotaThresholdPercent ?? 0,
+    quotaSource: live.quotaSource || '',
+  };
+}
 export async function postAgyConfig(route: AgyConfigRoute) {
   const { req, sendJson, readBody, api, cfg, ROOT, readConfigObject, ctx, atomicWriteJson, log } = route;
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
@@ -163,12 +173,7 @@ export async function postAgyConfig(route: AgyConfigRoute) {
     binaryExists: Boolean(live.binaryExists),
     maxConcurrentTurns: cfg.agy.maxConcurrentTurns ?? 2,
     externalApi: maskExternalApiConfig(nextExtCfg),
-    quotaFallbackActive: Boolean(live.quotaFallbackActive),
-    quotaFallbackBackend: live.quotaFallbackBackend || '',
-    quotaFallbackReason: live.quotaFallbackReason || '',
-    quotaPercent: live.quotaPercent ?? null,
-    quotaThresholdPercent: live.quotaThresholdPercent ?? 0,
-    quotaSource: live.quotaSource || '',
+    ...describeQuota(live),
     botAgyHomeEnabled: nextIsoEnabled,
     botAgyHome: effectiveBotHome,
     botAgyHomePath: normalizedCustomPath,
@@ -359,7 +364,7 @@ export async function postAgyBotHomeLogin({
     return true;
   }
   const targetHome = check.value;
-  fs.mkdirSync(path.join(targetHome, '.gemini'), { recursive: true, mode: 0o700 });
+  await fs.promises.mkdir(path.join(targetHome, '.gemini'), { recursive: true, mode: 0o700 });
   const live = api.getLiveStatus?.() || {};
   const binPath = live.binaryPath || cfg.agy?.binaryPath || '';
   const loginCommand = buildIsolatedAgyLoginCommand({

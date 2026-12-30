@@ -1,4 +1,4 @@
-import { fromHost, HostClient, validateHostEndpoint, type PetClient } from './host-client.mjs';
+import { PetHostBinding, HostClient, validateHostEndpoint, type PetClient } from './host-client.mjs';
 
 type Source = ConstructorParameters<typeof HostClient>[0];
 type Transport = ConstructorParameters<typeof HostClient>[1];
@@ -19,21 +19,8 @@ export async function discoverFromHub(
   if (typeof source !== 'function') return null;
   return validateHostEndpoint(await source());
 }
-export class LanguageServer implements PetClient {
-  readonly #client: PetClient | null;
+export class LanguageServer extends PetHostBinding {
   constructor({ env = process.env, host, discoverFn, transport }: Options = {}) {
-    this.#client =
-      host ?? (discoverFn ? new HostClient(discoverFn, transport) : fromHost(env, transport));
-  }
-  call(
-    method: 'RetrieveUserQuotaSummary',
-  ): Promise<Parameters<typeof import('./quota.mjs').parseQuota>[0]>;
-  call(...args: Parameters<PetClient['call']>): ReturnType<PetClient['call']>;
-  async call(...args: Parameters<PetClient['call']>): Promise<unknown> {
-    if (!this.#client)
-      throw Object.assign(new Error('桌宠离线，请由已连接的宿主启动。'), {
-        code: 'client_ls_host_unavailable',
-      });
-    return this.#client.call(...args);
+    super(env, transport, host ?? (discoverFn ? new HostClient(discoverFn, transport) : undefined));
   }
 }

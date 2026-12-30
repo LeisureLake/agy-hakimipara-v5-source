@@ -1,3 +1,4 @@
+import { verifiedBatch, type GroupOrigins } from './group-memory.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Statement, Id, MemoryDatabase, ConflictCandidate, Fact, FactOptions } from './memory-sqlite-services.js';
 import { memoryTextDigest } from '../memory/erasure-guards.js';
@@ -11,6 +12,7 @@ import {
   passesMemoryQualityGate,
 } from '../memory/text-and-member-heuristics.js';
 interface Ports {
+  origins: GroupOrigins;
   db: MemoryDatabase;
   isClosed: () => boolean;
   markSuperseded: () => void;
@@ -91,9 +93,17 @@ function recordConflict(
 function isReviewOnlyHabit(kind: string, category: string, key: string) {
   return (kind === 'habit' && category === '候选习惯') || String(key || '').startsWith('habit-candidate.');
 }
+function factOrigin(ports:Ports,scope:string,visibility:string,kind:string,source:string,ids?:readonly number[]) {
+  if(visibility!=='public')return '';
+  const origin=ports.origins.token(scope);
+  if(kind==='llm_sleep' || source==='sleep_llm')return verifiedBatch(ports.db,scope,origin,ids);
+  if(kind==='topic' || kind==='habit' || !['','manual','agent'].includes(source))return '';
+  return origin;
+}
 function prepareFact(
   ports: Ports,
   {
+    groupSourceIds,
     scope = 'global',
     kind = 'fact',
     category = '其他',
@@ -165,11 +175,12 @@ function prepareFact(
     .trim()
     .slice(0, 120);
   const confEval = classifyMemoryConfidence(clean, cleanQuote);
-  const cleanValence =
-    valence !== undefined && Number.isFinite(Number(valence))
-      ? Math.max(-1, Math.min(1, Number(valence)))
-      : inferFactValence(clean);
+  const numericValence = Number(valence);
+  const cleanValence = Number.isFinite(numericValence)
+    ? Math.max(-1, Math.min(1, numericValence))
+    : inferFactValence(clean);
   const compatScopes = expandQqCompatibleScopes(sc);
+  const origin = factOrigin(ports, sc, vis, cleanKind, source, groupSourceIds);
   const existingRows =
     compatScopes.length === 1
       ? stmtSelectScopeFacts.all(compatScopes[0]!)
@@ -223,7 +234,8 @@ function prepareFact(
       cleanValence,
       clean,
       nowMs,
-      existingRows,
+      origin,
+      existingRows:ports.origins.matching(sc,origin,existingRows),
       firstEraFlag,
       autoSupersede,
       source,
@@ -360,7 +372,7 @@ function storeFact(ports: Ports, fact: PreparedFact) {
     if (erased || archived.some((r) => memoryTextDigest(r.content) === digest))
       return { ok: false, reason: 'explicitly_removed_fact' };
   }
-  const res = stmtInsertFact.run(
+  const res = ports.origins.insert('fact',fact.origin,nowMs,()=>stmtInsertFact.run(
     sc,
     cleanKind,
     cleanCat,
@@ -378,7 +390,7 @@ function storeFact(ports: Ports, fact: PreparedFact) {
     cleanValence,
     nowMs,
     nowMs,
-  );
+  ));
   const newId = Number(res.lastInsertRowid);
   upsertMemoryFactSegFts(newId, clean, cleanKey, cleanHooks);
   const supersededIds = supersedeOlderFacts(ports, fact, existing, newId);
@@ -455,73 +467,76 @@ function updateFact(
     importance !== undefined
       ? Math.max(nextImp, Number(cur.intrinsic_weight) || 0)
       : Math.max(Number(cur.intrinsic_weight) || 0, nextImp);
-  const nextKey = factKey !== undefined ? String(factKey).trim().slice(0, 48) : cur.fact_key || '';
-  if (isReviewOnlyHabit(nextKind, nextCat, nextKey)) return { ok: false, reason: 'habit_candidate_reserved' };
-  const nextDate = eventDate !== undefined ? String(eventDate).trim().slice(0, 24) : cur.event_date || '';
-  const nextHooks =
-    hooks !== undefined
-      ? buildFactHooks(nextContent, hooks)
-      : nextContent !== cur.content
-        ? buildFactHooks(nextContent, cur.hooks)
-        : String(cur.hooks || '');
-  const nextQuote =
-    quote !== undefined
-      ? String(quote || '')
-          .trim()
-          .slice(0, 120)
-      : nextContent === cur.content
-        ? String(cur.quote || '')
-        : '';
-  const nextValence =
-    valence !== undefined
-      ? Math.max(-1, Math.min(1, Number(valence) || 0))
-      : nextContent !== cur.content
-        ? inferFactValence(nextContent)
-        : Number(cur.valence) || 0;
-  const isCurPriv = /^(?:(?:qq|wechat):)?private:/i.test(String(cur.scope || ''));
-  const nextVis = isCurPriv
-    ? 'dm'
-    : visibility !== undefined
-      ? String(visibility) === 'dm'
-        ? 'dm'
-        : 'public'
-      : cur.visibility || 'public';
-  const nextNoInject = noInject !== undefined ? (noInject ? 1 : 0) : Number(cur.no_inject) ? 1 : 0;
-  db.prepareCached(
-    `
+  const applyFactChanges = () => {
+    const nextKey = factKey !== undefined ? String(factKey).trim().slice(0, 48) : cur.fact_key || '';
+    if (isReviewOnlyHabit(nextKind, nextCat, nextKey)) return { ok: false, reason: 'habit_candidate_reserved' };
+    const nextDate = eventDate !== undefined ? String(eventDate).trim().slice(0, 24) : cur.event_date || '';
+    const nextHooks =
+      hooks !== undefined
+        ? buildFactHooks(nextContent, hooks)
+        : nextContent !== cur.content
+          ? buildFactHooks(nextContent, cur.hooks)
+          : String(cur.hooks || '');
+    const nextQuote =
+      quote !== undefined
+        ? String(quote || '')
+            .trim()
+            .slice(0, 120)
+        : nextContent === cur.content
+          ? String(cur.quote || '')
+          : '';
+    const nextValence =
+      valence !== undefined
+        ? Math.max(-1, Math.min(1, Number(valence) || 0))
+        : nextContent !== cur.content
+          ? inferFactValence(nextContent)
+          : Number(cur.valence) || 0;
+    const isCurPriv = /^(?:(?:qq|wechat):)?private:/i.test(String(cur.scope || ''));
+    const nextVis = isCurPriv
+      ? 'dm'
+      : visibility !== undefined
+        ? String(visibility) === 'dm'
+          ? 'dm'
+          : 'public'
+        : cur.visibility || 'public';
+    const nextNoInject = noInject !== undefined ? (noInject ? 1 : 0) : Number(cur.no_inject) ? 1 : 0;
+    db.prepareCached(
+      `
       UPDATE memory_facts
       SET content = ?, category = ?, kind = ?, importance = ?, intrinsic_weight = ?, fact_key = ?, event_date = ?,
           visibility = ?, no_inject = ?, hooks = ?, quote = ?, valence = ?, updated_at = ?
       WHERE id = ?
     `,
-  ).run(
-    nextContent,
-    nextCat,
-    nextKind,
-    nextImp,
-    nextIntrinsic,
-    nextKey,
-    nextDate,
-    nextVis,
-    nextNoInject,
-    nextHooks,
-    nextQuote,
-    nextValence,
-    nowMs,
-    numId,
-  );
-  if (nextContent !== cur.content || nextKey !== (cur.fact_key || '') || nextHooks !== (cur.hooks || '')) {
-    upsertMemoryFactSegFts(numId, nextContent, nextKey, nextHooks);
-    if (nextContent !== cur.content) {
-      try {
-        db.prepareCached(`DELETE FROM memory_embeddings WHERE fact_id = ?`).run(numId);
-      } catch (cause) {
-        fallbackChannel.publish('memory-sqlite:fallback:updateFact.run', cause);
+    ).run(
+      nextContent,
+      nextCat,
+      nextKind,
+      nextImp,
+      nextIntrinsic,
+      nextKey,
+      nextDate,
+      nextVis,
+      nextNoInject,
+      nextHooks,
+      nextQuote,
+      nextValence,
+      nowMs,
+      numId,
+    );
+    if (nextContent !== cur.content || nextKey !== (cur.fact_key || '') || nextHooks !== (cur.hooks || '')) {
+      upsertMemoryFactSegFts(numId, nextContent, nextKey, nextHooks);
+      if (nextContent !== cur.content) {
+        try {
+          db.prepareCached(`DELETE FROM memory_embeddings WHERE fact_id = ?`).run(numId);
+        } catch (cause) {
+          fallbackChannel.publish('memory-sqlite:fallback:updateFact.run', cause);
+        }
       }
     }
-  }
-  writeAudit('update', 'fact', cur.scope, String(numId), `[${nextCat}] ${nextContent.slice(0, 80)}`, nowMs);
-  return { ok: true, id: numId };
+    writeAudit('update', 'fact', cur.scope, String(numId), `[${nextCat}] ${nextContent.slice(0, 80)}`, nowMs);
+    return { ok: true, id: numId };
+  };
+  return applyFactChanges();
 }
 export function createFactWriter(ports: Ports) {
   function addFact(options: FactOptions = {}) {

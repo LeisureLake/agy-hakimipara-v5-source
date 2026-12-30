@@ -13,14 +13,17 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
     const parsed = parsePlatformKey(key);
     if (!parsed) return {};
     seedWechatEntityIdsFromIdMap();
-    if (parsed.kind === 'group') {
+    const isWechatContact = (kind: 'groups' | 'friends') =>
+      parsed.platform === 'wechat' ||
+      (!parsed.explicit && wechatEntityIds[kind].has(parsed.id) && !qqEntityIds[kind].has(parsed.id));
+    const resolveGroupDisplay = () => {
       const gid = parsed.id;
       let gNameRaw = parsed.explicit ? contacts.groupPlatformMap?.get(contactCompositeKey(parsed.platform, gid)) : contacts.groupMap?.get(gid);
       if (!gNameRaw && parsed.explicit && !cache.contactPauses[parsed.platform as Platform]?.groups) {
         const oppositeHas = parsed.platform === 'qq' ? wechatEntityIds.groups.has(gid) : qqEntityIds.groups.has(gid);
         if (!oppositeHas) gNameRaw = contacts.groupMap?.get(gid);
       }
-      const isWechatGroup = parsed.platform === 'wechat' || (!parsed.explicit && wechatEntityIds.groups.has(gid) && !qqEntityIds.groups.has(gid));
+      const isWechatGroup = isWechatContact('groups');
       if (!gNameRaw && isWechatGroup && !cache.contactPauses.wechat.groups) {
         gNameRaw = wechatIdMapNames.groups.get(gid) || '';
       }
@@ -35,6 +38,17 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
       }
       const groupName = sanitizeDisplayName(gNameRaw || '', 50);
       return groupName ? { displayName: groupName, groupName } : {};
+    };
+    if (parsed.kind === 'group') { return resolveGroupDisplay(); }
+    function profileNickname(uid: string) {
+      try {
+        const prof = sqliteMemory?.getMemberDetail({ groupId: 'private', userId: uid })?.profile;
+        const pNick = sanitizeDisplayName(prof?.dmNickname || prof?.nickname || '', 40);
+        if (pNick && pNick !== '私聊') return pNick;
+      } catch (cause) {
+        fallbackChannel.publish('bridge.contacts-and-session-runner:fallback:resolveSessionDisplayMetaImpl.getMemberDetail', cause);
+      }
+      return '';
     }
     if (parsed.kind === 'private') {
       const uid = parsed.id;
@@ -42,18 +56,12 @@ function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | '
       const remark = sanitizeDisplayName(fInfo?.remark || '', 40);
       let nickname = sanitizeDisplayName(fInfo?.nickname || '', 40);
       if (nickname === '私聊') nickname = '';
-      const isWechatFriend = parsed.platform === 'wechat' || (!parsed.explicit && wechatEntityIds.friends.has(uid) && !qqEntityIds.friends.has(uid));
+      const isWechatFriend = isWechatContact('friends');
       if (!remark && !nickname && isWechatFriend && !cache.contactPauses.wechat.contacts) {
         nickname = sanitizeDisplayName(wechatIdMapNames.friends.get(uid) || '', 40);
       }
       if (!remark && !nickname) {
-        try {
-          const prof = sqliteMemory?.getMemberDetail({ groupId: 'private', userId: uid })?.profile;
-          const pNick = sanitizeDisplayName(prof?.dmNickname || prof?.nickname || '', 40);
-          if (pNick && pNick !== '私聊') nickname = pNick;
-        } catch (cause) {
-          fallbackChannel.publish('bridge.contacts-and-session-runner:fallback:resolveSessionDisplayMetaImpl.getMemberDetail', cause);
-        }
+        nickname = profileNickname(uid);
       }
       if (!remark && !nickname && typeof sqliteMemory?.getOverview === 'function') {
         try {
@@ -150,14 +158,19 @@ export function createSessionDisplay(input: Pick<RunnerOptions,
       const k = String(h?.key || h?.sessionId || '').trim();
       if (k) keySet.add(k);
     }
-    for (const k of keySet) {
+    const canonical = (key: string) => {
+      const resolved = resolveSessionPlatform(key);
+      return resolved?.ok && resolved.key ? resolved.key : key;
+    };
+    for (const k of new Set([...keySet].map(canonical))) {
       const dn = resolveSessionDisplayMetaImpl(k, contacts, overviewCacheRef).displayName;
       if (dn) sessionNames[k] = dn;
     }
     const enrichedSessions = rawSessions.map((s) => {
       const k = String(s?.key || s?.sessionId || '').trim();
-      const dn = k ? sessionNames[k] : '';
-      return dn ? { ...s, displayName: dn } : s;
+      const key = canonical(k);
+      const dn = sessionNames[key];
+      return dn ? { ...s, key, displayName: dn } : { ...s, key };
     });
     return {
       status: rawStatus && typeof rawStatus === 'object' ? { ...rawStatus, sessions: enrichedSessions } : rawStatus,

@@ -76,42 +76,9 @@ const GROUP_MEMBER_NAME_TTL_MS = 5 * 60 * 1000;
 const GROUP_MEMBER_IDS_TTL_MS = 60 * 1000;
 const GROUP_MEMBERS_PUBLIC_TTL_MS = 60 * 1000;
 const GROUP_MEMBER_MISS_TTL_MS = 30 * 1000;
-const REPLY_INFO_TTL_MS = 10 * 60 * 1000;
+import { REPLY_INFO_TTL_MS, incomingReplyRef } from '../v5/incoming-reply.js';
+export { rememberIncomingRef, canStreamIncomingReply } from '../v5/incoming-reply.js';
 const REPLY_NEGATIVE_TTL_MS = 5 * 1000;
-
-// 只认本进程实际收到的明文消息。持久化恢复、模型参数和撤回占位符均无法复制此关联。
-const incomingRefs = new WeakMap<LocalMessage, { key: string; id: string; ts: number }>();
-export function rememberIncomingRef(key: string, msg: LocalMessage) {
-  if (!msg?.messageId || msg.isSelf || msg.hasMedia || msg.hasForward || msg.recalled) return;
-  if (!/^-?[1-9]\d*$/.test(String(msg.messageId)) || !Number.isSafeInteger(Number(msg.messageId))) return;
-  incomingRefs.set(msg, { key, id: String(msg.messageId), ts: Date.now() });
-}
-
-// 快发仅接受近期真实入站的消息 ID。序号别名、歧义和恢复记录交给回合结束时的解析器。
-export function canStreamIncomingReply(key: string, st: Snapshot, id: string, throughSeq: number) {
-  if (!Array.isArray(st?.recentMessages) || !Number.isSafeInteger(throughSeq)) return false;
-  let target;
-  for (const msg of st.recentMessages) {
-    if (!msg) continue;
-    if (String(msg.seq) === id && String(msg.messageId) !== id) return false;
-    if (String(msg.messageId) !== id) continue;
-    if (
-      target ||
-      msg.recalled ||
-      msg.isSelf ||
-      msg.hasMedia ||
-      msg.hasForward ||
-      msg.seq === undefined ||
-      !Number.isSafeInteger(msg.seq) ||
-      msg.seq <= 0 ||
-      msg.seq > throughSeq
-    )
-      return false;
-    target = msg;
-  }
-  const ref = target && incomingRefs.get(target);
-  return Boolean(ref && ref.key === key && ref.id === id && Date.now() - ref.ts < REPLY_INFO_TTL_MS);
-}
 
 function joinLookup<T>(inFlight: Jobs<T>, key: string, load: () => Promise<T> | T) {
   if (inFlight.has(key)) return inFlight.get(key)!;
@@ -352,6 +319,12 @@ function createPublicDirectory(
   { pruneGroupMemberNameCache }: Pick<ReturnType<typeof createMemberIndex>, 'pruneGroupMemberNameCache'>,
   { resolveGroupMemberName }: ReturnType<typeof createNameResolver>,
 ) {
+  function copyPublicMembers(members: Item[], limit: number) {
+    const result: Item[] = [];
+    const count = Math.min(members.length, Math.trunc(limit));
+    for (let i = 0; i < count; i++) result.push({ ...members[i]! });
+    return result;
+  }
   async function listGroupMembersPublic(sessionKey: string, { timeoutMs = 1500, maxMembers = 2000 } = {}) {
     const parsedG = parsePlatformKey(String(sessionKey || '').trim());
     if (!parsedG || parsedG.kind !== 'group') return [];
@@ -360,7 +333,7 @@ function createPublicDirectory(
     const cap = Math.max(1, Math.min(5000, Number(maxMembers) || 2000));
     const hit = groupMembersPublicCache.get(sKey);
     if (hit && Date.now() - hit.ts < GROUP_MEMBERS_PUBLIC_TTL_MS) {
-      return hit.members.slice(0, cap).map((m) => ({ ...m }));
+      return copyPublicMembers(hit.members, cap);
     }
     let timer: NodeJS.Timeout | null = null;
     try {
@@ -405,7 +378,7 @@ function createPublicDirectory(
           }
         }
       }
-      return members.slice(0, cap).map((m) => ({ ...m }));
+      return copyPublicMembers(members, cap);
     } catch {
       return [];
     } finally {
@@ -474,6 +447,22 @@ function createPublicDirectory(
 
   return { listGroupMembersPublic, resolveGroupMemberNamePublic };
 }
+// A user may quote a transient owner view after its authorization expired.
+// Keep such material out of the general-purpose reply cache and model history.
+function ownerControlReceipt(message:Raw['message']) {
+  const text=typeof message==='string' ? message : message?.flatMap(s=>{
+    if(s.type!=='text' || !s.data || !('text' in s.data))return [];
+    return [String(s.data.text)];
+  }).join('');
+  return text?.trimStart().startsWith('【私聊总控】');
+}
+
+function staleReply(raw: Raw|null, id:Id, scope:Scope|null) {
+  if(!scope)return false;
+  if(!scope.active() || raw?.recalled || String(raw?.message_id ?? raw?.messageId ?? id)!==String(id))return true;
+  return raw?.sender?.user_id!=null && raw.user_id!=null && String(raw.sender.user_id)!==String(raw.user_id);
+}
+
 function createReplyReader(
   {
     replyInfoCache,
@@ -547,53 +536,50 @@ function createReplyReader(
               }),
             ]).finally(() => clearTimeout(timer));
           })();
-      if (
-        scope &&
-        (!scope.active() ||
-          raw?.recalled ||
-          String(raw?.message_id ?? raw?.messageId ?? messageId) !== String(messageId) ||
-          (raw?.sender?.user_id != null && raw.user_id != null && String(raw.sender.user_id) !== String(raw.user_id)))
-      )
-        return null;
+      if (staleReply(raw,messageId,scope)) return null;
       if (!raw) return scope ? null : remember(null);
-      if (kind === 'group') {
-        const rawGroup = raw.group_id ?? raw.groupId;
-        if (rawGroup == null || String(rawGroup) !== String(convId)) {
-          return remember(null);
+      if (ownerControlReceipt(raw.message)) return remember(null);
+      const resolveReplyTarget = async () => {
+        if (kind === 'group') {
+          const rawGroup = raw.group_id ?? raw.groupId;
+          if (rawGroup == null || String(rawGroup) !== String(convId)) {
+            return remember(null);
+          }
+        } else {
+          const rawUser = raw.user_id ?? raw.userId ?? raw.sender?.user_id;
+          const rawGroup = raw.group_id ?? raw.groupId;
+          if (rawGroup != null || rawUser == null) {
+            return remember(null);
+          }
+          if (String(rawUser) !== String(convId) && !(selfId != null && String(rawUser) === String(selfId))) {
+            return remember(null);
+          }
         }
-      } else {
-        const rawUser = raw.user_id ?? raw.userId ?? raw.sender?.user_id;
-        const rawGroup = raw.group_id ?? raw.groupId;
-        if (rawGroup != null || rawUser == null) {
-          return remember(null);
+        const sender = sanitizeDisplayName(raw.sender?.card || raw.sender?.nickname) || String(raw.sender?.user_id ?? raw.user_id ?? '未知');
+        const text = await segmentsToText(raw.message ?? [], {
+          resolveAtName: kind === 'group' ? (scope?.resolveAtName ?? ((qq) => resolveGroupMemberName(convId, qq, platform))) : null,
+          includeReply: false,
+        });
+        if (scope && !scope.active()) return null;
+        const senderUserId = raw.sender?.user_id ?? raw.user_id ?? null;
+        const replyForwardIds = extractForwardIds(raw.message ?? [])
+          .map(sanitizeForwardId)
+          .filter(Boolean);
+        const replyMedia = extractMediaFromSegments(raw.message ?? []);
+        // 实时入站由 appendSocialV2Message 在按序入库时登记，迟到或被撤回的引用不可登记。
+        if (!scope && replyForwardIds.length) {
+          rememberSeenForwardIds(sKey, replyForwardIds);
         }
-        if (String(rawUser) !== String(convId) && !(selfId != null && String(rawUser) === String(selfId))) {
-          return remember(null);
-        }
-      }
-      const sender = sanitizeDisplayName(raw.sender?.card || raw.sender?.nickname) || String(raw.sender?.user_id ?? raw.user_id ?? '未知');
-      const text = await segmentsToText(raw.message ?? [], {
-        resolveAtName: kind === 'group' ? (scope?.resolveAtName ?? ((qq) => resolveGroupMemberName(convId, qq, platform))) : null,
-        includeReply: false,
-      });
-      if (scope && !scope.active()) return null;
-      const senderUserId = raw.sender?.user_id ?? raw.user_id ?? null;
-      const replyForwardIds = extractForwardIds(raw.message ?? [])
-        .map(sanitizeForwardId)
-        .filter(Boolean);
-      const replyMedia = extractMediaFromSegments(raw.message ?? []);
-      // 实时入站由 appendSocialV2Message 在按序入库时登记，迟到或被撤回的引用不可登记。
-      if (!scope && replyForwardIds.length) {
-        rememberSeenForwardIds(sKey, replyForwardIds);
-      }
-      const info = {
-        sender: String(sender ?? ''),
-        text: String(text ?? '').slice(0, 200),
-        userId: senderUserId != null ? String(senderUserId) : null,
-        forwardIds: replyForwardIds,
-        media: replyMedia,
+        const info = {
+          sender: String(sender ?? ''),
+          text: String(text ?? '').slice(0, 200),
+          userId: senderUserId != null ? String(senderUserId) : null,
+          forwardIds: replyForwardIds,
+          media: replyMedia,
+        };
+        return remember(info);
       };
-      return remember(info);
+      return await resolveReplyTarget();
     } catch (error) {
       if (scope && !scope.active()) return null;
       log('解析引用消息失败:', (error as { message?: unknown } | null)?.message ?? error);
@@ -654,7 +640,7 @@ function createReplyChecks(
     if (!refStr) return null;
     const { bySeq: found, local } = lookupLocalMessageByIdOrSeq(st, refStr);
     if (local?.recalled) return null;
-    const incoming = local && incomingRefs.get(local);
+    const incoming = local && incomingReplyRef(local);
     if (incoming && local) {
       const key = platform ? makePlatformKey(platform, kind, convId) : `${kind}:${String(convId)}`;
       if (incoming.key !== key || incoming.id !== String(local.messageId)) return null;

@@ -1,19 +1,19 @@
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { ImageRateLimitError } from '../image-send-limits.js';
-import { precheckImageBudgetOrReject } from '../routes/console-ops-hub.js';
 import {
-  reserveGroupImageQuotaSync,
+  precheckImageBudgetOrReject,
   reserveImagegenGuardOrReject,
   shouldRollbackImageQuota,
-} from '../routes/social-v2-wechat-file.js';
+} from './image-quota-policy.js';
+import { reserveGroupImageQuotaSync } from './routes-social-v2-wechat-file-services.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateImageWithCodex } from '../codex-imagegen.js';
+import { managedStudio, renderStudio } from './studio-fallback.js';
 import { generateImageViaComfyUi, generateImageViaOpenAiCompat } from '../ref-image-lib.js';
-import { mimeFromBuffer } from '../bridge/media-pipeline.js';
+import { mimeFromBuffer } from './media-formats.js';
 import { sendImageCaptionIfAny } from '../generated-preview.js';
 import { validateRouteSessionTarget } from '../platform-key.js';
-import type { SocialV2MediaRoutesInputs, RouteError } from '../routes/social-v2-media-contracts.js';
+import type { SocialV2MediaRoutesInputs, RouteError } from '../contracts/social-v2-media-contracts.js';
 
 export async function postSocialV2CodexGenerateImage({
   readBody,
@@ -113,6 +113,8 @@ export async function postSocialV2CodexGenerateImage({
   return runImageRequest({
     ctx,
     sendJson,
+    active: () => Boolean(req.headers['x-agent-token']) && ctx.agentTokenOk(key, req.headers['x-agent-token']) &&
+      ctx.v2SessionAllowed(key) && ctx.v2ToolEnabled('sendGeneratedImage') && !ctx.shouldBlockSilentReply(canonicalKey),
     body,
     key,
     canonicalKey,
@@ -131,14 +133,11 @@ type ImageRequest = Pick<SocialV2MediaRoutesInputs, 'ctx' | 'sendJson'> & {
   kind: 'group' | 'private';
   id: number;
   promptText: string;
+  active: ()=>boolean;
   igGuardRes: ReturnType<typeof reserveImagegenGuardOrReject>;
   codexReserve: ReturnType<typeof reserveGroupImageQuotaSync>;
 };
-async function runImageRequest(request: ImageRequest) {
-  const { ctx, sendJson, body, key, canonicalKey, kind, id, promptText, igGuardRes, codexReserve } = request;
-  let outFile = '';
-  let qqSendStarted = false;
-  try {
+async function messageReferences({ctx,key,body}:ImageRequest) {
     const refIds = Array.isArray(body.referenceMessageIds)
       ? body.referenceMessageIds
           .map((x) => String(x ?? '').trim())
@@ -162,7 +161,16 @@ async function runImageRequest(request: ImageRequest) {
       }
       if (refBuffers.length >= 3) break;
     }
-    const { studioCfg, appliedRefImages } = matchStudioReferences(request, refBuffers);
+    return refBuffers;
+}
+
+async function runImageRequest(request: ImageRequest) {
+  const { ctx, sendJson, body, key, canonicalKey, kind, id, promptText, igGuardRes, codexReserve } = request;
+  let outFile = '';
+  let qqSendStarted = false;
+  try {
+    const refBuffers = await messageReferences(request);
+    const { studioCfg, appliedRefImages } = await matchStudioReferences(request, refBuffers);
     const useComfyUiStudio = studioCfg?.provider === 'comfyui' && Boolean(studioCfg.comfyuiBaseUrl);
     const useOpenAiStudio = studioCfg?.provider === 'openai-compat' && Boolean(studioCfg.apiKey);
     const genRes = useComfyUiStudio
@@ -190,21 +198,22 @@ async function runImageRequest(request: ImageRequest) {
             outputDir: path.join(ctx.ROOT, 'cat-workspace', 'codex-out'),
             timeoutMs: 160_000,
           })
-        : await generateImageWithCodex({
+        : await renderStudio(managedStudio(studioCfg) ? studioCfg : {provider:'codex'}, {
             prompt: promptText,
             referenceImages: refBuffers,
             shape: String(body.shape || '1:1 square').trim(),
             transparent: Boolean(body.transparent),
             outputDir: path.join(ctx.ROOT, 'cat-workspace', 'codex-out'),
             timeoutMs: 160_000,
-          });
+          },request.active,()=>ctx.refImageStore?.getStudioConfig?.({maskSecret:false}));
     outFile = genRes.outputPath;
+    if(!request.active()) throw new Error('生图请求已取消');
     qqSendStarted = true;
     const sendRes = await ctx.sendGeneratedImageV2(canonicalKey, outFile, {
       replyToMessageId: body.replyToMessageId,
       atUserId: body.atUserId,
     });
-    const engineLabel = useComfyUiStudio ? '本地 ComfyUI' : useOpenAiStudio ? 'OpenAI 兼容接口' : 'Codex';
+    const engineLabel = useComfyUiStudio ? '本地 ComfyUI' : useOpenAiStudio ? 'OpenAI 兼容接口' : String('engine' in genRes ? genRes.engine : 'Codex');
     ctx.log(
       `[codex-imagegen] 已通过 ${engineLabel} 生成并发送图片 ${key} (${Math.round(genRes.elapsedMs / 1000)}s, ${Math.round(genRes.bytes / 1024)}KB${appliedRefImages.length ? `, 自动命中参考图=${appliedRefImages.map((x) => x.name).join('/')}` : ''})`,
     );
@@ -248,7 +257,7 @@ async function runImageRequest(request: ImageRequest) {
   } finally {
     if (outFile) {
       try {
-        fs.unlinkSync(outFile);
+        await fs.promises.unlink(outFile);
       } catch (cause) {
         fallbackChannel.publish('routes.social-v2-media:cleanup:handleSocialV2MediaRoutes.unlinkSync', cause);
       }
@@ -256,7 +265,7 @@ async function runImageRequest(request: ImageRequest) {
   }
   return true;
 }
-function matchStudioReferences(
+async function matchStudioReferences(
   { ctx, body, canonicalKey, promptText }: ImageRequest,
   refBuffers: StudioReference[],
 ) {
@@ -303,7 +312,7 @@ function matchStudioReferences(
         typeof ctx.refImageStore.getSelfEntry === 'function' ? ctx.refImageStore.getSelfEntry() : null;
       if (selfEntry?.id) {
         try {
-          const selfData = ctx.refImageStore.readFileBuffer(selfEntry.id);
+          const selfData = await ctx.refImageStore.readFileBuffer(selfEntry.id, { async: true });
           refBuffers.push({
             buffer: selfData.buffer,
             mimeType: selfData.mimeType || 'image/png',
@@ -323,9 +332,9 @@ function matchStudioReferences(
         }
       } else if (typeof ctx.resolveSelfAvatarPath === 'function') {
         const fallbackAvatar = String(ctx.resolveSelfAvatarPath() || '').trim();
-        if (fallbackAvatar && fs.existsSync(fallbackAvatar)) {
+        if (fallbackAvatar) {
           try {
-            const avatarBuf = fs.readFileSync(fallbackAvatar);
+            const avatarBuf = await fs.promises.readFile(fallbackAvatar);
             if (avatarBuf.length > 0 && avatarBuf.length <= 8 * 1024 * 1024) {
               refBuffers.push({
                 buffer: avatarBuf,
@@ -341,7 +350,9 @@ function matchStudioReferences(
               });
             }
           } catch (cause) {
-            fallbackChannel.publish('routes.social-v2-media:lookup:handleSocialV2MediaRoutes.readFileSync', cause);
+            if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') {
+              fallbackChannel.publish('routes.social-v2-media:lookup:handleSocialV2MediaRoutes.readFileSync', cause);
+            }
           }
         }
       }
@@ -354,7 +365,7 @@ function matchStudioReferences(
       if (refBuffers.length >= 3) break;
       if (pinnedSelfId && m.id === pinnedSelfId) continue;
       try {
-        const fileData = ctx.refImageStore.readFileBuffer(m.id);
+        const fileData = await ctx.refImageStore.readFileBuffer(m.id, { async: true });
         refBuffers.push({
           buffer: fileData.buffer,
           mimeType: fileData.mimeType || 'image/png',

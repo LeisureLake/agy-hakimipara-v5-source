@@ -29,6 +29,10 @@ import {
 } from './slang-learner.js';
 
 export const SLANG_IMPORT_MAX_BATCH = 1500;
+export function unsafeSlang(content: string, risk = content) {
+  return SENSITIVE_RE.test(content) || HIGH_RISK_SLANG_RE.test(risk);
+}
+
 export const HIGH_RISK_SLANG_RE = /(?:高风险|严重敏感|涉政|色情|暴力|攻击|辱骂|违法|诈骗)/i;
 
 export const BUILTIN_SLANG_PACKS = Object.freeze([
@@ -521,6 +525,7 @@ function coerceRawObjectItem(obj: unknown): Imported | null {
       obj['解释'] ??
       '',
   ).trim();
+  if (!content || !meaning) return null;
   const usage = String(obj.usage ?? obj.scene ?? obj.context ?? obj['用法'] ?? obj['语境'] ?? '').trim();
   const example = String(obj.example ?? obj.sample ?? obj['示例'] ?? obj['例句'] ?? '').trim();
   const risk = String(obj.risk ?? obj['风险'] ?? '').trim();
@@ -528,7 +533,6 @@ function coerceRawObjectItem(obj: unknown): Imported | null {
   const sources = Array.isArray(obj.sources)
     ? obj.sources.map((s) => String(s || '').trim()).filter(Boolean)
     : [];
-  if (!content || !meaning) return null;
   return {
     content,
     meaning,
@@ -547,42 +551,16 @@ export function parseImportedSlangPayload(input: unknown): Parsed {
   if (Array.isArray(input)) {
     const items = [];
     let skipped = 0;
-    for (const raw of input.slice(0, SLANG_IMPORT_MAX_BATCH)) {
-      const item = coerceRawObjectItem(raw);
+    const count = Math.min(input.length, SLANG_IMPORT_MAX_BATCH);
+    for (let i = 0; i < count; i++) {
+      const item = coerceRawObjectItem(input[i]);
       if (item) items.push(item);
       else skipped += 1;
     }
     return { items, skipped, format: 'json_array' };
   }
 
-  if (isRecord(input)) {
-    const listField = input.entries ?? input.items ?? input.slang ?? input.list ?? input.data;
-    if (Array.isArray(listField)) {
-      return parseImportedSlangPayload(listField);
-    }
-    if (typeof listField === 'string' && listField.trim()) {
-      return parseImportedSlangPayload(listField);
-    }
-    const single = coerceRawObjectItem(input);
-    if (single) return { items: [single], skipped: 0, format: 'json_object' };
-    const kvItems = [];
-    let skipped = 0;
-    for (const [k, v] of Object.entries(input).slice(0, SLANG_IMPORT_MAX_BATCH)) {
-      const key = String(k || '').trim();
-      if (!key || ['ok', 'packId', 'scope', 'overwrite', 'rawText', 'autoEnableSlang'].includes(key))
-        continue;
-      if (typeof v === 'string' && v.trim()) {
-        kvItems.push({ content: key, meaning: v.trim(), usage: '', example: '', risk: '' });
-      } else if (v && typeof v === 'object') {
-        const nested = coerceRawObjectItem({ content: key, ...v });
-        if (nested) kvItems.push(nested);
-        else skipped += 1;
-      } else {
-        skipped += 1;
-      }
-    }
-    return { items: kvItems, skipped, format: 'json_kv' };
-  }
+  if (isRecord(input)) return parseSlangObject(input);
 
   const rawText = String(input ?? '')
     .replace(/^\uFEFF/, '')
@@ -595,11 +573,44 @@ export function parseImportedSlangPayload(input: unknown): Parsed {
       return parseImportedSlangPayload(parsedJson);
     } catch (cause) {
       // 非严格 JSON 时继续走逐行文本解析
-    
+
       fallbackChannel.publish('slang-packs:lookup:parseImportedSlangPayload.parse', cause);
     }
   }
 
+  return parseSlangLines(rawText);
+}
+
+function parseSlangObject(input: Record<string, unknown>): Parsed {
+  const listField = input.entries ?? input.items ?? input.slang ?? input.list ?? input.data;
+  if (Array.isArray(listField)) {
+    return parseImportedSlangPayload(listField);
+  }
+  if (typeof listField === 'string' && listField.trim()) {
+    return parseImportedSlangPayload(listField);
+  }
+  const single = coerceRawObjectItem(input);
+  if (single) return { items: [single], skipped: 0, format: 'json_object' };
+  const kvItems = [];
+  let skipped = 0;
+  for (const [k, v] of Object.entries(input).slice(0, SLANG_IMPORT_MAX_BATCH)) {
+    const key = String(k || '').trim();
+    if (!key || ['ok', 'packId', 'scope', 'overwrite', 'rawText', 'autoEnableSlang'].includes(key))
+      continue;
+    if (typeof v === 'string' && v.trim()) {
+      kvItems.push({ content: key, meaning: v.trim(), usage: '', example: '', risk: '' });
+    } else if (v && typeof v === 'object') {
+      const nested = coerceRawObjectItem({ content: key, ...v });
+      if (nested) kvItems.push(nested);
+      else skipped += 1;
+    } else {
+      skipped += 1;
+    }
+  }
+  return { items: kvItems, skipped, format: 'json_kv' };
+}
+
+function parseSlangLines(rawText: string): Parsed {
   const lines = rawText.split(/\r?\n/);
   const items = [];
   let skipped = 0;
@@ -699,7 +710,7 @@ export function mergeImportedSlangEntries(
     const risk = String(item?.risk || '').trim();
     if (!content || !meaning) continue;
     const joinedCheck = `${content}\n${meaning}\n${usage}\n${example}`;
-    if (SENSITIVE_RE.test(joinedCheck) || HIGH_RISK_SLANG_RE.test(risk)) {
+    if (unsafeSlang(joinedCheck, risk)) {
       skippedUnsafe += 1;
       continue;
     }

@@ -40,7 +40,26 @@ declare module './v5-bridge-contracts.js' {
 
 import { live, fallbackChannel } from './v5-bridge-bootstrap.js';
 
-export function wireCompanion(ctx: BridgeAssembly) {
+type CompanionDependencies = {
+  files: Pick<BridgeAssembly['files'], 'ROOT' | 'STATE_DIR' | 'appendActivity' | 'canonicalV2Key' |
+    'hasKnownTokenFragment' | 'log' | 'readRoleContent' | 'readRoleState' | 'rememberProtectedCredential' |
+    'resolveSessionRole' | 'state'>;
+  stores: Pick<BridgeAssembly['stores'], 'bot' | 'cfg' | 'currentMode' | 'dshReady' | 'genericChannelLocks' |
+    'genericWakeCounter' | 'getSocialV2State' | 'learnerCollectors' | 'learnerSessions' | 'pendingNcmEventByKey' |
+    'refImageStore' | 'selfDisplayName' | 'selfUserId' | 'socialV2'>;
+  backend: Pick<BridgeAssembly['backend'], 'api' | 'extensionManager' | 'fetchMediaData' | 'isAgyBackend'>;
+  identity: Pick<BridgeAssembly['identity'], 'sharedMemory'>;
+  memory: Pick<BridgeAssembly['memory'], 'sqliteMemory'>;
+  wake: Pick<BridgeAssembly['wake'], 'compressPrivateSessionSummaryV2' | 'sendWakePromptV2'>;
+  social: Pick<BridgeAssembly['social'], 'ensureWakeableV2' | 'waitLearnerTurn'>;
+  contacts: Pick<BridgeAssembly['contacts'], 'ensureChatModel'>;
+  outbound: Pick<BridgeAssembly['outbound'], 'currentRoleHintV2' | 'redactKnownTokensOnly'>;
+  delivery: Pick<BridgeAssembly['delivery'], 'isSessionAllowedInCurrentMode'>;
+  notices: Pick<BridgeAssembly['notices'], 'saveSocialV2State'>;
+  media: Pick<BridgeAssembly['media'], 'resolveSelfAvatarPath'>;
+};
+
+export function wireCompanion(ctx: CompanionDependencies) {
   const { STATE_DIR, log, ROOT, resolveSessionRole, readRoleState, readRoleContent, canonicalV2Key, hasKnownTokenFragment,
     rememberProtectedCredential, appendActivity, } = ctx.files;
   const { cfg, socialV2, genericWakeCounter, genericChannelLocks, pendingNcmEventByKey, learnerSessions, learnerCollectors,
@@ -111,7 +130,7 @@ export function wireCompanion(ctx: BridgeAssembly) {
     'agyDailySchedule' | 'ncmTogether' | 'genericAdapter'
   >;
 
-  agyDailySchedule.startAutoScheduler();
+  if (!cfg.liteRuntime) agyDailySchedule.startAutoScheduler();
   globalThis.__qqCatStopAgySchedule = () => {
     stopQzoneAutoScheduler?.();
     return agyDailySchedule.stopAutoScheduler();
@@ -128,7 +147,31 @@ export function wireCompanion(ctx: BridgeAssembly) {
   };
 }
 
-export function wireDelivery(ctx: BridgeAssembly) {
+type DeliveryDependencies = {
+  files: Pick<BridgeAssembly['files'], 'STATE_DIR' | 'TOKEN_USAGE_FILE' | 'allowed' | 'appendActivity' |
+    'hasKnownTokenFragment' | 'log' | 'rememberAgentToken' | 'saveState' | 'state'>;
+  stores: Pick<BridgeAssembly['stores'], 'RESTORED_TURN_GRACE_MS' | 'TURN_BUSY_LEASE_MS' | 'activeWaits' | 'cfg' |
+    'closedAgentPreset' | 'collectors' | 'currentMode' | 'dshDefaultPreset' | 'dshPresetIds' | 'dshReady' |
+    'feedbackTimes' | 'genericChannelLocks' | 'genericWakeCounter' | 'learnerSessions' | 'markReadCalledKeys' |
+    'modeKnown' | 'modelAppliedSessions' | 'pending' | 'pendingSendToolCalls' | 'pendingWakeKeys' |
+    'pendingWakeLeaseTimers' | 'qqEntityIds' | 'reverse' | 'sendToolSucceededSessions' | 'slangLearnerSessionId' |
+    'slangSubmitTimes' | 'slangWindows' | 'social' | 'socialV2' | 'toolCallNames' | 'turnLeaseNoted' |
+    'turnNoticeTimes' | 'v2TurnStartAt' | 'wakeConfigMissCount' | 'wakeConfigUpdatedKeys' | 'wechatEntityIds'>;
+  backend: Pick<BridgeAssembly['backend'], 'api' | 'isAgyBackend'>;
+  companion: Pick<BridgeAssembly['companion'], 'runtimeDb'>;
+  identity: Pick<BridgeAssembly['identity'], 'isOwnerChatSessionKey' | 'isOwnerQqSessionKey' | 'ownerContext' |
+    'resolveOwnerWechatUid'>;
+  outbound: Pick<BridgeAssembly['outbound'], 'deliverPrompt' | 'drainAllPromptQueues' | 'lastSendFailed' |
+    'lastSendSucceeded' | 'sendToQQ' | 'shouldAuditKey' | 'shouldBlockSilentReply'>;
+  notices: Pick<BridgeAssembly['notices'], 'cancelSocialTimers' | 'cleanupSocialForModeChange' | 'saveSocialV2State' |
+    'startSocialLoop'>;
+  mux: Pick<BridgeAssembly['mux'], 'cancelPendingEntry'>;
+  wake: Pick<BridgeAssembly['wake'], 'clearAllSocialV2Timers' | 'clearSocialV2Timers' | 'setupSleepTimerV2' |
+    'syncProactiveTimersV2'>;
+  social: Pick<BridgeAssembly['social'], 'maybeQueueSlangExtraction' | 'triggerOwnerStartupProactiveCheckV2'>;
+};
+
+export function wireDelivery(ctx: DeliveryDependencies) {
   const { STATE_DIR, hasKnownTokenFragment, appendActivity, log, TOKEN_USAGE_FILE, allowed, rememberAgentToken, saveState, } = ctx.files;
   const { reverse, TURN_BUSY_LEASE_MS, RESTORED_TURN_GRACE_MS, cfg, learnerSessions, collectors, v2TurnStartAt,
     turnLeaseNoted, toolCallNames, pendingWakeKeys, pendingWakeLeaseTimers, modelAppliedSessions,
@@ -251,7 +294,33 @@ export function wireDelivery(ctx: BridgeAssembly) {
   };
 }
 
-export function wireOutbound(ctx: BridgeAssembly) {
+type OutboundDependencies = {
+  delivery: Pick<BridgeAssembly['delivery'], 'QUEUE_MAX' | 'disarmPendingWakeLease' | 'enqueueForRetry' |
+    'isCurrentSession' | 'isSessionAllowedInCurrentMode' | 'queued' | 'retireSession' | 'sessionPolicy'>;
+  files: Pick<BridgeAssembly['files'], 'EXTRA_PROTECTED_TOKENS' | 'KNOWN_AGENT_TOKENS' | 'allowed' |
+    'appendActivity' | 'canonicalV2Key' | 'hasKnownTokenFragment' | 'log' | 'readRoleState' | 'redactSensitiveText' |
+    'STATE_DIR' | 'resolveSessionRole' | 'state'>;
+  stores: Pick<BridgeAssembly['stores'], 'biliRuntime' | 'bot' | 'cfg' | 'currentMode' | 'dshReady' | 'getBotForKey' |
+    'getSocialV2State' | 'pendingCarryoverReasons' | 'pendingWakeKeys' | 'promptQueues' | 'selfDisplayName' |
+    'selfNickname' | 'selfUserId' | 'social' | 'socialV2' | 'turnNoticeTimes' | 'wechatHealth'>;
+  backend: Pick<BridgeAssembly['backend'], 'api' | 'isAgyBackend' | 'resolveMediaList'>;
+  memory: Pick<BridgeAssembly['memory'], 'botPermissions' | 'getCachedGroupMemberNameRef' | 'promptAudit' |
+    'sqliteMemory'>;
+  companion: Pick<BridgeAssembly['companion'], 'elasticRollover' | 'semanticAux'>;
+  identity: Pick<BridgeAssembly['identity'], 'getOwnerInteropContext' | 'isOwnerChatSessionKey' |
+    'isOwnerPrivateSessionKey' | 'isOwnerQqSessionKey' | 'ownerContext' | 'sharedMemory'>;
+  contacts: Pick<BridgeAssembly['contacts'], 'auditAndSend' | 'ensureSession' | 'isWechatKey'>;
+  media: Pick<BridgeAssembly['media'], 'rememberSelfSentMessageId' | 'sendWebImageV2'>;
+  notices: Pick<BridgeAssembly['notices'], 'buildContextBlock' | 'buildWakeSnapshotV2' | 'isDirectedAtAi' |
+    'markGroupMuted' | 'noteModelMessagesV2' | 'preCacheWakeSnapshotImages' | 'saveSocialV2State' | 'socialV1Engine' |
+    'wakeReasonSeq'>;
+  wake: Pick<BridgeAssembly['wake'], 'buildWakePromptV2' | 'prepareWakePromptV2' | 'proactiveTargetEnabled'>;
+  social: Pick<BridgeAssembly['social'], 'convertExampleSpacesToComma' | 'currentRoleHint' | 'extractContextQueryV2' |
+    'resolveRoleAnchorText' | 'roleCardSignature' | 'roleHintForMode' | 'roleInjectStore' | 'saveRoleInjectStore' |
+    'withSlangContext'>;
+};
+
+export function wireOutbound(ctx: OutboundDependencies) {
   const { QUEUE_MAX, queued, sessionPolicy, isSessionAllowedInCurrentMode, disarmPendingWakeLease, enqueueForRetry,
     isCurrentSession, retireSession, } = ctx.delivery;
   const { KNOWN_AGENT_TOKENS, EXTRA_PROTECTED_TOKENS, hasKnownTokenFragment, redactSensitiveText, canonicalV2Key, allowed,
@@ -284,6 +353,7 @@ export function wireOutbound(ctx: BridgeAssembly) {
     getOwnerInteropContext,
   } satisfies SendChainAndPromptQueueInputs;
   const conversationFlow = {
+    groupStateDir: ctx.files.STATE_DIR,
     rememberSelfSentMessageId: (k, id) => ctx.media.rememberSelfSentMessageId(k, id),
     markGroupMuted: (...a) => ctx.notices.markGroupMuted(...a), sessionPolicy, isSessionAllowedInCurrentMode, readRoleState, resolveSessionRole,
     isDirectedAtAi: (...a) => ctx.notices.isDirectedAtAi(...a), saveSocialV2State: (...a) => ctx.notices.saveSocialV2State(...a),
@@ -291,6 +361,7 @@ export function wireOutbound(ctx: BridgeAssembly) {
   } satisfies SendChainAndPromptQueueInputs;
   const wakeContext = {
     getSocialV2State: (k) => getSocialV2State(k), extractContextQueryV2: (st, ...a) => ctx.social.extractContextQueryV2(live(st), ...a),
+    prepareWakePromptV2: (...a) => ctx.wake.prepareWakePromptV2(...a),
     buildWakePromptV2: (...a) => ctx.wake.buildWakePromptV2(...a), buildWakeSnapshotV2: (...a) => ctx.notices.buildWakeSnapshotV2(...a),
     preCacheWakeSnapshotImages: (...a) => ctx.notices.preCacheWakeSnapshotImages(...a), wakeReasonSeq: (...a) => ctx.notices.wakeReasonSeq(...a) ?? 0,
     currentRoleHint: (...a) => ctx.social.currentRoleHint(...a), buildContextBlock: (...a) => ctx.notices.buildContextBlock(...a),
@@ -347,7 +418,11 @@ type StickerStorage = Pick<BridgeAssembly['stores'], 'cfg' | 'BUILTIN_STICKERS_D
   Pick<BridgeAssembly['files'], 'STICKER_FILE' | 'log'> &
   Pick<BridgeAssembly['backend'], 'MAX_MEDIA_BYTES' | 'MEDIA_FETCH_ALLOW_PORTS'>;
 
-function wireStickerLibrary(ctx: BridgeAssembly, storage: StickerStorage) {
+type StickerLibraryDependencies = {
+  stores: Pick<BridgeAssembly['stores'], 'bot' | 'stickerEntries' | 'stickerStoreWritable'>;
+};
+
+function wireStickerLibrary(ctx: StickerLibraryDependencies, storage: StickerStorage) {
   const { cfg, BUILTIN_STICKERS_DIR, USER_STICKERS_DIR, STICKER_FILE, log, MAX_MEDIA_BYTES, MEDIA_FETCH_ALLOW_PORTS } = storage;
   let stickerVectorIndexRef: ReturnType<typeof createStickerVectorIndex> | null = null;
   const {
@@ -391,7 +466,11 @@ type StickerNoteServices = Pick<BridgeAssembly['files'], 'mimeFromBuffer' | 'get
   Pick<BridgeAssembly['backend'], 'MAX_MEDIA_PIXELS' | 'MEDIA_FETCH_ALLOW_PORTS' | 'fetchOneBotImage' | 'fetchFaceMedia'> &
   Pick<BridgeAssembly['outbound'], 'captureSendGuard'>;
 
-function wireStickerNotes(ctx: BridgeAssembly, library: ReturnType<typeof wireStickerLibrary>, services: StickerNoteServices) {
+type StickerNotesDependencies = {
+  stores: Pick<BridgeAssembly['stores'], 'bot' | 'stickerEntries'>;
+};
+
+function wireStickerNotes(ctx: StickerNotesDependencies, library: ReturnType<typeof wireStickerLibrary>, services: StickerNoteServices) {
   const { mimeFromBuffer, getImageDimensions, canonicalV2Key, log, cfg, USER_STICKERS_DIR, getSocialV2State,
     captureSendGuard, MAX_MEDIA_PIXELS, MEDIA_FETCH_ALLOW_PORTS, fetchOneBotImage, fetchFaceMedia } = services;
   const { getVisibleStickerEntries, mergeLocalStickersIntoLibrary, syncStickerLibrary,
@@ -436,7 +515,35 @@ function wireStickerNotes(ctx: BridgeAssembly, library: ReturnType<typeof wireSt
   });
 }
 
-export function wireMedia(ctx: BridgeAssembly) {
+type MediaDependencies =
+  Inputs<typeof wireStickerLibrary> &
+  Inputs<typeof wireStickerNotes> &
+  {
+    files: Pick<BridgeAssembly['files'], 'ROOT' | 'STATE_DIR' | 'STICKER_FILE' | 'appendActivity' | 'canonicalV2Key' |
+      'getImageDimensions' | 'hasKnownTokenFragment' | 'log' | 'mimeFromBuffer' | 'resolveSessionRole' | 'state'>;
+    stores: Pick<BridgeAssembly['stores'], 'BUILTIN_STICKERS_DIR' | 'SLANG_RESEARCH_COOLDOWN_MS' |
+      'USER_STICKERS_DIR' | 'bot' | 'cfg' | 'dshReady' | 'findSocialV2StateReadOnly' | 'getBotForKey' |
+      'getSocialV2State' | 'markReadCalledKeys' | 'randInt' | 'refImageStore' | 'selfDisplayName' | 'selfUserId' |
+      'sendToolSucceededSessions' | 'slangEntries' | 'slangResearchCooldownAt' | 'slangResearchingIds' | 'socialV2' |
+      'stickerEntries'>;
+    outbound: Pick<BridgeAssembly['outbound'], 'activeSendChainStore' | 'captureSendGuard' |
+      'clearPendingRoamCoverByKey' | 'lastSendFailed' | 'queuePendingRoamCoverIfAny' | 'redactKnownTokensOnly' |
+      'rememberSendChain' | 'sendChainFor' | 'sendChainKey' | 'shouldAuditKey' | 'trySendGroupForward'>;
+    companion: Pick<BridgeAssembly['companion'], 'companionState'>;
+    backend: Pick<BridgeAssembly['backend'], 'MAX_MEDIA_BYTES' | 'MAX_MEDIA_PIXELS' | 'MEDIA_FETCH_ALLOW_PORTS' |
+      'api' | 'fetchFaceMedia' | 'fetchOneBotImage' | 'isAgyBackend'>;
+    identity: Pick<BridgeAssembly['identity'], 'isOwnerChatSessionKey' | 'isOwnerQqSessionKey' | 'musicClient' |
+      'ownerContext' | 'v2ToolEnabled'>;
+    memory: Pick<BridgeAssembly['memory'], 'botPermissions' | 'sqliteMemory'>;
+    wake: Pick<BridgeAssembly['wake'], 'cancelProactiveCheckV2' | 'cancelReplyCheckV2' | 'scheduleReplyCheckV2'>;
+    notices: Pick<BridgeAssembly['notices'], 'acknowledgeMessagesV2' | 'assertGroupMember' | 'markGroupMuted' |
+      'recordSentMessagesV2' | 'requestedReadThroughSeqV2' | 'saveSocialV2State'>;
+    social: Pick<BridgeAssembly['social'], 'ensureSlangLearnerSession' | 'ensureWakeableV2' |
+      'invalidateSlangLearnerSession' | 'isSleepingConfigV2' | 'onOwnerPrivateSentV2' | 'onOwnerRawSleepTagV2' |
+      'preSleepWaitBlockedV2' | 'queueSlangTask' | 'saveSlangStore' | 'waitLearnerTurn'>;
+  };
+
+export function wireMedia(ctx: MediaDependencies) {
   const { mimeFromBuffer, getImageDimensions } = ctx.files;
   const { cfg, socialV2, getBotForKey, randInt, BUILTIN_STICKERS_DIR, USER_STICKERS_DIR, getSocialV2State,
     sendToolSucceededSessions, markReadCalledKeys, refImageStore, slangResearchingIds, SLANG_RESEARCH_COOLDOWN_MS, } = ctx.stores;
@@ -557,7 +664,7 @@ export function wireMedia(ctx: BridgeAssembly) {
 
   function maybeQueueSlangResearch(candidates: Parameters<typeof runSlangResearch>[0]) {
     if (!Array.isArray(candidates) || candidates.length === 0) return;
-    if (cfg.slang?.enabled !== true || cfg.slang?.autoResearch !== true) return;
+    if (cfg.liteRuntime || cfg.slang?.enabled !== true || cfg.slang?.autoResearch !== true) return;
     const now = Date.now();
     if (now - ctx.stores.slangResearchCooldownAt < SLANG_RESEARCH_COOLDOWN_MS) return;
     ctx.stores.slangResearchCooldownAt = now;

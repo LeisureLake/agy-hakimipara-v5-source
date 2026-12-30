@@ -1,7 +1,21 @@
+import { inOrder, writeJsonAsync } from '../v5/atomic-json-writer.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { manualDirCommand } from '../state-acl.mjs';
-import type { ConsoleAdminRoutesInputs } from '../routes/console-admin-contracts.js';
+import type { ConsoleAdminRoutesInputs } from '../contracts/console-admin-contracts.js';
+
+export type AccessPost = Omit<ConsoleAdminRoutesInputs, 'atomicWriteJson'> & {
+  atomicWriteJson(file: string, data: ConsoleAdminRoutesInputs['cfg']): void | Promise<void>;
+};
+
+export async function handleAccess(input: ConsoleAdminRoutesInputs, action: (ports: AccessPost) => Promise<boolean>) {
+  if (input.req.method !== 'POST') return action(input);
+  const body = await input.readBody();
+  return inOrder(path.join(input.ROOT, 'config.json'), () => action({
+    ...input, readBody: async () => body,
+    atomicWriteJson: (file, value) => writeJsonAsync<ConsoleAdminRoutesInputs['cfg']>(input.atomicWriteJson, file, value),
+  }));
+}
 
 export async function getWhitelist({ cfg, sendJson }: Pick<ConsoleAdminRoutesInputs, 'cfg' | 'sendJson'>) {
   const baseMode = cfg.accessMode === 'blacklist' ? 'blacklist' : 'whitelist';
@@ -61,31 +75,33 @@ export async function postSecurity({
     return true;
   }
   const configFile = path.join(ROOT, 'config.json');
-  const file = readConfigObject(configFile);
-  const next = { ...(file.security ?? {}) };
-  if (body.interceptNotify !== undefined) {
-    next.interceptNotify = Boolean(body.interceptNotify);
-  } else if (next.interceptNotify === undefined) {
-    next.interceptNotify = true;
-  }
-  if (body.interceptNotifyOwner !== undefined) {
-    next.interceptNotifyOwner = Boolean(body.interceptNotifyOwner);
-  } else if (next.interceptNotifyOwner === undefined) {
-    next.interceptNotifyOwner = true;
-  }
-  if (body.normalSessionPolicy !== undefined) {
-    next.normalSessionPolicy = body.normalSessionPolicy === 'conservative' ? 'conservative' : 'permissive';
-  } else {
-    next.normalSessionPolicy = next.normalSessionPolicy === 'conservative' ? 'conservative' : 'permissive';
-  }
-  file.security = next;
-  atomicWriteJson(configFile, file);
-  cfg.security = { ...(cfg.security ?? {}), ...next };
-  log(
-    `控制台：安全与权限策略已更新（interceptNotify=${cfg.security.interceptNotify}, interceptNotifyOwner=${cfg.security.interceptNotifyOwner}, normalSessionPolicy=${cfg.security.normalSessionPolicy}）`,
-  );
-  sendJson({ ok: true, security: cfg.security });
-  return true;
+  return inOrder(configFile, async () => {
+    const file = readConfigObject(configFile);
+    const next = { ...(file.security ?? {}) };
+    if (body.interceptNotify !== undefined) {
+      next.interceptNotify = Boolean(body.interceptNotify);
+    } else if (next.interceptNotify === undefined) {
+      next.interceptNotify = true;
+    }
+    if (body.interceptNotifyOwner !== undefined) {
+      next.interceptNotifyOwner = Boolean(body.interceptNotifyOwner);
+    } else if (next.interceptNotifyOwner === undefined) {
+      next.interceptNotifyOwner = true;
+    }
+    if (body.normalSessionPolicy !== undefined) {
+      next.normalSessionPolicy = body.normalSessionPolicy === 'conservative' ? 'conservative' : 'permissive';
+    } else {
+      next.normalSessionPolicy = next.normalSessionPolicy === 'conservative' ? 'conservative' : 'permissive';
+    }
+    file.security = next;
+    await writeJsonAsync(atomicWriteJson, configFile, file);
+    cfg.security = { ...(cfg.security ?? {}), ...next };
+    log(
+      `控制台：安全与权限策略已更新（interceptNotify=${cfg.security.interceptNotify}, interceptNotifyOwner=${cfg.security.interceptNotifyOwner}, normalSessionPolicy=${cfg.security.normalSessionPolicy}）`,
+    );
+    sendJson({ ok: true, security: cfg.security });
+    return true;
+  });
 }
 
 export async function postConsoleToken({

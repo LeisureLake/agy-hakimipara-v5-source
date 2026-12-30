@@ -421,8 +421,11 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
     return tail;
   }
 
-  async poll() {
+  #generation = 0;
+
+  async poll(generation = this.#generation) {
     const response = await this.ls.call('GetAllCascadeTrajectories', { excludeSubtrajectories: false });
+    if (generation !== this.#generation) return 0;
     const rawSummaries = response?.trajectorySummaries || {};
     const externalIgnored = this.getIgnoredIds?.() || null;
     const next = parseConversations(response);
@@ -445,7 +448,6 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
     const allowSnippets = level === 'snippets';
     const previous = this.conversations;
     const rawEvents = diffConversations(previous, next, now);
-    const firstPoll = !previous;
     this.conversations = next;
 
     const events:Event[] = [];
@@ -461,6 +463,7 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
           // Catch the last steps before reporting on the turn.
           const current = next.get(event.id);
           const lateSteps = await tail.read(current?.steps, now - 15000);
+          if (generation !== this.#generation) return 0;
           if (tail.bridgeInternal) {
             this.dropIgnoredConversation(event.id, next);
             continue;
@@ -482,11 +485,19 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
       this.lastActivityAt = now;
     }
 
+    return this.finishPoll(next, previous, events, now, allowTitle, generation);
+  }
+
+  private async finishPoll(
+    next: List, previous: List | null, events: Event[], now: number, allowTitle: boolean, generation: number,
+  ) {
+    const firstPoll = !previous;
     const running = [...next.values()].filter(c => c.status === 'running');
     if (firstPoll) for (const c of running) if (!c.parentId) this.starts.set(c.id, now);
     for (const conversation of running) {
       const tail = this.tailFor(conversation, { before: previous?.get(conversation.id), firstPoll, now });
       const stepEvents = await tail.read(conversation.steps, now - 15000);
+      if (generation !== this.#generation) return 0;
       if (tail.bridgeInternal) {
         this.dropIgnoredConversation(conversation.id, next);
         for (let i = events.length - 1; i >= 0; i--) if (events[i]!.id === conversation.id) events.splice(i, 1);
@@ -514,6 +525,7 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
       if (conversation.steps <= before.steps && conversation.modifiedAt <= before.modifiedAt) continue;
       const tail = this.tailFor(conversation, { before, firstPoll: false, now });
       const quickEvents = await tail.read(conversation.steps, now - 15000);
+      if (generation !== this.#generation) return 0;
       if (tail.bridgeInternal) {
         this.dropIgnoredConversation(conversation.id, next);
         continue;
@@ -528,16 +540,17 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
 
     // Forget tails of finished conversations so a long session does not accumulate them. A recent
     // one is kept a little longer, so a second quick command does not report the first again.
+    const eventIds = new Set(events.map(event => event.id));
     for (const id of this.tails.keys()) {
       const conversation = next.get(id);
-      if (conversation?.status === 'running' || events.some(e => e.id === id)) continue;
+      if (conversation?.status === 'running' || eventIds.has(id)) continue;
       if (conversation && now - conversation.modifiedAt < QUICK_LOOK_MS) continue;
       this.tails.delete(id);
     }
 
     for (const event of events) this.onEvent(event);
-    this.onFacts?.(this.facts(next, now));
     this.healthy = true;
+    this.onFacts?.(this.facts(next, now));
     return [...next.values()].filter(c => c.status === 'running').length;
   }
 
@@ -574,21 +587,46 @@ stepErrorLogged:boolean;conversations:List|null;tails:Map<string,StepTail>;start
     };
   }
 
+  // Explicit host replacement must not reuse conversation IDs, snippets,
+  // cooldowns or running-task timestamps from the previous workspace.
+  resetHost() {
+    this.stop();
+    this.conversations = null;
+    this.starts.clear();
+    this.tails.clear();
+    this.ignored.clear();
+    this.bigContextWarned.clear();
+    this.stepErrorLogged = this.ignoring = this.ignoreEnding = false;
+    this.category = null;
+    this.categoryAt = 0;
+    this.lastActivityAt = this.now();
+  }
+
   start(intervalRunning = 2000, intervalIdle = 4000) {
+    this.stop();
+    this.stopped = false;
+    const generation = this.#generation;
     const tick = async () => {
       let running = 0;
-      try { running = await this.poll(); } catch (error) {
+      try { running = await this.poll(generation); } catch (error) {
+        if (generation !== this.#generation) return;
         this.healthy = false;
         this.onError?.(error);
       }
-      if (this.stopped) return;
+      if (this.stopped || generation !== this.#generation) return;
       this.timer = setTimeout(tick, running ? intervalRunning : intervalIdle);
       this.timer.unref?.();
     };
     tick();
   }
 
-  stop() { this.stopped = true; if(this.timer)clearTimeout(this.timer); }
+  stop() {
+    this.#generation++;
+    this.stopped = true;
+    this.healthy = false;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
 }
 
 type PetTasks = {
