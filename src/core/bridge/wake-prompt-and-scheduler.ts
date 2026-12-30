@@ -157,7 +157,7 @@ export function assembleWakePromptAndScheduler(parts: WakeAssemblyServices, lega
         );
       if (selfToneSamples.length)
         sections.push(
-          `【语气与熟络度延续锚点（勿因后台瘦身而突然变谨慎、变礼貌或重新寒暄）】以下是你刚才亲口发过的原话，请直接延续完全一致的熟络口吻与接梗尺度：\n${selfToneSamples
+          `【语气与熟络度延续锚点】以下原话仅用于承接话题与熟络氛围，无需重新寒暄。称呼、敬语与口吻以当前角色卡为准，不要模仿偶发偏差。\n${selfToneSamples
             .slice(-5)
             .map((t) => `- 「${t}」`)
             .join('\n')}`,
@@ -205,6 +205,13 @@ function createWakePreparer(
     return (target: string, reason: string, options: PromptOptions = {}) =>
       buildWakePromptV2(target, reason, options, target === key ? { role, render } : undefined);
   }
+}
+
+function affectionGuidance(style: boolean | undefined, fast: boolean) {
+  const label = style === false ? '好感度记录(-20~100)' : '三维六级好感度(-20~100)';
+  const attitude = style === false ? '' : '请按画像中当前关系姿态展现对应亲疏态度；';
+  if (fast) return `【${label}】${attitude}若本轮对方明显暖心投缘(+1~+5)或无礼冒犯(-2~-8)，直接在 \`<cat-reply affection="+2" target="对方昵称或QQ号" reason="简短原因">\` 属性中附带（平淡日常无需填）。\n\n`;
+  return `【${label}】${attitude}若本轮对方明显暖心投缘(+1~+5)、护短守信/靠谱交心（可同时传 affectionTrustDelta +0.5~+3）、熟人善意玩梗斗嘴(0~-1且设 affectionFriendlyBanter=true)或无礼冒犯/失信(-2~-8)，可在 qq_send_message 顺带传 affectionDelta、affectionReason，且群聊务必传 affectionTarget="对方昵称或QQ号" 锁定目标防止加错人（不回文字直接潜水扣分可调 qq_adjust_affection 并传 target；普通平淡日常无需传）。\n\n`;
 }
 
 function composeWakeHints(services: Pick<WakeServices,
@@ -255,7 +262,7 @@ function composeWakeHints(services: Pick<WakeServices,
     cfg.socialV2?.memoryV2?.enabled !== false &&
     cfg.socialV2?.affection?.enabled !== false &&
     cfg.socialV2?.affection?.llmEvalEnabled !== false
-      ? '【三维六级好感度(-20~100)】关系分 不喜/正常/熟悉/亲近/亲密/思慕 六级（并含信任度与亲密度），请按画像中当前关系姿态展现对应亲疏态度；若本轮对方明显暖心投缘(+1~+5)、护短守信/靠谱交心（可同时传 affectionTrustDelta +0.5~+3）、熟人善意玩梗斗嘴(0~-1且设 affectionFriendlyBanter=true)或无礼冒犯/失信(-2~-8)，可在 qq_send_message 顺带传 affectionDelta、affectionReason，且群聊务必传 affectionTarget="对方昵称或QQ号" 锁定目标防止加错人（不回文字直接潜水扣分可调 qq_adjust_affection 并传 target；普通平淡日常无需传）。\n\n'
+      ? affectionGuidance(cfg.socialV2?.affection?.injectPromptStyle, false)
       : '';
   const promptHints = resolveSessionPromptHintsV2(key);
   const proactiveLine = promptHints.proactiveHintEnabled
@@ -525,7 +532,7 @@ function composeWakeProtocol(services: Pick<WakeServices,
       : tokenLine) + recallActionHint;
   const effectiveAffectionGuideLine =
     fastTagEnabled && !preSleepEnabled && affectionGuideLine
-      ? '【好感度姿态(-20~100)】按画像关系分展现亲疏态度；若本轮对方明显暖心投缘(+1~+5)或无礼冒犯(-2~-8)，直接在 `<cat-reply affection="+2" target="对方昵称或QQ号" reason="简短原因">` 属性中附带（平淡日常无需填）。\n\n'
+      ? affectionGuidance(cfg.socialV2?.affection?.injectPromptStyle, true)
       : affectionGuideLine;
   const effPreSleepLine =
     thinShellActive || directText || !useDiet
@@ -629,9 +636,11 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'f
     effPreSleepLine,
   } = turn;
 
-  const ambientContextBlock = companionLine + scheduleLine + groupStyleLine;
+  const allowAmbientOnDemand = !onDemandActive || isLifeDetailQuery;
+  const ambientContextBlock = companionLine + groupStyleLine;
   const ambientContextSig = hashDietTextSig(ambientContextBlock);
-  const crossGroupSig = hashDietTextSig(crossGroupLine);
+  const { crossGroupSig, reuse, crossExplicit } = turn;
+  const scheduleSig = allowAmbientOnDemand ? hashDietTextSig(scheduleLine) : '';
   const loreSig = hashDietTextSig(rawLoreLine);
   const ambientSkipped = Boolean(
     deltaSnapshotActive &&
@@ -640,10 +649,7 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'f
     (Number(dietCursor?.ambientSkipStreak) || 0) < 3,
   );
   const crossGroupSkipped = Boolean(
-    deltaSnapshotActive &&
-    crossGroupSig &&
-    dietCursor?.lastCrossGroupSig === crossGroupSig &&
-    (Number(dietCursor?.crossGroupSkipStreak) || 0) < 3,
+    reuse && !crossExplicit && crossGroupSig && dietCursor?.lastCrossGroupSig === crossGroupSig,
   );
   const loreSkipped = Boolean(
     deltaSnapshotActive &&
@@ -652,6 +658,7 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'f
     (Number(dietCursor?.loreSkipStreak) || 0) < 3,
   );
   if (dietMeta && typeof dietMeta === 'object') {
+    dietMeta.scheduleSig = scheduleSig;
     dietMeta.ambientContextSig = ambientContextSig;
     dietMeta.crossGroupSig = crossGroupSig;
     dietMeta.loreSig = loreSig;
@@ -659,7 +666,6 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'f
     dietMeta.crossGroupSkipped = crossGroupSkipped;
     dietMeta.loreSkipped = loreSkipped;
   }
-  const allowAmbientOnDemand = !onDemandActive || isLifeDetailQuery;
   const effCompanionLine = ambientSkipped || !allowAmbientOnDemand ? '' : companionLine;
   const rawPendingExtPrompt = st.pendingExtExtraPrompt;
   st.pendingExtExtraPrompt = null;
@@ -675,7 +681,7 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'f
     ? filterExtensionExtraPromptOnDemand(rawExtPromptText, contextQuery, { wakeReason: reason })
     : rawExtPromptText;
   const extExtraPromptLine = extExtraPromptText ? `${extExtraPromptText}\n\n` : '';
-  const effScheduleLine = ambientSkipped || !allowAmbientOnDemand ? '' : scheduleLine;
+  const effScheduleLine = !scheduleSig || (reuse && scheduleSig === dietCursor?.lastScheduleSig) ? '' : scheduleLine;
   const effGroupStyleLine = ambientSkipped ? '' : groupStyleLine;
   const effCrossGroupLine = crossGroupSkipped ? '' : crossGroupLine;
   const loreLine = providerActive || loreSkipped ? '' : rawLoreLine;
@@ -700,7 +706,7 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'f
     : triggeredAgo
     ? `（触发这条是 ${triggeredAgo} 前发的${triggeredMsg?.sender ? `，来自「${triggeredMsg.sender}」` : ''}，不是刚刚）`
     : '';
-  return Object.assign(turn, { effBase, triggeredLine, loreLine });
+  return Object.assign(turn, { effBase, triggeredLine, loreLine, crossGroupLine: effCrossGroupLine });
 }
 export type AssembleWakeContextResult = ReturnType<typeof assembleWakeContext>;
 

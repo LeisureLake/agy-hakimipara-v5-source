@@ -105,6 +105,16 @@ export function resolveWakeIdentity(services: Pick<WakeServices,
   });
 }
 export type ResolveWakeIdentityResult = ReturnType<typeof resolveWakeIdentity>;
+function reuseHistory(turn: ResolveWakeIdentityResult, cfg: WakeServices['cfg']) {
+  // Full role refreshes may share the same active conversation. Rotations may not.
+  return cfg.socialV2?.fastPath?.deltaSnapshot !== false && !turn.isFreshRotation &&
+    turn.reason !== 'bootstrap' && (turn.useDiet || turn.dietMeta?.sameDietSession === true);
+}
+function historyDigest(parts: string[], fallback: string) {
+  if (!fallback) return '';
+  return createHash('sha256').update(parts.length ? JSON.stringify(parts) : fallback).digest('hex');
+}
+
 export function collectWakeHistory(services: Pick<WakeServices,
   | 'formatMemoryV2' | 'isOwnerPrivateSessionKey' | 'isOwnerQqSessionKey' | 'getOwnerInteropContext' | 'cfg'
   | 'socialV2' | 'allowed' | 'canonicalV2Key' | 'resolveLinkedPeer' | 'resolveSessionRole'
@@ -143,29 +153,22 @@ export function collectWakeHistory(services: Pick<WakeServices,
   // 只为可省略的旧条目准备短版，原文仍用于既有指纹去重，完整快照不参与此预算。
   const shortHistory: { text?: string } | null =
     compactHistory && useDiet && direct ? {} : null;
-  const rawMemoryText = providerActive ? '' : formatMemoryV2(st, contextQuery, shortHistory);
+  const topicIdentity: string[] = [];
+  const crossIdentity: string[] = [];
+  const reuse = reuseHistory(turn,cfg);
+  const rawMemoryText = providerActive ? '' : formatMemoryV2(st, contextQuery, shortHistory, topicIdentity);
   const memoryText =
     onlyRelevant &&
     rawMemoryText &&
     !hasQueryRelevanceOverlap(rawMemoryText, contextQuery)
       ? ''
       : rawMemoryText;
-  // Only ordinary, complete text wakes can reuse the previous topic block.
-  // Include the rendered timestamps, pending questions and member traits.
-  const legacySig = memoryText && dietMeta ? createHash('sha256').update(memoryText).digest('hex') : '';
-  // 短版指纹不能充当全文已送达。已发过全文时沿用原去重，连续短问仍按原周期刷新。
-  const shownMemory = shortHistory?.text ?? memoryText;
-  const shownSig =
-    shortHistory?.text != null
-      ? 'short:' + createHash('sha256').update(shownMemory).digest('hex')
-      : legacySig;
+  const shownMemory = memoryText && (shortHistory?.text ?? memoryText);
+  const legacySig = historyDigest(topicIdentity, memoryText);
+  const shownSig = shortHistory?.text != null ? 'short:' + legacySig : legacySig;
   const legacySkipped = Boolean(
-    useDiet &&
-    Number.isSafeInteger(directSeq) &&
-    direct &&
-    legacySig &&
-    (legacySig === dietCursor?.lastLegacySig || shownSig === dietCursor?.lastLegacySig) &&
-    (dietCursor?.legacySkips || 0) < 3,
+    reuse && Number.isSafeInteger(directSeq) && direct && legacySig &&
+    (legacySig === dietCursor?.lastLegacySig || shownSig === dietCursor?.lastLegacySig),
   );
   if (dietMeta)
     Object.assign(dietMeta, {
@@ -185,6 +188,7 @@ export function collectWakeHistory(services: Pick<WakeServices,
     ? ''
     : buildWakeCrossSessionMemoryBlock({
         legacyGroupContext,
+        identity: crossIdentity,
         key,
         cfg,
         socialV2,
@@ -218,7 +222,9 @@ export function collectWakeHistory(services: Pick<WakeServices,
         contextQuery,
         onlyRelevant,
       });
-  return Object.assign(turn, { activeOwnerInterop, sharedMemLine, crossGroupLine, memoryLine });
+  const crossGroupSig = historyDigest(crossIdentity, crossGroupLine);
+  const crossExplicit = /(?:群里|群聊|群内|群中|群近况|群消息|查群|看看群)/.test(String(st.unread?.at(-1)?.plain || st.unread?.at(-1)?.text || ''));
+  return Object.assign(turn, { activeOwnerInterop, sharedMemLine, crossGroupLine, crossGroupSig, crossExplicit, reuse, memoryLine });
 }
 export type CollectWakeHistoryResult = ReturnType<typeof collectWakeHistory>;
 export function selectWakeMemories(services: Pick<WakeServices, 'sqliteMemory' | 'consumeSpeculativeWakeBundleV2' | 'cfg' | 'hashDietTextSig' | 'checkOwnerChat'>, turn: CollectWakeHistoryResult) {

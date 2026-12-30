@@ -750,10 +750,10 @@ function createScheduleHint(
     if (compact) {
       const outfitBit = c.outfit ? `（穿${c.outfit}）` : '';
       const sceneBit = c.scene ? `@${c.scene}` : '';
-      return `【此刻生活】${snap.timeStr} ${c.activity}${sceneBit}${outfitBit}`;
+      return `【此刻生活】${snap.date} ${c.start}-${c.end} ${c.activity}${sceneBit}${outfitBit}`;
     }
 
-    const bits = [`${snap.date} ${snap.weekday} ${snap.timeStr}（${snap.day?.dayTypeName || '日常'}）`];
+    const bits = [`${snap.date} ${snap.weekday} ${c.start}-${c.end}（${snap.day?.dayTypeName || '日常'}）`];
     bits.push(`此刻你在：${c.activity}`);
     if (c.scene) bits.push(`地点：${c.scene}`);
     if (c.outfit || c.outfitNote) {

@@ -36,6 +36,7 @@ export interface Social {
 }
 
 export interface DialogOptions extends Owner {
+  identity?: string[] | undefined;
   socialV2?: Social;
   currentKey?: string;
   isOwnerPrivateSessionKey?: BoolFn | null | undefined;

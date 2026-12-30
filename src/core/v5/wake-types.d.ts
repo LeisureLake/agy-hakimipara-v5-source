@@ -88,7 +88,7 @@ export type Config = { wechat?: { ownerId?: Id } } & Scheduler['cfg'] &
     port?: number;
     socialV2?: {
       context?: { recentLimit?: number; unreadLimit?: number };
-      affection?: { enabled?: boolean; llmEvalEnabled?: boolean };
+      affection?: { enabled?: boolean; llmEvalEnabled?: boolean; injectPromptStyle?: boolean };
       wake?: { chineseThinkingEnabled?: boolean };
       sticker?: { privateStealHint?: boolean; sendProbability?: number };
       fastPath?: {
@@ -117,6 +117,7 @@ export type OwnerMask = NonNullable<Parameters<typeof buildProviderPersonaBlock>
 };
 export type DietMeta = Partial<
   Record<
+    | 'sameDietSession'
     | 'legacySkipped'
     | 'sqliteSkipped'
     | 'sharedSkipped'
@@ -130,12 +131,13 @@ export type DietMeta = Partial<
 > &
   Partial<
     Record<
-      'legacySig' | 'sqliteMemSig' | 'sharedMemSig' | 'ambientContextSig' | 'crossGroupSig' | 'loreSig',
+      'scheduleSig' | 'legacySig' | 'sqliteMemSig' | 'sharedMemSig' | 'ambientContextSig' | 'crossGroupSig' | 'loreSig',
       string
     >
   > & { confirmMemory?: (prompt: string) => void };
 export type DietCursor = Partial<
   Record<
+    | 'lastScheduleSig'
     | 'lastLegacySig'
     | 'lastSqliteMemSig'
     | 'lastSharedMemSig'
@@ -293,7 +295,7 @@ export type Ports = Omit<
   appendSocialV2PokeImpl(key: string, opts: object): { text: string };
   isCliProcessIdentityBound(): boolean;
   roleForWake(key: string, opts: { forceFull: boolean; readOnly?: boolean }): { full: boolean; text: string };
-  formatMemoryV2(st: Conversation, query: string, short: { text?: string } | null): string;
+  formatMemoryV2(st: Conversation, query: string, short: { text?: string } | null, identity?: string[]): string;
   resolveSessionPromptHintsV2(key: string): {
     participationHintEnabled: boolean;
     proactiveHintEnabled: boolean;

@@ -392,7 +392,7 @@ export function formatAffectionAttitudeLine(rawScore = 0, { locked = false, incl
   const stage = resolveAffectionStage(score);
   const lockTag = locked ? '🔒' : '';
   const base = `好感:${score}【${stage.icon}${stage.label}${lockTag}】`;
-  if (!includeHint) return base;
+  if (!includeHint) return `好感:${score}${lockTag}`;
   return `${base}（态度指引：${stage.promptHint}）`;
 }
 
@@ -610,6 +610,6 @@ export function formatMultiDimAffectionPrompt({
     Array.isArray(milestones) && milestones.length > 0 ? milestones[milestones.length - 1] : null;
   const msSeg = isRecord(lastMs) && lastMs.text ? ` · 记忆点:${String(lastMs.text).slice(0, 22)}` : '';
   const base = `好感:${aff}${dimSeg}【${stage.icon}${stage.label}/${comp.label}${lockTag}${streakSeg}】${impSeg}${msSeg}`;
-  if (!includeHint) return base;
+  if (!includeHint) return `好感:${aff}${dimSeg}${lockTag}${streakSeg}`;
   return `${base}（态度指引：${stage.promptHint}${comp.hint ? `；${comp.hint}` : ''}）`;
 }

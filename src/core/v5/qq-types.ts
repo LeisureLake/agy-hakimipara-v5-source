@@ -113,6 +113,7 @@ export type Cursor = {
   lastSqliteMemSig: string;
   lastSharedMemSig: string;
   lastAmbientContextSig: string;
+  lastScheduleSig?: string;
   lastCrossGroupSig: string;
   lastLoreSig: string;
   sqliteSkipStreak: number;
@@ -134,6 +135,8 @@ export type DietMeta = {
   guidedWake?: boolean;
   confirmMemory?(prompt: string): void;
   ambientContextSig?: string;
+  sameDietSession?: boolean;
+  scheduleSig?: string;
   ambientSkipped?: boolean;
   crossGroupSig?: string;
   crossGroupSkipped?: boolean;

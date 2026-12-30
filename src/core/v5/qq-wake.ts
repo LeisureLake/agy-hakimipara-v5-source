@@ -34,7 +34,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
     dietCursor.convId = activeConvId;
     dietCursor.awaitingBind = false;
   }
-  const dietEligible = Boolean(
+  const sameDietSession = Boolean(
     cfg.socialV2?.fastPath?.promptDiet !== false &&
     activeConvId &&
     opts.wakeReason !== 'bootstrap' &&
@@ -42,9 +42,9 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
     dietCursor &&
     dietCursor.convId === activeConvId &&
     dietCursor.sessionId === sessionId &&
-    dietCursor.rotationCount === curRotCount &&
-    (Number(dietCursor.turnsSinceFull) || 0) < 8,
+    dietCursor.rotationCount === curRotCount,
   );
+  const dietEligible = sameDietSession && (Number(dietCursor?.turnsSinceFull) || 0) < 8;
   const useDeltaSeenFilter = Boolean(
     !dietEligible &&
     cfg.socialV2?.fastPath?.deltaSnapshot !== false &&
@@ -111,6 +111,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
     activeConvId,
     curRotCount,
     dietCursor,
+    sameDietSession,
     dietEligible,
     fast,
     privateBudget,
@@ -292,6 +293,7 @@ function buildWakeText(
     }
   }
   dietMeta.episode = episode;
+  dietMeta.sameDietSession = snapshot.sameDietSession;
   const guidedWithoutExplicitRecall = guidedWake && !episode?.explicit;
   let promptText = buildWakePromptV2(key, opts.wakeReason, {
     providerScopeContext: providerActive ? providerActive.context : null,

@@ -70,6 +70,7 @@ type Config = {
   };
 };
 type CrossMemory = {
+  identity?: string[];
   legacyGroupContext?: boolean;
   key: string;
   cfg: Config;
@@ -470,6 +471,7 @@ function memoryCandidates(states:Map<string,Conversation>,legacy:boolean,linked:
 }
 export function buildWakeCrossSessionMemoryBlock({
   legacyGroupContext = false,
+  identity,
   key,
   cfg,
   socialV2,
@@ -512,6 +514,7 @@ export function buildWakeCrossSessionMemoryBlock({
       }
     }
     const crossText = buildPrivateCrossGroupMemory({
+      identity,
       privateKey: key,
       isOwner: isOwnerMemorySession,
       ownerQQ: activeOwnerInterop?.ownerQq || cfg.ownerQQ,
@@ -531,6 +534,7 @@ export function buildWakeCrossSessionMemoryBlock({
   }
   if (isOwnerMemorySession && activeOwnerInterop) {
     const ownerRecent = buildOwnerRecentCrossChannelDialog({
+      identity,
       socialV2,
       currentKey: key,
       ownerQq: activeOwnerInterop.ownerQq || cfg.ownerQQ,
@@ -567,6 +571,7 @@ export function buildWakeCrossSessionMemoryBlock({
           })
           .filter(Boolean);
         if (lines.length) {
+          identity?.push(JSON.stringify([canonPeerKey,peerMsgs.map(m=>m.time),lines]));
           crossGroupLine += `【同一好友在${peerPlatLabel}私聊的近期对话（已绑定同人身份，供跨平台无缝接续话题）】\n${truncateText(lines.join('\n'), 520)}\n\n`;
         }
       }
@@ -625,6 +630,7 @@ function collectOwnerMemory(
   return { topic, memoryHint, duePromises, upcomingSpecialDays, claimedThought, dormantFact };
 }
 function buildScheduledAlarm(
+  companionState: Proactive['companionState'],
   sched: Schedule,
   op: Owner,
   combinedCtx: ReturnType<NonNullable<NonNullable<Proactive['ownerProactiveScheduler']>['getCombinedOwnerContextV2']>> | null,
@@ -642,7 +648,8 @@ function buildScheduledAlarm(
   const lastChatTime = Math.max(Number(op.lastChatTime) || 0, effLastOwnerAt, effLastAiAt);
   const effRecentMsgs =
     Array.isArray(combinedCtx?.recentMessages) && combinedCtx.recentMessages.length ? combinedCtx.recentMessages : st.recentMessages;
-  const alarmCirc = resolveCircadianPhase(nowTs, {
+  const config = companionState?.getSnapshot?.(nowTs, null)?.config;
+  const alarmCirc = config?.injectPrompt === false || config?.scheduleEnabled === false ? null : resolveCircadianPhase(nowTs, {
     sleepWindow: deriveOwnerSleepWindow(sched),
     isSleeping: Boolean(op?.isSleeping && targetAlarm.kind !== 'morning'),
     lastWokeUpAt: targetAlarm.kind === 'morning' ? nowTs : Number(op?.lastWokeUpAt) || 0,
@@ -724,6 +731,7 @@ export function buildOwnerProactiveOrAlarmPromptV2({
       if (proactiveEvent.promiseId !== undefined && proactiveEvent.promiseId > 0) op.pendingPromiseId = proactiveEvent.promiseId;
       if (proactiveEvent.specialDayGreetTag) op.pendingSpecialDayGreetTag = proactiveEvent.specialDayGreetTag;
       const ownerDirective = buildOwnerProactivePrompt({
+        companionSnapshot: companionSnap,
         sessionKey: key,
         nowTs,
         slotName: resolved.slot.name,
@@ -761,7 +769,7 @@ export function buildOwnerProactiveOrAlarmPromptV2({
   const sched = getOwnerProactiveSchedule();
   const op = ensureOwnerProactiveState(st);
   const combinedCtx = ownerProactiveScheduler?.getCombinedOwnerContextV2?.() || null;
-  return buildScheduledAlarm(sched, op, combinedCtx, st, key, effBase);
+  return buildScheduledAlarm(companionState, sched, op, combinedCtx, st, key, effBase);
 }
 export function trimOverBudgetWakePromptV2({
   resultPrompt,

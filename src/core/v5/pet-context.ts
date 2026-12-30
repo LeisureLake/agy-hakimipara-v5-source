@@ -43,6 +43,7 @@ export function resolveOwnerChannelPersonaSignature(
 }
 
 export function buildOwnerRecentCrossChannelDialog({
+  identity,
   socialV2,
   currentKey = DESKTOP_PET_SESSION_KEY,
   ownerQq = '',
@@ -95,7 +96,7 @@ export function buildOwnerRecentCrossChannelDialog({
     for (let idx = Math.max(0, recent.length - perChannel); idx < recent.length; idx++) {
       const m = recent[idx];
       if (!m) continue;
-      const ts = Number(m.ts ?? m.timestamp) || 0;
+      const ts = Number(m.ts ?? m.timestamp ?? m.time);
       if (ts > 0 && maxAgeMs > 0 && nowMs - ts > maxAgeMs) continue;
       const rawText = String(m.plain ?? m.text ?? '')
         .replace(/\s+/g, ' ')
@@ -107,7 +108,7 @@ export function buildOwnerRecentCrossChannelDialog({
       const dedupeKey = `${channelLabel}|${who}|${clean}`;
       if (seenDedupe.has(dedupeKey)) continue;
       seenDedupe.add(dedupeKey);
-      items.push({ ts, order: items.length, line: `[近期跨端·${channelLabel}] ${who}：${clean}` });
+      items.push({ key:k, ts, order: items.length, line: `[近期跨端·${channelLabel}] ${who}：${clean}` });
     }
   }
   if (!items.length) return { lines: [], block: '' };
@@ -117,6 +118,7 @@ export function buildOwnerRecentCrossChannelDialog({
   let usedChars = 0;
   for (const it of picked) {
     if (usedChars + it.line.length > maxChars && lines.length > 0) break;
+    identity?.push(JSON.stringify([it.key,it.ts,it.line]));
     lines.push(it.line);
     usedChars += it.line.length + 1;
   }

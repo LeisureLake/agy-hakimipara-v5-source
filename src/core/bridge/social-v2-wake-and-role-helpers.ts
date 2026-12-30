@@ -598,12 +598,13 @@ function createMemoryFormat({
     return [...unreadTexts, ...recentTexts].join(' ').slice(0, 600);
   }
 
-  function formatMemoryV2(st: Live, contextQuery = '', shortHistory: { text?: string } | null = null) {
+  function formatMemoryV2(st: Live, contextQuery = '', shortHistory: { text?: string } | null = null, identity?: string[]) {
     if (!st || getCfg?.()?.socialV2?.memoryV2?.enabled === false) return '';
     const queryStr = String(contextQuery || extractContextQueryV2(st) || '').trim();
     const lines = [];
     // 先沿用原来的筛选、排序和净化；仅裁掉排序靠后的非置顶历史，保留整行。
     const omit = shortHistory ? new Set<number>() : null;
+    const topicIdentity = new Map<number, string>();
     const topicNow = Date.now();
     const topics = Array.isArray(st.activeTopics) ? st.activeTopics.filter((t) => t && t.text) : [];
     if (topics.length) {
@@ -618,10 +619,11 @@ function createMemoryFormat({
       lines.push('【进行中的话题】');
       let staleCount = 0;
       for (const t of pickedTopics) {
-        const elapsed = t.lastMentionAt ? topicNow - Number(t.lastMentionAt) : 0;
+        const elapsed = topicNow - Number(t.lastMentionAt || topicNow);
         const ago = Math.round(elapsed / 60000);
         const stale = elapsed > 2 * 60 * 60 * 1000 ? '（已搁置）' : '';
         if (omit && stale && !t.pendingQuestion && !t.pinned && ++staleCount > 1) omit.add(lines.length);
+        topicIdentity.set(lines.length, JSON.stringify([t.text,t.lastMentionAt,stale,t.pendingQuestion]));
         lines.push(
           `- ${sanitizeUntrustedText(t.text)}${stale}（${ago > 0 ? ago + '分钟前' : '刚刚'}）${t.pendingQuestion ? `；待追问：${sanitizeUntrustedText(t.pendingQuestion)}` : ''}`,
         );
@@ -690,6 +692,8 @@ function createMemoryFormat({
         );
       }
     }
+    // Keep elapsed time in the displayed lines, never in the identity of the underlying topic.
+    lines.forEach((line,index) => identity?.push(topicIdentity.get(index) ?? line));
     if (shortHistory && omit?.size) shortHistory.text = lines.filter((_, i) => !omit.has(i)).join('\n');
     return lines.join('\n');
   }
