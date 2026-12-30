@@ -53,7 +53,7 @@ interface Backfill extends Pick<Base, 'db' | 'isClosed'> {
     ok: boolean;
     merged?: boolean;
   };
-  runSleepConsolidation(): unknown;
+  runSleepConsolidation(options: { backfill: true }): unknown;
 }
 
 /**
@@ -145,7 +145,7 @@ function backfillPrivateProfiles(
     }
   }
   if (privateAdded > 0) {
-    runSleepConsolidation();
+    runSleepConsolidation({ backfill: true });
     return {
       skipped: false,
       eventsAdded: 0,
@@ -271,7 +271,7 @@ function importInitialData(
     Number(prepareFor(db)<{ c: number }>(`SELECT COUNT(*) AS c FROM member_profiles`).get()?.c) || 0;
   let ranSleep = false;
   if (eventsAdded > 0 || factsAdded > 0 || profilesAdded > 0) {
-    runSleepConsolidation();
+    runSleepConsolidation({ backfill: true });
     ranSleep = true;
   }
   return { skipped: false, eventsAdded, factsAdded, profilesAdded, ranSleep };

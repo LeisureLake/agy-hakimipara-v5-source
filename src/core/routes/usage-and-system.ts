@@ -13,6 +13,20 @@ import { ensureRuntimeInitialized, resolveNodeRuntimeExecutable } from '../runti
 import { isSafeGitBranchName, normalizeUpdaterConfig, resolveUpdaterTarget } from '../self-updater.js';
 import { PROCESS_BOOT_AT, PROCESS_BOOT_ID, computeBridgeCodeFingerprint, readLiveSidecarGuardian, spawnReplacementBridgeDetached } from '../bridge-lifecycle.js';
 
+// Keep the staging directory alive until every in-flight copy settles.
+async function copyUpdateFiles(root: string, stage: string, files: string[], optional = false) {
+  for (let i = 0; i < files.length; i += 4) {
+    const batch = files.slice(i, i + 4);
+    const results = await Promise.allSettled(batch.map(rel =>
+      fs.promises.copyFile(path.join(root, rel), path.join(stage, rel))));
+    for (const result of results) {
+      if (result.status === 'fulfilled') continue;
+      if (optional && (result.reason as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw result.reason;
+    }
+  }
+}
+
 /**
  * 在线热更新前静默备份用户配置、角色状态与角色卡，防止升级中断或外部覆盖导致配置丢失。
  * 保留最近 5 份快照。
@@ -27,13 +41,7 @@ async function backupUserDataBeforeUpdate(dataDir: string, log: Context['log']) 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const snapDir = path.join(backupsRoot, 'backup-' + stamp + '-' + path.basename(pending).slice(-6));
     await fs.promises.mkdir(path.join(pending, 'state'));
-    for (const rel of ['config.json', 'state/current-role.json', 'state/mode.json']) {
-      try {
-        await fs.promises.copyFile(path.join(dataDir, rel), path.join(pending, rel));
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-      }
-    }
+    await copyUpdateFiles(dataDir, pending, ['config.json', 'state/current-role.json', 'state/mode.json'], true);
     const roles = await fs.promises.readdir(path.join(dataDir, 'roles'), { withFileTypes: true }).catch(
       (err: NodeJS.ErrnoException) => {
         if (err.code === 'ENOENT') return null;
@@ -42,11 +50,9 @@ async function backupUserDataBeforeUpdate(dataDir: string, log: Context['log']) 
     );
     if (roles) {
       await fs.promises.mkdir(path.join(pending, 'roles'));
-      for (const entry of roles) {
-        if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
-        const rel = path.join('roles', entry.name);
-        await fs.promises.copyFile(path.join(dataDir, rel), path.join(pending, rel));
-      }
+      const files = roles.filter(entry => entry.isFile() && entry.name.endsWith('.md'))
+        .map(entry => path.join('roles', entry.name));
+      await copyUpdateFiles(dataDir, pending, files);
     }
     await fs.promises.rename(pending, snapDir);
     pending = '';
@@ -64,8 +70,8 @@ async function backupUserDataBeforeUpdate(dataDir: string, log: Context['log']) 
     }
     log?.(`[updater] 已在更新前自动备份用户配置与角色卡 -> ${snapDir}`);
   } catch (caught) {
-    const err = caught as RouteFailure;
-    log?.(`[updater] 更新前自动备份警告（已忽略，继续更新）: ${err?.message ?? err}`);
+    const full = (caught as NodeJS.ErrnoException)?.code === 'ENOSPC';
+    throw Error(full ? '更新前备份空间不足，请释放空间后重试' : '更新前备份失败，请检查文件与权限后重试');
   } finally {
     if (pending) await fs.promises.rm(pending, { recursive: true, force: true }).catch(cause =>
       fallbackChannel.publish('routes.usage-and-system:cleanup:pending-backup', cause));
