@@ -245,6 +245,10 @@ function newMemberJob(store:MemberStore,key:string,work:(onProgress:Tick)=>Promi
   void work(progress=>{job.result={...job.result,...progress};}).then(done,()=>done({ok:false}));
   return job.result;
 }
+export function canConsolidateManually(sc: Partial<Sem> | undefined, aux: MemoryV2RoutesInputs['semanticAux']) {
+  return typeof aux?.consolidateMemberProfileWithLlm === 'function' && memoryReady({ ...sc, enabled: true });
+}
+
 export async function postMemoryV2MemberConsolidate({
   readBody,
   cfg,
@@ -266,12 +270,8 @@ export async function postMemoryV2MemberConsolidate({
   | 'sendJson'
 >) {
   const body = await readBody();
-  const sc: Partial<Sem> = cfg?.semanticAux || {};
   // 手动点击「整理画像」默认直接启用 AI 深度归纳（内置 Antigravity 通道零配置即用；若切换为 OpenAI 兼容接口则需已填 Base URL）
-  const useSemantic =
-    body?.ruleOnly !== true &&
-    typeof semanticAux?.consolidateMemberProfileWithLlm === 'function' &&
-    memoryReady({...sc,enabled:true});
+  const useSemantic = body?.ruleOnly !== true && canConsolidateManually(cfg?.semanticAux, semanticAux);
   const targetGroupId = String(body?.groupId || '').trim();
   const targetUserId = String(body?.userId || '').trim();
   const run=async(onProgress:Tick)=>{
