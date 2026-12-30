@@ -94,7 +94,7 @@ export function createBillProjection(
     clearTimeout(timer);
     timer = undefined;
   }
-  return { pending, enqueue, replay, clear };
+  return { enabled: Boolean(port), pending, enqueue, replay, clear };
 }
 
 type Values = [string,string,string,number,number,number,number,number,number,number,number];

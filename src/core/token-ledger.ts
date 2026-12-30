@@ -578,6 +578,7 @@ function createEventWriter(
       return false;
     }
 
+    const billedModel = eventModel ?? prev?.model;
     const record = {
       k: 'turn',
       t,
@@ -587,10 +588,10 @@ function createEventWriter(
       turn,
       step,
       retry,
-      model: eventModel ?? prev?.model,
+      model: billedModel,
       provider: eventProvider ?? prev?.provider,
       b: buckets,
-      billCost: priceUsage(buckets,{model:eventModel ?? prev?.model,at:t,table:priceTable}).cost.total,
+      billCost: projection.enabled ? priceUsage(buckets,{model:billedModel,at:t,table:priceTable}).cost.total : undefined,
     };
     if (!appendLine(record)) return false;
     samples.set(sk, {
