@@ -1,5 +1,6 @@
+import { slangResearchMinimum } from './slang-matching.js';
 import { SENSITIVE_RE } from '../sensitive.js';
-import { buildSlangContext, slangResearchMinimum, createSlangEntry, mergeEvidence, normalizeSlangScope, SLANG_STATUS } from '../slang-learner.js';
+import { buildSlangContext, createSlangEntry, mergeEvidence, normalizeSlangScope, SLANG_STATUS } from '../slang-learner.js';
 import { HIGH_RISK_SLANG_RE } from '../slang-packs.js';
 import { type InspectCall, type Body } from '../v5/inspect-contracts.js';
 

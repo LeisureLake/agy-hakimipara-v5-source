@@ -92,7 +92,6 @@ import { unwrap } from '../turn-collector.js';
 import { truncateText } from '../md-to-plain.js';
 import {
   saveSlang,
-  slangResearchMinimum,
   applySlangExtractionBatch,
   selectSlangExtractionHints,
   applySlangReactionFeedback,
@@ -103,13 +102,13 @@ import {
   parseExtractionJson,
   normalizeSlangScope,
   slangScopeVisible,
-  shouldReinferSlangEntry,
   parseInlineSlangTeaching,
   upsertSlangEntry,
   SLANG_STATUS,
   SLANG_KIND,
   SLANG_MAX_ENTRIES,
 } from '../slang-learner.js';
+import { slangResearchMinimum, shouldReinferSlangEntry } from '../v5/slang-matching.js';
 import { unsafeSlang } from '../slang-packs.js';
 import { createSlangVectorIndex } from '../slang-vector-index.js';
 import { createMemeWikiStore } from '../meme-wiki-store.js';

@@ -164,6 +164,11 @@ export function scoreSlangContextMatch(
  * - 忽略人工录入与已拒绝条目；
  * - 首次无释义必查；已有释义时当出现次数跨过 3/8/20 阶梯，或冷场次数高于好评（理解跑偏）时重修。
  */
+export function slangResearchMinimum(values: unknown) {
+  const counts = Array.isArray(values) ? values.map(Number).filter(n => Number.isSafeInteger(n) && n > 0) : [];
+  return counts.length ? Math.min(...counts) : 2;
+}
+
 export function shouldReinferSlangEntry(entry: Partial<Entry>) {
   if (!entry || typeof entry !== 'object') return false;
   if (entry.source === 'manual' || entry.status === SLANG_STATUS.REJECTED) return false;

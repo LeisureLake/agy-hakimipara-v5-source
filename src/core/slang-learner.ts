@@ -165,15 +165,6 @@ export function applySlangReactionFeedback(entries: Entry[], usedIdsOrTerms: str
   return changed;
 }
 
-/**
- * 按上限裁剪黑话库：优先保留已确认的、出现次数多的、最近更新的。
- * @returns 被丢弃的条数
- */
-export function slangResearchMinimum(values: unknown) {
-  const counts = Array.isArray(values) ? values.map(Number).filter(n => Number.isSafeInteger(n) && n > 0) : [];
-  return counts.length ? Math.min(...counts) : 2;
-}
-
 function expiredSlang(entry: Entry, now: number) {
   if (entry.source !== 'ai' || entry.count !== 1 || entry.goodCount > 0 || entry.kind === SLANG_KIND.CALL_RESPONSE) return false;
   const age = (now - Date.parse(entry.updatedAt)) / 86_400_000;
@@ -182,6 +173,10 @@ function expiredSlang(entry: Entry, now: number) {
   return age >= (entry.lastInferenceCount >= 1 ? 1 : 3);
 }
 
+/**
+ * 按上限裁剪黑话库：优先保留已确认的、出现次数多的、最近更新的。
+ * @returns 被丢弃的条数
+ */
 export function capSlangEntries(entries: Entry[], max = SLANG_MAX_ENTRIES) {
   const list = Array.isArray(entries) ? entries : [];
   const limit = Math.max(1, Number(max) || SLANG_MAX_ENTRIES);
@@ -326,7 +321,7 @@ export function saveSlang(
     }
     throw error;
   }
-  return { entries: capped, dropped, expired: valid.length - active.length };
+  return { entries: capped, dropped, ...(pruneStale ? { expired: valid.length - active.length } : {}) };
 }
 
 export function createSlangEntry({
