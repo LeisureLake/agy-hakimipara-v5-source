@@ -597,6 +597,13 @@ export class AgyApiClient implements AgyClientHost {
     return modelsOps.isIdleFixedBackendSession.call(this, sessionId);
   }
 
+  // Status polls must not synchronously stat a potentially remote executable.
+  async getLiveStatusAsync() {
+    const file = this.binaryPath;
+    const available = file ? await fs.promises.stat(file).then(s => s.isFile(), () => false) : false;
+    return slotsOps.getLiveStatus.call(this, available && this.binaryPath === file);
+  }
+
   getLiveStatus() {
     return slotsOps.getLiveStatus.call(this);
   }

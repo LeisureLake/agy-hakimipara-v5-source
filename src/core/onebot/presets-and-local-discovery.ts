@@ -718,6 +718,10 @@ function inspectLocalOneBotConfigFile(customPath = '', { preferredPreset = '' } 
     return best;
   }
 
+  return describeMissingConfig(parsedEntries, trimmed);
+}
+
+function describeMissingConfig(parsedEntries: Entry[], trimmed: string) {
   const unconfigured = parsedEntries.filter((e) => !e.ok && e.unconfigured);
   if (unconfigured.length > 0) {
     unconfigured.sort((a, b) => (b.mtimeMs || 0) - (a.mtimeMs || 0));
@@ -744,7 +748,7 @@ async function discoverLocalOneBotConfig(customPath = '', { preferredPreset = ''
   const validEntries = parsedEntries.filter((e) => e.ok === true);
 
   if (validEntries.length === 0) {
-    return inspectLocalOneBotConfigFile(trimmed, { preferredPreset });
+    return describeMissingConfig(parsedEntries, trimmed);
   }
 
   const enriched = await Promise.all(

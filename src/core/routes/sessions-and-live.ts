@@ -1,4 +1,4 @@
-import { markSilentNotice, consoleOptions, consoleReplyMode, consoleSendGuide, requestSnapshot } from '../v5/routes-sessions-and-live-services.js';
+import { readLiveStatus, markSilentNotice, consoleOptions, consoleReplyMode, consoleSendGuide, requestSnapshot } from '../v5/routes-sessions-and-live-services.js';
 import type { SessionRequest } from '../v5/routes-sessions-and-live-services.js';
 export type { SessionRequest } from '../v5/routes-sessions-and-live-services.js';
 import type { RouteFailure, Contacts, Context, SessionsAndLiveRoutesInputs } from './sessions-and-live-contracts.js';
@@ -308,7 +308,7 @@ async function handleSessionList(request: SessionRequest) {
       });
     }
     if (isAgyBackend && typeof api.getLiveStatus === 'function') {
-      const liveSessions = api.getLiveStatus()?.sessions ?? [];
+      const liveSessions = (await readLiveStatus(api))?.sessions ?? [];
       for (const ls of liveSessions) {
         const sid = String(ls?.sessionId || '');
         if (!sid || seenSessionIds.has(sid) || !sid.startsWith('bili-')) continue;
@@ -399,7 +399,7 @@ async function runLiveStatus(request: SessionRequest) {
   const rawLimit = Number(url.searchParams.get('limit'));
   const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(500, Math.round(rawLimit)) : 150;
   const rawStatus = isAgyBackend
-    ? api.getLiveStatus()
+    ? await readLiveStatus(api)
     : { backend: 'dsh', activeTurns: ctx.collectors.size, sessions: [] };
   const history = isAgyBackend ? api.getLiveHistory({ key, limit, resolveKey: k => liveKey(ctx, k) }) : [];
   let contacts = ctx.memContactsCache;
@@ -482,7 +482,7 @@ async function runLiveStream(request: SessionRequest) {
 
   sendLiveStreamHeaders(res);
   const rawInitStatus = isAgyBackend
-    ? api.getLiveStatus()
+    ? await readLiveStatus(api)
     : { backend: 'dsh', activeTurns: ctx.collectors.size, sessions: [] };
   const initHistory = isAgyBackend ? api.getLiveHistory({ key, limit, resolveKey: k => liveKey(ctx, k) }) : [];
   let initContacts = ctx.memContactsCache;

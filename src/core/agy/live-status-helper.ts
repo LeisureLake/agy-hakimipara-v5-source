@@ -38,7 +38,7 @@ interface LiveClient {
 }
 import { isExternalChatBackendMode, maskExternalApiConfig } from '../external-chat-backend.js';
 
-export function buildAgyLiveStatusSnapshot(client: LiveClient) {
+export function buildAgyLiveStatusSnapshot(client: LiveClient, cliOk = client._binaryExists()) {
   let activeTurns = 0;
   const sessions = [];
   for (const s of client._sessions.values()) {
@@ -57,7 +57,6 @@ export function buildAgyLiveStatusSnapshot(client: LiveClient) {
     });
   }
   sessions.sort((a, b) => b.updatedAt - a.updatedAt);
-  const cliOk = client._binaryExists();
   const lsOk = Boolean(client._clientLsStatus?.connected);
   const cbStatus = client.getCircuitStatus();
   const extMasked = maskExternalApiConfig(client.externalApi);

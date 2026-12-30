@@ -1145,7 +1145,6 @@
 1	edge	potential-main	src/core/onebot/presets-and-local-discovery.ts#collectCandidateConfigFiles.scanJsonPattern	repeat	src/core/onebot/presets-and-local-discovery.ts#collectCandidateConfigFiles.pushIfFile
 1	edge	potential-main	src/core/onebot/presets-and-local-discovery.ts#collectCandidateConfigFiles.scanJsonPattern	repeat	src/core/onebot/presets-and-local-discovery.ts#collectCandidateConfigFiles.scanJsonPattern.@flatMap[0]
 1	edge	potential-main	src/core/onebot/presets-and-local-discovery.ts#discoverLocalOneBotConfig	call	src/core/onebot/presets-and-local-discovery.ts#collectCandidateConfigFiles
-1	edge	potential-main	src/core/onebot/presets-and-local-discovery.ts#discoverLocalOneBotConfig	call	src/core/onebot/presets-and-local-discovery.ts#inspectLocalOneBotConfigFile
 1	edge	potential-main	src/core/onebot/presets-and-local-discovery.ts#discoverLocalOneBotConfig	repeat	src/core/onebot/presets-and-local-discovery.ts#discoverLocalOneBotConfig.@map[0]
 1	edge	potential-main	src/core/onebot/presets-and-local-discovery.ts#discoverLocalOneBotConfig.@map[0]	call	src/core/onebot/presets-and-local-discovery.ts#parseOneBotConfigFileEntry
 1	edge	potential-main	src/core/onebot/presets-and-local-discovery.ts#inspectLocalOneBotConfigFile	call	src/core/onebot/presets-and-local-discovery.ts#collectCandidateConfigFiles

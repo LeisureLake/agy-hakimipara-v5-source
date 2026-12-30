@@ -60,7 +60,7 @@ type Namespace = {
   [key: string]: unknown;
 };
 type Api = {
-  getLiveStatus?(): Health;
+  getLiveStatusAsync?(): Promise<Health>; getLiveStatus?(): Health;
   refreshClientLsStatus?(opts: { force: boolean }): Promise<unknown>;
   settings: { describe(opts: object): Promise<ResponseOf<{ namespaces: Namespace[] }>> };
   agentPresets: {

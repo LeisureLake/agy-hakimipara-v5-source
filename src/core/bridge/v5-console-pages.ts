@@ -168,6 +168,7 @@ export async function serveStatus(
   }
   const isAgyBackend = getIsAgyBackend();
   const api = getApi();
+  let agyStatus = null;
   if (isAgyBackend) {
     try {
       await api.refreshClientLsStatus?.({ force: false });
@@ -176,8 +177,8 @@ export async function serveStatus(
         'bridge.console-server-runtime:fallback:createConsoleHttpServer.refreshClientLsStatus', cause,
       );
     }
+    agyStatus = (api.getLiveStatusAsync ? await api.getLiveStatusAsync() : api.getLiveStatus?.()) ?? null;
   }
-  const agyStatus = isAgyBackend ? (api.getLiveStatus?.() ?? null) : null;
   const agyReady = isAgyBackend ? isAgyEngineReady(agyStatus) : false;
   if (agyStatus) agyStatus.engineReady = agyReady;
   const consoleAssetVer = getConsoleAssetVer();

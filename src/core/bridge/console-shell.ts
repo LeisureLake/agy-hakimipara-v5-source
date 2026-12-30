@@ -11,7 +11,7 @@ interface Options {
   rootDir: string;
   cfg: { socialV2?: { fastPath?: { clientLsSlimMcp?: boolean } }; semanticAux?: { enabled?: boolean } };
   isAgyBackend: boolean;
-  api: { refreshClientLsStatus?(opts: { force: boolean }): Promise<unknown>; getLiveStatus?(): object };
+  api: { refreshClientLsStatus?(opts: { force: boolean }): Promise<unknown>; getLiveStatusAsync?(): Promise<object>; getLiveStatus?(): object };
   getDshReady(): boolean;
   isAgyEngineReady(status: object): boolean;
   onebotHealthSnapshot(): { connected?: boolean; selfId?: string | number } | null;
@@ -192,6 +192,7 @@ export async function handleConsoleDoctorRoutes(
       sendJson({ ok: false, error: '该体检接口仅控制台可用' }, 403);
       return true;
     }
+    let agyLive: object = {};
     if (isAgyBackend) {
       try {
         await api.refreshClientLsStatus?.({ force: false });
@@ -200,8 +201,8 @@ export async function handleConsoleDoctorRoutes(
           'bridge.console-shell:fallback:handleConsoleDoctorRoutes.refreshClientLsStatus', cause,
         );
       }
+      agyLive = (api.getLiveStatusAsync ? await api.getLiveStatusAsync() : api.getLiveStatus?.()) || {};
     }
-    const agyLive = isAgyBackend ? api.getLiveStatus?.() || {} : {};
     const dshReady = getDshReady();
     const engineReady = isAgyBackend ? dshReady || isAgyEngineReady(agyLive) : dshReady;
     const ob = onebotHealthSnapshot();

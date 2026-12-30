@@ -91,7 +91,7 @@ type ConsoleRuntimeParams = Getters &
     proxyAwareFetch: typeof fetch;
     getCfg(): Config;
     getApi(): NonNullable<ReturnType<NonNullable<RoleRunner['getApi']>>> & {
-      getLiveStatus?(): LiveStatus;
+      getLiveStatusAsync?(): Promise<LiveStatus>; getLiveStatus?(): LiveStatus;
       refreshClientLsStatus?(opts: { force: false }): Promise<unknown>;
     };
     semanticAux: NonNullable<RoleRunner['semanticAux']>;

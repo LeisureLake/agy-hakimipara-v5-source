@@ -7,6 +7,10 @@ import type {
 } from '../contracts/sessions-and-live-contracts.js';
 import type { Request, Response, Tools } from '../contracts/http.js';
 
+export async function readLiveStatus(api: Context['api']) {
+  return api.getLiveStatusAsync?.() ?? api.getLiveStatus();
+}
+
 export function requestSnapshot(ctx: Context) {
   const cfg = ctx.cfg;
   const state = ctx.state;
