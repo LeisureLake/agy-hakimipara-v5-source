@@ -13,7 +13,7 @@ const running = new WeakMap<object,Map<string,Scope>>();
 
 // Only a local function can create a control. Never infer authority from prompt text or preview.
 export type ControlFactory = () => Control;
-export async function runControl(sessionId:string, job:{consoleControl?:ControlFactory;recallSignal:AbortSignal|null},
+export function runControl(sessionId:string, job:{consoleControl?:ControlFactory;recallSignal:AbortSignal|null},
   run:()=>Promise<void>) {
   const control=job.consoleControl?.();
   if(!control)return jobs.run(undefined,run);
@@ -21,9 +21,9 @@ export async function runControl(sessionId:string, job:{consoleControl?:ControlF
   const table=controlTable(control);
   if(!control.current()||scope.signal?.aborted)return Promise.resolve();
   table?.set(control.key,scope);
-  try{await jobs.run(scope,run);}finally{
+  return jobs.run(scope,run).finally(()=>{
     if(table?.get(control.key)===scope)table.delete(control.key);
-  }
+  });
 }
 const owners=new WeakMap<Control,object>();
 function controlTable(control:Control){

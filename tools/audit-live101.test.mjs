@@ -116,3 +116,10 @@ test('362.8 external fallback preserves one original delivery path',async()=>{
   assert.equal(x.sent.length,Number(enabled));
  }
 });
+
+test('ordinary queue preserves completion promise for immediate rotation (issue 30)',async()=>{
+ const done=Promise.resolve();
+ const returned=runControl('ordinary',{recallSignal:null},()=>done);
+ assert.equal(returned,done);
+ await returned;
+});
