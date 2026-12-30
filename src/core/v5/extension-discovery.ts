@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { type PluginManifest } from '../plugin-host.js';
 import {
   type Plugin,
@@ -387,7 +388,10 @@ async function loadFile(fn: string, { extDir, nextMap, prevStats, disabledIds, l
   }
 
   try {
-    const href = `${pathToFileURL(fullPath).href}?t=${mtimeMs}`;
+    // Rapid rewrites can share a timestamp and size. Hash only on load, never on watcher polls.
+    const hash = createHash('sha256');
+    for await (const chunk of fs.createReadStream(fullPath)) hash.update(chunk);
+    const href = `${pathToFileURL(fullPath).href}?t=${mtimeMs}&content=${hash.digest('hex')}`;
     const mod = await import(href);
     const norm = normalizeExtensionDef(mod, fn);
     if (!norm) throw new Error('扩展未导出有效默认对象');
