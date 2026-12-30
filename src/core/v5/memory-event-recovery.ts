@@ -146,18 +146,29 @@ export function createEventRecovery<T extends Event>(
   let pending:string[]|undefined;
   let order=0;
   let queued=0;
-  let retry:NodeJS.Timeout|undefined;
+  let retry:{timer:NodeJS.Timeout; finished:Promise<void>; ms:number}|undefined;
   let delay=40;
   let reported=false;
   let serial=Promise.resolve();
   function schedule() {
     if (retry || state.closed) return;
-    retry=setTimeout(()=>{
+    const {promise,resolve}=Promise.withResolvers<void>();
+    const timer=setTimeout(()=>{
       retry=undefined;
-      enqueue(drain);
+      resolve(enqueue(drain));
     },delay);
-    retry.unref();
+    timer.unref();
+    retry={timer,finished:promise,ms:delay};
     delay=Math.min(1000,delay*2);
+  }
+  // Share the existing 40/80/160 ms retries. Do not hold the ordered lane
+  // while wake intake awaits a short lock, or delay sustained-lock fallback.
+  async function waitForCommit(id:string) {
+    for(let attempts=0;attempts<3 && retry && retry.ms<=160;attempts++) {
+      if (state.closed || !pending?.some(name=>name.split('-')[1]===id)) return;
+      retry.timer.ref();
+      await retry.finished;
+    }
   }
   function enqueue(job:()=>Promise<void>) {
     serial=serial.then(job).catch(()=>{
@@ -211,7 +222,10 @@ export function createEventRecovery<T extends Event>(
         if(state.closed) return;
         const event=normalize(input);
         if(!event) return;
-        if (item.identity!==identify(runtime,input.scope)) return;
+        if (item.identity!==identify(runtime,input.scope)) {
+          log('[memory-sqlite] 会话身份已变化，取消 L0 写入');
+          return;
+        }
         if(files.some(name=>name.split('-')[1]===item.id) ||
            (!files.length && insert(runtime,item,event,apply)!=='busy')){
           accepted=true;
@@ -224,6 +238,7 @@ export function createEventRecovery<T extends Event>(
         if (!retry) log('[memory-sqlite] L0 事件已暂存，等待自动补写');
         schedule();
       });
+      if(accepted && retry) await waitForCommit(item.id);
     } finally {
       queued--;
     }
