@@ -159,6 +159,10 @@ export function scoreSlangContextMatch(
   return score >= 1.5 ? score : 0;
 }
 
+function nonnegativeCount(value: unknown) {
+  return Math.max(0, Number(value) || 0);
+}
+
 export function slangResearchMinimum(values: unknown) {
   if (!Array.isArray(values)) return 2;
   let minimum = Infinity;
@@ -177,9 +181,9 @@ export function slangResearchMinimum(values: unknown) {
 export function shouldReinferSlangEntry(entry: Partial<Entry>, options?: { thresholds: unknown }) {
   if (!entry || typeof entry !== 'object') return false;
   if (entry.source === 'manual' || entry.status === SLANG_STATUS.REJECTED) return false;
-  const count = Math.max(0, Number(entry.count) || 0);
+  const count = nonnegativeCount(entry.count);
   if (options && count < slangResearchMinimum(options.thresholds)) return false;
-  const lastInf = Math.max(0, Number(entry.lastInferenceCount) || 0);
+  const lastInf = nonnegativeCount(entry.lastInferenceCount);
   if (!String(entry.meaning || '').trim()) return lastInf === 0 || count > lastInf;
   if (count <= lastInf) return false;
   const crossedMilestone = SLANG_REINFER_MILESTONES.some((m) => lastInf < m && count >= m);
