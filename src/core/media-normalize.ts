@@ -286,7 +286,7 @@ async function renderAnimation(job: ImageJob): Promise<ImageResult> {
         buffer: firstFrame.buffer,
         mimeType: 'image/png',
         mediaType: 'animated_gif_still',
-        note: `${animationGuide}仅有首帧，请勿猜测后续动作。PNG ${firstFrame.width}×${firstFrame.height}`,
+        note: `${animationGuide}仅有首帧 PNG ${firstFrame.width}×${firstFrame.height}，请勿猜测后续动作。`,
       };
     }
   }

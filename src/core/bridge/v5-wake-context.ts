@@ -167,7 +167,9 @@ export function collectWakeHistory(services: Pick<WakeServices,
   const legacySig = historyDigest(topicIdentity, memoryText);
   const shownSig = shortHistory?.text != null ? 'short:' + legacySig : legacySig;
   const legacySkipped = Boolean(
-    reuse && Number.isSafeInteger(directSeq) && direct && legacySig &&
+    Number.isSafeInteger(directSeq) && direct && legacySig &&
+    // 旧记忆提供方缺少稳定话题标识，仍需周期刷新。
+    (topicIdentity.length > 0 ? reuse : turn.useDiet && (dietCursor?.legacySkips ?? 0) < 3) &&
     (legacySig === dietCursor?.lastLegacySig || shownSig === dietCursor?.lastLegacySig),
   );
   if (dietMeta)
