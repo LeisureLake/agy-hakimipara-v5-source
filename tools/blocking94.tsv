@@ -500,7 +500,6 @@
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue	repeat	src/core/runtime-db.ts#createTaskCompletion.failTask
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createUpdateCheck.checkAndNotifyOwnerUpdate	call	src/core/v5/update-remote.ts#checkPluginUpdate
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createVisionListener.@ArrowFunction	call	src/core/v5/memory-event-writes.ts#createEventWriter.recordEvent
-1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#finishNightlyMember	call	src/core/runtime-db.ts#createTaskCompletion.continueTask
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#queueNightlyMembers	repeat	src/core/runtime-db.ts#createQueueIntake.enqueueTask
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember	call	src/core/bridge/v5-companion-jobs.ts#finishNightlyMember
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember	timer	src/core/bridge/v5-companion-jobs.ts#runQueuedMember.@setInterval[0]
@@ -576,7 +575,9 @@
 1	edge	potential-main	src/core/bridge/v5-incoming-state.ts#recordIncoming	call	src/core/memory/hakimi-heart-core.ts#createConversationHooks.observeMessage
 1	edge	potential-main	src/core/bridge/v5-lifecycle-accounting.ts#createAccounting.recordSessionSnapshot	call	src/core/token-ledger.ts#createBaselineWriter.ingestBaseline
 1	edge	potential-main	src/core/bridge/v5-lifecycle-accounting.ts#createAccounting.recordSessionSnapshot	call	src/core/token-ledger.ts#createEventWriter.ingestSnapshotRecords
+1	edge	potential-main	src/core/bridge/v5-lifecycle-accounting.ts#createAccounting.recordSessionUsage	call	src/core/bridge/v5-lifecycle-accounting.ts#createAccounting.recordUnindexedUsage
 1	edge	potential-main	src/core/bridge/v5-lifecycle-accounting.ts#createAccounting.recordSessionUsage	call	src/core/token-ledger.ts#createEventWriter.ingestEvent
+1	edge	potential-main	src/core/bridge/v5-lifecycle-accounting.ts#createAccounting.recordUnindexedUsage	call	src/core/token-ledger.ts#createTokenLedger.recordLiveBill
 1	edge	potential-main	src/core/bridge/v5-lifecycle-accounting.ts#createUsageLedger	call	src/core/token-ledger.ts#createTokenLedger
 1	edge	potential-main	src/core/bridge/v5-media-digest.ts#createDigestSender.sendBiliDigestForwardV2	call	src/core/bridge/v5-media-digest.ts#readDigestVideo
 1	edge	potential-main	src/core/bridge/v5-media-images.ts#createGeneratedSender.sendGeneratedImageV2	call	src/core/bridge/v5-media-images.ts#resolveGeneratedFile
@@ -1818,6 +1819,8 @@
 1	edge	potential-main	src/core/token-ledger.ts#createEventWriter.ingestEvent	call	src/core/token-ledger.ts#createJournal.appendLine
 1	edge	potential-main	src/core/token-ledger.ts#createEventWriter.ingestSnapshotRecords	repeat	src/core/token-ledger.ts#createEventWriter.ingestEvent
 1	edge	potential-main	src/core/token-ledger.ts#createTokenLedger	call	src/core/token-ledger.ts#loadLedger
+1	edge	potential-main	src/core/token-ledger.ts#createTokenLedger.recordLiveBill	call	src/core/token-ledger.ts#createCompactionPolicy.maybeCompact
+1	edge	potential-main	src/core/token-ledger.ts#createTokenLedger.recordLiveBill	call	src/core/token-ledger.ts#createJournal.appendLine
 1	edge	potential-main	src/core/token-ledger.ts#loadLedger	call	src/core/token-ledger.ts#loadLedger.load
 1	edge	potential-main	src/core/trpg-deck.ts#createDeckEditor.deleteDeckFile	call	src/core/trpg-deck.ts#createDeckIndex.reload
 1	edge	potential-main	src/core/trpg-deck.ts#createDeckEditor.saveDeckFile	call	src/core/trpg-deck.ts#createDeckIndex.reload
@@ -4325,8 +4328,8 @@
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.prepare	once	plain	74a63fda30135129154a02f3
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.prepare	once	plain	a013b91fc99b17f34c71f6db
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.prepare	once	plain	cc4ceef179dd93c55ebb9fc3
-1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks	sqlite.prepare	once	plain	fefc58e20cae9bfdc71a88fb
-1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks.@pollQueueWrite[1]	sqlite.run	once	plain	a74d2e33f00d1e906f7c9fa7
+1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks	sqlite.prepare	once	plain	1708f91979a3b6c9168dd86c
+1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks.@pollQueueWrite[1]	sqlite.run	once	plain	a39d85b8558ca2a5a34ad94a
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.clearAllSessionStates	sqlite.exec	once	plain	317c8f6570de3e03d22b369d
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.deleteSessionState	sqlite.prepare	once	plain	924111540e840b54ec8c7001
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.deleteSessionState	sqlite.run	once	plain	c1ad0186a89414bc37af2210
@@ -4349,8 +4352,8 @@
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch.begin	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.prepare	once	plain	6489136d73b37d5130630ae7
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.run	once	plain	348220624db734e74840d34b
-1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.continueTask	sqlite.prepare	once	plain	e760d7f15503076086becab4
-1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.continueTask	sqlite.run	once	plain	5ebf29851e25e2b9275c7b5b
+1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.continueTask	sqlite.prepare	once	plain	0da7b03e728e8770f6544cc2
+1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.continueTask	sqlite.run	once	plain	13e17c2cccc2788a01dbfbcb
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.exec	once	plain	d145f98a0633ba08d941421a
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
@@ -4522,6 +4525,7 @@
 1	site	potential-main	src/core/token-ledger.ts#createTokenLedger	json.inject	src/core/token-ledger.ts#createJournal.appendLine	d0dd12b00a316777a8551e9c
 1	site	potential-main	src/core/token-ledger.ts#createTokenLedger	json.inject	src/core/token-ledger.ts#createJournal.compact	e1615d3c1fa7da409a888b6d
 1	site	potential-main	src/core/token-ledger.ts#createTokenLedger	json.inject	src/core/token-ledger.ts#createTokenLedger.reset	d8b8da97bf1ee5ac2fe3f675
+1	site	potential-main	src/core/token-ledger.ts#createTokenLedger.recordLiveBill	json.destructure	src/core/token-ledger.ts#createJournal.appendLine	7ecdef855100f29951f1ee40
 1	site	potential-main	src/core/token-ledger.ts#createTokenLedger.reset	fs.mkdirSync	once	plain	589e65ac312757bb25f0ee2f
 1	site	potential-main	src/core/token-ledger.ts#createTokenLedger.reset	fs.writeFileSync	once	plain	3c42be986748fed216e98744
 1	site	potential-main	src/core/token-ledger.ts#loadLedger.load	fs.readFileSync	once	plain	4279116e1339c1de21c11143
@@ -5891,6 +5895,7 @@
 2	edge	potential-main	src/core/bridge/v5-bridge-delivery.ts#wireMedia.ensureWakeableV2	call	src/core/bridge/lifecycle-and-whale-wiring.ts#createModelCatalogAndWakeGuards.ensureWakeableV2
 2	edge	potential-main	src/core/bridge/v5-bridge-delivery.ts#wireMedia.recordSentMessagesV2	call	src/core/bridge/v5-snapshot-history.ts#createSentRecorder.recordSentMessagesV2
 2	edge	potential-main	src/core/bridge/v5-bridge-delivery.ts#wireMedia.saveSocialV2State	call	src/core/v5/social-state-storage.ts#createBatch.saveSocialV2State
+2	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#finishNightlyMember	call	src/core/runtime-db.ts#createTaskCompletion.continueTask
 2	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers	timer	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers.@setInterval[0]
 2	edge	potential-main	src/core/bridge/v5-contacts-display.ts#createSessionDisplay.getBiliShareCandidates	call	src/core/bridge/v5-contacts-display.ts#createSessionDisplay.getBiliShareCandidates.pushKey
 2	edge	potential-main	src/core/bridge/v5-media-images.ts#fetchWebImage	call	src/core/safe-fetch.ts#safeFetchBuffer

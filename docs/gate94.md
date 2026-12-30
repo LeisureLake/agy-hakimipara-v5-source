@@ -63,3 +63,9 @@ audit-handoff107 与 audit-recovery100 实测复制期间和远端执行期间�
 人工核对 runtime-db.ts 的两处主线程写操作。领取任务的 BEGIN IMMEDIATE 和回收过期任务的单条 UPDATE 各移入 pollQueueWrite 回调，新增这两个调用方和 pollQueueWrite 到 withoutLockWait 的三条调用边。同步站点总量不变，保留 potential-main。只有未进入事务且遇 SQLITE_BUSY 才延后到下一次轮询，恢复原超时后再做领取事务。若扩大豁免错误、延后已开始事务或取消后续重试，须撤销并重审。
 
 audit-queue109 双连接实测，空队列、待办、过期任务三种场景的账本落盘由 3327、3336、3323 ms 降至 4.04、1.08、1.30 ms。保留 2500 ms 限时。audit-billing109 检查跨进程恢复与分批回放再次遇锁。
+
+## 第110轮 旧式受理记录和群员画像争用
+
+旧协议实测持锁退出后两笔均丢失。仅缺少回合或步骤的实时账单沿 recordSessionUsage → recordUnindexedUsage → recordLiveBill 调用现有 appendLine 和 maybeCompact。人工核对四条边和一个解构引用，均保留 potential-main。主线程每个有效旧式帧增加一次原有 JSONL 提交路径，保留同步返回前持久化语义，不另建账本或新增文件操作。快照与正常有序帧不触发。追加失败不允许绕过日志直接累加，压缩保留未确认记录。若扩大到历史快照、引入额外文件写入或改变压缩与回放边界，撤销并重审。
+
+画像任务忙碌与正常下一页互斥，各调用一次 continueTask，登记两个源码调用位置。人工核对该条件更新和过期回收的 prepare/run 四个 SQL 指纹，原子条件更新和无等待回收策略保持不变。忙时延后 30 秒并退回本次领取次数，画像回收至少等待 120 秒。若移除条件保护、允许单次多写或缩短回收期，须重审。audit-memory110 与 audit-legacy110 验证重试、恢复、快照隔离和故障回滚。
