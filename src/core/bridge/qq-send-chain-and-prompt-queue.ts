@@ -34,7 +34,12 @@ function buildGuidance(base: Pick<DeliveryServices, 'isAgyBackend' | 'cfg' | 'ap
   const { checkExtBackend, key } = turn;
   const { wakeState, wakeSnapshot, dietEligible, auditSections } = snapshot;
   const { visionRows } = tasks;
-  const { preCachedImages } = recalled;
+  const activeAgyMode = String(api?.getEffectiveBackend?.() || api?.backendMode || cfg?.agy?.backendMode || cfg?.agy?.mode || '')
+    .trim().toLowerCase();
+  const cliVideo = isAgyBackend && activeAgyMode === 'agy-cli' && !checkExtBackend();
+  // A quota fallback can switch providers after the initial prefetch.
+  const preCachedImages = cliVideo ? recalled.preCachedImages :
+    recalled.preCachedImages.filter(item => item.mediaType !== 'animated_gif_video');
   // 仅对本轮完整且已说完的文字快照提供具体水位。特殊唤醒、媒体与缺页仍按原协议处理。
   const lastMessage = wakeSnapshot?.messages?.at(-1);
   const externalNativeVisionReady = Boolean(
@@ -91,9 +96,6 @@ function buildGuidance(base: Pick<DeliveryServices, 'isAgyBackend' | 'cfg' | 'ap
     } else if (dietEligible && !preCachedImages.length) {
       snapBlock = `\n\n【本次消息快照】\n${JSON.stringify(activeWakeSnapshot)}\n（接续本会话：上方为本轮增量消息${skippedNote}，partial=true 可调 qq_get_unread_messages(afterSeq=readThroughSeq)，收尾请用快照 readThroughSeq）${uncachedImageHint}`;
     } else {
-      const activeAgyMode = String(api?.getEffectiveBackend?.() || api?.backendMode || cfg?.agy?.backendMode || cfg?.agy?.mode || '')
-        .trim()
-        .toLowerCase();
       const isClientLsVisionMode = Boolean(isAgyBackend && !checkExtBackend() && activeAgyMode !== 'agy-cli');
       const waitCallableInSnap = Boolean(
         cfg.socialV2?.tools?.waitMessages !== false &&
@@ -106,7 +108,9 @@ function buildGuidance(base: Pick<DeliveryServices, 'isAgyBackend' | 'cfg' | 'ap
         ? '先处理当前消息；回复前若对方明显话没说完，可用 qq_wait_for_messages(purpose="reply") 补足短静默，已安静够久会立即返回，不要先长等。'
         : '请直接处理当前消息并一步收尾，无需额外等待。';
       const imgHint = preCachedImages.length
-        ? isClientLsVisionMode
+        ? preCachedImages.some(item => item.mediaType === 'animated_gif_video')
+          ? ' 对 preCachedImages 中的 animated_gif_video，调用 read_file(Path=filePath, VideoOptions={"ContentLayers":["frames"],"FPS":recommendedFps,"MediaResolution":"low"})，FPS 用各条目给出的数值。其他图片用 read_file(Path=filePath)。'
+          : isClientLsVisionMode
           ? ' 消息含图片或动图，请先调 qq_get_message_images(key, messageId, token)；若返回 [Resource offloaded to ...]，该当前会话 media_* 已免弹窗预授权，必须立即调 read_file 读该会话下的 media_* 文件看图（多图也可传 imageIndex=1..N 逐张内联查看；仅禁调 read_file 读 media-cache 本地缓存路径）。'
           : ' 若快照含 preCachedImages，可直接 read_file(Path=filePath) 看图后一步回复，无需再调 qq_get_message_images。'
         : uncachedImageHint;

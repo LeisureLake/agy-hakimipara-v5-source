@@ -85,6 +85,7 @@ function normalizeSnapshotDeps(services: SnapshotServices) {
     compactModelMessage,
     findMessageMedia,
     fetchMediaData,
+    preferAnimatedVideo = () => false,
     v2ToolEnabled,
   } = services.noticeContext;
   return {
@@ -144,6 +145,7 @@ function normalizeSnapshotDeps(services: SnapshotServices) {
     compactModelMessage,
     findMessageMedia,
     fetchMediaData,
+    preferAnimatedVideo,
     v2ToolEnabled,
     suggestQuietMsV2,
     isLiftBanEvent,
@@ -179,7 +181,7 @@ type SnapshotServices = {
     | 'suggestQuietMsV2'
   >;
   noticeContext: Pick<SnapshotDeps,
-    | 'describeAge' | 'compactModelMessage' | 'findMessageMedia' | 'fetchMediaData' | 'v2ToolEnabled'
+    | 'describeAge' | 'compactModelMessage' | 'findMessageMedia' | 'fetchMediaData' | 'preferAnimatedVideo' | 'v2ToolEnabled'
   >;
   bindings: Pick<SnapshotDeps,
     | 'getCachedSelfGroupCard' | 'getGroupNameByKey' | 'saveSocialV2State' | 'cancelSocialTimers'
