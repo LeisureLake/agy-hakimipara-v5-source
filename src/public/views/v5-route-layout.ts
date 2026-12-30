@@ -349,7 +349,9 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
       sync({ fromDrag: true });
       return;
     }
-    const projectedCenterY = st.y + st.h * 0.5 + Math.max(-180, Math.min(180, dragVy * 0.085));
+    // The last move can arrive before the next animation frame. A held pointer has no fling.
+    const releaseVy = Date.now() - lastMoveT > 80 ? 0 : dragVy;
+    const projectedCenterY = (st.ty + st.ty2) * 0.5 + Math.max(-st.th, Math.min(st.th, releaseVy * 0.025));
     let best = items[0];
     let bestDist = Infinity;
     for (const b of items) {
@@ -361,7 +363,7 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
         best = b;
       }
     }
-    const handoffVy = Math.max(-960, Math.min(960, dragVy * 0.55));
+    const handoffVy = Math.max(-960, Math.min(960, releaseVy * 0.55));
     st.vy += handoffVy;
     st.vy2 += handoffVy;
     if (best?.dataset?.view) {
