@@ -72,10 +72,17 @@ jobs:
       - name: Record precise timer control on Windows
         if: runner.os == 'Windows'
         run: node --import ./tools/windows-clock107/timer.mjs tools/clock107.mjs
-      # Run latency budgets before other suites have started subprocesses.
+      # Measure write latency before archive subprocesses, then run every other 94 suite below.
+      - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 tools/audit-write94.test.mjs
+      - run: node --import ./tools/windows-clock107/timer.mjs tools/clock107.mjs
       - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 "tools/audit-*91*.test.mjs"
       - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 "tools/audit-*93.test.mjs"
-      - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 "tools/audit-*94.test.mjs"
+      - name: Run remaining round 94 suites serially
+        shell: pwsh
+        run: |
+          $remaining = @(Get-ChildItem -Path tools/audit-*94.test.mjs -File -Exclude audit-write94.test.mjs | Sort-Object Name | Select-Object -ExpandProperty FullName)
+          if (!$remaining.Count) { throw 'No remaining round 94 suites' }
+          node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 @remaining
       - name: Record idle timer gaps after latency checks
         if: success() || failure()
         run: node tools/clock107.mjs
@@ -96,7 +103,7 @@ jobs:
       - run: node --test --test-concurrency=1 "tools/audit-*103.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*104.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*106.test.mjs"
-      - run: node --test --test-concurrency=1 tools/audit-timeout107.test.mjs tools/audit-handoff107.test.mjs tools/audit-issues375-376.test.mjs tools/audit-silence108.test.mjs
+      - run: node --test --test-concurrency=1 tools/audit-timeout107.test.mjs tools/audit-handoff107.test.mjs tools/audit-issues375-376.test.mjs tools/audit-silence108.test.mjs tools/audit-first-event108.test.mjs
       - run: node tools/check-blocking94.mjs
       - run: node --test "tools/audit-*92.test.mjs"
       - run: node tools/verify-browser78.mjs

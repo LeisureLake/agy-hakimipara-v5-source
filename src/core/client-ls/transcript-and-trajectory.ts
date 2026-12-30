@@ -649,7 +649,28 @@ function watchHandles(events: WatchEvents, cid: string, logDirs: string[], refre
         // the next bounded attach pass can watch the new directory at the same path.
         drop(target, w);
       });
+      // A directory watcher can be accepted before the OS starts delivering events.
+      // Reconcile this conversation once, without polling or synthesizing a wake on timeout.
+      const firstWrite = filter === transcriptName ? setTimeout(async () => {
+        if (events.closed || watched.get(target) !== w) return;
+        for (const name of ['transcript_full.jsonl', 'transcript.jsonl']) {
+          const file = path.join(target, name);
+          if (watched.has(file)) continue;
+          try {
+            const stat = await fs.promises.stat(file);
+            if (events.closed || watched.get(target) !== w) return;
+            if (stat.isFile() && !watched.has(file)) {
+              events.notifyChange();
+              return;
+            }
+          } catch (cause) {
+            if ((cause as NodeJS.ErrnoException).code !== 'ENOENT') events.errors++;
+          }
+        }
+      }, 120) : null;
+      firstWrite?.unref();
       w.on('close', () => {
+        if (firstWrite) clearTimeout(firstWrite);
         if (watched.get(target) === w) watched.delete(target);
       });
       w.unref?.();
