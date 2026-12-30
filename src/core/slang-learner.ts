@@ -169,12 +169,25 @@ export function applySlangReactionFeedback(entries: Entry[], usedIdsOrTerms: str
  * 按上限裁剪黑话库：优先保留已确认的、出现次数多的、最近更新的。
  * @returns 被丢弃的条数
  */
+export function slangResearchMinimum(values: unknown) {
+  const counts = Array.isArray(values) ? values.map(Number).filter(n => Number.isSafeInteger(n) && n > 0) : [];
+  return counts.length ? Math.min(...counts) : 2;
+}
+
+function expiredSlang(entry: Entry, now: number) {
+  if (entry.source !== 'ai' || entry.count !== 1 || entry.goodCount > 0 || entry.kind === SLANG_KIND.CALL_RESPONSE) return false;
+  const age = (now - Date.parse(entry.updatedAt)) / 86_400_000;
+  if (entry.status === SLANG_STATUS.CONFIRMED) return age >= 21;
+  if (entry.status !== SLANG_STATUS.CANDIDATE || entry.meaning.trim()) return false;
+  return age >= (entry.lastInferenceCount >= 1 ? 1 : 3);
+}
+
 export function capSlangEntries(entries: Entry[], max = SLANG_MAX_ENTRIES) {
   const list = Array.isArray(entries) ? entries : [];
   const limit = Math.max(1, Number(max) || SLANG_MAX_ENTRIES);
   if (list.length <= limit) return { entries: list, dropped: 0 };
   const rank = (e: Entry) =>
-    e?.status === SLANG_STATUS.CONFIRMED ? 2 : e?.status === SLANG_STATUS.CANDIDATE ? 1 : 0;
+    e?.status === SLANG_STATUS.CONFIRMED ? (e.source === 'manual' ? 3 : 2) : e?.status === SLANG_STATUS.CANDIDATE ? 1 : 0;
   const kept = [...list]
     .sort(
       (a, b) =>
@@ -294,12 +307,12 @@ export function loadSlang(
 export function saveSlang(
   file: string,
   entries: unknown[],
-  { max = SLANG_MAX_ENTRIES }: { max?: number } = {},
+  { max = SLANG_MAX_ENTRIES, pruneStale = false }: { max?: number; pruneStale?: boolean } = {},
 ) {
-  const { entries: capped, dropped } = capSlangEntries(
-    (Array.isArray(entries) ? entries : []).map(normalizeSlangEntry).filter((e) => e?.content),
-    max,
-  );
+  const valid = (Array.isArray(entries) ? entries : []).map(normalizeSlangEntry).filter(e => e?.content);
+  const now = Date.now();
+  const active = pruneStale ? valid.filter(e => !expiredSlang(e, now)) : valid;
+  const { entries: capped, dropped } = capSlangEntries(active, max);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
   try {
@@ -313,7 +326,7 @@ export function saveSlang(
     }
     throw error;
   }
-  return { entries: capped, dropped };
+  return { entries: capped, dropped, expired: valid.length - active.length };
 }
 
 export function createSlangEntry({

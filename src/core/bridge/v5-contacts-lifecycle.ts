@@ -53,7 +53,7 @@ function createChatModelResolver({
     return null;
   }
 
-  async function ensureChatModel(sessionId: string, keyHint = '') {
+  async function ensureChatModel(sessionId: string, keyHint = '', learnerModel = '') {
     const cfg = getCfg();
     const api = getApi();
     const selectionEpoch = getModelSelectionEpoch();
@@ -70,7 +70,7 @@ function createChatModelResolver({
         ? extCfgNow!.geminiModel
         : extCfgNow!.openaiModel
       : String((isAgy ? cfg.agy?.model : cfg.dsh?.model) || cfg.dsh?.model || 'deepseek-flash');
-    const model = override?.model || defaultGlobalModel;
+    const model = learnerModel || override?.model || defaultGlobalModel;
     const configuredEffort = isExtMode
       ? REASONING_EFFORT_NONE
       : override?.effort || String((isAgy ? cfg.agy?.effort : cfg.dsh?.reasoningEffort) || REASONING_EFFORT_DEFAULT);
@@ -103,7 +103,7 @@ function createChatModelResolver({
     }
     const message = String((lastError as Error | null)?.message ?? lastError ?? '');
     if (/not[- ]?found/i.test(message)) {
-      modelAppliedSessions.set(sessionId, selectionEpoch);
+      if (!learnerModel) modelAppliedSessions.set(sessionId, selectionEpoch);
       return 'not-found';
     }
     return 'failed';

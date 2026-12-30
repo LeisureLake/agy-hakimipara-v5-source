@@ -526,6 +526,7 @@ async function postSlangConfig({
   sendJson,
 }: RouteInput) {
   const body = await readBody();
+  const oldModel = String(cfg.slang?.learnerModel ?? '').trim();
   const oldPreset = cfg.slang?.learnerPreset;
   const oldWorkspaceTitle = cfg.slang?.workspaceTitle;
   const configFile = path.join(ROOT, 'config.json');
@@ -543,6 +544,8 @@ async function postSlangConfig({
   if (merged.autoResearch !== undefined) merged.autoResearch = merged.autoResearch === true;
   if (merged.autoConfirm !== undefined) merged.autoConfirm = merged.autoConfirm === true;
   if (merged.onlineLookup !== undefined) merged.onlineLookup = merged.onlineLookup !== false;
+  if (body.learnerModel !== undefined) merged.learnerModel = String(body.learnerModel ?? '').trim().slice(0,128);
+  if (body.pruneStale !== undefined) merged.pruneStale = body.pruneStale === true;
   if (merged.learnerPreset !== undefined) merged.learnerPreset = String(merged.learnerPreset ?? '').trim();
   if (merged.workspaceTitle !== undefined)
     merged.workspaceTitle = String(merged.workspaceTitle ?? '').trim() || 'QQ 黑话学习';
@@ -550,7 +553,7 @@ async function postSlangConfig({
     const raw = Array.isArray(body.inferenceThresholds)
       ? body.inferenceThresholds
       : String(body.inferenceThresholds).split(/[,，\s]+/);
-    merged.inferenceThresholds = [...new Set(raw.map((n) => Math.max(1, Math.round(Number(n) || 1))))].sort(
+    merged.inferenceThresholds = [...new Set(raw.map(Number).filter(n => Number.isSafeInteger(n) && n > 0))].sort(
       (a, b) => a - b,
     );
     if (!(merged.inferenceThresholds as number[]).length) merged.inferenceThresholds = [2, 4, 8];
@@ -558,7 +561,10 @@ async function postSlangConfig({
   file.slang = merged;
   atomicWriteJson(configFile, file);
   cfg.slang = { ...cfg.slang, ...merged };
-  if (
+  if (body.learnerModel !== undefined && merged.learnerModel !== oldModel) {
+    ctx.invalidateSlangLearnerSession();
+    log('黑话学习模型已变更，已重置学习会话');
+  } else if (
     body.learnerPreset !== undefined &&
     String(body.learnerPreset ?? '').trim() !== String(oldPreset ?? '')
   ) {

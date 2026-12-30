@@ -2,7 +2,7 @@ import { inOrder, writeJsonAsync } from '../v5/atomic-json-writer.js';
 import { allowsBackground } from '../v5/lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Entry, Message } from '../slang-learner.js';
-type Session = { preset: string; scope: string; sessionId: string };
+type Session = { learnerModel?: string; preset: string; scope: string; sessionId: string };
 type ResponseOf<T> = {
   result: { ok: true; value: T } | { ok: false; error: { code: string; message: string } };
 };
@@ -22,6 +22,8 @@ type Config = Parameters<typeof resolvePromptProfileFromConfig>[0] & {
   slang?: {
     enabled?: boolean;
     learnerPreset?: string;
+    learnerModel?: string;
+    pruneStale?: boolean;
     workspaceTitle?: string;
     extractMinMessages?: number;
     inferenceThresholds?: number[];
@@ -75,7 +77,7 @@ interface Services {
   getModelAppliedSessions(): { delete(id: string): unknown };
   resolvePresetName(preset: string | undefined, opts: { strict: true }): string | null;
   stopRetiredSessionWork(id: string, reason: string): void;
-  ensureChatModel(id: string): Promise<unknown>;
+  ensureChatModel(id: string, key?: string, learnerModel?: string): Promise<unknown>;
   canonicalV2Key(key: string): string | null;
   getSocialV2State(key: string): Social;
   maybeQueueSlangResearch(entries: Entry[]): void;
@@ -90,6 +92,7 @@ import { unwrap } from '../turn-collector.js';
 import { truncateText } from '../md-to-plain.js';
 import {
   saveSlang,
+  slangResearchMinimum,
   applySlangExtractionBatch,
   selectSlangExtractionHints,
   applySlangReactionFeedback,
@@ -230,10 +233,11 @@ function createSlangStore({
       return;
     }
     try {
-      const result = saveSlang(SLANG_FILE, getSlangEntries());
-      if (result?.dropped > 0) {
+      const result = saveSlang(SLANG_FILE, getSlangEntries(), { pruneStale: getCfg().slang?.pruneStale === true });
+      if (result.expired || result.dropped) {
         setSlangEntries(result.entries);
-        log(`黑话库超过 ${SLANG_MAX_ENTRIES} 条上限，已按「已确认优先」丢弃 ${result.dropped} 条最不活跃的词条`);
+        if (result.expired) log('已清理过期黑话 ' + result.expired + ' 条');
+        if (result.dropped) log(`黑话库超过 ${SLANG_MAX_ENTRIES} 条上限，已按「已确认优先」丢弃 ${result.dropped} 条最不活跃的词条`);
       }
       if (semanticAux && getCfg()?.semanticAux?.embeddingEnabled === true) {
         void slangVectorIndex.syncMissingSlangEmbeddings(getSlangEntries(), { maxPerRun: 30 }).catch((cause) => fallbackChannel.publish('bridge.slang-runtime:write:saveSlangStore.syncMissingSlangEmbeddings', cause));
@@ -319,6 +323,12 @@ function createLearner(
   }
 
   let nextLearnerWaiterId = 0;
+  async function applyLearnerModel(id: string, model: string) {
+    if (!model) return ensureChatModel(id);
+    const result = await ensureChatModel(id, '', model);
+    if (result !== 'applied') throw Error('黑话学习模型不可用，已暂停本次任务');
+    return result;
+  }
   async function ensureSlangLearnerSession(scope = 'global') {
     const cfg = getCfg();
     const api = getApi();
@@ -326,8 +336,10 @@ function createLearner(
     const learnerScope = normalizeSlangScope(scope);
     const preset = resolvePresetName(cfg.slang?.learnerPreset || cfg.agentPreset, { strict: true });
     if (!preset) throw new Error('黑话学习缺少已验证的安全 preset，拒绝创建或复用会话');
+    const learnerModel = String(cfg.slang?.learnerModel || '').trim();
     const saved = readJsonSafe(SLANG_SESSION_FILE, null);
-    if (saved?.preset !== preset || saved?.scope !== learnerScope) {
+    const compatible = saved?.preset === preset && saved.scope === learnerScope && (saved.learnerModel || '') === learnerModel;
+    if (!compatible) {
       const oldId = getSlangLearnerSessionId() || saved?.sessionId;
       invalidateSlangLearnerSession();
       if (oldId) {
@@ -337,15 +349,16 @@ function createLearner(
     }
     const generation = revision();
     const currentId = getSlangLearnerSessionId();
-    const reusable = saved?.preset === preset && saved.scope === learnerScope && saved.sessionId;
+    const reusable = compatible && saved.sessionId;
     if (currentId || reusable) {
       const id = String(currentId || reusable);
-      if (!currentId) setSlangLearnerSessionId(id);
+
       learnerSessions.add(id);
       api.events.follow(id);
       if (isAgyBackend) resetLearner(api, id);
-      if (!currentId) await ensureChatModel(id);
+      if (!currentId) await applyLearnerModel(id, learnerModel);
       if (revision() !== generation) throw new Error('黑话学习会话已撤销');
+      if (!currentId) setSlangLearnerSessionId(id);
       return id;
     }
     const dir = path.join(STATE_DIR, 'slang-agent');
@@ -361,7 +374,7 @@ function createLearner(
     }
     const params = { workspaceId: wsValue.workspace.workspaceId, agentPreset: preset };
     const value = unwrap(await api.sessions.create(params), 'slang session.create');
-    await registerSession(value.sessionId, preset, learnerScope, generation);
+    await registerSession(value.sessionId, preset, learnerScope, generation, learnerModel);
     setSlangLearnerSessionId(value.sessionId);
     learnerSessions.add(value.sessionId);
     api.events.follow(value.sessionId);
@@ -369,12 +382,12 @@ function createLearner(
     return value.sessionId;
   }
 
-  async function registerSession(createdId: string, preset: string, learnerScope: string, generation: number) {
+  async function registerSession(createdId: string, preset: string, learnerScope: string, generation: number, learnerModel: string) {
     try {
-      await ensureChatModel(createdId);
+      await applyLearnerModel(createdId, learnerModel);
       await fs.promises.mkdir(STATE_DIR, { recursive: true });
       if (revision() !== generation) throw new Error('黑话学习会话已撤销');
-      await writeJsonAsync(atomicWriteJson, SLANG_SESSION_FILE, { sessionId: createdId, preset, scope: learnerScope });
+      await writeJsonAsync(atomicWriteJson, SLANG_SESSION_FILE, { sessionId: createdId, preset, scope: learnerScope, learnerModel });
       if (revision() !== generation) {
         await fs.promises.rm(SLANG_SESSION_FILE, { force: true });
         throw new Error('黑话学习会话已撤销');
@@ -515,8 +528,7 @@ function createExtraction(
         discardExtractedSlangMessages(key, messages);
         return;
       }
-      const thresholds = Array.isArray(cfg.slang?.inferenceThresholds) ? cfg.slang.inferenceThresholds.map(Number).filter(Boolean) : [2, 4, 8];
-      const minThreshold = cfg.slang?.autoConfirm === true ? 1 : thresholds.length ? Math.min(...thresholds) : 2;
+      const minThreshold = slangResearchMinimum(cfg.slang?.inferenceThresholds);
       const entries = getSlangEntries();
       const { added, updated, researchable } = applySlangExtractionBatch(entries, items, messages, scope);
       const researchCandidates = researchable.filter(

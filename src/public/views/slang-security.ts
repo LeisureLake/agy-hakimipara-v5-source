@@ -30,6 +30,8 @@ type SlangConfig = Partial<{
   inferenceThresholds: number[];
   injectMax: number;
   learnerPreset: string;
+  learnerModel?: string;
+  pruneStale?: boolean;
   workspaceTitle: string;
   autoResearch: boolean;
   autoConfirm: boolean;
@@ -552,6 +554,8 @@ function loadSlangConfig() {
       slangNode('slangCooldown').value = String(c.extractCooldownMs ?? 1800000);
       slangNode('slangThresholds').value = (c.inferenceThresholds || [3, 6, 12]).join(', ');
       slangNode('slangInjectMax').value = String(c.injectMax ?? 8);
+      slangNode('slangLearnerModel').value = c.learnerModel || '';
+      slangNode('slangPruneStale').checked = c.pruneStale === true;
       slangNode('slangLearnerPreset').value = c.learnerPreset || 'qq-chat';
       slangNode('slangWorkspaceTitle').value = c.workspaceTitle || 'QQ 黑话学习';
       slangNode('slangAutoResearch').checked = c.autoResearch === true;
@@ -579,6 +583,8 @@ slangNode('slangConfigSave').addEventListener('click', async () => {
       .map(Number)
       .filter(Boolean),
     injectMax: Number(slangNode('slangInjectMax').value) || 8,
+    learnerModel: slangNode('slangLearnerModel').value.trim(),
+    pruneStale: slangNode('slangPruneStale').checked,
     learnerPreset: slangNode('slangLearnerPreset').value.trim(),
     workspaceTitle: slangNode('slangWorkspaceTitle').value.trim(),
     autoResearch: slangNode('slangAutoResearch').checked,
