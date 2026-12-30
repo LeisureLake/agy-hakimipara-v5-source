@@ -27,23 +27,26 @@ test('new backup directories start private and propagate protection to a child f
   const ps=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
   const result=execFileSync(ps,['-NoProfile','-NonInteractive','-Command',`
     $ErrorActionPreference='Stop'
+    $PSModuleAutoLoadingPreference='None'
+    [Console]::Error.WriteLine('ACL probe: started')
     $dir=[IO.Directory]::GetAccessControl($env:TEST_STAGE)
     $file=[IO.File]::GetAccessControl($env:TEST_CHILD)
     if(!$dir.AreAccessRulesProtected){throw 'directory still inherits'}
     $current=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    $expected=@($current,'S-1-5-18','S-1-5-32-544') | Select-Object -Unique
+    $expected=@($current,'S-1-5-18','S-1-5-32-544')
     foreach($acl in @($dir,$file)){
       $rules=$acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
       foreach($entry in $rules){
         if($entry.AccessControlType -eq 'Allow' -and $expected -notcontains $entry.IdentityReference.Value){throw 'unexpected access'}
       }
       foreach($id in $expected){
-        $grants=@($rules | Where-Object {$_.IdentityReference.Value -eq $id -and $_.AccessControlType -eq 'Allow' -and $_.FileSystemRights -eq 'FullControl'})
+        $grants=@($rules.Where({$_.IdentityReference.Value -eq $id -and $_.AccessControlType -eq 'Allow' -and $_.FileSystemRights -eq 'FullControl'}))
         if(!$grants.Count){throw 'grant missing'}
       }
     }
+    [Console]::Error.WriteLine('ACL probe: checked')
     [Console]::Write('verified')
-  `],{windowsHide:true,encoding:'utf8',timeout:20000,env:{SystemRoot:process.env.SystemRoot,TEST_STAGE:stage,TEST_CHILD:file}});
+  `],{windowsHide:true,encoding:'utf8',timeout:20000,env:{SystemRoot:process.env.SystemRoot,windir:process.env.SystemRoot,TEST_STAGE:stage,TEST_CHILD:file}});
   assert.equal(result,'verified');
 });
 

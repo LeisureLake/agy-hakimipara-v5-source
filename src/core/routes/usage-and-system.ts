@@ -574,12 +574,11 @@ function createPostApply(
   return schedulePostApply;
 }
 function createPipeline(
-  { ROOT, log, performOnlineUpdate, CODE_ROOT, appendActivity }: SystemRequest,
+  { performOnlineUpdate, CODE_ROOT, appendActivity }: SystemRequest,
   { targetPluginDir, target, updCfg, shouldRecycle }: UpdatePlan,
   setProgress: SetProgress,
 ) {
   const executeUpdatePipeline = async () => {
-    await backupUserDataBeforeUpdate(ROOT, log);
     const res = await performOnlineUpdate({
       codeRoot: CODE_ROOT,
       targetPluginDir,
@@ -650,6 +649,7 @@ async function handleUpdate(input: SystemRequest) {
       return true;
     }
     host.__qqCatUpdateBusy = true;
+    let accepted = false;
     let handoffToBackground = false;
     const setProgress = (patch: Fields) => {
       const prev = host.__qqCatUpdateProgress || {};
@@ -686,25 +686,32 @@ async function handleUpdate(input: SystemRequest) {
           channel: target.channel,
           branch: target.branch,
         });
-        handoffToBackground = true;
-        void executeUpdatePipeline()
-          .then(() => {
-            if (!shouldRecycle) {
+        accepted = true;
+      }
+      // HTTP acceptance is immediate. Hand off only a complete, published snapshot.
+      await backupUserDataBeforeUpdate(input.ROOT, log);
+      if (runAsyncMode) {
+        setImmediate(() => {
+          void executeUpdatePipeline()
+            .then(() => {
+              if (!shouldRecycle) {
+                host.__qqCatUpdateBusy = false;
+              }
+              schedulePostApply();
+            })
+            .catch((err) => {
+              log('[updater] 在线更新失败:', err?.message ?? err);
+              setProgress({
+                running: false,
+                stage: 'error',
+                detail: '更新失败',
+                ok: false,
+                error: err?.message ?? String(err),
+              });
               host.__qqCatUpdateBusy = false;
-            }
-            schedulePostApply();
-          })
-          .catch((err) => {
-            log('[updater] 在线更新失败:', err?.message ?? err);
-            setProgress({
-              running: false,
-              stage: 'error',
-              detail: '更新失败',
-              ok: false,
-              error: err?.message ?? String(err),
             });
-            host.__qqCatUpdateBusy = false;
-          });
+        });
+        handoffToBackground = true;
         return true;
       }
 
@@ -732,7 +739,7 @@ async function handleUpdate(input: SystemRequest) {
         ok: false,
         error: err?.message ?? String(err),
       });
-      sendJson({ ok: false, error: err?.message ?? String(err) }, 500, { safeError: true });
+      if (!accepted) sendJson({ ok: false, error: err?.message ?? String(err) }, 500, { safeError: true });
       handoffToBackground = false;
     } finally {
       if (!handoffToBackground) {

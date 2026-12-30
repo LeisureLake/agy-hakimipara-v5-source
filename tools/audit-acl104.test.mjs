@@ -28,18 +28,21 @@ test('state ACL protects directory, children and new files; standalone file can 
   const check=execFileSync(join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
    ['-NoProfile','-NonInteractive','-Command',String.raw`
     $ErrorActionPreference='Stop'
-    $owners=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')|Select-Object -Unique
+    $PSModuleAutoLoadingPreference='None'
+    [Console]::Error.WriteLine('ACL probe: started')
+    $owners=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
     foreach($name in @($env:OLD,$env:FRESH)){
       $acl=[IO.File]::GetAccessControl($name)
       $rules=$acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
       if($rules.Count -eq 0){throw 'no grants'}
       foreach($r in $rules){if($owners -notcontains $r.IdentityReference.Value){throw 'unexpected grant'}}
       foreach($id in $owners){
-        if(!($rules|Where-Object {$_.IdentityReference.Value -eq $id -and $_.AccessControlType -eq 'Allow' -and $_.FileSystemRights -eq 'FullControl'})){throw 'missing grant'}
+        if(!($rules.Where({$_.IdentityReference.Value -eq $id -and $_.AccessControlType -eq 'Allow' -and $_.FileSystemRights -eq 'FullControl'}))){throw 'missing grant'}
       }
     }
+    [Console]::Error.WriteLine('ACL probe: checked')
     [Console]::Write('verified')
-   `],{encoding:'utf8',windowsHide:true,timeout:20000,env:{SystemRoot:process.env.SystemRoot,OLD:file,FRESH:fresh}});
+   `],{encoding:'utf8',windowsHide:true,timeout:20000,env:{SystemRoot:process.env.SystemRoot,windir:process.env.SystemRoot,OLD:file,FRESH:fresh}});
   assert.equal(check,'verified');
  }
  assert.equal(hardenFile(file).ok,true);
