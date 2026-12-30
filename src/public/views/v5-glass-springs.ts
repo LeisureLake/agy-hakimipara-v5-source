@@ -45,6 +45,7 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
   type GlassSpring = {
     el: HTMLElement;
     prof: ReturnType<typeof getSpringProfile>;
+    settleAt: number;
     hovered: boolean;
     pressed: boolean;
   } & Record<
@@ -278,6 +279,7 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
       st = {
         el: el,
         prof: getSpringProfile(el),
+        settleAt: 0,
         tx: 0,
         ty: 0,
         sx: 1,
@@ -322,6 +324,7 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
   }
   function wakeSpring(st: GlassSpring) {
     if (env.reducedMotion || isMagneticDisabled() || !st || !st.el) return;
+    st.settleAt = performance.now() + 480;
     activeSprings.add(st);
     if (!springRaf) {
       springLastT = performance.now();
@@ -332,6 +335,11 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
     if (springRaf) {
       cancelAnimationFrame(springRaf);
       springRaf = 0;
+    }
+    // Settled hover/press transforms no longer need a frame, but still need reset.
+    for (const el of [hoveredSpringEl, pressedSpringEl]) {
+      const spring = el && springStates.get(el);
+      if (spring) activeSprings.add(spring);
     }
     hoveredSpringEl = null;
     pressedSpringEl = null;
@@ -365,8 +373,10 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
   function stepSprings(now: number) {
     var rawDt = (now - springLastT) / 1000;
     springLastT = now;
-    var dt = Math.min(0.032, Math.max(0.001, rawDt || 0.016));
-    var subDt = dt * 0.5;
+    // Account for dropped frames without feeding an unstable step to the spring.
+    const dt = Math.min(0.128, Math.max(0.001, rawDt || 0.016));
+    const steps = Math.max(2, Math.ceil(dt / 0.016));
+    const subDt = dt / steps;
     activeSprings.forEach(function (st) {
       var el = st.el;
       if (!el || !el.isConnected || (el as HTMLButtonElement).disabled) {
@@ -381,7 +391,7 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
       }
       var k = st.prof.k;
       var c = st.prof.c;
-      for (var step = 0; step < 2; step++) {
+      for (var step = 0; step < steps; step++) {
         st.vx += (-k * (st.tx - st.ttx) - c * st.vx) * subDt;
         st.tx += st.vx * subDt;
         st.vy += (-k * (st.ty - st.tty) - c * st.vy) * subDt;
@@ -391,31 +401,19 @@ let bindGlassSprings: (settings: GlassEnvironment) => GlassSprings;
         st.vsy += (-k * (st.sy - st.tsy) - c * st.vsy) * subDt;
         st.sy += st.vsy * subDt;
       }
-      var sxClamped = Math.max(0.72, Math.min(1.28, st.sx));
-      var syClamped = Math.max(0.72, Math.min(1.28, st.sy));
-      var atRest =
-        !st.hovered &&
-        !st.pressed &&
-        Math.abs(st.tx) < 0.06 &&
-        Math.abs(st.ty) < 0.06 &&
-        Math.abs(st.sx - 1) < 0.0008 &&
-        Math.abs(st.sy - 1) < 0.0008 &&
-        Math.abs(st.vx) < 0.4 &&
-        Math.abs(st.vy) < 0.4 &&
-        Math.abs(st.vsx) < 0.005 &&
-        Math.abs(st.vsy) < 0.005;
-      if (atRest) {
-        st.tx = 0;
-        st.ty = 0;
-        st.sx = 1;
-        st.sy = 1;
-        st.vx = 0;
-        st.vy = 0;
-        st.vsx = 0;
-        st.vsy = 0;
-        el.style.transform = '';
+      if (now >= st.settleAt) {
+        st.tx = st.ttx;
+        st.ty = st.tty;
+        st.sx = st.tsx;
+        st.sy = st.tsy;
+        st.vx = st.vy = st.vsx = st.vsy = 0;
         activeSprings.delete(st);
+      }
+      if (!st.hovered && !st.pressed && now >= st.settleAt) {
+        el.style.transform = '';
       } else {
+        const sxClamped = Math.max(0.72, Math.min(1.28, st.sx));
+        const syClamped = Math.max(0.72, Math.min(1.28, st.sy));
         el.style.transform =
           'translate3d(' +
           st.tx.toFixed(2) +

@@ -11,6 +11,31 @@ html=re.sub(r'<!-- @include (partials/[\w-]+\.html) -->',lambda m:read(m[1]),rea
 probe="""<script>
 window.earlyPages=Array.from(document.querySelectorAll('[data-page]')).filter(s=>s.getClientRects().length).length
 </script>"""
+def check_slow_frames(page):
+    # Isolated stress case only. Deliver frame callbacks ten times a second.
+    # Measure the actual hover geometry; never replace normal journey clicks.
+    button=page.locator('#firstChatRetry')
+    page.locator('#firstChatGuide').evaluate('node=>node.open=true')
+    expect(button).to_be_visible()
+    result=button.evaluate("""async el=>{
+        const raf=window.requestAnimationFrame;
+        const leave=()=>el.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse'}));
+        const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+        try {
+            window.requestAnimationFrame=cb=>raf(t=>setTimeout(()=>cb(performance.now()),100));
+            el.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'}));
+            await wait(710);
+            const held=el.style.transform;
+            await wait(360);
+            const moved=held!==el.style.transform;
+            leave();
+            await wait(710);
+            return {held,moved,released:el.style.transform};
+        } finally {window.requestAnimationFrame=raf}
+    }""")
+    print('slow frames',result,flush=True)
+    assert result['held'] and not result['moved'] and not result['released']
+
 def run(browser, width, broken):
     body=re.sub(r'<script [^>]*src="/views/[^>]*></script>', '',html) if broken else html
     server,origin=serve(root,body.replace('</body>',probe+'</body>'),lambda _: (200,b'{"ok":true,"config":{},"data":{},"items":[]}'))
@@ -26,6 +51,8 @@ def run(browser, width, broken):
                 search:featureIndex.map(e=>[e.page,e.label,e.groupLabel,e.target?.id,e.devOnly,e.synonyms])
             })""")
             print('labels and search',hashlib.sha256(snapshot.encode()).hexdigest())
+            if width==1280:
+                check_slow_frames(page)
             page.evaluate("setConsolePage('overview')")
             expect(page.locator('[data-page="overview"]:visible').first).to_be_visible()
             expect(page.locator('[data-page="onboarding"]:visible')).to_have_count(0)
