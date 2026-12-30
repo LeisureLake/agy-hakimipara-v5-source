@@ -63,12 +63,18 @@ jobs:
       - run: npm run baseline
       - run: npm run build:standalone
       - run: npm run build
+      - name: Install isolated Windows timing probe
+        if: runner.os == 'Windows'
+        run: npm ci --prefix tools/windows-clock107 --ignore-scripts --no-audit --no-fund
       # Control only. It cannot skip a check or change any measured gap.
       - name: Record idle timer gaps before latency checks
         run: node tools/clock107.mjs
+      - name: Record precise timer control on Windows
+        if: runner.os == 'Windows'
+        run: node --import ./tools/windows-clock107/timer.mjs tools/clock107.mjs
       # Run latency budgets before other suites have started subprocesses.
-      - run: node --test --test-concurrency=1 "tools/audit-*91*.test.mjs"
-      - run: node --test --test-concurrency=1 "tools/audit-*94.test.mjs"
+      - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 "tools/audit-*91*.test.mjs"
+      - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 "tools/audit-*94.test.mjs"
       - name: Record idle timer gaps after latency checks
         if: success() || failure()
         run: node tools/clock107.mjs
