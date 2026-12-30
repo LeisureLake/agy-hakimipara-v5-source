@@ -84,7 +84,6 @@ function renderMarketSourcePanel(sc: MarketScaffold) {
   upgradeMarketDynamicControls(sc.panelSource);
 }
 
-ensureMarketTabsMounted();
 function restoreDeveloperPage(){
   try {
     if(location.hash==='#market' && sessionStorage.getItem('market.developer')==='1')
