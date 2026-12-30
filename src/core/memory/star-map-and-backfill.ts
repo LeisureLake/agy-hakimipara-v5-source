@@ -14,6 +14,7 @@ interface Archive extends Base, Pick<Wiki, 'getWatermark' | 'listWikiPages' | 'g
 }
 interface Conversation {
   recentMessages?: {
+    skipMemoryBackfill?: boolean;
     plain?: string;
     text?: string;
     sender?: string;
@@ -65,6 +66,10 @@ import { normalizeProfileGroupId } from './text-and-member-heuristics.js';
 import { prepareFor } from '../v5/star-map-graph.js';
 export { buildMemoryStarMapGraph } from '../v5/star-map-graph.js';
 
+function historicalMessages(st: Conversation) {
+  if (!Array.isArray(st.recentMessages)) return [];
+  return st.recentMessages.filter(row => row?.skipMemoryBackfill !== true);
+}
 type Entries = [string, Conversation][];
 type Deleted = (groupId: string, userId: string) => boolean;
 function backfillPrivateProfiles(
@@ -88,7 +93,7 @@ function backfillPrivateProfiles(
     ).get(privGid, uid);
     if (exists) continue;
     const hasRaw = Boolean(prepareFor(db)(`SELECT 1 FROM raw_events WHERE scope = ? LIMIT 1`).get(scope));
-    const msgs = Array.isArray(st.recentMessages) ? st.recentMessages : [];
+    const msgs = historicalMessages(st);
     let msgCount = 0;
     let interCount = 0;
     let lastSeenAt = 0;
@@ -184,7 +189,7 @@ function importInitialData(
       if (privateId && wasDeleted(groupId, privateId)) continue;
       const nameToUid = new Map<string, string>();
 
-      const msgs = Array.isArray(st.recentMessages) ? st.recentMessages : [];
+      const msgs = historicalMessages(st);
       for (const m of msgs) {
         if (!m || typeof m !== 'object') continue;
         const sender = String(m.sender || '').trim();

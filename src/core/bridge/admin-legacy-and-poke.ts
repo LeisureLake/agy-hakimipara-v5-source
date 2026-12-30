@@ -122,7 +122,7 @@ interface Dependencies {
   sanitizeRoleName(raw: string): string;
   allowed(kind: string, id: Id, cfg: Config, channel: string): boolean;
   agyDailySchedule: {
-    setSessionEnabled(key: string, enabled: boolean): void;
+    setSessionEnabled: ((key: string, enabled: boolean) => void) & { async?: (key: string, enabled: boolean) => Promise<unknown> };
     isSessionEnabled(key: string): boolean;
     getCurrentSlot(): { current?: { start: string; end: string; activity: string } };
   };
@@ -519,7 +519,9 @@ function createAdminHandler(input: HandlerGroups['commands'], reset: ResetServic
       if (plainContent !== '/life') {
         const enable = plainContent === '/life on';
         try {
-          agyDailySchedule.setSessionEnabled(key, enable);
+          const set = agyDailySchedule.setSessionEnabled;
+          if (set.async) await set.async(key, enable);
+          else agyDailySchedule.setSessionEnabled(key, enable);
         } catch (cause) {
           fallbackChannel.publish('bridge:daily-schedule-switch-failed', cause);
           await sendToQQ(key, '日程开关未保存，请检查原文件和写入权限后重试。');

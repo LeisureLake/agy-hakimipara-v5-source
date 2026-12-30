@@ -1,3 +1,4 @@
+import { consolePolicy } from '../v5/console-turn.js';
 import { suspendedByMode } from '../v5/lite-runtime-mode.js';
 import type { Incoming, Conversation, Ports } from './v5-console-contracts.js';
 export type { ReadBody, SendJson, Ports, ConsoleDependencies } from './v5-console-contracts.js';
@@ -760,7 +761,7 @@ function agentAccess(
           toolName: url.pathname,
           scopedReadOnlyMcp: cfg.socialV2?.fastPath?.scopedReadOnlyMcp ?? 'auto',
           denyWritesWithoutLease: cfg.socialV2?.fastPath?.denyWritesWithoutLease !== false,
-          turnPolicy: validLease,
+          turnPolicy: consolePolicy(activeTurnReadOnlyLeases,canonIdent,validLease),
           canonicalizeKey: (k) => canonicalV2Key(k) ?? '',
         });
         if (!scCheck.allowed) {

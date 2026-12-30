@@ -179,7 +179,7 @@ export async function postStickersOfficialPacksInstall({
     });
     const curDisabled = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
     if (curDisabled.includes(installed.packId)) {
-      persistDisabledPacks(curDisabled.filter((p) => p !== installed.packId));
+      await persistDisabledPacks((current: string[]) => current.filter((p) => p !== installed.packId));
     }
     if (typeof syncStickerLibrary === 'function') {
       await syncStickerLibrary(true).catch(() => null);
@@ -289,7 +289,7 @@ export async function postStickersOfficialPacksUninstall({
     }
     const curDisabled = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
     if (curDisabled.includes(removed.packId)) {
-      persistDisabledPacks(curDisabled.filter((p) => p !== removed.packId));
+      await persistDisabledPacks((current: string[]) => current.filter((p) => p !== removed.packId));
     }
     const latestCatalog = await listOfficialStickerPacks({
       userStickersDir: USER_STICKERS_DIR,

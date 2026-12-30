@@ -1,3 +1,4 @@
+import { runControl, markControlEvent } from './console-turn.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { AgSession } from '../agy/client-ls-and-external-turns.js';
 import { loadMonitor } from '../load-monitor.js';
@@ -129,6 +130,7 @@ export function _emitSessionEvent(this: AgyClientHost, sessionId: string, type: 
       },
     },
   };
+  markControlEvent(sessionId,envelope.payload.event);
   if (this._desiredFollows.size === 0 || this._desiredFollows.has(sessionId)) {
     for (const consumer of this._muxConsumers) {
       consumer.push(envelope);
@@ -147,7 +149,7 @@ export function _drainSessionQueue(this: AgyClientHost, sessionId: string) {
   session.currentTool = null;
   session.updatedAt = Date.now();
 
-  const donePromise = this._runTurn(session, job)
+  const donePromise = runControl(sessionId,job,()=>this._runTurn(session, job))
     .catch((error) => {
       this.log(`[agy-client] 会话 ${sessionId} 回合执行异常: ${(error as Error)?.message ?? error}`);
     })

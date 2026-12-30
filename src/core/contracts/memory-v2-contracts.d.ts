@@ -112,7 +112,7 @@ export type Input = Fields &
 
 export interface Context extends Omit<ConfigFiles<Config>, 'cfg'> {
   getCfg(): Config;
-  botPermissions: { getConfig(): object; updateConfig(body: Fields): object };
+  botPermissions: { getConfig(): object; updateConfig: { (body: Fields): object; async?(body: Fields): Promise<object> } };
   silenceJudge: ReturnType<typeof import('../silence-judge.js').createSilenceJudge>;
   sqliteMemory: Memory;
   semanticAux: Aux & { consolidateSleepWithLlm?: Aux['consolidateEventsWithLlm'] };

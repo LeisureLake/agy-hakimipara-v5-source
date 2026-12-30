@@ -186,6 +186,7 @@ export type Timing = NonNullable<ReturnType<typeof selectWakeWindow>['timing']> 
 export type Options = Partial<Parameters<typeof selectWakeWindow>[2]> & {
   wakeReason?: string | undefined;
   triggerSeq?: number;
+  consoleControl?: import('./console-turn.js').ControlFactory;
   prepTicket?: object;
   eventId?: Id;
   selfUserId?: Id;
@@ -278,6 +279,7 @@ export type Api = {
       wakeTiming?: object | undefined;
       lookupContinuation?: boolean;
       guidedWake?: boolean;
+      consoleControl?: import('./console-turn.js').ControlFactory | undefined;
       groupContext?: import('./shared-group-context.js').GroupContext;
       recallSignal?: AbortSignal;
       quickModel?: string;

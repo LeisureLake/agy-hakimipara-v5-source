@@ -211,12 +211,15 @@ export function atomicWriteJson(file: string, obj: unknown, options?: { allowInP
 }
 
 // Use only within an ordered read/modify/write operation. Sync callers retain their original contract.
-atomicWriteJson.async = async (file: string, obj: unknown, { allowInPlace = true } = {}) => {
+atomicWriteJson.async = async (file: string, obj: unknown, options: {
+  allowInPlace?: boolean; beforeCommit?: () => Promise<void>;
+} = {}) => {
+  const { allowInPlace = true, beforeCommit } = options;
   const key = writablePath(file);
   publishing.add(key);
   try {
     await snapshotBeforeWrite(file, true);
-    await publishAtomicText(file, JSON.stringify(obj, null, 2) + '\n', undefined, undefined, { allowInPlace });
+    await publishAtomicText(file, JSON.stringify(obj, null, 2) + '\n', undefined, undefined, { allowInPlace, ...(beforeCommit ? { beforeCommit } : {}) });
   } finally {
     publishing.delete(key);
   }

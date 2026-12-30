@@ -64,8 +64,9 @@ export function writeSync(file: string, data: object, trailingNewline = true) {
 const transient = (error: unknown) => ['EACCES', 'EBUSY', 'EPERM'].includes((error as NodeJS.ErrnoException)?.code ?? '');
 const delayRetry = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-async function writeInPlace(file: string, text: string) {
+async function writeInPlace(file: string, text: string, beforeCommit?: () => Promise<void>) {
   for (let attempt = 1; ; attempt++) {
+    if (beforeCommit) await beforeCommit();
     try {
       await fs.promises.writeFile(file, text, { encoding: 'utf8', mode: 0o600 });
       return;
@@ -78,7 +79,7 @@ async function writeInPlace(file: string, text: string) {
 
 export async function publishAtomicText(
   file: string, text: string, current: () => boolean = () => true,
-  stage: { renaming?: string } = {}, bridge?: { allowInPlace: boolean },
+  stage: { renaming?: string } = {}, bridge?: { allowInPlace: boolean; beforeCommit?: () => Promise<void> },
 ) {
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
   const tmp = temporaryPath(file);
@@ -91,6 +92,7 @@ export async function publishAtomicText(
       throw error;
     }
     for (let attempt = 0; current(); attempt++) {
+      if (bridge?.beforeCommit) await bridge.beforeCommit();
       try {
         stage.renaming = tmp;
         await fs.promises.rename(tmp, file);
@@ -100,7 +102,7 @@ export async function publishAtomicText(
         if (!transient(error)) throw error;
         if (attempt >= (bridge ? 3 : 2)) {
           if (!bridge?.allowInPlace || !current()) throw error;
-          await writeInPlace(file, text);
+          await writeInPlace(file, text, bridge.beforeCommit);
           return;
         }
         await delayRetry((bridge ? 40 : 25) * (attempt + 1));

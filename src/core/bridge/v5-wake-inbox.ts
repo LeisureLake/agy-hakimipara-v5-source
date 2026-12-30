@@ -261,8 +261,12 @@ export function recordWakeMessage(
       fallbackChannel.publish('bridge.wake-prompt-and-scheduler:notify:appendSocialV2Message.enqueueTask', cause);
     }
   }
+  // Social history is restored before pending L0 recovery. The legacy importer
+  // must not replay modern inbox rows, especially those excluded by policy.
+  const remember = cfg.socialV2?.memoryV2?.enabled !== false && !ownerContext?.isTargetKey?.(key);
+  if (waitForMemory || !remember) Object.assign(msg, { skipMemoryBackfill: true });
   saveSocialV2State({ key });
-  if (cfg.socialV2?.memoryV2?.enabled !== false && !ownerContext?.isTargetKey?.(key)) {
+  if (remember) {
     const evNick = sender && sender !== '私聊' ? sender : '';
     const event = {
       scope: key,
@@ -275,7 +279,11 @@ export function recordWakeMessage(
       habitEvidence,
       ts: msg.time,
     };
-    if (waitForMemory && sqliteMemory.recordEventAsync) waitForMemory(sqliteMemory.recordEventAsync(event));
+    if (waitForMemory && sqliteMemory.recordEventAsync) waitForMemory(
+      sqliteMemory.recordEventAsync({ ...event, messageId: msg.messageId }).catch(() => {
+        fallbackChannel.publish('bridge.wake-inbox:memory-write', new Error('L0 事件未能持久化'));
+      }),
+    );
     else sqliteMemory.recordEvent(event);
   }
   return msg;

@@ -448,7 +448,7 @@ async function postSocialV2ScheduleAdjust({ ctx, req, readBody, sendJson }: Insp
     return true;
   }
   try {
-    const res = ctx.agyDailySchedule.adjustCurrentOrUpcoming({
+    const res = await ctx.agyDailySchedule.adjustCurrentOrUpcoming.async({
       ...(body?.date !== undefined ? { dateStr: body.date } : {}),
       ...(body?.start !== undefined ? { start: body.start } : {}),
       ...(body?.end !== undefined ? { end: body.end } : {}),
@@ -460,7 +460,7 @@ async function postSocialV2ScheduleAdjust({ ctx, req, readBody, sendJson }: Insp
       ...(body?.withWhom !== undefined ? { withWhom: body.withWhom } : {}),
       ...(body?.mood !== undefined ? { mood: body.mood } : {}),
       ...(body?.reason !== undefined ? { reason: body.reason } : {}),
-    });
+    }, () => req.aborted || !!req.socket?.destroyed);
     sendJson(res);
   } catch (errValue) {
     const err = errValue as RouteError;

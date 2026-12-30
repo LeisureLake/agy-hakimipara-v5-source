@@ -36,7 +36,9 @@ export interface ScheduleOptions {
   getRoleName?: () => string;
   getStudioItems?: () => Asset[];
   chatJsonFn?: ((req: { systemPrompt: string; userPrompt: string; timeoutMs: number }) => Promise<{ slots?: unknown[] } | null>) | null;
-  atomicWriteJson?: typeof defaultAtomicWriteJson;
+  atomicWriteJson?: typeof defaultAtomicWriteJson & {
+    async?: (file: string, data: object, options?: { beforeCommit: () => Promise<void> }) => Promise<void>;
+  };
   log?: (text: string) => void;
 }
 export type Adjustment = Partial<Slot> & { dateStr?: string; nowMs?: number; reason?: string };

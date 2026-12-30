@@ -67,3 +67,189 @@ export function summarizeWork(rows){
  return {tokenFallbacks:rows.length,roleCards:rows.reduce((n,r)=>n+r.roleCards,0),
   tokenPeakMs:peak('tokenMs'),rolePeakMs:peak('roleMs'),consolePeakMs:peak('consoleMs')};
 }
+
+import {DatabaseSync} from 'node:sqlite';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {setTimeout as pause} from 'node:timers/promises';
+
+async function until(check,label,timeout=12000){
+ const start=performance.now();
+ while(!(await check())){
+  assert.ok(performance.now()-start<timeout,label);
+  await pause(25);
+ }
+}
+
+export async function createSyntheticModel(){
+ let turn,streams=0,unexpected=0;
+ const server=createServer(async(req,res)=>{
+  let raw='';
+  for await(const chunk of req) raw+=chunk;
+  if(req.url==='/v1/models')return res.end(JSON.stringify({data:[{id:'synthetic-model'}]}));
+  const next=turn;
+  if(!next || !JSON.parse(raw).stream || !raw.includes(next.marker)){
+   unexpected++;
+   res.writeHead(400);return res.end();
+  }
+  turn=null;
+  streams++;
+  next.received=true;
+  res.on('close',()=>{if(!res.writableEnded)next.cancelled=true});
+  next.reply=()=>{
+   res.writeHead(200,{'Content-Type':'text/event-stream'});
+   const usage={prompt_tokens:64,completion_tokens:12,total_tokens:76};
+   const item={role:'assistant',content:'<cat-reply>'+next.answer+'</cat-reply>'};
+   for(const delta of [item,{}])res.write('data: '+JSON.stringify({
+    choices:[{delta,finish_reason:delta.content?null:'stop'}],...(!delta.content?{usage}:{})
+   })+'\n\n');
+   res.end('data: [DONE]\n\n');
+  };
+ });
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ return {
+  config:{backendMode:'openai-compat',externalApi:{openaiApiKey:'fixture-only',
+   openaiBaseUrl:'http://127.0.0.1:'+server.address().port+'/v1',openaiModel:'synthetic-model'}},
+  expect(marker,answer){assert.ok(!turn);return turn={marker,answer};},
+  counts(){return {streams,unexpected}},
+  close(){server.closeAllConnections();server.close()}
+ };
+}
+
+async function liveCounts(request){
+ const {status}=await request('/api/live/status?limit=1');
+ const sessions=status.sessions.length;
+ const running=status.sessions.filter(row=>row.running).length;
+ const queued=status.sessions.reduce((n,row)=>n+row.queued,0);
+ assert.equal(status.activeTurns,running);
+ return {sessions,running,queued};
+}
+
+async function queueAndCancel({request,model,send,seq,key}){
+ const marker='sampleStop'+seq+'X';
+ const held=model.expect(marker,'mustCancel');
+ send(marker,501);
+ await until(()=>held.received,'no initial model request');
+ await request('/api/live/inject',{key,text:'sampleQueued'+seq+'X'});
+ const counts=await liveCounts(request);
+ assert.equal(counts.running,1);
+ assert.equal(counts.queued,1);
+ const {stopped}=await request('/api/live/abort',{key});
+ assert.equal(stopped,true);
+ await until(()=>held.cancelled,'mock request did not close');
+ await until(async()=>!(await liveCounts(request)).running,'session did not stop');
+ const after=await liveCounts(request);
+ assert.equal(after.queued,0);
+ return counts;
+}
+
+async function lockWindow({state,seq,model,send,replies,key}){
+ const memoryFile=path.join(state,'memory-v2.sqlite');
+ const memory=new DatabaseSync(memoryFile);
+ let bills;
+ try{
+  bills=new DatabaseSync(path.join(state,'runtime.db'));
+  const marker='sampleRetry'+seq+'X';
+  const query=memory.prepare('SELECT count(*) n FROM raw_events WHERE text=? AND is_self=0');
+  const bill=bills.prepare('SELECT coalesce(SUM(turns),0) n, sum(input_tokens) inputs, sum(output_tokens) outputs FROM token_daily_rollups');
+  const before=bill.get().n;
+  const journal=path.join(state,'token-usage.jsonl');
+  const landed=async()=>{
+   const content=await fs.readFile(journal,'utf8').catch(e=>{if(e.code==='ENOENT')return '';throw e});
+   return content.split('\n').filter(line=>line&&JSON.parse(line).k==='turn').length;
+  };
+  const prior=await landed();
+  const follow=model.expect(marker,'answer'+seq+'X');
+  const start=performance.now();
+  memory.exec('BEGIN IMMEDIATE');
+  send(marker,502);
+  await until(async()=>{
+   const names=await fs.readdir(memoryFile+'.pending').catch(e=>{if(e.code==='ENOENT')return [];throw e});
+   return names.some(n=>n.endsWith('.pending'));
+  },'event never staged',2500);
+  assert.equal(query.get(marker).n,0);
+  await pause(125);
+  memory.exec('ROLLBACK');
+  await until(()=>query.get(marker).n>0,'event never replayed');
+  const replayMs=performance.now()-start;
+  await until(()=>follow.received,'no followup');
+  bills.exec('BEGIN IMMEDIATE');
+  follow.reply();
+  await until(async()=>await landed()>prior,'no journal entry under lock',2500);
+  await pause(250);
+  assert.equal(bill.get().n,before);
+  bills.exec('ROLLBACK');
+  await until(()=>replies.length>0,'missing normal reply');
+  await until(()=>bill.get().n>before,'no bill recovery');
+  await pause(250);
+  assert.equal(query.get(marker).n,1);
+  const {n,inputs,outputs}=bill.get();
+  assert.equal(n,before+1);
+  assert.equal(n,Math.ceil(seq/5));
+  assert.equal(inputs,n*64);assert.equal(outputs,n*12);
+  assert.equal(memory.prepare('SELECT scope FROM raw_events WHERE text=?').get(marker).scope,key);
+  assert.equal(await landed(),prior+1);
+  assert.equal(replies.length,1);
+  assert.ok(replies[0].includes(follow.answer));
+  return {replayMs,roundTripMs:performance.now()-start,billTurns:n,inputs,outputs};
+ }finally{
+  memory.close();bills?.close();
+ }
+}
+
+export async function checkRecovery({dir,seq,request,model,send,replies,key}){
+ const start=performance.now();
+ const generateHour=8+seq%2;
+ const {config}=await request('/api/agy-schedule/config',{generateHour});
+ assert.equal(config.generateHour,generateHour);
+ const state=path.join(dir,'state');
+ const settings=JSON.parse(await fs.readFile(path.join(state,'agy-schedule','config.json'),'utf8'));
+ assert.equal(settings.generateHour,generateHour);
+ const scheduleMs=performance.now()-start;
+ // One cancellation and one billable reply per five-minute interval stay within the standard wake limits.
+ if(seq%5!==1){
+  const sample=await liveCounts(request);
+  assert.equal(model.counts().unexpected,0);
+  assert.equal(sample.running,0);
+  assert.equal(sample.queued,0);
+  assert.equal(replies.length,0);
+  return {scheduleMs,...sample};
+ }
+ const counts=await queueAndCancel({request,model,send,seq,key});
+ assert.equal(replies.length,0);
+ const metrics=await lockWindow({state,seq,model,send,replies,key});
+ const final=await liveCounts(request);
+ assert.equal(final.running,0);
+ assert.equal(final.queued,0);
+ const calls=model.counts();
+ assert.equal(calls.streams,Math.ceil(seq/5)*2);
+ assert.equal(calls.unexpected,0);
+ return {scheduleMs,...metrics,...counts,remaining:final.queued,cancelled:1,confirmed:replies.length,duplicates:Math.max(0,replies.length-1)};
+}
+
+export function summarizeRecovery(rows){
+ assert.ok(rows.length);
+ const totals={cycles:0,sessionPeak:0,queuedPeak:0,cancelled:0,confirmed:0,duplicates:0,scheduleWrites:0,
+  schedulePeakMs:0,replayPeakMs:0,roundTripPeakMs:0};
+ for(const {seq,recovery:r} of rows){
+  assert.ok(r&&Number.isSafeInteger(r.sessions)&&r.sessions>=1,'missing live session');
+  assert.ok(Number.isFinite(r.scheduleMs)&&r.scheduleMs>=0);
+  totals.sessionPeak=Math.max(totals.sessionPeak,r.sessions);
+  totals.schedulePeakMs=Math.max(totals.schedulePeakMs,r.scheduleMs);
+  totals.scheduleWrites++;
+  if(seq%5!==1){
+   assert.equal(r.running,0);assert.equal(r.queued,0);continue;
+  }
+  assert.equal(r.billTurns,Math.ceil(seq/5));
+  assert.equal(r.inputs,r.billTurns*64);assert.equal(r.outputs,r.billTurns*12);
+  assert.equal(r.running,1);assert.equal(r.queued,1);assert.equal(r.remaining,0);
+  assert.equal(r.cancelled,1);assert.equal(r.confirmed,1);assert.equal(r.duplicates,0);
+  assert.ok(Number.isFinite(r.replayMs)&&r.replayMs>=0);
+  assert.ok(Number.isFinite(r.roundTripMs)&&r.roundTripMs>=r.replayMs);
+  totals.cycles++;totals.confirmed+=r.confirmed;totals.cancelled+=r.cancelled;totals.duplicates+=r.duplicates;
+  totals.queuedPeak=Math.max(totals.queuedPeak,r.queued);
+  totals.replayPeakMs=Math.max(totals.replayPeakMs,r.replayMs);
+  totals.roundTripPeakMs=Math.max(totals.roundTripPeakMs,r.roundTripMs);
+ }
+ return totals;
+}

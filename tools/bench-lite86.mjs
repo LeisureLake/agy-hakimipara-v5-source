@@ -34,6 +34,8 @@ const configs={consolePort:port,consoleToken:token,ownerQQ:owner,allow:{private:
   onebot:{mode:'ws-reverse',reversePath:'/onebot/v11/ws',accessToken:token,launcher:{enabled:false}},
   sendDelayMs:0,backend:'agy-cli',agy:{backendMode:'cli'},wechat:{enabled:false},
   extensions:{scheduler:{enabled:true,allowedExtensions:[]}}, workspaceTitle:'synthetic'};
+const model=mixed&&process.env.HAKIMI_RECOVERY101==='1'?await mixed.createSyntheticModel():null;
+if(model)configs.agy=model.config;
 if(soak)assert.ok(rounds===1&&Number.isInteger(samples)&&samples>=1&&samples<=100);
 const probe=new URL('./slow-io89.mjs',import.meta.url).href;
 const monitor=`
@@ -84,7 +86,7 @@ async function request(route='/api/system/lite-runtime',body) {
  const res=await fetch(url+route,{method:body?'POST':'GET',headers:{'x-console-token':token,'content-type':'application/json'},
    body:JSON.stringify(body),signal:AbortSignal.timeout(2500)});
  const data=await res.json();
- assert.equal(data.ok,true,route+': '+JSON.stringify(data).slice(0,200));return data;
+ assert.equal(data.ok,true,'synthetic console request failed: '+route);return data;
 }
 async function startup(child) {
  const deadline=Date.now()+20000;
@@ -97,7 +99,8 @@ function ask(child,key) {
  const result=once(child,'message',{signal:AbortSignal.timeout(3500)});
  child.send(key);return result.then(([v])=>v)
 }
-async function qqProbe(id,concurrent){
+async function qqProbe(id,concurrent,dir){
+ const replies=[];let checking=false;
  const ws=new WebSocket(url.replace('http','ws')+'/onebot/v11/ws?access_token='+token);
  let received=0;
  const latency=[];
@@ -105,9 +108,11 @@ async function qqProbe(id,concurrent){
  ws.addEventListener('message',ev=>{
    const msg=JSON.parse(ev.data);
    const data={get_login_info:{user_id:900002,nickname:'bot'},get_group_list:[],get_friend_list:[],get_status:{online:true,good:true}};
+   if(model)assert.notEqual(msg.action,'send_group_msg','unexpected group delivery');
    if(msg.action==='send_private_msg'||msg.action==='send_msg'){
-     assert.equal(String(msg.params.user_id),String(owner),'unexpected recipient');
-     received++;
+     assert.ok(String(msg.params.user_id)===String(owner),'unexpected recipient');
+     if(checking)replies.push(JSON.stringify(msg.params.message));
+     else received++;
    }
    ws.send(JSON.stringify({echo:msg.echo,status:'ok',retcode:0,data:data[msg.action]??{message_id:received+1000}}));
  });
@@ -117,6 +122,12 @@ async function qqProbe(id,concurrent){
    await pause(300);
    const [work]=await Promise.all([concurrent?.(),exchange()]);
    if (soak && !idleOnly) { await pause(120); assert.equal(received,samples,'unexpected duplicate reply'); }
+   if(model){
+    checking=true;
+    const send=(text,offset)=>ws.send(JSON.stringify({time:Math.floor(Date.now()/1000),self_id:900002,post_type:'message',message_type:'private',sub_type:'friend',
+      user_id:owner,message_id:id*1000+offset,message:[{type:'text',data:{text}}],raw_message:text,sender:{user_id:owner,nickname:'test'}}));
+    work.recovery=await mixed.checkRecovery({dir,seq:id,request,model,send,replies,key:'qq:private:'+owner});
+   }
    return {latency:latency.sort((a,b)=>a-b)[Math.ceil(.95*latency.length)-1],work};
  } finally {ws.close()}
  async function exchange(){
@@ -142,7 +153,7 @@ async function observe(child,dir) {
  const start=performance.now();
  let previous=start,seq=0;
  const write=record=>console.log(JSON.stringify({at:new Date().toISOString(),...record}));
- write({event:'start',idleOnly,mixed93:!!mixed,seconds:soak,interval,samples,io:await ask(child,'io89')});
+ write({event:'start',idleOnly,mixed93:!!mixed,recovery101:!!model,seconds:soak,interval,samples,io:await ask(child,'io89')});
  do {
    await ask(child,'reset');
    seq++;
@@ -151,7 +162,7 @@ async function observe(child,dir) {
      if(mixed)await mixed.stageWindow(dir,seq);
      const probe=await qqProbe(seq,mixed?
        ()=>mixed.mixedWindow(dir,seq,request,()=>ask(child,'tokens93')):
-       async()=>{assert.equal((await request()).active,false)});
+       async()=>{assert.equal((await request()).active,false)},dir);
      replyP95ms=probe.latency;
      work=probe.work;
    }
@@ -243,4 +254,4 @@ try{
  }
  console.log(JSON.stringify({runtime:process.version,platform:process.platform,rounds,idle,samples,rows,averages},null,2));
  }
-}finally{await fs.rm(scratch,{recursive:true,force:true,maxRetries:5})}
+}finally{model?.close();await fs.rm(scratch,{recursive:true,force:true,maxRetries:5})}

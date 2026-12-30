@@ -1,3 +1,4 @@
+import { inOrder, writeJsonAsync } from './v5/atomic-json-writer.js';
 type Actions = Record<string, boolean>;
 type Data = Record<string, unknown>;
 type Input = {
@@ -243,9 +244,9 @@ function createPermissionState({
     return deepFreeze(JSON.parse(JSON.stringify(config)));
   }
 
-  function updateConfig(patch: Input = {}) {
+  function merge(patch: Input) {
     const src = patch && typeof patch === 'object' ? patch : {};
-    config = normalizeBotPermissions({
+    return normalizeBotPermissions({
       global: { ...config.global, ...(src.global || {}) },
       roles: {
         owner: { ...config.roles.owner, ...(src.roles?.owner || {}) },
@@ -255,9 +256,22 @@ function createPermissionState({
       groups: src.replaceGroups ? src.groups || {} : { ...config.groups, ...(src.groups || {}) },
       limits: { ...config.limits, ...(src.limits || {}) },
     });
+  }
+  function updateConfig(patch: Input = {}) {
+    config = merge(patch);
     save();
     return getConfig();
   }
+  updateConfig.async = (patch: Input = {}) => inOrder(filePath, async () => {
+    const next = merge(patch);
+    if (filePath) {
+      await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+      if (atomicWriteJson) await writeJsonAsync(atomicWriteJson, filePath, next);
+      else await fs.promises.writeFile(filePath, JSON.stringify(next, null, 2), 'utf8');
+    }
+    config = next;
+    return getConfig();
+  });
   return {
     get config() {
       return config;

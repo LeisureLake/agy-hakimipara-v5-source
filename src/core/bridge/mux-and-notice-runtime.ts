@@ -10,7 +10,7 @@ import { extractAndStripHakimiScoreBlocks } from '../v5/turn-rollover.js';
 import { stripHiddenProactiveTags } from '../owner-proactive.js';
 import { shouldConvertReplyToAutoVoice } from '../group-enhancements.js';
 import type { Guard, StreamState, Sent, Ports, MuxAssembly } from './v5-envelope-contracts.js';
-import { reasonIsValid, describeError } from './v5-envelope-context.js';
+import { handleControl, reasonIsValid, describeError } from './v5-envelope-context.js';
 
 import { envelopeServices, startCompletion, newProgress, type Turn, type Completed, type Reply } from './v5-envelope-context.js';
 import { makePlan, nudge, rejectUnsafe, chooseBubbles, completeTurn, type Plan, type Batch } from './v5-envelope-plan.js';
@@ -173,6 +173,8 @@ function createEnvelopeHandler(parts: MuxAssembly, state: ReturnType<typeof crea
         return;
       }
       if (!isCurrentSession(key, frame.sessionId)) return;
+      const controlled=handleControl({services,key,frame,cfg,currentMode,socialV2},trackTurnEvent);
+      if(controlled)return controlled;
       if (frame.event.type === 'turn/start') {
         startTurn(frame, key, currentMode, socialV2);
       }

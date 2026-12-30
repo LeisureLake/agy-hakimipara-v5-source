@@ -63,6 +63,22 @@ export async function handleUsage(input: SystemRequest) {
 
   return handleTokenReports(input);
 }
+function resetUsage({tokenLedger,runtimeDb,sendJson,log}: Pick<SystemRequest,'tokenLedger'|'sendJson'|'log'> & {runtimeDb:SystemRequest['runtimeDb']}) {
+  try {
+    if (runtimeDb?.resetTokenRollups) runtimeDb.resetTokenRollups(tokenLedger.reset);
+    else tokenLedger.reset();
+  } catch (cause) {
+    fallbackChannel.publish(
+      'routes.usage-and-system:cleanup:handleUsageAndSystemRoutes.resetTokenRollups', cause,
+    );
+    sendJson({ok:false,error:'账本或日汇总重置失败，请检查磁盘和数据库占用后重试'},503);
+    return true;
+  }
+  log('控制台：token 用量账本已重置');
+  sendJson({ ok: true });
+  return true;
+}
+
 function handleTokenReports({ url, req, sendJson, tokenLedger, runtimeDb, priceTable, log }: SystemRequest) {
   if (url.pathname === '/api/tokens/summary' || url.pathname.startsWith('/api/tokens/')) {
     if (req.headers['x-agent-token']) {
@@ -119,17 +135,7 @@ function handleTokenReports({ url, req, sendJson, tokenLedger, runtimeDb, priceT
       return true;
     }
     if (req.method === 'POST' && url.pathname === '/api/tokens/reset') {
-      tokenLedger.reset();
-      try {
-        runtimeDb?.resetTokenRollups?.();
-      } catch (cause) {
-        fallbackChannel.publish(
-          'routes.usage-and-system:cleanup:handleUsageAndSystemRoutes.resetTokenRollups', cause,
-        );
-      }
-      log('控制台：token 用量账本已重置');
-      sendJson({ ok: true });
-      return true;
+      return resetUsage({ tokenLedger, runtimeDb, sendJson, log });
     }
     sendJson({ ok: false, error: 'not found' }, 404);
     return true;

@@ -134,7 +134,7 @@ export interface InspectContext extends Pick<
   TOOL_LOG_FILE: string;
   readToolLog(limit: number): unknown[];
   readFeedbackEntries(): unknown[];
-  appendFeedbackEntry(entry: Fields): void;
+  appendFeedbackEntry: { (entry: Fields): void; async?(entry: Fields): Promise<void> };
   atomicWriteJson(path: string, data: unknown): void;
   bot: Bot;
   getBotForKey(key: string): Bot;

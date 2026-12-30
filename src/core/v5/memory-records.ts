@@ -256,7 +256,7 @@ export function createProfilesAndSearch(
 }
 
 export function createMemoryWriters(
-  { log, db, state }: MemoryRuntime,
+  runtime: MemoryRuntime,
   {
     resolveOwnerQq,
     resolveOwnerWechatId,
@@ -289,6 +289,7 @@ export function createMemoryWriters(
   { noteRoleBondTurn, applyRoleBondTagsForSession, growth }: ReturnType<typeof createDiaryAndGrowth>,
   { insertAffectionLog, vectorRecall }: ReturnType<typeof createProfilesAndSearch>,
 ) {
+  const { log, db, state } = runtime;
   const {
     privateTopic,
     reviewPrivateHabit,
@@ -323,7 +324,7 @@ export function createMemoryWriters(
     expandQqCompatibleScopes,
   });
   const { recordEvent, recordEventAsync } = createEventWriter({
-    origin: origins.token,
+    runtime,
     insertEvent:(scope,at,write)=>origins.insert('event',origins.token(scope),at,write),
     log,
     db,

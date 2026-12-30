@@ -1,3 +1,4 @@
+import { createBillProjection, type ProjectionPort } from './v5/bill-projection.js';
 import { fallbackChannel } from './runtime-error-telemetry.js';
 import type { Base, Axis, Eviction } from './v5/ledger-types.js';
 import { createReports } from './v5/ledger-reports.js';
@@ -31,6 +32,7 @@ type Journal = {
   model?: string | undefined;
   provider?: string | undefined;
   cost?: number;
+  billCost?: number | undefined;
   peak?: number;
   off?: number;
   estimated?: boolean;
@@ -38,6 +40,7 @@ type Journal = {
   maxSeq?: number;
 };
 type Options = {
+  projection?: ProjectionPort | undefined;
   file?: string;
   log?: (msg: string, err?: unknown) => void;
   priceTable?: PriceTable;
@@ -120,6 +123,7 @@ function createLedgerState({
   log = () => {},
   priceTable = DEFAULT_PRICE_TABLE,
   resolveKey,
+  projection,
   maxLines = 20000,
   now = () => Date.now(),
 }: Options = {}) {
@@ -140,6 +144,8 @@ function createLedgerState({
   const progress = {
     evictedDirty: false /** 落盘行数（含被覆盖的旧采样），用于决定何时压缩 */,
     journalLines: 0,
+    needsNewline: false,
+    readBlocked: false,
     lastIngestAt: 0,
     lastCompactedAt: 0,
     droppedLines: 0,
@@ -175,6 +181,7 @@ function createLedgerState({
   }
 
   return {
+    projection: createBillProjection(samples,priceTable,projection,log),
     file,
     log,
     priceTable,
@@ -271,6 +278,7 @@ function loadLedger({
         retry,
         model: record.model,
         provider: record.provider,
+        billCost: record.billCost,
         buckets,
       });
       const axis = retryAxis.get(sid);
@@ -292,9 +300,14 @@ function loadLedger({
     let raw;
     try {
       raw = fs.readFileSync(file, 'utf8');
-    } catch {
-      return; // 首次运行：文件还不存在
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        progress.readBlocked=true;
+        log('Token 账本读取失败，禁止写入与压缩，请检查存储后重启');
+      }
+      return;
     }
+    progress.needsNewline = raw.length > 0 && !raw.endsWith('\n');
     const lines = raw.split('\n');
     for (const line of lines) {
       if (!line) continue;
@@ -310,9 +323,10 @@ function loadLedger({
         applyRecord(record);
       } catch (error) {
         progress.droppedLines += 1;
-        log('token 账本：丢弃无法应用的行', error instanceof Error ? error.message : error);
+        log('token 账本：丢弃无法应用的行', (error as NodeJS.ErrnoException).code);
       }
     }
+    if (progress.droppedLines) log('Token 账本有损坏行，请先备份并核对用量');
   }
 
   load();
@@ -320,13 +334,16 @@ function loadLedger({
 function createJournal({ file, log, progress, baselines, samples, evicted, sessionSeen, now }: LedgerState) {
   // ── 落盘 ────────────────────────────────────────────────────────────────
   function appendLine(record: Journal) {
+    if (progress.readBlocked) return false;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.appendFileSync(file, `${JSON.stringify(record)}\n`, 'utf8');
+      fs.appendFileSync(file, `${progress.needsNewline ? '\n' : ''}${JSON.stringify(record)}\n`, 'utf8');
+      progress.needsNewline = false;
       progress.journalLines += 1;
       return true;
     } catch (error) {
-      log('token 账本：写入失败', error instanceof Error ? error.message : error);
+      progress.needsNewline = true;
+      log('token 账本：写入失败，未计入日汇总', (error as NodeJS.ErrnoException).code);
       return false;
     }
   }
@@ -335,6 +352,7 @@ function createJournal({ file, log, progress, baselines, samples, evicted, sessi
    * 把内存态整体重写回磁盘：顺带丢掉被覆盖的旧采样，控制文件体积。
    */
   function compact() {
+    if (progress.readBlocked || progress.droppedLines) return false;
     const out = [];
     for (const base of baselines.values()) {
       out.push({
@@ -360,6 +378,7 @@ function createJournal({ file, log, progress, baselines, samples, evicted, sessi
         retry: s.retry,
         model: s.model,
         provider: s.provider,
+        billCost: s.billCost,
         b: s.buckets,
       });
     }
@@ -386,12 +405,13 @@ function createJournal({ file, log, progress, baselines, samples, evicted, sessi
         mode: 0o600,
       });
       fs.renameSync(tmp, file);
+      progress.needsNewline = false;
       progress.journalLines = out.length;
       progress.evictedDirty = false;
       progress.lastCompactedAt = now();
       return true;
     } catch (error) {
-      log('token 账本：压缩失败', error instanceof Error ? error.message : error);
+      log('token 账本：压缩失败', (error as NodeJS.ErrnoException).code);
       try {
         fs.unlinkSync(tmp);
       } catch (cause) {
@@ -406,7 +426,7 @@ function createJournal({ file, log, progress, baselines, samples, evicted, sessi
   return { appendLine, compact };
 }
 function createCompactionPolicy(
-  { samples, maxLines, evicted, now, priceTable, progress, log }: LedgerState,
+  { samples, maxLines, evicted, now, priceTable, progress, log, projection }: LedgerState,
   compact: ReturnType<typeof createJournal>['compact'],
 ) {
   /**
@@ -425,8 +445,9 @@ function createCompactionPolicy(
     const targetSize = Math.max(1, Math.floor(maxLines * 0.85));
     const dropCount = Math.max(0, samples.size - targetSize);
     if (dropCount <= 0) return 0;
-    const ordered = [...samples.entries()].sort((a, b) => a[1].t - b[1].t);
-    for (let i = 0; i < dropCount; i += 1) {
+    const ordered = [...samples.entries()].filter(([id]) => !projection.pending.has(id)).sort((a, b) => a[1].t - b[1].t);
+    const actual = Math.min(dropCount,ordered.length);
+    for (let i = 0; i < actual; i += 1) {
       const [sampleId, sample] = ordered[i]!;
       samples.delete(sampleId);
       const acc = evicted.get(sample.sessionId) ?? {
@@ -459,7 +480,7 @@ function createCompactionPolicy(
       evicted.set(sample.sessionId, acc);
       progress.evictedDirty = true;
     }
-    return dropCount;
+    return actual;
   }
 
   function maybeCompact() {
@@ -472,9 +493,30 @@ function createCompactionPolicy(
 
   return maybeCompact;
 }
+function usageBuckets(raw: Usage) {
+  // Prefer explicit zeroes in modern fields over the old wire aliases.
+  return normalizeUsage({
+    ...raw,
+    inputTokens: raw.inputTokens ?? raw.input_tokens,
+    cacheReadTokens: raw.cacheReadTokens ?? raw.cache_read_tokens,
+    cacheWriteTokens: raw.cacheWriteTokens ?? raw.cache_write_tokens,
+    outputTokens: raw.outputTokens ?? raw.output_tokens,
+    reasoningTokens: raw.reasoningTokens ?? raw.thinking_tokens,
+  });
+}
+
+function rememberRetry(event: Event, seq: number, sessionId: string, retryAxis: Map<string,Axis>) {
+  const turn = Number(event.data?.turn);
+  const step = Number(event.data?.step);
+  if (!Number.isFinite(turn) || !Number.isFinite(step)) return;
+  const retry = Number.isFinite(Number(event.data?.retry)) ? Number(event.data?.retry) : 1;
+  const axis = retryAxis.get(sessionId);
+  if (!axis || axis.seq <= seq) retryAxis.set(sessionId,{turn,step,retry,seq});
+}
+
 type Writer = { appendLine: ReturnType<typeof createJournal>['appendLine']; maybeCompact: () => void };
 function createEventWriter(
-  { now, retryAxis, keyOf, samples, sessionSeen, progress }: LedgerState,
+  { now, retryAxis, keyOf, samples, sessionSeen, progress, projection, maxLines, priceTable, log }: LedgerState,
   { appendLine, maybeCompact }: Writer,
 ) {
   // ── 摄入 ────────────────────────────────────────────────────────────────
@@ -511,13 +553,7 @@ function createEventWriter(
     const eventProvider = provider ?? event.data?.provider;
 
     if (event.type === 'llm/retry-started') {
-      const turn = Number(event.data?.turn);
-      const step = Number(event.data?.step);
-      if (!Number.isFinite(turn) || !Number.isFinite(step)) return false;
-      const retry = Number.isFinite(Number(event.data?.retry)) ? Number(event.data?.retry) : 1;
-      const axis = retryAxis.get(sessionId);
-      if (axis && axis.seq > seq) return false;
-      retryAxis.set(sessionId, { turn, step, retry, seq });
+      rememberRetry(event,seq,sessionId,retryAxis);
       return false; // 轴本身不入账
     }
 
@@ -529,13 +565,18 @@ function createEventWriter(
     if (!Number.isFinite(turn) || !Number.isFinite(step)) return false;
     const axis = retryAxis.get(sessionId);
     const retry = axis && axis.turn === turn && axis.step === step ? axis.retry : 0;
-    const buckets = normalizeUsage(raw);
+    const buckets = usageBuckets(raw);
     if (totalTokensOf(buckets) === 0) return false;
 
     const key = keyOf(sessionId);
     const sk = sampleKeyOf(sessionId, turn, step, retry);
     const prev = samples.get(sk);
     if (prev && seq >= 0 && prev.seq >= seq) return false;
+
+    if (!prev && projection.pending.size >= maxLines) {
+      log('Token 日汇总待写已达上限，本次未受理，请检查数据库');
+      return false;
+    }
 
     const record = {
       k: 'turn',
@@ -549,7 +590,9 @@ function createEventWriter(
       model: eventModel ?? prev?.model,
       provider: eventProvider ?? prev?.provider,
       b: buckets,
+      billCost: priceUsage(buckets,{model:eventModel ?? prev?.model,at:t,table:priceTable}).cost.total,
     };
+    if (!appendLine(record)) return false;
     samples.set(sk, {
       sessionId,
       key,
@@ -560,11 +603,12 @@ function createEventWriter(
       retry,
       model: record.model,
       provider: record.provider,
+      billCost:record.billCost,
       buckets,
     });
     if (t > (sessionSeen.get(sessionId) ?? 0)) sessionSeen.set(sessionId, t);
     progress.lastIngestAt = now();
-    appendLine(record);
+    projection.enqueue(sk);
     maybeCompact();
     return true;
   }
@@ -620,13 +664,10 @@ function createBaselineWriter(
       prev.buckets.cacheWrite === buckets.cacheWrite &&
       prev.buckets.reasoning === buckets.reasoning &&
       prev.buckets.output === buckets.output;
-    baselines.set(sessionId, { sessionId, key, seq, t, model, provider, buckets });
-    if (t > (sessionSeen.get(sessionId) ?? 0)) sessionSeen.set(sessionId, t);
     // 内容与 seq 都没变的重复基线（重连重发）不再落盘：否则每重连一次就多一行，
     // 而 follow 集合只会增长，日志会被无意义地推大。
     if (same) return false;
-    progress.lastIngestAt = now();
-    appendLine({
+    if (!appendLine({
       k: 'base',
       t,
       sid: sessionId,
@@ -635,7 +676,10 @@ function createBaselineWriter(
       model,
       provider,
       b: buckets,
-    });
+    })) return false;
+    baselines.set(sessionId, { sessionId, key, seq, t, model, provider, buckets });
+    if (t > (sessionSeen.get(sessionId) ?? 0)) sessionSeen.set(sessionId, t);
+    progress.lastIngestAt = now();
     // 基线也要参与压缩判断：重连风暴会在每个会话上各追加一行基线，
     // 只靠 ingestEvent 触发压缩的话，这些行可能永远等不到一次压缩。
     maybeCompact();
@@ -685,6 +729,8 @@ export function createTokenLedger(options: Options = {}) {
       sessions: new Set([...baselines.keys(), ...sessionSeen.keys()]).size,
       baselines: baselines.size,
       samples: samples.size,
+      pendingBills: state.projection.pending.size,
+      readBlocked: progress.readBlocked,
       lastIngestAt: progress.lastIngestAt,
       lastCompactedAt: progress.lastCompactedAt,
       priceVersion: priceTable.version,
@@ -693,6 +739,15 @@ export function createTokenLedger(options: Options = {}) {
 
   /** 清空账本（控制台手动重置）。 */
   function reset() {
+    if (progress.readBlocked) throw Error('Token 账本不可读取，不能重置');
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '', { encoding: 'utf8', mode: 0o600 });
+    } catch (error) {
+      log('token 账本：重置失败', (error as NodeJS.ErrnoException).code);
+      throw Error('Token 账本重置失败');
+    }
+    state.projection.clear();
     baselines.clear();
     samples.clear();
     retryAxis.clear();
@@ -707,16 +762,12 @@ export function createTokenLedger(options: Options = {}) {
     progress.droppedLines = 0;
     progress.lastCompactedAt = 0;
     progress.journalLines = 0;
-    try {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, '', { encoding: 'utf8', mode: 0o600 });
-    } catch (error) {
-      log('token 账本：重置失败', error instanceof Error ? error.message : error);
-    }
     progress.lastIngestAt = 0;
+    progress.needsNewline = false;
   }
 
   loadLedger(state);
+  state.projection.replay();
 
   return {
     ingestEvent,

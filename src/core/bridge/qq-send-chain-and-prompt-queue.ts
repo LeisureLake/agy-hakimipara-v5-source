@@ -304,6 +304,7 @@ async function submitPrompt(
     let accepted;
     try {
       accepted = await api.sessions.prompt({
+        consoleControl:opts.consoleControl,
         ...groupWakeContext(base,turn,snapshot,finalPromptWithSlang.length),
         sessionId,
         mode: 'queue',

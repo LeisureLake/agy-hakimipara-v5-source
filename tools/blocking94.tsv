@@ -54,12 +54,17 @@
 1	edge	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#validateSubagentSendMessage.validateAttachmentReferences	repeat	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#isAllowedNativeMediaCachePath
 1	edge	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#validateSubagentSendMessage.validateAttachmentReferences	repeat	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#isAllowedStudioRefImagePath
 1	edge	potential-main	src/check.ts#<module>	call	src/launch.ts#launch
+1	edge	potential-main	src/core/admin-model-command.ts#createModelUpdates.applyExternalModelUpdate	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/admin-model-command.ts#createModelUpdates.applyUpdate	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/agy-client.ts#AgyApiClient.AgyApiClient	call	src/core/agy/prompt-budget-and-preview.ts#resolveAgyBinary
 1	edge	potential-main	src/core/agy-client.ts#AgyApiClient.AgyApiClient	call	src/core/v5/agy-client-sessions.ts#ensureStateExitHook
 1	edge	potential-main	src/core/agy-client.ts#AgyApiClient.AgyApiClient.syncWriteFn	call	src/core/agy/prompt-budget-and-preview.ts#atomicWriteJson
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createAdjustments.adjustCurrentOrUpcoming	call	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createAdjustments.@ArrowFunction	call	src/core/agy-daily-schedule.ts#createDayStore.@ArrowFunction
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createAdjustments.@ArrowFunction.@async[1]	call	src/core/agy-daily-schedule.ts#createAdjustments.adjustment
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createAdjustments.adjustCurrentOrUpcoming	call	src/core/agy-daily-schedule.ts#createAdjustments.adjustment
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createAdjustments.adjustCurrentOrUpcoming	call	src/core/agy-daily-schedule.ts#createDayStore.saveDay
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createAdjustments.adjustCurrentOrUpcoming	call	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createAdjustments.adjustment	call	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createAdjustments.adjustment	call	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot	call	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot	call	src/core/agy-daily-schedule.ts#createDayStore.dayForDisplay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot	call	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig
@@ -69,26 +74,33 @@
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync	call	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayBuilder.pickDayType	call	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayBuilder.pickDayType
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.@ArrowFunction
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.daySignature
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.getDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createDayStore.saveDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay	call	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.@ArrowFunction	call	src/core/agy-daily-schedule.ts#scheduleCommit.commit
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.@ArrowFunction.@commit[1]	call	src/core/agy-daily-schedule.ts#createDayStore.dayChange
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.@ArrowFunction.@commit[1]	injection	src/core/agy-daily-schedule.ts#createAdjustments.@ArrowFunction.@async[1]
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.dayChange	call	src/core/agy-daily-schedule.ts#createDayStore.daySignature
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.dayChange	call	src/core/agy-daily-schedule.ts#createDayStore.getDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.dayForDisplay	call	src/core/agy-daily-schedule.ts#createDayStore.getDay
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.daySignature	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.getDay	call	src/core/agy-daily-schedule.ts#createDayStore.daySignature
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays	repeat	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays.@map[0]
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays.@map[0]	call	src/core/agy-daily-schedule.ts#createDayStore.dayForDisplay
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	call	src/core/agy-daily-schedule.ts#createDayStore.daySignature
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	call	src/core/agy-daily-schedule.ts#createDayStore.getDay
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	call	src/core/agy-daily-schedule.ts#createDayStore.dayChange
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	call	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.@ArrowFunction.@commit[1]	call	src/core/agy-daily-schedule.ts#createScheduleConfig.configChange
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.@ArrowFunction.@commit[1]	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.configChange	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.isSessionEnabled	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides	call	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.setSessionEnabled	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.setSessionEnabled	call	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson
-1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig
+1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig	call	src/core/agy-daily-schedule.ts#createScheduleConfig.configChange
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig	call	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleHint.buildPromptInjection	call	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleHint.buildPromptInjection	call	src/core/agy-daily-schedule.ts#createDayBuilder.ensureDaySync
@@ -101,6 +113,9 @@
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleTimer.startAutoScheduler	call	src/core/agy-daily-schedule.ts#createScheduleTimer.runTick
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleTimer.startAutoScheduler	timer	src/core/agy-daily-schedule.ts#createScheduleTimer.startAutoScheduler.@setInterval[0]
 1	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleTimer.startAutoScheduler.@setInterval[0]	call	src/core/agy-daily-schedule.ts#createScheduleTimer.runTick
+1	edge	potential-main	src/core/agy-daily-schedule.ts#scheduleCommit.commit	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/agy-daily-schedule.ts#scheduleCommit.commit.@inOrder[1]	call	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson
+1	edge	potential-main	src/core/agy-daily-schedule.ts#scheduleCommit.commit.@inOrder[1]	injection	src/core/agy-daily-schedule.ts#createDayStore.@ArrowFunction.@commit[1]
 1	edge	potential-main	src/core/agy/bot-home-isolation.ts#inspectBotAgyHomeCredentials	call	src/core/agy/bot-home-isolation.ts#extensionStatus
 1	edge	potential-main	src/core/agy/bot-home-isolation.ts#inspectBotAgyHomeCredentials	call	src/core/agy/bot-home-isolation.ts#readHistoricalSyncTime
 1	edge	potential-main	src/core/agy/bot-home-isolation.ts#syncBotAgyHomeCredentials	call	src/core/agy/bot-home-isolation.ts#atomicCopyBufferRestricted
@@ -171,6 +186,7 @@
 1	edge	potential-main	src/core/bot-images.ts#telegramImage	call	src/core/bot-images.ts#botImage
 1	edge	potential-main	src/core/bot-permissions.ts#createBotPermissionsManager	call	src/core/bot-permissions.ts#createPermissionState
 1	edge	potential-main	src/core/bot-permissions.ts#createPermissionState	call	src/core/bot-permissions.ts#createPermissionState.load
+1	edge	potential-main	src/core/bot-permissions.ts#createPermissionState.@ArrowFunction	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/bot-permissions.ts#createPermissionState.updateConfig	call	src/core/bot-permissions.ts#createPermissionState.save
 1	edge	potential-main	src/core/bot-stickers.ts#botStickerShelf.add	call	src/core/bot-stickers.ts#botStickerShelf.read
 1	edge	potential-main	src/core/bot-stickers.ts#botStickerShelf.attachment	call	src/core/bot-stickers.ts#botStickerShelf.get
@@ -218,6 +234,7 @@
 1	edge	potential-main	src/core/bridge.ts#wireWake.resolveSessionRole	call	src/core/bridge/bootstrap-fs-and-lock.ts#createRoleResolver.resolveSessionRole
 1	edge	potential-main	src/core/bridge.ts#wireWhaleAdapter	call	src/core/bridge/lifecycle-and-whale-wiring.ts#assembleWhaleWeChatBridgeInstance
 1	edge	potential-main	src/core/bridge.ts#wireWhaleAdapter.@ArrowFunction	call	src/core/v5/whale-webhook.ts#createDedicatedServer.stopAll
+1	edge	potential-main	src/core/bridge/audit-and-tool-log.ts#createAuditAndToolLogManager.@ArrowFunction	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#availableCliPath	call	src/core/agy/prompt-budget-and-preview.ts#validateSafeAgyBinaryPath
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#availableCliPath	repeat	src/core/agy/prompt-budget-and-preview.ts#validateSafeAgyBinaryPath
 1	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticAndRolloverRuntime	call	src/core/config-snapshots.ts#createConfigSnapshotManager
@@ -364,9 +381,9 @@
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createExtraction.runSlangExtraction	call	src/core/bridge/slang-runtime.ts#createSlangStore.invalidateSlangLearnerSession
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createExtraction.runSlangExtraction	call	src/core/bridge/slang-runtime.ts#createSlangStore.saveSlangStore
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createFeedback.observeIncomingSlangReactionV2	call	src/core/bridge/slang-runtime.ts#createSlangStore.saveSlangStore
+1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession	call	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.acquire
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession	call	src/core/bridge/slang-runtime.ts#createSlangStore.invalidateSlangLearnerSession
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession	call	src/core/v5/atomic-json-writer.ts#inOrder
-1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession	call	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.acquire
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.acquire	call	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createSlangQuery.withSlangContext	call	src/core/meme-wiki-store.ts#createMemeWikiStore.lookupMemeWiki
 1	edge	potential-main	src/core/bridge/slang-runtime.ts#createSlangQuery.withSlangContext	call	src/core/v5/vector-index.ts#createVectorQueries.getSync
@@ -507,11 +524,12 @@
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages	call	src/core/v5/ref-image-studio.ts#generateImageViaOpenAiCompat
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages	call	src/core/v5/studio-fallback.ts#renderStudio
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages.currentStudio	call	src/core/ref-image-lib.ts#createStudioConfig.getStudioConfig
-1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost	call	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost	call	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.materials
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost	call	src/core/companion-state.ts#createCompanionSnapshot.getState
-1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost	call	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
+1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost	call	src/core/v5/qzone-media.ts#recentPosts.post
+1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost.@post[2]	call	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages
+1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost.@post[2]	call	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.materials	call	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.materials	call	src/core/agy-daily-schedule.ts#createScheduleHint.getActiveStudioLinkText
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.materials	call	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.publicFacts
@@ -1436,6 +1454,7 @@
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#createExtensionsAndStickersRoutes.handleExtensionsAndStickersRoutes	call	src/core/routes/extensions-and-stickers.ts#handleStickerLibrary
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#createExtensionsAndStickersRoutes.handleExtensionsAndStickersRoutes	call	src/core/routes/extensions-and-stickers.ts#handleStickerManagement
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#createExtensionsAndStickersRoutes.handleExtensionsAndStickersRoutes	call	src/core/v5/ref-image-routes.ts#handleRefImages
+1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleExtensions	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleExtensions	call	src/core/v5/extension-controls.ts#getExtensionsSetupGuide
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleExtensions	call	src/core/v5/extension-controls.ts#postExtensionsAction
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleExtensions	call	src/core/v5/extension-controls.ts#postExtensionsConfig
@@ -1449,6 +1468,7 @@
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleStickerManagement	call	src/core/v5/sticker-official-packs.ts#getStickersOfficialPacks
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleStickerManagement	call	src/core/v5/sticker-official-packs.ts#postStickersOfficialPacksInstall
 1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleStickerManagement	call	src/core/v5/sticker-official-packs.ts#postStickersOfficialPacksUninstall
+1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleStickerManagement	call	src/core/v5/sticker-operations.ts#postStickersBatchAction
 1	edge	potential-main	src/core/routes/fact-check.ts#createFactCheckRoutes.handleFactCheckRoutes	call	src/core/fact-check.ts#createFactCheckStore.clearRecords
 1	edge	potential-main	src/core/routes/idiom-analyzer.ts#createIdiomAnalyzerRoutes	call	src/core/idiom-analyzer.ts#initCustomIdiomDict
 1	edge	potential-main	src/core/routes/idiom-analyzer.ts#createIdiomAnalyzerRoutes.handleIdiomAnalyzerRoutes	call	src/core/idiom-analyzer.ts#clearCustomIdiomDict
@@ -1498,11 +1518,9 @@
 1	edge	potential-main	src/core/routes/shared-memory.ts#createSharedMemoryAndGenericRoutes.handleSharedMemoryAndGenericRoutes	call	src/core/routes/shared-memory.ts#handleSessionMemory
 1	edge	potential-main	src/core/routes/shared-memory.ts#createSharedMemoryAndGenericRoutes.handleSharedMemoryAndGenericRoutes	call	src/core/routes/shared-memory.ts#handleSharedAdmin
 1	edge	potential-main	src/core/routes/shared-memory.ts#createSharedMemoryAndGenericRoutes.handleSharedMemoryAndGenericRoutes	call	src/core/routes/shared-memory.ts#handleSharedDesktop
-1	edge	potential-main	src/core/routes/shared-memory.ts#handleBotSettings	call	src/core/bot-credentials.ts#botConfigStore.load
-1	edge	potential-main	src/core/routes/shared-memory.ts#handleBotSettings	call	src/core/bot-credentials.ts#botConfigStore.save
+1	edge	potential-main	src/core/routes/shared-memory.ts#createSharedMemoryAndGenericRoutes.handleSharedMemoryAndGenericRoutes	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/routes/shared-memory.ts#createSharedMemoryAndGenericRoutes.handleSharedMemoryAndGenericRoutes.@inOrder[1]	call	src/core/routes/shared-memory.ts#handleGenericAdmin
 1	edge	potential-main	src/core/routes/shared-memory.ts#handleBotSettings	call	src/core/chat-bots.ts#createChatBots.apply
-1	edge	potential-main	src/core/routes/shared-memory.ts#handleGenericAdmin	call	src/core/bot-credentials.ts#botConfigStore.load
-1	edge	potential-main	src/core/routes/shared-memory.ts#handleGenericAdmin	call	src/core/bot-credentials.ts#botConfigStore.save
 1	edge	potential-main	src/core/routes/shared-memory.ts#handleGenericAdmin	call	src/core/chat-bots.ts#createChatBots.manageSticker
 1	edge	potential-main	src/core/routes/shared-memory.ts#handleGenericAdmin	call	src/core/routes/shared-memory.ts#handleBotSettings
 1	edge	potential-main	src/core/routes/shared-memory.ts#handleSessionMemory	call	src/core/shared-memory.ts#createMemoryQuery.query
@@ -1531,6 +1549,7 @@
 1	edge	potential-main	src/core/routes/social-v2-media.ts#createStickerListHandler.listStickers	call	src/core/sticker-vector-index.ts#createStickerVectorIndex.getStats
 1	edge	potential-main	src/core/routes/social-v2-media.ts#createStickerListHandler.listStickers	call	src/core/v5/vector-index.ts#createVectorQueries.query
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#createWaitAndInspectRoutes.handleWaitAndInspectRoutes	call	src/core/routes/social-v2-wait-and-inspect.ts#createWaitAndInspectRoutes.handleWaitAndInspectRoutes.handleInspectionRequest
+1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#createWaitAndInspectRoutes.handleWaitAndInspectRoutes	call	src/core/v5/inspect-activity.ts#postSocialV2FeedbackClear
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#createWaitAndInspectRoutes.handleWaitAndInspectRoutes	call	src/core/v5/inspect-forward.ts#postSocialV2ForwardMedia
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#createWaitAndInspectRoutes.handleWaitAndInspectRoutes.handleInspectionRequest	call	src/core/routes/social-v2-wait-and-inspect.ts#getImagesVideoOrAudio
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#createWaitAndInspectRoutes.handleWaitAndInspectRoutes.handleInspectionRequest	call	src/core/routes/social-v2-wait-and-inspect.ts#postSocialV2ScheduleAdjust
@@ -1538,7 +1557,7 @@
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#createWaitAndInspectRoutes.handleWaitAndInspectRoutes.handleInspectionRequest	call	src/core/v5/inspect-media.ts#postImagesVideoNote
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#getImagesVideoOrAudio	call	src/core/routes/social-v2-wait-and-inspect.ts#lookupMediaCache
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#lookupMediaCache	call	src/core/v5/video-cache.ts#lookupLocalVideoCacheByMessage
-1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#postSocialV2ScheduleAdjust	call	src/core/agy-daily-schedule.ts#createAdjustments.adjustCurrentOrUpcoming
+1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#postSocialV2ScheduleAdjust	call	src/core/agy-daily-schedule.ts#createAdjustments.@ArrowFunction
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#readMediaItem.@ArrowFunction	call	src/core/native-media.ts#prepareNativeAudioFile
 1	edge	potential-main	src/core/routes/social-v2-wait-and-inspect.ts#readMediaItem.@ArrowFunction	call	src/core/v5/local-video.ts#prepareLocalVideoWithCache
 1	edge	potential-main	src/core/routes/social-v2-wake-and-wait.ts#createSocialV2WakeAndWaitRoutes.handleSocialV2WakeAndWaitRoutes	call	src/core/v5/social-settings.ts#handleSocialSettings
@@ -1631,8 +1650,14 @@
 1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.drainBills	repeat	src/core/runtime-db.ts#createBillQueue.attempt
 1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.submit	call	src/core/runtime-db.ts#createBillQueue.attempt
 1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.submit	call	src/core/runtime-db.ts#createBillQueue.drainBills
-1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.submit	injection	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.write
+1	edge	potential-main	src/core/runtime-db.ts#createBillQueue.submit	injection	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.@submit[0]
+1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries	call	src/core/v5/bill-projection.ts#createBillReceipts
+1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn	call	src/core/runtime-db.ts#createBillQueue.attempt
 1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn	call	src/core/runtime-db.ts#createBillQueue.submit
+1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.@attempt[0]	call	src/core/v5/bill-projection.ts#createBillReceipts.@ArrowFunction
+1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups	call	src/core/runtime-db.ts#withoutLockWait
+1	edge	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]	injection	src/core/token-ledger.ts#createTokenLedger.reset
+1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb	call	src/core/runtime-db.ts#createBillingQueries
 1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb	call	src/core/runtime-db.ts#openRuntimeStorage
 1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb.close	call	src/core/runtime-db.ts#createRuntimeDb.closeConnection
 1	edge	potential-main	src/core/runtime-db.ts#createRuntimeDb.close	callback	src/core/runtime-db.ts#createRuntimeDb.closeConnection
@@ -1729,6 +1754,7 @@
 1	edge	potential-main	src/core/soul-market.ts#createAdopter.adoptCard	call	src/core/v5/soul-market-services.ts#createLocalRoles.loadReceipts
 1	edge	potential-main	src/core/soul-market.ts#resolveAdoptionName	call	src/core/v5/soul-market-services.ts#createLocalRoles.loadReceipts
 1	edge	potential-main	src/core/soul-market.ts#snapshotBeforeAdoption	call	src/core/role-card.ts#saveRoleSnapshot
+1	edge	potential-main	src/core/state-acl.mts#createProtectedStage	call	src/core/state-acl.mts#secureEmptyStage
 1	edge	potential-main	src/core/state-acl.mts#hardenDir	call	src/core/state-acl.mts#hardenDir.chmodTree
 1	edge	potential-main	src/core/state-acl.mts#hardenDir	repeat	src/core/state-acl.mts#icacls
 1	edge	potential-main	src/core/state-acl.mts#hardenDir	repeat	src/core/state-acl.mts#verifyAcl
@@ -1828,6 +1854,8 @@
 1	edge	potential-main	src/core/v5/admin-appearance.ts#readBackground	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/v5/admin-appearance.ts#saveAppearance.@applyBoolFlag[1]	call	src/core/v5/whale-webhook.ts#createDedicatedServer.stopAll
 1	edge	potential-main	src/core/v5/admin-appearance.ts#saveAppearance.applyBoolFlag	injection	src/core/v5/admin-appearance.ts#saveAppearance.@applyBoolFlag[1]
+1	edge	potential-main	src/core/v5/admin-restart.ts#handleRuntimeMode	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/v5/admin-restart.ts#handleRuntimeRequest	call	src/core/v5/admin-restart.ts#handleRuntimeMode
 1	edge	potential-main	src/core/v5/admin-restart.ts#handleRuntimeRequest	call	src/core/v5/admin-restart.ts#postRestart
 1	edge	potential-main	src/core/v5/admin-restart.ts#postRestart	call	src/core/bridge-lifecycle.ts#readLiveSidecarGuardian
 1	edge	potential-main	src/core/v5/admin-restart.ts#postRestart	timer	src/core/v5/admin-restart.ts#postRestart.@setTimeout[0]
@@ -1875,11 +1903,14 @@
 1	edge	potential-main	src/core/v5/agy-settings.ts#postAgyConfig	call	src/core/v5/agy-settings.ts#validateAgyPreferences
 1	edge	potential-main	src/core/v5/agy-settings.ts#validateAgyPreferences	call	src/core/agy/prompt-budget-and-preview.ts#validateSafeAgyBinaryPath
 1	edge	potential-main	src/core/v5/atomic-json-writer.ts#createAsyncAtomicJsonWriter.flushSync	call	src/core/v5/atomic-json-writer.ts#writeSync
+1	edge	potential-main	src/core/v5/atomic-json-writer.ts#inOrder	injection	src/core/agy-daily-schedule.ts#scheduleCommit.commit.@inOrder[1]
 1	edge	potential-main	src/core/v5/atomic-json-writer.ts#inOrder	injection	src/core/bridge/slang-runtime.ts#createLearner.ensureSlangLearnerSession.acquire
+1	edge	potential-main	src/core/v5/atomic-json-writer.ts#inOrder	injection	src/core/routes/shared-memory.ts#createSharedMemoryAndGenericRoutes.handleSharedMemoryAndGenericRoutes.@inOrder[1]
 1	edge	potential-main	src/core/v5/atomic-json-writer.ts#inOrder	injection	src/core/v5/admin-appearance.ts#handleUiPrefs.@inOrder[1]
+1	edge	potential-main	src/core/v5/atomic-json-writer.ts#inOrder	injection	src/core/v5/qzone-media.ts#recentPosts.post.@inOrder[1]
 1	edge	potential-main	src/core/v5/backup-archive.ts#<module>	call	src/core/v5/backup-archive.ts#runArchive
 1	edge	potential-main	src/core/v5/backup-archive.ts#assemble	call	src/core/v5/backup-archive.ts#snapshot
-1	edge	potential-main	src/core/v5/backup-archive.ts#runArchive	call	src/core/state-acl.mts#hardenDir
+1	edge	potential-main	src/core/v5/backup-archive.ts#runArchive	call	src/core/state-acl.mts#createProtectedStage
 1	edge	potential-main	src/core/v5/backup-archive.ts#runArchive	call	src/core/v5/backup-archive.ts#assemble
 1	edge	potential-main	src/core/v5/backup-archive.ts#snapshot	call	src/core/v5/backup-archive.ts#omitRawEvents
 1	edge	potential-main	src/core/v5/bili-activity.ts#createCommentQuota.getCommentQuotaStatus	call	src/core/v5/bili-activity.ts#createCommentQuota.getTodayQuota
@@ -1937,6 +1968,8 @@
 1	edge	potential-main	src/core/v5/bili-video-reader.ts#createVideoReader.readVideo	call	src/core/v5/bili-video-reader.ts#readNative
 1	edge	potential-main	src/core/v5/bili-video-reader.ts#readNative	call	src/core/v5/bili-download.ts#createNativeDownloader.downloadBiliNativeVideo
 1	edge	potential-main	src/core/v5/bili-video-reader.ts#readNative	call	src/core/v5/bili-video-reader.ts#addDownloadedVideo
+1	edge	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.@ArrowFunction	call	src/core/v5/bill-projection.ts#createBillReceipts.apply
+1	edge	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.apply	call	src/core/v5/bill-projection.ts#reverseContribution
 1	edge	potential-main	src/core/v5/client-session.ts#ensureClientLsSlimMcpConfigSynced	repeat	src/core/client-ls/transcript-and-trajectory.ts#resolveGeminiRootDirs
 1	edge	potential-main	src/core/v5/client-session.ts#ensureClientLsSlimMcpConfigSynced	repeat	src/core/runtime-paths.ts#resolveDataDir
 1	edge	potential-main	src/core/v5/client-turn-poll.ts#createTurnWatcher	call	src/core/client-ls/transcript-and-trajectory.ts#createTranscriptFileWatcher
@@ -2107,6 +2140,7 @@
 1	edge	potential-main	src/core/v5/image-tools.ts#runFfmpeg.@ArrowFunction.@on[1]	call	src/core/v5/image-tools.ts#runFfmpeg.@ArrowFunction.readErrTail
 1	edge	potential-main	src/core/v5/image-tools.ts#runFfmpeg.@ArrowFunction.@setTimeout[0]	call	src/core/v5/image-tools.ts#runFfmpeg.@ArrowFunction.settle
 1	edge	potential-main	src/core/v5/image-tools.ts#runFfmpeg.@ArrowFunction.settle	call	src/core/v5/image-tools.ts#runFfmpeg.@ArrowFunction.closeErrFd
+1	edge	potential-main	src/core/v5/inspect-activity.ts#postSocialV2FeedbackClear	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/v5/inspect-delivery.ts#getSocialV2ScheduleView	call	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot
 1	edge	potential-main	src/core/v5/inspect-delivery.ts#getSocialV2ScheduleView	call	src/core/agy-daily-schedule.ts#createDayStore.dayForDisplay
 1	edge	potential-main	src/core/v5/inspect-delivery.ts#getSocialV2ScheduleView	call	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig
@@ -2153,13 +2187,13 @@
 1	edge	potential-main	src/core/v5/memory-edits.ts#postMemoryV2FactUndoSupersede	call	src/core/v5/memory-archives.ts#createFactArchive.undoSupersedeFact
 1	edge	potential-main	src/core/v5/memory-edits.ts#postMemoryV2HabitReview	call	src/core/v5/memory-private-topics.ts#createPrivateTopics.reviewPrivateHabit
 1	edge	potential-main	src/core/v5/memory-edits.ts#postMemoryV2TopicApproval	call	src/core/v5/memory-private-topics.ts#createPrivateTopics.setTopicApproval
+1	edge	potential-main	src/core/v5/memory-event-recovery.ts#createEventRecovery.drain	repeat	src/core/v5/memory-event-recovery.ts#insert
+1	edge	potential-main	src/core/v5/memory-event-recovery.ts#createEventRecovery.submit.@enqueue[0]	call	src/core/v5/memory-event-recovery.ts#insert
+1	edge	potential-main	src/core/v5/memory-event-recovery.ts#insert	call	src/core/v5/memory-event-recovery.ts#claim
+1	edge	potential-main	src/core/v5/memory-event-recovery.ts#insert	call	src/core/v5/memory-event-recovery.ts#expired
 1	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.applyEvent	call	src/core/v5/memory-event-writes.ts#storeEvidence
 1	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.applyEvent	call	src/core/v5/memory-event-writes.ts#updateInteractionProfile
-1	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.persist	repeat	src/core/v5/memory-event-writes.ts#createEventWriter.tryInsert
 1	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.recordEvent	call	src/core/v5/memory-event-writes.ts#createEventWriter.applyEvent
-1	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.recordEventAsync	call	src/core/v5/memory-event-writes.ts#createEventWriter.recordEventAsync.attempt
-1	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.recordEventAsync.attempt	call	src/core/v5/memory-event-writes.ts#createEventWriter.persist
-1	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.tryInsert	call	src/core/v5/memory-event-writes.ts#createEventWriter.applyEvent
 1	edge	potential-main	src/core/v5/memory-event-writes.ts#storeEvidence	callback	src/core/v5/memory-event-writes.ts#storeEvidence.@insertEvent[2]
 1	edge	potential-main	src/core/v5/memory-event-writes.ts#storeEvidence	injection	src/core/v5/memory-records.ts#createMemoryWriters.insertEvent
 1	edge	potential-main	src/core/v5/memory-event-writes.ts#updateDailyAffection	call	src/core/v5/memory-event-writes.ts#updateDailyAffection.commitAffectionUpdate
@@ -2307,11 +2341,17 @@
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createLike.likeFeed	call	src/core/v5/qzone-ledger.ts#createPostLedger.pushLedgerRecord
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createLike.likeFeed	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.ensureLedgerToday
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-actions.ts#checkPostLimits
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-actions.ts#createPublisher.readPublishReceipt
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-actions.ts#preparePost
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createPostLedger.pushLedgerRecord
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createPostLedger.trackFeedForReplies
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.ensureLedgerToday
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	repeat	src/core/v5/qzone-client-services.ts#createGatewayRequest.uploadSingleImageToQzone
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.readPublishReceipt	call	src/core/v5/qzone-actions.ts#createPublisher.rejectPublication
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.rejectPublication	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
+1	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.rejectPublication	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createRemoval.removeFeed	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createRemoval.removeFeed	call	src/core/v5/qzone-ledger.ts#createPostLedger.pushLedgerRecord
 1	edge	potential-main	src/core/v5/qzone-actions.ts#createRemoval.removeFeed	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.ensureLedgerToday
@@ -2363,6 +2403,8 @@
 1	edge	potential-main	src/core/v5/qzone-media.ts#qzoneAgent.chatJson.@withLocalImages[1]	call	src/core/client-ls-runner.ts#executeClientLsTurn
 1	edge	potential-main	src/core/v5/qzone-media.ts#qzonePhotos	repeat	src/core/v5/qzone-media.ts#qzonePhotos.@map[0]
 1	edge	potential-main	src/core/v5/qzone-media.ts#qzonePhotos.@map[0]	call	src/core/safe-fetch.ts#safeFetchBuffer
+1	edge	potential-main	src/core/v5/qzone-media.ts#recentPosts.post	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/v5/qzone-media.ts#recentPosts.post.@inOrder[1]	injection	src/core/bridge/v5-companion-qzone.ts#createQzonePosting.composePost.@post[2]
 1	edge	potential-main	src/core/v5/ref-image-routes.ts#addRefImage	call	src/core/ref-image-lib.ts#createReferenceWriter.add
 1	edge	potential-main	src/core/v5/ref-image-routes.ts#deleteRefImage	call	src/core/ref-image-lib.ts#createReferenceEditor.remove
 1	edge	potential-main	src/core/v5/ref-image-routes.ts#extractOutfit	call	src/core/ref-image-lib.ts#createReferenceWriter.add
@@ -2432,6 +2474,7 @@
 1	edge	potential-main	src/core/v5/role-import-and-prompts.ts#postRolesImportCard	call	src/core/v5/soul-market-assets.ts#createAvatarStorage.storeAvatarBytes
 1	edge	potential-main	src/core/v5/role-import-and-prompts.ts#postRolesImportCard	call	src/core/v5/soul-market-assets.ts#createSelfRefSync.syncRoleAvatarToSelfRef
 1	edge	potential-main	src/core/v5/role-import-and-prompts.ts#postRolesLorebook	call	src/core/lorebook.ts#createLorebookStorage.saveEntriesForRole
+1	edge	potential-main	src/core/v5/routes-extensions-and-stickers-services.ts#createRouteState.persistDisabledPacks	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/v5/routes-usage-and-system-services.ts#resolveSystemPorts	timer	src/core/v5/routes-usage-and-system-services.ts#resolveSystemPorts.@setInterval[0]
 1	edge	potential-main	src/core/v5/routes-usage-and-system-services.ts#resolveSystemPorts.@setInterval[0]	call	src/core/client-ls-maintenance.ts#cleanupArchivedCatConversations
 1	edge	potential-main	src/core/v5/routes-wallpaper-routes-services.ts#createWallpaperStore.buildStatusPayload	call	src/core/v5/routes-wallpaper-routes-services.ts#createWallpaperStore.inferResolvedMediaKind
@@ -2484,9 +2527,12 @@
 1	edge	potential-main	src/core/v5/sticker-official-packs.ts#getStickersOfficialPacks	call	src/core/sticker-pack-store.ts#listOfficialStickerPacks
 1	edge	potential-main	src/core/v5/sticker-official-packs.ts#postStickersOfficialPacksInstall	call	src/core/sticker-pack-store.ts#installOfficialStickerPack
 1	edge	potential-main	src/core/v5/sticker-official-packs.ts#postStickersOfficialPacksInstall	call	src/core/sticker-pack-store.ts#listOfficialStickerPacks
+1	edge	potential-main	src/core/v5/sticker-official-packs.ts#postStickersOfficialPacksInstall	call	src/core/v5/routes-extensions-and-stickers-services.ts#createRouteState.persistDisabledPacks
 1	edge	potential-main	src/core/v5/sticker-official-packs.ts#postStickersOfficialPacksUninstall	call	src/core/sticker-pack-store.ts#listOfficialStickerPacks
 1	edge	potential-main	src/core/v5/sticker-official-packs.ts#postStickersOfficialPacksUninstall	call	src/core/sticker-pack-store.ts#uninstallOfficialStickerPackAsync
+1	edge	potential-main	src/core/v5/sticker-official-packs.ts#postStickersOfficialPacksUninstall	call	src/core/v5/routes-extensions-and-stickers-services.ts#createRouteState.persistDisabledPacks
 1	edge	potential-main	src/core/v5/sticker-operations.ts#hashStickerEntries	repeat	src/core/sticker-ops.ts#computeImageDHashDetailedAsync
+1	edge	potential-main	src/core/v5/sticker-operations.ts#postStickersBatchAction	call	src/core/v5/routes-extensions-and-stickers-services.ts#createRouteState.persistDisabledPacks
 1	edge	potential-main	src/core/v5/sticker-operations.ts#postStickersBatchImport	call	src/core/sticker-ops.ts#importStickerBatchAsync
 1	edge	potential-main	src/core/v5/sticker-operations.ts#postStickersDedupScan	call	src/core/v5/sticker-operations.ts#hashStickerEntries
 1	edge	potential-main	src/core/v5/sticker-records.ts#loadStickerStore	call	src/core/v5/sticker-records.ts#saveStickerStore
@@ -2580,7 +2626,7 @@
 1	edge	potential-main	src/core/v5/upgrade-assistant.ts#buildCandidate	repeat	src/core/v5/upgrade-assistant.ts#prepareDatabase
 1	edge	potential-main	src/core/v5/upgrade-assistant.ts#command	call	src/core/v5/upgrade-assistant.ts#prepareUpgrade
 1	edge	potential-main	src/core/v5/upgrade-assistant.ts#command	call	src/core/v5/upgrade-assistant.ts#recoverUpgrade
-1	edge	potential-main	src/core/v5/upgrade-assistant.ts#isolated	call	src/core/state-acl.mts#hardenDir
+1	edge	potential-main	src/core/v5/upgrade-assistant.ts#isolated	call	src/core/state-acl.mts#createProtectedStage
 1	edge	potential-main	src/core/v5/upgrade-assistant.ts#isolated	injection	src/core/v5/upgrade-assistant.ts#prepareUpgrade.@isolated[2]
 1	edge	potential-main	src/core/v5/upgrade-assistant.ts#prepareDatabase	call	src/core/v5/backup-archive.ts#snapshot
 1	edge	potential-main	src/core/v5/upgrade-assistant.ts#prepareUpgrade	call	src/core/v5/upgrade-assistant.ts#isolated
@@ -2592,10 +2638,11 @@
 1	edge	potential-main	src/core/v5/usage-diagnostics.ts#handleDiagnostics	call	src/core/runtime-db.ts#createRuntimeDb.getQueueStats
 1	edge	potential-main	src/core/v5/usage-diagnostics.ts#handleDiagnostics	call	src/core/v5/usage-diagnostics.ts#handleClientMaintenance
 1	edge	potential-main	src/core/v5/usage-diagnostics.ts#handleTokenReports	call	src/core/runtime-db.ts#createBillingQueries.queryDailyBill
-1	edge	potential-main	src/core/v5/usage-diagnostics.ts#handleTokenReports	call	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups
-1	edge	potential-main	src/core/v5/usage-diagnostics.ts#handleTokenReports	call	src/core/token-ledger.ts#createTokenLedger.reset
+1	edge	potential-main	src/core/v5/usage-diagnostics.ts#handleTokenReports	call	src/core/v5/usage-diagnostics.ts#resetUsage
 1	edge	potential-main	src/core/v5/usage-diagnostics.ts#handleUsage	call	src/core/v5/usage-diagnostics.ts#handleTokenReports
 1	edge	potential-main	src/core/v5/usage-diagnostics.ts#handleUsage.buildSavingsSnapshot	call	src/core/runtime-metrics.ts#createMetricReport.getSnapshot
+1	edge	potential-main	src/core/v5/usage-diagnostics.ts#resetUsage	call	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups
+1	edge	potential-main	src/core/v5/usage-diagnostics.ts#resetUsage	call	src/core/token-ledger.ts#createTokenLedger.reset
 1	edge	potential-main	src/core/v5/vector-index.ts#createVectorQueries.getSync	call	src/core/v5/vector-index.ts#createVectorQueries.query
 1	edge	potential-main	src/core/v5/vector-index.ts#createVectorQueries.getSync	injection	src/core/slang-vector-index.ts#createSlangVectorIndex.isReadyModel
 1	edge	potential-main	src/core/v5/vector-index.ts#createVectorQueries.getSync	injection	src/core/sticker-vector-index.ts#createStickerVectorIndex.isReadyForActiveModel
@@ -2820,11 +2867,11 @@
 1	edge	potential-main	src/core/v5/whitelist-settings.ts#postSecurity	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createCurrentSlot.getCurrentSlot
 1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay
+1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createDayStore.@ArrowFunction
 1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createDayStore.dayForDisplay
 1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays
-1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createDayStore.saveDay
+1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createScheduleConfig.@ArrowFunction
 1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createScheduleConfig.getConfig
-1	edge	potential-main	src/core/v5/workspace-settings.ts#handleAgySchedule	call	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig
 1	edge	potential-main	src/core/v5/workspace-settings.ts#postCompanionConfig	call	src/core/companion-state.ts#createCompanionSnapshot.getSnapshot
 1	edge	potential-main	src/core/v5/workspace-settings.ts#postCompanionScheduleRegenerate	call	src/core/companion-state.ts#createCompanionActivities.regenerateSchedule
 1	edge	potential-main	src/core/v5/workspace-settings.ts#postGroupStylesAdd	call	src/core/group-style.ts#createStyleLearning.addManual
@@ -3513,12 +3560,18 @@
 1	site	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#loadRegisteredCatConversationMap	fs.existsSync	loop	plain	dbdded13fce045ffc6b024b3
 1	site	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#loadRegisteredCatConversationMap	fs.readFileSync	loop	plain	54ccf498cfd88820ff32ccbe
 1	site	potential-main	src/core/agy-client.ts#AgyApiClient.AgyApiClient	fs.existsSync	once	&&	98e3530698e93e74b2811a82
+1	site	potential-main	src/core/agy-client.ts#AgyApiClient.AgyApiClient	json.inject	src/core/agy-client.ts#AgyApiClient.AgyApiClient.syncWriteFn	c784fb00dc59dde4b9a7cf6a
 1	site	potential-main	src/core/agy-client.ts#AgyApiClient._binaryExists	fs.statSync	once	plain	02b43240d4a55d4e1fc04b43
 1	site	potential-main	src/core/agy-daily-schedule.ts#createDayStore.getDay	fs.readFileSync	once	plain	71e25c81aa5b2151833404fe
 1	site	potential-main	src/core/agy-daily-schedule.ts#createDayStore.listRecentDays	fs.readdirSync	once	plain	e944830c48aad7d3d39d4251
+1	site	potential-main	src/core/agy-daily-schedule.ts#createDayStore.saveDay	json.port	structural	4dea9af0eb81a5764d52a41f
 1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.fileStatSig	fs.statSync	once	plain	9079e658f857ce17880f1d24
 1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readConfig	fs.readFileSync	once	if	68a09797ac1e733268d41aeb
 1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.readSessionOverrides	fs.readFileSync	once	plain	be510ae06aa78a41bd5e9b32
+1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.setSessionEnabled	json.port	structural	1cd1cc7a0b46412ac26c69f2
+1	site	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.updateConfig	json.port	structural	88bc770371275e1f4b2f822c
+1	site	potential-main	src/core/agy-daily-schedule.ts#setupSchedule	json.inject	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson	21e1b371aa530caa28d2de59
+1	site	potential-main	src/core/agy-daily-schedule.ts#setupSchedule	json.inject	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson	c4abd237c8799af2fd55e6ab
 1	site	potential-main	src/core/agy/bot-home-isolation.ts#atomicCopyBufferRestricted	fs.mkdirSync	once	plain	931ee0ed80d63f93c0435cf3
 1	site	potential-main	src/core/agy/bot-home-isolation.ts#atomicCopyBufferRestricted	fs.renameSync	once	catch	23a7d1e888f9ffca612c6537
 1	site	potential-main	src/core/agy/bot-home-isolation.ts#atomicCopyBufferRestricted	fs.renameSync	once	plain	23a7d1e888f9ffca612c6537
@@ -3552,7 +3605,9 @@
 1	site	potential-main	src/core/agy/prompt-budget-and-preview.ts#resolvePinnedAgyBinary	fs.statSync	once	||	f3385089011e646a5f45afc4
 1	site	potential-main	src/core/agy/prompt-budget-and-preview.ts#validateSafeAgyBinaryPath	fs.statSync	once	if	0c7012ed62283c39f0714fbb
 1	site	potential-main	src/core/bili-client.ts#createAccount.clearStateCacheOnAccountChange	fs.unlinkSync	once	plain	28bc222de05e71105db4081c
+1	site	potential-main	src/core/bili-client.ts#createClientServices	json.inject	src/core/bili-client.ts#createStorage.getStableDevId	84351a37f802978337e754f9
 1	site	potential-main	src/core/bili-client.ts#createLogin.logout	fs.unlinkSync	once	plain	1ad0593a73a357df73b1421e
+1	site	potential-main	src/core/bili-client.ts#createStorage	json.inject	src/core/bili-client.ts#createStorage.getStableDevId	84351a37f802978337e754f9
 1	site	potential-main	src/core/bili-client.ts#createStorage.getStableDevId	fs.mkdirSync	once	plain	ec2271401bbe930a0d1f07a2
 1	site	potential-main	src/core/bili-client.ts#createStorage.getStableDevId	fs.readFileSync	once	plain	dfceaacb95e15cea0ea4b268
 1	site	potential-main	src/core/bili-client.ts#createStorage.getStableDevId	fs.writeFileSync	once	plain	966673e63de07ddd7d8b26fe
@@ -3573,14 +3628,17 @@
 1	site	potential-main	src/core/bili/helpers-and-wbi.ts#atomicWriteSecretJson	fs.writeFileSync	once	plain	1194f57c29c02c403e73a2eb
 1	site	potential-main	src/core/bili/helpers-and-wbi.ts#readJsonSafe	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/bot-credentials.ts#botConfigStore.load	fs.existsSync	once	plain	c580f9bb33eacf4318e91a07
+1	site	potential-main	src/core/bot-credentials.ts#botConfigStore.persist.commit	json.port	structural	65c2b2162af2822bbe40e550
 1	site	potential-main	src/core/bot-credentials.ts#botConfigStore.save	fs.existsSync	once	plain	c580f9bb33eacf4318e91a07
 1	site	potential-main	src/core/bot-history.ts#botHistoryStore.clear	fs.rmSync	once	plain	4f2f92a03b7663c453839970
 1	site	potential-main	src/core/bot-history.ts#botHistoryStore.read	fs.existsSync	once	plain	b68f1f8f3c2113b1ca946802
 1	site	potential-main	src/core/bot-history.ts#botHistoryStore.read	fs.readFileSync	once	plain	fd6abe868c76ea348876c05f
+1	site	potential-main	src/core/bot-history.ts#botHistoryStore.write	json.port	structural	8ede82a3b48e56608c64b1b2
 1	site	potential-main	src/core/bot-permissions.ts#createPermissionState.load	fs.existsSync	once	||	e897344f91a104c9a90af66a
 1	site	potential-main	src/core/bot-permissions.ts#createPermissionState.load	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/bot-permissions.ts#createPermissionState.save	fs.mkdirSync	once	plain	6df179aa75645f2f5c777a06
 1	site	potential-main	src/core/bot-permissions.ts#createPermissionState.save	fs.writeFileSync	once	else	7e5a73794b98341fb774bfdd
+1	site	potential-main	src/core/bot-permissions.ts#createPermissionState.save	json.port	structural	55a43a0139e9a26929ff2d0c
 1	site	potential-main	src/core/bot-stickers.ts#botStickerShelf.read	fs.existsSync	once	plain	b68f1f8f3c2113b1ca946802
 1	site	potential-main	src/core/bot-stickers.ts#botStickerShelf.read	fs.readFileSync	once	if	fd6abe868c76ea348876c05f
 1	site	potential-main	src/core/bridge-lifecycle.ts#clearSidecarGuardianStamp	fs.existsSync	once	plain	63acc0dafc995bacaedafb7b
@@ -3604,6 +3662,7 @@
 1	site	potential-main	src/core/bridge-lifecycle.ts#writeSidecarGuardianStamp	fs.writeFileSync	once	catch	5f78e5680aa2e78f57289e35
 1	site	potential-main	src/core/bridge-lifecycle.ts#writeSidecarGuardianStamp	fs.writeFileSync	once	plain	2cf08f35808556477b6b75e2
 1	site	potential-main	src/core/bridge.ts#@ArrowFunction	fs.readFileSync	once	plain	7fe06f89c71ef481bec01669
+1	site	potential-main	src/core/bridge/audit-and-tool-log.ts#createAuditAndToolLogManager.appendFeedbackEntry	json.port	structural	81be5f00ac9fa3a09f5208a0
 1	site	potential-main	src/core/bridge/audit-and-tool-log.ts#createAuditAndToolLogManager.readToolLog	fs.readFileSync	once	plain	5530a45abc0a9c26ada3db7a
 1	site	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticAndRolloverRuntime	fs.mkdirSync	once	plain	c952fe559cf1e76de6208d25
 1	site	potential-main	src/core/bridge/bootstrap-fs-and-lock.ts#atomicWriteText	fs.existsSync	once	finally	1b7eb3daccf4246f26dfa5c1
@@ -3642,6 +3701,7 @@
 1	site	potential-main	src/core/bridge/bootstrap-fs-and-lock.ts#renameWithRetry	fs.renameSync	loop	plain	82643d31bf86d148a14d4102
 1	site	potential-main	src/core/bridge/bootstrap-fs-and-lock.ts#writeFileSyncWithRetry	Atomics.wait	loop	catch	0347bbfda380aea6ec5574dc
 1	site	potential-main	src/core/bridge/bootstrap-fs-and-lock.ts#writeFileSyncWithRetry	fs.writeFileSync	loop	plain	32e251475004102bd765d5ec
+1	site	potential-main	src/core/bridge/delivery-cursors.ts#createCursorState.saveDeliveryCursors	json.port	structural	a82df1c2699bd6372adab12c
 1	site	potential-main	src/core/bridge/role-preset-files.ts#createPresets.backupPresetFile	fs.copyFileSync	once	plain	50a7fe937fedeb54e06b1b27
 1	site	potential-main	src/core/bridge/role-preset-files.ts#createPresets.backupPresetFile	fs.mkdirSync	once	plain	ce28980b45c3eaa476fb25fe
 1	site	potential-main	src/core/bridge/role-preset-files.ts#createPresets.backupPresetFile	fs.readdirSync	once	plain	55e8fc1a711fe2db98902908
@@ -3665,8 +3725,10 @@
 1	site	potential-main	src/core/bridge/role-preset-files.ts#createRoleEditor.writeRoleContent	fs.statSync	once	plain	1bf79df7223040f9cb315b06
 1	site	potential-main	src/core/bridge/slang-runtime.ts#createSlangStore.invalidateSlangLearnerSession	fs.unlinkSync	once	plain	f0c28214e30f1bcbfc1fe58d
 1	site	potential-main	src/core/bridge/social-v2-persistence.ts#createPromptStorage.loadInitialPrompts	fs.readFileSync	once	plain	555e010ba25a5b2af0c074a4
+1	site	potential-main	src/core/bridge/social-v2-persistence.ts#createPromptStorage.saveInitialPrompts	json.port	structural	0a6c34e1939646011fed5ece
 1	site	potential-main	src/core/bridge/social-v2-wake-and-role-helpers.ts#createRoleHints.roleRawContent	fs.readFileSync	once	plain	8f1c90258061a547a012135a
 1	site	potential-main	src/core/bridge/social-v2-wake-and-role-helpers.ts#createRoleHints.roleRawContent	fs.statSync	once	plain	9eb6fad39007dff39d7b7919
+1	site	potential-main	src/core/bridge/social-v2-wake-and-role-helpers.ts#createRoleInjections.flushRoleInjectStoreSync	json.port	structural	b7b91027e815fee33894c3b4
 1	site	potential-main	src/core/bridge/social-v2-wake-and-role-helpers.ts#createRoleInjections.roleCardSignature	fs.statSync	once	plain	5c87a935a24125a014b71c86
 1	site	potential-main	src/core/bridge/social-v2-wake-and-role-helpers.ts#createRoleInjections.roleInjectStore	fs.readFileSync	once	plain	c4c0f097e0290b9ce01d7830
 1	site	potential-main	src/core/bridge/sticker-library-runtime.ts#createLocalCatalog.scanLocalStickerEntries.@filter[0]	fs.existsSync	once	plain	a7f6981aeca43d076dd5a029
@@ -3674,8 +3736,12 @@
 1	site	potential-main	src/core/bridge/sticker-library-runtime.ts#createLocalCatalog.scanLocalStickerEntries.getPackMeta	fs.readFileSync	once	if	6761213836c2f3a518297e6f
 1	site	potential-main	src/core/bridge/sticker-library-runtime.ts#createLocalCatalog.scanLocalStickerEntries.walk	fs.readdirSync	once	plain	51bd827a2c0c5da17ec1ab5c
 1	site	potential-main	src/core/bridge/v5-bridge-bootstrap.ts#wireStores	fs.mkdirSync	once	plain	8fcb97131b14e5c4bc45f80b
+1	site	potential-main	src/core/bridge/v5-bridge-bootstrap.ts#wireStores	json.inject	src/core/bridge/v5-bridge-bootstrap.ts#wireStores.atomicWriteJson	17072af84cd6f18e123b8268
+1	site	potential-main	src/core/bridge/v5-companion-generic.ts#createChannelRuntime	json.inject	src/core/bridge/v5-companion-generic.ts#createChannelRuntime.saveQuota	85a5bbeb3e8e345dc0dc7c3d
 1	site	potential-main	src/core/bridge/v5-companion-generic.ts#createChannelRuntime.loadQuota	fs.existsSync	once	plain	2a57616973c02dabdc33ca91
 1	site	potential-main	src/core/bridge/v5-companion-generic.ts#createChannelRuntime.loadQuota	fs.readFileSync	once	if	d2aaba4fde202d2d473834fe
+1	site	potential-main	src/core/bridge/v5-companion-generic.ts#createChannelRuntime.saveQuota	json.port	structural	111adbf5e31f21eaee328612
+1	site	potential-main	src/core/bridge/v5-companion-jobs.ts#createUpdateCheck.checkAndNotifyOwnerUpdate	json.port	structural	911be5010a831aa18181334d
 1	site	potential-main	src/core/bridge/v5-console-pages.ts#listenConsoleServer.@once[1]	fs.existsSync	loop	plain	c580f9bb33eacf4318e91a07
 1	site	potential-main	src/core/bridge/v5-console-pages.ts#serveConsolePage	fs.readFileSync	once	if	7eeb0630a9a902c1aa118f63
 1	site	potential-main	src/core/bridge/v5-console-response.ts#getCachedConsoleIndexPayload	zlib.brotliCompressSync	once	if	d6e8c575796c2af659658fcb
@@ -3684,7 +3750,9 @@
 1	site	potential-main	src/core/bridge/v5-console-response.ts#readStaticAssetWithGzipCache	fs.readFileSync	once	plain	fcc8a59e49da7706d5f9f820
 1	site	potential-main	src/core/bridge/v5-console-response.ts#readStaticAssetWithGzipCache	fs.statSync	once	plain	9e6b0616eb0e5f35ad516970
 1	site	potential-main	src/core/bridge/v5-console-response.ts#readStaticAssetWithGzipCache	zlib.gzipSync	once	if	f41360c28c600f37d0dd0432
+1	site	potential-main	src/core/bridge/v5-contacts-cache.ts#createContactCache.writeContactsCacheSnapshot	json.port	structural	7fba6e70ba8a7d1a376357c2
 1	site	potential-main	src/core/bridge/v5-contacts-cache.ts#createWechatMap.seedWechatEntityIdsFromIdMap	fs.statSync	once	if	46996f46685c24126c7ce6b2
+1	site	potential-main	src/core/bridge/v5-incoming-commands.ts#handleIdiomAdmin	json.port	structural	012f4dcbefe77f590d5afd1b
 1	site	potential-main	src/core/bridge/v5-media-digest.ts#readDigestVideo	fs.existsSync	once	if	a85d1a69ab65383b08ae3633
 1	site	potential-main	src/core/bridge/v5-media-digest.ts#readDigestVideo	fs.existsSync	once	if	ab7c9eb0487afe5fd5bfa538
 1	site	potential-main	src/core/bridge/v5-media-digest.ts#readDigestVideo	fs.existsSync	once	if→||	fc85785aa003d762475d2b3b
@@ -3706,6 +3774,7 @@
 1	site	potential-main	src/core/bridge/v5-media-video.ts#readExtractedVideo	fs.realpathSync	once	if	586247df2dac1dea1e1e770c
 1	site	potential-main	src/core/bridge/v5-media-video.ts#readExtractedVideo	fs.realpathSync	once	plain	a12e623ebd8a58ef77ee2969
 1	site	potential-main	src/core/bridge/v5-media-video.ts#readExtractedVideo	fs.statSync	once	plain	2d04dd9bbded04e72bdca6fc
+1	site	potential-main	src/core/bridge/v5-owner-alarms.ts#createScheduleEdits.adjustOwnerSlotByBotV2	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/bridge/v5-wake-media-hints.ts#buildImageReferences	fs.existsSync	once	if→else→if→&&	96449795eca9e90537d3f7ca
 1	site	potential-main	src/core/bridge/v5-whale-vision.ts#createVisionServices.stageWhaleVisionMediaCacheFile	fs.existsSync	once	plain	e897344f91a104c9a90af66a
 1	site	potential-main	src/core/bridge/v5-whale-vision.ts#createVisionServices.stageWhaleVisionMediaCacheFile	fs.mkdirSync	once	plain	f0ee9549a9f1049a9ce88051
@@ -3761,9 +3830,12 @@
 1	site	potential-main	src/core/codex-imagegen.ts#resolveCodexBinary	fs.statSync	loop	plain	700a655d182d19e8cf0215e3
 1	site	potential-main	src/core/codex-imagegen.ts#resolveCodexBinary.@reduce[0]	fs.statSync	once	plain	ab291d9aca8945ecb75bb4ce
 1	site	potential-main	src/core/companion-state.ts#createCompanionStore.loadState	fs.readFileSync	once	plain	6876a67b2891a859ab08dabe
+1	site	potential-main	src/core/config-snapshots.ts#createConfigSnapshotManager	json.inject	src/core/config-snapshots.ts#createSnapshotStore.captureBeforeWrite	ca3fd42d7f74b9d76f597255
 1	site	potential-main	src/core/config-snapshots.ts#createSnapshotRestore.protectCurrent	fs.lstatSync	once	plain	a2e4ba0abaf6dc52519cd257
+1	site	potential-main	src/core/config-snapshots.ts#createSnapshotRestore.protectCurrent	json.destructure	src/core/config-snapshots.ts#createSnapshotStore.captureBeforeWrite	2b336eb3482ca0780b00a9ef
 1	site	potential-main	src/core/config-snapshots.ts#createSnapshotRestore.readBundle	fs.readFileSync	once	if	4279116e1339c1de21c11143
 1	site	potential-main	src/core/config-snapshots.ts#createSnapshotRestore.restoreLocked	fs.existsSync	once	if	1aad978fea33efc2c7d16b89
+1	site	potential-main	src/core/config-snapshots.ts#createSnapshotStore	json.inject	src/core/config-snapshots.ts#createSnapshotStore.captureBeforeWrite	ca3fd42d7f74b9d76f597255
 1	site	potential-main	src/core/config-snapshots.ts#createSnapshotStore.ensureSnapDir	fs.mkdirSync	once	plain	de51796817a91d6f335ac195
 1	site	potential-main	src/core/config-snapshots.ts#createSnapshotStore.listSnapshots	fs.statSync	loop	plain	1bf79df7223040f9cb315b06
 1	site	potential-main	src/core/config-snapshots.ts#createSnapshotStore.pruneOldSnapshots	fs.unlinkSync	loop	plain	4ebea6ea0882666eb7aebae9
@@ -3774,8 +3846,16 @@
 1	site	potential-main	src/core/console-template-assembler.ts#assembleInternal	fs.statSync	loop	if	c41b8874f2773d4d5137e36b
 1	site	potential-main	src/core/console-template-assembler.ts#assembleInternal.expandFile	fs.readFileSync	once	plain	6f1a36a8e95e3e24786fcf10
 1	site	potential-main	src/core/console-template-assembler.ts#assembleInternal.expandFile	fs.statSync	once	plain	96c449d31e952c070536eda8
+1	site	potential-main	src/core/desktop-pet.ts#createDesktopPetRuntime	json.inject	src/core/desktop-pet.ts#createPetClients.bindServerPort	b6a0f8e58f6b9efafc5247d7
+1	site	potential-main	src/core/desktop-pet.ts#createDesktopPetRuntime	json.inject	src/core/desktop-pet.ts#createPetState.syncManifest	8c0039df74c3993e4f75b060
+1	site	potential-main	src/core/desktop-pet.ts#createPetClients	json.inject	src/core/desktop-pet.ts#createPetClients.bindServerPort	b6a0f8e58f6b9efafc5247d7
+1	site	potential-main	src/core/desktop-pet.ts#createPetClients.bindServerPort	json.destructure	src/core/desktop-pet.ts#createPetState.syncManifest	1937a37eb5e8064b7e41d014
 1	site	potential-main	src/core/desktop-pet.ts#createPetClients.forwardBubbleToFloatingSidecar	fs.existsSync	once	plain	8565cd27fe2b2c3b625a6ec3
 1	site	potential-main	src/core/desktop-pet.ts#createPetClients.forwardBubbleToFloatingSidecar	fs.readFileSync	once	plain	572b77b809d59e2dfae04b54
+1	site	potential-main	src/core/desktop-pet.ts#createPetEvents.pushBubble	json.destructure	src/core/desktop-pet.ts#createPetState.syncManifest	1937a37eb5e8064b7e41d014
+1	site	potential-main	src/core/desktop-pet.ts#createPetEvents.setWorkStatus	json.destructure	src/core/desktop-pet.ts#createPetState.syncManifest	1937a37eb5e8064b7e41d014
+1	site	potential-main	src/core/desktop-pet.ts#createPetEvents.updateConfig	json.destructure	src/core/desktop-pet.ts#createPetState.syncManifest	1937a37eb5e8064b7e41d014
+1	site	potential-main	src/core/desktop-pet.ts#createPetState	json.inject	src/core/desktop-pet.ts#createPetState.syncManifest	8c0039df74c3993e4f75b060
 1	site	potential-main	src/core/desktop-pet.ts#writePetHostManifest	fs.mkdirSync	once	plain	0880e5ef4dcb40f78bc6dcb6
 1	site	potential-main	src/core/desktop-pet.ts#writePetHostManifest	fs.renameSync	once	plain	e8c10a52744c1a06efdac5d8
 1	site	potential-main	src/core/desktop-pet.ts#writePetHostManifest	fs.writeFileSync	once	plain	d4d4a08402ca5352ffcf5aec
@@ -3783,18 +3863,23 @@
 1	site	potential-main	src/core/doctor.ts#checkEnvironment	sqlite.close	once	plain	b55cd06d7bc2b6f64283b0c7
 1	site	potential-main	src/core/doctor.ts#checkEnvironment	sqlite.get	once	plain	795a262b6f7dda7daa9c3553
 1	site	potential-main	src/core/doctor.ts#checkEnvironment	sqlite.prepare	once	plain	814902b608a75d781c02ac9e
+1	site	potential-main	src/core/douyin-watch.ts#createDouyinWatchManager	json.inject	src/core/v5/douyin-history.ts#createObservationHistory.generateDailyReport	b0c23d98603af622492f86bd
 1	site	potential-main	src/core/douyin/cdp-helpers-and-capture.ts#isAllowedBrowserBinaryPath	fs.statSync	once	plain	96fea0a0c291f279b06eda12
 1	site	potential-main	src/core/douyin/cdp-helpers-and-capture.ts#pruneOldAudioCache	fs.readdirSync	once	plain	2380ccd8a13bebc5fbe1c230
 1	site	potential-main	src/core/douyin/cdp-helpers-and-capture.ts#pruneOldAudioCache	fs.unlinkSync	loop	plain	74469051fa60724f0a60e1d1
 1	site	potential-main	src/core/douyin/cdp-helpers-and-capture.ts#pruneOldAudioCache.@map[0]	fs.statSync	once	plain	e97f31aa78c799c91f744556
 1	site	potential-main	src/core/douyin/cdp-helpers-and-capture.ts#saveCapturedAudio	fs.mkdirSync	once	plain	03717de5d7fde193cec570e9
 1	site	potential-main	src/core/douyin/cdp-helpers-and-capture.ts#saveCapturedAudio	fs.writeFileSync	once	plain	bfb37e958c846209a8f5dcc1
+1	site	potential-main	src/core/extension-publisher.ts#createExtensionPublisher	json.inject	src/core/v5/extension-publish-settings.ts#createPublishSettings.writeSavedSettings	33c90c26ec92a889188317b2
 1	site	potential-main	src/core/extension-publisher.ts#locateInstalledExtensionOnDisk	fs.lstatSync	loop	plain	c78f403f13408237c70d8391
 1	site	potential-main	src/core/extension-publisher.ts#locateInstalledExtensionOnDisk	fs.lstatSync	once	if→else	fb798a45a08a435c5e73f3bd
 1	site	potential-main	src/core/extension-publisher.ts#locateInstalledExtensionOnDisk	fs.lstatSync	once	if→if	31625db92682605ff089ff9b
 1	site	potential-main	src/core/extension-publisher.ts#locateInstalledExtensionOnDisk	fs.lstatSync	once	plain	e7a66c9cb4b6e69219a881ba
 1	site	potential-main	src/core/extension-zip.ts#createZipBuffer	zlib.deflateRawSync	loop	plain	9ba0d9fae5a3b4a8255f01c6
 1	site	potential-main	src/core/extension-zip.ts#readZipBuffer	zlib.inflateRawSync	loop	if	3a66b62992d2e39e613f2912
+1	site	potential-main	src/core/extensions-loader.ts#createExtensionStorage	json.inject	src/core/extensions-loader.ts#createExtensionStorage.ensureDirAndTemplate	cc7f3b5112f4504eca565ecd
+1	site	potential-main	src/core/extensions-loader.ts#createExtensionStorage	json.inject	src/core/extensions-loader.ts#createExtensionStorage.saveConfigStore	02a2fd940eee4d704bf14cd3
+1	site	potential-main	src/core/extensions-loader.ts#createExtensionStorage	json.inject	src/core/extensions-loader.ts#createExtensionStorage.saveDisabledState	1f287558f54f2c142c80eb9f
 1	site	potential-main	src/core/extensions-loader.ts#createExtensionStorage.ensureDirAndTemplate	fs.existsSync	once	plain	888fbb05c58ae60a36bd3746
 1	site	potential-main	src/core/extensions-loader.ts#createExtensionStorage.ensureDirAndTemplate	fs.mkdirSync	once	plain	728f32f3ab4d94a93a822f35
 1	site	potential-main	src/core/extensions-loader.ts#createExtensionStorage.ensureDirAndTemplate	fs.writeFileSync	once	if	63abddd50e335ab7b89d2493
@@ -3876,6 +3961,11 @@
 1	site	potential-main	src/core/group-episodes.ts#createGroupEpisodes.track	sqlite.run	once	plain	d99a4e3a4b25b69c64e7dd64
 1	site	potential-main	src/core/group-episodes.ts#rowsOf.all	sqlite.all	once	plain	dafff9fdafc2df0998c3dd9d
 1	site	potential-main	src/core/group-episodes.ts#rowsOf.get	sqlite.get	once	plain	4e58dd67d6f70131224cfe87
+1	site	potential-main	src/core/group-style.ts#createStyleLearning.addManual	json.destructure	src/core/group-style.ts#createStyleStore.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/group-style.ts#createStyleLearning.learnFromMessages	json.destructure	src/core/group-style.ts#createStyleStore.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/group-style.ts#createStyleModeration.remove	json.destructure	src/core/group-style.ts#createStyleStore.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/group-style.ts#createStyleModeration.setStatus	json.destructure	src/core/group-style.ts#createStyleStore.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/group-style.ts#createStyleStore	json.inject	src/core/group-style.ts#createStyleStore.save	6a577ab12d80cbab12f54642
 1	site	potential-main	src/core/group-style.ts#createStyleStore.load	fs.existsSync	once	plain	70383af9b5efc2fc0462f6bc
 1	site	potential-main	src/core/group-style.ts#createStyleStore.load	fs.readFileSync	once	plain	6876a67b2891a859ab08dabe
 1	site	potential-main	src/core/group-style.ts#createStyleStore.save	fs.mkdirSync	once	plain	f58efae8e01bec4f45f50b22
@@ -3926,6 +4016,8 @@
 1	site	potential-main	src/core/join-requests.ts#createRequestSync.listRequests	sqlite.prepare	once	plain	22dc0abfbed6f53262fb391b
 1	site	potential-main	src/core/join-requests.ts#createRequestSync.markExternalGroupIncrease	sqlite.prepare	once	plain	2e0cb4dea6ed4aa634724495
 1	site	potential-main	src/core/join-requests.ts#createRequestSync.markExternalGroupIncrease	sqlite.run	once	plain	0d79ffa9f5161f6ce7d43b17
+1	site	potential-main	src/core/lorebook.ts#createLorebookManager	json.inject	src/core/lorebook.ts#createLorebookStorage.saveEntriesForRole	aa2f16ce2255b216fe173d0f
+1	site	potential-main	src/core/lorebook.ts#createLorebookStorage	json.inject	src/core/lorebook.ts#createLorebookStorage.saveEntriesForRole	aa2f16ce2255b216fe173d0f
 1	site	potential-main	src/core/lorebook.ts#createLorebookStorage.loadEntriesForRole	fs.readFileSync	once	plain	dfceaacb95e15cea0ea4b268
 1	site	potential-main	src/core/lorebook.ts#createLorebookStorage.loadEntriesForRole	fs.statSync	once	plain	ec4fb2de58da163f9266a0f2
 1	site	potential-main	src/core/lorebook.ts#createLorebookStorage.saveEntriesForRole	fs.mkdirSync	once	plain	ec2271401bbe930a0d1f07a2
@@ -3962,6 +4054,7 @@
 1	site	potential-main	src/core/mcp-qq-file-bridge-shim.mts#syncQqFileBridgeMcpRegistration	fs.readFileSync	loop	plain	5e79612cf58dbd91af979f99
 1	site	potential-main	src/core/mcp-qq-file-bridge-shim.mts#syncQqFileBridgeMcpRegistration	fs.renameSync	loop	if	e6dd9a339bb432bb461d5f0f
 1	site	potential-main	src/core/mcp-qq-file-bridge-shim.mts#syncQqFileBridgeMcpRegistration	fs.writeFileSync	loop	if	cde43b9c177a6d1527c0267b
+1	site	potential-main	src/core/media/compact-preview-and-budget.ts#createMediaAnalysisCache	json.inject	src/core/media/compact-preview-and-budget.ts#createMediaAnalysisCache.set	07e5153fdeb4ffe1f0aa1b28
 1	site	potential-main	src/core/media/compact-preview-and-budget.ts#createMediaAnalysisCache.get	fs.existsSync	once	if	e00eb69bcfcde46250d6d6e9
 1	site	potential-main	src/core/media/compact-preview-and-budget.ts#createMediaAnalysisCache.get	fs.readFileSync	once	if→if	dfceaacb95e15cea0ea4b268
 1	site	potential-main	src/core/media/compact-preview-and-budget.ts#createMediaAnalysisCache.get	fs.statSync	once	if→if→if	1bf79df7223040f9cb315b06
@@ -4050,6 +4143,7 @@
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#rebuildMissingEventIndex	sqlite.get	once	plain	76602993232bbd82146e9421
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#rebuildMissingEventIndex	sqlite.prepare	once	if	c83698dd25ebfa6d7fdb83e7
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#rebuildMissingEventIndex	sqlite.prepare	once	plain	c2a2e86b2b95027c150701a3
+1	site	potential-main	src/core/music-client.ts#createCredentials	json.inject	src/core/music-client.ts#createCredentials.saveCredentials	748ff0d8dd00942d9e5a447d
 1	site	potential-main	src/core/music-client.ts#createCredentials.loadCredentials	fs.existsSync	once	plain	d440b7b64ad13b0d453816d8
 1	site	potential-main	src/core/music-client.ts#createCredentials.loadCredentials	fs.readFileSync	once	plain	31d3eed5c19f0413c1ea9a17
 1	site	potential-main	src/core/music-client.ts#createCredentials.loadNcmTogetherFallbackCookie	fs.existsSync	once	plain	c77d2b53fd7cbfb7af124cfb
@@ -4058,6 +4152,9 @@
 1	site	potential-main	src/core/music-client.ts#createCredentials.saveCredentials	fs.mkdirSync	once	plain	0880e5ef4dcb40f78bc6dcb6
 1	site	potential-main	src/core/music-client.ts#createCredentials.saveCredentials	fs.renameSync	once	plain	a5cdcee7898d97756f4eaf92
 1	site	potential-main	src/core/music-client.ts#createCredentials.saveCredentials	fs.writeFileSync	once	plain	7ba4d46da123f58307717c08
+1	site	potential-main	src/core/music-client.ts#createMusicClient	json.inject	src/core/music-client.ts#createCredentials.saveCredentials	748ff0d8dd00942d9e5a447d
+1	site	potential-main	src/core/ncm-together.ts#createRuntime	json.inject	src/core/ncm-together.ts#createStore.saveState	134b8a2cf31339f707bcc1be
+1	site	potential-main	src/core/ncm-together.ts#createStore	json.inject	src/core/ncm-together.ts#createStore.saveState	3140f310d9de0bc0d0c5a373
 1	site	potential-main	src/core/ncm-together.ts#createStore.loadState	fs.existsSync	once	plain	97b420bf2bd7b9503a702583
 1	site	potential-main	src/core/ncm-together.ts#createStore.loadState	fs.readFileSync	once	plain	2523000f256925a0b8156b61
 1	site	potential-main	src/core/ncm-together.ts#createStore.saveState	fs.existsSync	once	plain	576ac8aa5b3a87b2b1c4cca1
@@ -4117,8 +4214,10 @@
 1	site	potential-main	src/core/ref-image-lib.ts#createIndex.loadRawEntries	fs.existsSync	once	plain	fe41d3b3eff87329dd6855b8
 1	site	potential-main	src/core/ref-image-lib.ts#createIndex.loadRawEntries	fs.readFileSync	once	plain	f5e27dfeed26a8b0838936fa
 1	site	potential-main	src/core/ref-image-lib.ts#createIndex.persistEntries	fs.mkdirSync	once	plain	2b3afaa9b59adb65044d666d
+1	site	potential-main	src/core/ref-image-lib.ts#createIndex.persistEntries	json.port	structural	45ebb1e313f62883a871aefc
 1	site	potential-main	src/core/ref-image-lib.ts#createMatcher.matchByText	fs.existsSync	loop	||	e1ca3b7c848d3fd70ab047b0
 1	site	potential-main	src/core/ref-image-lib.ts#createMatcher.matchByText.tryPush	fs.existsSync	once	||	e1ca3b7c848d3fd70ab047b0
+1	site	potential-main	src/core/ref-image-lib.ts#createRefImageStore	json.inject	src/core/v5/ref-image-settings.ts#defaultAtomicWriteJson	24ffa35c523e83617b572c21
 1	site	potential-main	src/core/ref-image-lib.ts#createReferenceEditor.readFileBuffer	fs.existsSync	once	||	e1ca3b7c848d3fd70ab047b0
 1	site	potential-main	src/core/ref-image-lib.ts#createReferenceEditor.readFileBuffer	fs.readFileSync	once	plain	98115bc23b3689aff9a2f951
 1	site	potential-main	src/core/ref-image-lib.ts#createReferenceEditor.remove	fs.existsSync	once	if	e1ca3b7c848d3fd70ab047b0
@@ -4131,12 +4230,19 @@
 1	site	potential-main	src/core/ref-image-lib.ts#createStudioConfig.getStudioConfig	fs.existsSync	once	plain	189798dca6d4c4fde17ac13f
 1	site	potential-main	src/core/ref-image-lib.ts#createStudioConfig.getStudioConfig	fs.readFileSync	once	if	8b21f8d9dd25eaf81a9e7e13
 1	site	potential-main	src/core/ref-image-lib.ts#createStudioConfig.updateStudioConfig	fs.mkdirSync	once	plain	2b3afaa9b59adb65044d666d
+1	site	potential-main	src/core/reminders.ts#createReminderActions.remove	json.destructure	src/core/reminders.ts#createReminderStorage.saveItems	4a8bc42faf27fba7ba7f1e78
+1	site	potential-main	src/core/reminders.ts#createReminderActions.toggle	json.destructure	src/core/reminders.ts#createReminderStorage.saveItems	4a8bc42faf27fba7ba7f1e78
+1	site	potential-main	src/core/reminders.ts#createReminderEditor.add	json.destructure	src/core/reminders.ts#createReminderStorage.saveItems	4a8bc42faf27fba7ba7f1e78
+1	site	potential-main	src/core/reminders.ts#createReminderStorage	json.inject	src/core/reminders.ts#createReminderStorage.saveItems	48403df1521e99dabde0fae0
 1	site	potential-main	src/core/reminders.ts#createReminderStorage.load	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/reminders.ts#createReminderStorage.saveItems	fs.existsSync	once	finally	1b7eb3daccf4246f26dfa5c1
 1	site	potential-main	src/core/reminders.ts#createReminderStorage.saveItems	fs.mkdirSync	once	plain	6df179aa75645f2f5c777a06
 1	site	potential-main	src/core/reminders.ts#createReminderStorage.saveItems	fs.renameSync	loop	plain	2d51e4572e031ff4898aa63c
 1	site	potential-main	src/core/reminders.ts#createReminderStorage.saveItems	fs.unlinkSync	once	finally→if	1f9b1779929058311adc4b2c
 1	site	potential-main	src/core/reminders.ts#createReminderStorage.saveItems	fs.writeFileSync	once	plain	66b487f79698de18f8c55b27
+1	site	potential-main	src/core/reminders.ts#createReminderStore.ackDue	json.destructure	src/core/reminders.ts#createReminderStorage.saveItems	4e0afa573034b93e201cbf51
+1	site	potential-main	src/core/reminders.ts#createReminderStore.pollDue	json.destructure	src/core/reminders.ts#createReminderStorage.saveItems	4e0afa573034b93e201cbf51
+1	site	potential-main	src/core/remote-task-runner.ts#createRemoteTaskRunner	json.inject	src/core/v5/remote-runner-store.ts#createWriter.flushState	4e3cc3742878ee4aa393a35d
 1	site	potential-main	src/core/role-card.ts#listRoleSnapshots	fs.existsSync	once	plain	576ac8aa5b3a87b2b1c4cca1
 1	site	potential-main	src/core/role-card.ts#listRoleSnapshots	fs.readFileSync	loop	plain	34a4902385bf802901fa6726
 1	site	potential-main	src/core/role-card.ts#listRoleSnapshots	fs.readdirSync	once	plain	c212a9a6549a814daf8dc224
@@ -4147,18 +4253,43 @@
 1	site	potential-main	src/core/role-card.ts#saveRoleSnapshot	fs.readdirSync	once	plain	c212a9a6549a814daf8dc224
 1	site	potential-main	src/core/role-card.ts#saveRoleSnapshot	fs.rmSync	loop	plain	8ef2f7e146bfd5750166a922
 1	site	potential-main	src/core/role-card.ts#saveRoleSnapshot	fs.writeFileSync	once	plain	901a1d1061cb6d51724de5e3
+1	site	potential-main	src/core/routes/bilibili.ts#postBiliAdminConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/console-admin-transports-and-roles.ts#postMode	json.port	structural	c14c46f5b708fb55deea3196
+1	site	potential-main	src/core/routes/console-admin-transports-and-roles.ts#postOnebotConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/console-admin.ts#proactiveGroups	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/console-admin.ts#updateAccess	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/routes/console-ops-hub.ts#readJsonSafely	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/routes/desktop-pet.ts#@ArrowFunction	fs.readFileSync	once	plain	28d23497ed82eb8569922cd2
 1	site	potential-main	src/core/routes/desktop-pet.ts#findLocalChromiumAppBinary	fs.existsSync	loop	if	c5172732d65b8684d8ec18c1
 1	site	potential-main	src/core/routes/desktop-pet.ts#findLocalChromiumAppBinary	fs.existsSync	loop	if	da6e81d57e65677d24f95f24
+1	site	potential-main	src/core/routes/douyin.ts#postDouyinConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/fact-check.ts#createFactCheckRoutes.handleFactCheckRoutes	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/routes/idiom-analyzer.ts#createIdiomAnalyzerRoutes.handleIdiomAnalyzerRoutes	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/routes/memory-v2.ts#handleProfiles	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/music.ts#postMusicConfig	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/routes/ncm-together.ts#postNcmConfig	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/routes/shared-memory.ts#handleGenericSettings	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/shared-memory.ts#handleSharedAdmin	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/slang-admin-routes.ts#createSlangAdminRoutes.handleSlangAdminRoutes.autoEnableSlangIfNeeded	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/slang-admin-routes.ts#postSlangConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/social-v2-wake-and-wait.ts#friendProactiveWriter.persistFriendProactive	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/routes/tabletop.ts#createTabletopRoutes.saveTabletopConfig	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/routes/trpg.ts#postTrpgConfig	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/routes/usage-and-system.ts#handleUpdateSettings	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/usage-and-system.ts#prepareUpdate	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/routes/whale-wechat-routes.ts#postWechatWhaleConfig	json.port	structural	23d4d5727410a7ff159c0c32
+1	site	potential-main	src/core/routes/whale-wechat-routes.ts#postWechatWhaleLauncherAction	json.port	structural	23d4d5727410a7ff159c0c32
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.all	once	else	95aacd8a44452f3899b73097
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.all	once	if	08414729d5eb9c747670369f
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.all	once	plain	66946dc3e0117e0cbeefa4fe
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	else	7f78398d1016a4254f659d90
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	if	dbf0bbc1894d28a0588ce090
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	plain	c2638a64785216c3fee5c148
-1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.write	sqlite.run	once	plain	c0ffa85356b05010f2e97a55
-1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups	sqlite.exec	once	plain	d5ff07610515cd11feac19af
+1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.@submit[0]	sqlite.run	once	plain	1f6a555aa1bbf0dfa93df510
+1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]	sqlite.exec	once	catch→if	f30dba07f2ab7a61b28ff930
+1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]	sqlite.exec	once	plain	5c2b07495d86cf11fd8269c3
+1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]	sqlite.exec	once	plain	d145f98a0633ba08d941421a
+1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	if	d145f98a0633ba08d941421a
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	plain	d145f98a0633ba08d941421a
@@ -4221,9 +4352,9 @@
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.heartbeatTask	sqlite.run	once	plain	90c682ae796d3a58989dab7f
 1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	fs.mkdirSync	once	if	680b351ee446788e09f8ddb5
 1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.DatabaseSync	once	plain	fc7bb5c83dbe50445b11a6df
-1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.exec	once	plain	608562db65d0546a0aa26e8b
+1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.exec	once	plain	773fc59f6cee13cfbe907e2e
+1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.prepare	once	plain	3af2d4c54a86b6929dc707fb
 1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.prepare	once	plain	4d4247c994d2eb0c91ea57a3
-1	site	potential-main	src/core/runtime-db.ts#openRuntimeStorage	sqlite.prepare	once	plain	c5e10da84a2a19f5c1895b9d
 1	site	potential-main	src/core/runtime-db.ts#withoutLockWait	sqlite.exec	once	finally	ffdc15f0754fb3307365cbb1
 1	site	potential-main	src/core/runtime-db.ts#withoutLockWait	sqlite.exec	once	plain	0ed5ba0d5249f3ce12bae990
 1	site	potential-main	src/core/runtime-db.ts#withoutLockWait	sqlite.get	once	plain	b3d586e1acd7a5e8b584569d
@@ -4323,6 +4454,8 @@
 1	site	potential-main	src/core/slang-vector-index.ts#createSlangVectorIndex.reloadIndexIfNeeded	fs.existsSync	once	plain	e897344f91a104c9a90af66a
 1	site	potential-main	src/core/slang-vector-index.ts#createSlangVectorIndex.reloadIndexIfNeeded	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/slang-vector-index.ts#createSlangVectorIndex.reloadIndexIfNeeded	fs.statSync	once	plain	8e3e392b7fc62c64d093f8ae
+1	site	potential-main	src/core/soul-market.ts#createSoulMarketManager	json.inject	src/core/v5/soul-market-policy.ts#defaultAtomicWriteJson	21e1b371aa530caa28d2de59
+1	site	potential-main	src/core/soul-market.ts#createSoulMarketManager	json.inject	src/core/v5/soul-market-policy.ts#defaultAtomicWriteJson	c4abd237c8799af2fd55e6ab
 1	site	potential-main	src/core/soul-market.ts#resolveAdoptionName	fs.existsSync	once	plain	d0e5ff7996a8bcb908a259b8
 1	site	potential-main	src/core/soul-market.ts#snapshotBeforeAdoption	fs.existsSync	once	plain	52c26a30ff25714ba12b41cd
 1	site	potential-main	src/core/state-acl.mts#hardenDir	fs.readdirSync	once	plain	c212a9a6549a814daf8dc224
@@ -4358,17 +4491,29 @@
 1	site	potential-main	src/core/sticker-vector-index.ts#createStickerVectorIndex.reloadIndexIfNeeded	fs.existsSync	once	plain	e897344f91a104c9a90af66a
 1	site	potential-main	src/core/sticker-vector-index.ts#createStickerVectorIndex.reloadIndexIfNeeded	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/sticker-vector-index.ts#createStickerVectorIndex.reloadIndexIfNeeded	fs.statSync	once	plain	8e3e392b7fc62c64d093f8ae
+1	site	potential-main	src/core/tabletop-games.ts#createLifecycle	json.inject	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	0a34cc00541fb81593447ca8
+1	site	potential-main	src/core/tabletop-games.ts#createLifecycle.armExpiryTimer.@setTimeout[0]	json.destructure	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	2db0fa6b220856b2bf2db711
+1	site	potential-main	src/core/tabletop-games.ts#createLifecycle.close	json.destructure	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	2db0fa6b220856b2bf2db711
+1	site	potential-main	src/core/tabletop-games.ts#createLifecycle.destroyTable	json.destructure	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	2db0fa6b220856b2bf2db711
+1	site	potential-main	src/core/tabletop-games.ts#createLifecycle.touchTableTimer	json.destructure	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	2db0fa6b220856b2bf2db711
+1	site	potential-main	src/core/tabletop-games.ts#createTabletopGameManager	json.inject	src/core/v5/tabletop-storage.ts#createTabletopPacks.savePackFile	c8220a8ee3e779b3d80c9e2c
 1	site	potential-main	src/core/tabletop-games.ts#restoreTables	fs.existsSync	once	||	eddd622a5d4b98903496d7b1
 1	site	potential-main	src/core/tabletop-games.ts#restoreTables	fs.readFileSync	once	plain	348377b1ddfe5d7d754cf65b
-1	site	potential-main	src/core/token-ledger.ts#createJournal.appendLine	fs.appendFileSync	once	plain	1179b1669ea635501a70d0cd
+1	site	potential-main	src/core/token-ledger.ts#createJournal	json.inject	src/core/token-ledger.ts#createJournal.appendLine	d0dd12b00a316777a8551e9c
+1	site	potential-main	src/core/token-ledger.ts#createJournal	json.inject	src/core/token-ledger.ts#createJournal.compact	e1615d3c1fa7da409a888b6d
+1	site	potential-main	src/core/token-ledger.ts#createJournal.appendLine	fs.appendFileSync	once	plain	c3b2b58b3ed2e4f04938257a
 1	site	potential-main	src/core/token-ledger.ts#createJournal.appendLine	fs.mkdirSync	once	plain	589e65ac312757bb25f0ee2f
 1	site	potential-main	src/core/token-ledger.ts#createJournal.compact	fs.mkdirSync	once	plain	589e65ac312757bb25f0ee2f
 1	site	potential-main	src/core/token-ledger.ts#createJournal.compact	fs.renameSync	once	plain	001422ff58f5ad401aab59bb
 1	site	potential-main	src/core/token-ledger.ts#createJournal.compact	fs.unlinkSync	once	catch	1f9b1779929058311adc4b2c
 1	site	potential-main	src/core/token-ledger.ts#createJournal.compact	fs.writeFileSync	once	plain	67ea1cb97a805548d5deac1e
+1	site	potential-main	src/core/token-ledger.ts#createTokenLedger	json.inject	src/core/token-ledger.ts#createJournal.appendLine	d0dd12b00a316777a8551e9c
+1	site	potential-main	src/core/token-ledger.ts#createTokenLedger	json.inject	src/core/token-ledger.ts#createJournal.compact	e1615d3c1fa7da409a888b6d
+1	site	potential-main	src/core/token-ledger.ts#createTokenLedger	json.inject	src/core/token-ledger.ts#createTokenLedger.reset	d8b8da97bf1ee5ac2fe3f675
 1	site	potential-main	src/core/token-ledger.ts#createTokenLedger.reset	fs.mkdirSync	once	plain	589e65ac312757bb25f0ee2f
 1	site	potential-main	src/core/token-ledger.ts#createTokenLedger.reset	fs.writeFileSync	once	plain	3c42be986748fed216e98744
 1	site	potential-main	src/core/token-ledger.ts#loadLedger.load	fs.readFileSync	once	plain	4279116e1339c1de21c11143
+1	site	potential-main	src/core/trpg-deck.ts#createDeckEditor	json.inject	src/core/trpg-deck.ts#createDeckEditor.saveDeckFile	3aebc5cbaafc2009aa936b5a
 1	site	potential-main	src/core/trpg-deck.ts#createDeckEditor.deleteDeckFile	fs.unlinkSync	once	plain	3fcd79664a17af95d0610348
 1	site	potential-main	src/core/trpg-deck.ts#createDeckEditor.saveDeckFile	fs.mkdirSync	once	plain	eca533a8a531ebbc88c23b0f
 1	site	potential-main	src/core/trpg-deck.ts#createDeckEditor.saveDeckFile	fs.renameSync	once	plain	bb760f381ee8dc5c80bf7f04
@@ -4377,34 +4522,53 @@
 1	site	potential-main	src/core/trpg-deck.ts#createDeckIndex.reload	fs.readFileSync	loop	if	660e2f696c40c1835ed1401d
 1	site	potential-main	src/core/trpg-deck.ts#createDeckIndex.reload	fs.readdirSync	once	if	b0a23776f618bba8103f5ee4
 1	site	potential-main	src/core/trpg-deck.ts#createDeckIndex.reload	fs.statSync	loop	if	e97f31aa78c799c91f744556
+1	site	potential-main	src/core/trpg-deck.ts#createTrpgDeckManager	json.inject	src/core/trpg-deck.ts#createDeckEditor.saveDeckFile	3aebc5cbaafc2009aa936b5a
 1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpIndex.reload	fs.existsSync	once	plain	8e41706548d22275fee624e1
 1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpIndex.reload	fs.readFileSync	loop	if	dfceaacb95e15cea0ea4b268
 1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpIndex.reload	fs.readdirSync	once	if	aa6c6a1d9596b3d8e6ca3297
 1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpIndex.reload	fs.statSync	loop	if	1bf79df7223040f9cb315b06
+1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpPacks	json.inject	src/core/trpg-helpdoc.ts#createHelpPacks.savePackFile	c8220a8ee3e779b3d80c9e2c
 1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpPacks.deletePackFile	fs.unlinkSync	once	plain	3fcd79664a17af95d0610348
 1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpPacks.savePackFile	fs.mkdirSync	once	plain	19b3f26535c9171c246084be
 1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpPacks.savePackFile	fs.renameSync	once	plain	f63a8c089f3be3a23d0ace28
 1	site	potential-main	src/core/trpg-helpdoc.ts#createHelpPacks.savePackFile	fs.writeFileSync	once	plain	52bd127dc9086bd9936c0c22
+1	site	potential-main	src/core/trpg-helpdoc.ts#createTrpgHelpDocManager	json.inject	src/core/trpg-helpdoc.ts#createHelpPacks.savePackFile	c8220a8ee3e779b3d80c9e2c
+1	site	potential-main	src/core/trpg-log.ts#createLogCommand.handleLogCommand	json.destructure	src/core/trpg-log.ts#createLogControl.createAndStartLog	18691580f914b8213af5ab88
+1	site	potential-main	src/core/trpg-log.ts#createLogControl	json.inject	src/core/trpg-log.ts#createLogControl.createAndStartLog	66201bf3584168072e5903a7
 1	site	potential-main	src/core/trpg-log.ts#createLogControl.createAndStartLog	fs.mkdirSync	once	plain	420e957fe4481bd326aa4a36
 1	site	potential-main	src/core/trpg-log.ts#createLogControl.createAndStartLog	fs.writeFileSync	once	plain	bc947e3d74fac5e2fd4f5cb4
+1	site	potential-main	src/core/trpg-log.ts#createLogControl.createAndStartLog	json.destructure	src/core/trpg-log.ts#createLogIndex.saveIndex	f027a854d52e2a5f30792f63
 1	site	potential-main	src/core/trpg-log.ts#createLogControl.deleteLog	fs.rmSync	once	plain	7f06c7b06aa188579b4939b4
+1	site	potential-main	src/core/trpg-log.ts#createLogControl.deleteLog	json.destructure	src/core/trpg-log.ts#createLogIndex.saveIndex	f027a854d52e2a5f30792f63
+1	site	potential-main	src/core/trpg-log.ts#createLogControl.endLog	json.destructure	src/core/trpg-log.ts#createLogIndex.saveIndex	f027a854d52e2a5f30792f63
+1	site	potential-main	src/core/trpg-log.ts#createLogControl.pauseLog	json.destructure	src/core/trpg-log.ts#createLogIndex.saveIndex	f027a854d52e2a5f30792f63
+1	site	potential-main	src/core/trpg-log.ts#createLogControl.resumeLog	json.destructure	src/core/trpg-log.ts#createLogIndex.saveIndex	f027a854d52e2a5f30792f63
+1	site	potential-main	src/core/trpg-log.ts#createLogEntries	json.inject	src/core/trpg-log.ts#createLogEntries.recordLine	c46db547fd4149b2d424db68
 1	site	potential-main	src/core/trpg-log.ts#createLogEntries.readLogEntries	fs.existsSync	once	plain	e00eb69bcfcde46250d6d6e9
 1	site	potential-main	src/core/trpg-log.ts#createLogEntries.readLogEntries	fs.readFileSync	once	plain	dfceaacb95e15cea0ea4b268
 1	site	potential-main	src/core/trpg-log.ts#createLogEntries.recordLine	fs.appendFileSync	once	plain	fdf9530369a1cbb27bbf230a
 1	site	potential-main	src/core/trpg-log.ts#createLogEntries.recordLine	fs.mkdirSync	once	plain	420e957fe4481bd326aa4a36
+1	site	potential-main	src/core/trpg-log.ts#createLogEntries.recordLine	json.destructure	src/core/trpg-log.ts#createLogIndex.saveIndex	f027a854d52e2a5f30792f63
+1	site	potential-main	src/core/trpg-log.ts#createLogIndex	json.inject	src/core/trpg-log.ts#createLogIndex.saveIndex	db2f7362e26a31fbec2f8ac7
 1	site	potential-main	src/core/trpg-log.ts#createLogIndex.loadIndex	fs.readFileSync	once	plain	f5e27dfeed26a8b0838936fa
 1	site	potential-main	src/core/trpg-log.ts#createLogIndex.pruneOldLogsIfNeeded	fs.rmSync	loop	plain	1449381e320922190f06f7c8
 1	site	potential-main	src/core/trpg-log.ts#createLogIndex.saveIndex	fs.mkdirSync	once	plain	420e957fe4481bd326aa4a36
 1	site	potential-main	src/core/trpg-log.ts#createLogIndex.saveIndex	fs.renameSync	once	plain	d73b85e190d6a9c018a8ddb7
 1	site	potential-main	src/core/trpg-log.ts#createLogIndex.saveIndex	fs.writeFileSync	once	plain	00f4f7638511a24a502bbb0b
+1	site	potential-main	src/core/trpg-log.ts#createTrpgLogManager	json.inject	src/core/trpg-log.ts#createLogControl.createAndStartLog	66201bf3584168072e5903a7
+1	site	potential-main	src/core/trpg-log.ts#createTrpgLogManager	json.inject	src/core/trpg-log.ts#createLogEntries.recordLine	c46db547fd4149b2d424db68
 1	site	potential-main	src/core/tts-short-phrase-cache.ts#lookupShortPhraseTtsCache	fs.mkdirSync	once	plain	cd4c98987bb33627beaf9f23
 1	site	potential-main	src/core/tts-short-phrase-cache.ts#lookupShortPhraseTtsCache	fs.writeFileSync	once	plain	748ffae5b7ee4958d5a52ef2
+1	site	potential-main	src/core/v5/admin-appearance.ts#saveAppearance	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/admin-wechat.ts#configureWechat	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/admin-wechat.ts#controlWechat	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/v5/agy-home-runtime.ts#buildAgyCliEnv	fs.mkdirSync	once	if	13febb0f526a2b0ea5e3f063
 1	site	potential-main	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson	fs.existsSync	once	finally	1b7eb3daccf4246f26dfa5c1
 1	site	potential-main	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson	fs.mkdirSync	once	plain	6df179aa75645f2f5c777a06
 1	site	potential-main	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson	fs.renameSync	once	plain	2d51e4572e031ff4898aa63c
 1	site	potential-main	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson	fs.unlinkSync	once	finally→if	1f9b1779929058311adc4b2c
 1	site	potential-main	src/core/v5/agy-schedule-basics.ts#defaultAtomicWriteJson	fs.writeFileSync	once	plain	35eb5384cb21bc8f1ed1874d
+1	site	potential-main	src/core/v5/agy-settings.ts#postAgyConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/v5/atomic-json-writer.ts#createAsyncAtomicJsonWriter.flushSync	fs.rmSync	once	if	94a91422668b230a35af8bc7
 1	site	potential-main	src/core/v5/atomic-json-writer.ts#writeSync	fs.mkdirSync	once	plain	589e65ac312757bb25f0ee2f
 1	site	potential-main	src/core/v5/atomic-json-writer.ts#writeSync	fs.renameSync	once	plain	001422ff58f5ad401aab59bb
@@ -4439,6 +4603,23 @@
 1	site	potential-main	src/core/v5/bili-video-reader.ts#addDownloadedVideo	fs.existsSync	once	if	62654698f91f58f17f398c81
 1	site	potential-main	src/core/v5/bili-video-reader.ts#addDownloadedVideo	fs.unlinkSync	once	if→if	4bbd145f2904e92f0d41964f
 1	site	potential-main	src/core/v5/bili-video-reader.ts#readCache	fs.statSync	once	if	7a5a791be34432de7f57f8af
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts	sqlite.prepare	once	plain	209c6c20ade3354f872cd513
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts	sqlite.prepare	once	plain	757ef38b0e4dc6c55b2285b2
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts	sqlite.prepare	once	plain	7eecbcef79e454a4e3025578
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts	sqlite.prepare	once	plain	b924899b5c2153dd659f6e1d
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts	sqlite.prepare	once	plain	c03cf1edd44855601a3623cf
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.@ArrowFunction	sqlite.exec	once	catch→if	f30dba07f2ab7a61b28ff930
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.@ArrowFunction	sqlite.exec	once	plain	d145f98a0633ba08d941421a
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.@ArrowFunction	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.@ArrowFunction	sqlite.get	once	plain	e467a32374cae9ea8f0396c2
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.apply	sqlite.get	once	&&	1ad712d3f6cef169e8105087
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.apply	sqlite.get	once	plain	1ad712d3f6cef169e8105087
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.apply	sqlite.get	once	plain	e467a32374cae9ea8f0396c2
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.apply	sqlite.run	once	if	8655ffa85cc71ab57691d51a
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.apply	sqlite.run	once	if	8be4398ef402592d99d16ff7
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.apply	sqlite.run	once	if	fa1e124902fca9c447c4a2f8
+1	site	potential-main	src/core/v5/bill-projection.ts#createBillReceipts.apply	sqlite.run	once	plain	7d2a66fd022af7753d781667
+1	site	potential-main	src/core/v5/bill-projection.ts#reverseContribution	sqlite.run	once	plain	7e193cef1f84b45cf8ead306
 1	site	potential-main	src/core/v5/client-session.ts#ensureClientLsSlimMcpConfigSynced	fs.existsSync	loop	if→&&	8cd31e5be239e602226bbbac
 1	site	potential-main	src/core/v5/client-session.ts#ensureClientLsSlimMcpConfigSynced	fs.existsSync	loop	plain	7877c3d5fb5be42ce078b750
 1	site	potential-main	src/core/v5/client-session.ts#ensureClientLsSlimMcpConfigSynced	fs.readFileSync	loop	plain	0a89cc5891207f08213a3ae1
@@ -4462,8 +4643,12 @@
 1	site	potential-main	src/core/v5/console-sections.ts#inlineConsoleStyles.@replace[1]	fs.readFileSync	once	plain	ab1e1a1911e71b3d9bb6ca37
 1	site	potential-main	src/core/v5/console-sections.ts#inlineConsoleStyles.@replace[1]	zlib.deflateRawSync	once	plain	7f903d0004466d5fd3653bee
 1	site	potential-main	src/core/v5/console-sections.ts#packConsoleSections	zlib.deflateRawSync	loop	plain	30ca5143d00552884b519b43
+1	site	potential-main	src/core/v5/douyin-history.ts#createObservationHistory	json.inject	src/core/v5/douyin-history.ts#createObservationHistory.generateDailyReport	b0c23d98603af622492f86bd
 1	site	potential-main	src/core/v5/douyin-history.ts#createObservationHistory.generateDailyReport	fs.mkdirSync	once	if	8ff1a03708b73de7c3304779
 1	site	potential-main	src/core/v5/douyin-history.ts#createObservationHistory.generateDailyReport	fs.writeFileSync	once	if	6793185104721e1c86cd5453
+1	site	potential-main	src/core/v5/douyin-history.ts#createObservationHistory.generateDailyReport	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
+1	site	potential-main	src/core/v5/douyin-history.ts#createObservationHistory.recordObservation	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
+1	site	potential-main	src/core/v5/douyin-history.ts#openWatchState	json.inject	src/core/v5/douyin-history.ts#openWatchState.saveState	3140f310d9de0bc0d0c5a373
 1	site	potential-main	src/core/v5/douyin-history.ts#openWatchState.loadState	fs.existsSync	once	plain	70383af9b5efc2fc0462f6bc
 1	site	potential-main	src/core/v5/douyin-history.ts#openWatchState.loadState	fs.readFileSync	once	if	6876a67b2891a859ab08dabe
 1	site	potential-main	src/core/v5/douyin-history.ts#openWatchState.saveState	fs.existsSync	once	finally	1b7eb3daccf4246f26dfa5c1
@@ -4471,6 +4656,9 @@
 1	site	potential-main	src/core/v5/douyin-history.ts#openWatchState.saveState	fs.renameSync	once	plain	977bfa316d2ec4e11be6c302
 1	site	potential-main	src/core/v5/douyin-history.ts#openWatchState.saveState	fs.unlinkSync	once	finally→if	1f9b1779929058311adc4b2c
 1	site	potential-main	src/core/v5/douyin-history.ts#openWatchState.saveState	fs.writeFileSync	once	plain	6a1674d819ad35a4a3dc72c7
+1	site	potential-main	src/core/v5/douyin-playback.ts#createPlayback.stopAutonomousWatch	json.destructure	src/core/v5/douyin-history.ts#createObservationHistory.generateDailyReport	036d23dd8a0bca0e3e539f39
+1	site	potential-main	src/core/v5/douyin-poller.ts#createChatPoller.clearOutboundPause	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
+1	site	potential-main	src/core/v5/douyin-poller.ts#createContactLearning.learnFromContactProfiles	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
 1	site	potential-main	src/core/v5/extension-definition.ts#readJsonFileSafe	fs.existsSync	once	plain	e897344f91a104c9a90af66a
 1	site	potential-main	src/core/v5/extension-definition.ts#readJsonFileSafe	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/v5/extension-package.ts#collectDeterministicExtensionFiles.walk	fs.lstatSync	loop	plain	5eff1b0d853365d58cda51ea
@@ -4481,6 +4669,7 @@
 1	site	potential-main	src/core/v5/extension-package.ts#collectLocalDiskFiles.walk	fs.lstatSync	loop	plain	5eff1b0d853365d58cda51ea
 1	site	potential-main	src/core/v5/extension-package.ts#collectLocalDiskFiles.walk	fs.readFileSync	loop	else→if	6064b8e7d8b71544a7e6f609
 1	site	potential-main	src/core/v5/extension-package.ts#collectLocalDiskFiles.walk	fs.readdirSync	once	plain	a24e74ea1a896aead4459558
+1	site	potential-main	src/core/v5/extension-publish-settings.ts#createPublishSettings	json.inject	src/core/v5/extension-publish-settings.ts#createPublishSettings.writeSavedSettings	33c90c26ec92a889188317b2
 1	site	potential-main	src/core/v5/extension-publish-settings.ts#createPublishSettings.readSavedSettings	fs.existsSync	once	plain	b3a49c425f8840d955950c55
 1	site	potential-main	src/core/v5/extension-publish-settings.ts#createPublishSettings.readSavedSettings	fs.readFileSync	once	plain	d4b2165bf7ad5c303272e11c
 1	site	potential-main	src/core/v5/extension-publish-settings.ts#createPublishSettings.writeSavedSettings	fs.mkdirSync	once	plain	3324803ec90041c7ac61e53f
@@ -4581,12 +4770,16 @@
 1	site	potential-main	src/core/v5/memory-archives.ts#createFactArchive.undoSupersedeFact	sqlite.get	once	plain	d2db74175bdb150015938201
 1	site	potential-main	src/core/v5/memory-archives.ts#createFactArchive.undoSupersedeFact	sqlite.run	once	if	39338ffb7f5d7e8c5139aef6
 1	site	potential-main	src/core/v5/memory-archives.ts#createFactArchive.undoSupersedeFact	sqlite.run	once	plain	37a2ece5bb4e646c8a7aa932
-1	site	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.recordEventAsync	sqlite.get	once	plain	5ed80fd70cb894c9d0f28f8c
-1	site	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.tryInsert	sqlite.exec	once	catch→if	f30dba07f2ab7a61b28ff930
-1	site	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.tryInsert	sqlite.exec	once	finally	ffdc15f0754fb3307365cbb1
-1	site	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.tryInsert	sqlite.exec	once	plain	0ed5ba0d5249f3ce12bae990
-1	site	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.tryInsert	sqlite.exec	once	plain	d145f98a0633ba08d941421a
-1	site	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.tryInsert	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#claim	sqlite.exec	once	plain	4fca66069bfbffd179973320
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#claim	sqlite.run	once	plain	12384e3ccfa17eaa01cc0ab3
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#claim	sqlite.run	once	plain	f15bef80683eb9358e60a02a
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#expired	sqlite.get	once	plain	6af9cbc7bfc11b5f503921ce
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#insert	sqlite.exec	once	catch→if	f30dba07f2ab7a61b28ff930
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#insert	sqlite.exec	once	finally	ffdc15f0754fb3307365cbb1
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#insert	sqlite.exec	once	plain	0ed5ba0d5249f3ce12bae990
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#insert	sqlite.exec	once	plain	d145f98a0633ba08d941421a
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#insert	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
+1	site	potential-main	src/core/v5/memory-event-recovery.ts#insert	sqlite.get	once	plain	2a51129ce70fdc178f01a8e6
 1	site	potential-main	src/core/v5/memory-event-writes.ts#storeEvidence	sqlite.all	once	if	07395e1d01c195790d446683
 1	site	potential-main	src/core/v5/memory-event-writes.ts#storeEvidence	sqlite.get	once	if	4aca9206362c443ec3b29f8a
 1	site	potential-main	src/core/v5/memory-event-writes.ts#storeEvidence	sqlite.run	loop	if→if	8b16bec1326a359a67799be8
@@ -4620,6 +4813,11 @@
 1	site	potential-main	src/core/v5/memory-first-era.ts#findFirstInteraction	sqlite.get	once	if	d6beeeb3c290a5e704dac4a7
 1	site	potential-main	src/core/v5/memory-first-era.ts#findFirstInteraction	sqlite.get	once	plain	764c8801c4d8dec934038ba9
 1	site	potential-main	src/core/v5/memory-first-era.ts#findFirstInteraction	sqlite.run	once	if	5ac63bef91cee1174bfb4451
+1	site	potential-main	src/core/v5/memory-link-routes.ts#handleLinkedGroups	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/memory-link-routes.ts#saveIdentityLinks	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/memory-model-routes.ts#handleModelHub	json.port	structural	9b89eba94ee94f67b6719dbe
+1	site	potential-main	src/core/v5/memory-model-routes.ts#handleSemanticAux	json.port	structural	9b89eba94ee94f67b6719dbe
+1	site	potential-main	src/core/v5/memory-model-routes.ts#handleSettings	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/v5/memory-private-topics.ts#createPrivateTopics.approvedPrivateTopic	sqlite.all	once	plain	ea1a0ed08a9bd3b20d7c7a65
 1	site	potential-main	src/core/v5/memory-private-topics.ts#createPrivateTopics.hasTopicEvidence	sqlite.get	once	plain	7b1a88df3c74b1bbd655e85a
 1	site	potential-main	src/core/v5/memory-private-topics.ts#createPrivateTopics.privateInteractionHint	sqlite.get	once	&&	a169c010036e917957e3b70f
@@ -4683,6 +4881,8 @@
 1	site	potential-main	src/core/v5/migration-files.ts#write	fs.fsyncSync	once	plain	5e52086955cf75f1c3bf8f42
 1	site	potential-main	src/core/v5/migration-files.ts#write	fs.openSync	once	plain	90898639ffa046c540d5c7ea
 1	site	potential-main	src/core/v5/migration-files.ts#write	fs.writeFileSync	once	plain	e9e24020d38c81de26a18a6c
+1	site	potential-main	src/core/v5/onebot-contacts.ts#postOnebotLauncherConfig	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/onebot-contacts.ts#postOnebotReset	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/v5/pack-archive.ts#compressPack	zlib.gzipSync	once	plain	3c1bbb06f62925736a78d2a3
 1	site	potential-main	src/core/v5/plugin-transport.ts#handleDownload.@finally[0]	fs.unlinkSync	once	if	66da6d06f745f6f056e485aa
 1	site	potential-main	src/core/v5/plugin-transport.ts#handleDownload.@then[0]	fs.copyFileSync	once	if	1cf06c80d58785117b819466
@@ -4691,6 +4891,8 @@
 1	site	potential-main	src/core/v5/plugin-worker-channel.ts#createWorkerChannel.callHostDownloadAsset.@then[0]	fs.existsSync	once	||	e00eb69bcfcde46250d6d6e9
 1	site	potential-main	src/core/v5/plugin-worker-channel.ts#createWorkerChannel.callHostDownloadAsset.@then[0]	fs.readFileSync	once	plain	71e25c81aa5b2151833404fe
 1	site	potential-main	src/core/v5/plugin-worker-channel.ts#createWorkerChannel.callHostDownloadAsset.@then[0]	fs.unlinkSync	once	finally	74b15755a2248203998c07d4
+1	site	potential-main	src/core/v5/proactive-actions.ts#applyOwnerAction	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/proactive-actions.ts#postSocialV2Reset	json.port	structural	a9deb1c23c1aac037fb2f9cf
 1	site	potential-main	src/core/v5/proxy-discovery.ts#readMacOsSystemProxy	child_process.execFileSync	once	plain	fc72a8d0f3d8277973c1d09c
 1	site	potential-main	src/core/v5/proxy-discovery.ts#readWindowsRegistrySystemProxy	child_process.execFileSync	once	plain	3c29174e3c262e1f31dcf127
 1	site	potential-main	src/core/v5/public-video-engine.ts#pruneExtractedVideoCache	fs.existsSync	once	plain	576ac8aa5b3a87b2b1c4cca1
@@ -4701,19 +4903,26 @@
 1	site	potential-main	src/core/v5/quota-brake.ts#readCachedQuotaSnapshot	fs.existsSync	once	plain	e897344f91a104c9a90af66a
 1	site	potential-main	src/core/v5/quota-brake.ts#readCachedQuotaSnapshot	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
 1	site	potential-main	src/core/v5/quota-brake.ts#readCachedQuotaSnapshot	fs.statSync	once	plain	8e3e392b7fc62c64d093f8ae
+1	site	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
+1	site	potential-main	src/core/v5/qzone-actions.ts#createPublisher.rejectPublication	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
+1	site	potential-main	src/core/v5/qzone-actions.ts#createRemoval.removeFeed	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
 1	site	potential-main	src/core/v5/qzone-content.ts#isAllowedQzoneImagePath	fs.realpathSync	once	plain	a12e623ebd8a58ef77ee2969
 1	site	potential-main	src/core/v5/qzone-content.ts#isAllowedQzoneImagePath	fs.statSync	once	plain	164202b97c13a206e11ed243
 1	site	potential-main	src/core/v5/qzone-content.ts#isAllowedQzoneImagePath.pushRoot	fs.realpathSync	once	plain	b68f5dadb55922823fa2303d
+1	site	potential-main	src/core/v5/qzone-feed-reader.ts#readFriendStream	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
 1	site	potential-main	src/core/v5/qzone-ledger.ts#createQzoneLedger.loadState	fs.existsSync	once	plain	70383af9b5efc2fc0462f6bc
 1	site	potential-main	src/core/v5/qzone-ledger.ts#createQzoneLedger.loadState	fs.readFileSync	once	if	6876a67b2891a859ab08dabe
 1	site	potential-main	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	fs.mkdirSync	once	plain	f58efae8e01bec4f45f50b22
 1	site	potential-main	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	fs.renameSync	once	else	977bfa316d2ec4e11be6c302
 1	site	potential-main	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	fs.writeFileSync	once	else	2d05246aaf3f756e1aa9ca23
+1	site	potential-main	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	json.port	structural	303c7df8cbf260ce03e30e5e
 1	site	potential-main	src/core/v5/ref-image-settings.ts#defaultAtomicWriteJson	fs.existsSync	once	finally	1b7eb3daccf4246f26dfa5c1
 1	site	potential-main	src/core/v5/ref-image-settings.ts#defaultAtomicWriteJson	fs.mkdirSync	once	plain	6df179aa75645f2f5c777a06
 1	site	potential-main	src/core/v5/ref-image-settings.ts#defaultAtomicWriteJson	fs.renameSync	once	plain	2d51e4572e031ff4898aa63c
 1	site	potential-main	src/core/v5/ref-image-settings.ts#defaultAtomicWriteJson	fs.unlinkSync	once	finally→if	1f9b1779929058311adc4b2c
 1	site	potential-main	src/core/v5/ref-image-settings.ts#defaultAtomicWriteJson	fs.writeFileSync	once	plain	6a05e69a1784bffc27e02d1b
+1	site	potential-main	src/core/v5/remote-runner-lifecycle.ts#createLifecycle.shutdownPhysical	json.destructure	src/core/v5/remote-runner-store.ts#createWriter.flushState	99bc372aadb628bcf2866ed9
+1	site	potential-main	src/core/v5/remote-runner-store.ts#createWriter	json.inject	src/core/v5/remote-runner-store.ts#createWriter.flushState	4e3cc3742878ee4aa393a35d
 1	site	potential-main	src/core/v5/remote-runner-store.ts#createWriter.flushState	fs.mkdirSync	once	plain	326495965f88b8d0dbb0b3b4
 1	site	potential-main	src/core/v5/remote-runner-store.ts#createWriter.flushState	fs.renameSync	once	plain	e14f8cb9a176f9651b8545fd
 1	site	potential-main	src/core/v5/remote-runner-store.ts#createWriter.flushState	fs.writeFileSync	once	plain	93d72464dda8eab570a41614
@@ -4721,11 +4930,28 @@
 1	site	potential-main	src/core/v5/role-archive.ts#buildDeterministicZipBuffer	zlib.deflateRawSync	loop	else	2f8334703f3a9b062807c529
 1	site	potential-main	src/core/v5/role-archive.ts#readZipEntriesFromBuffer	zlib.inflateRawSync	loop	else→if	ef1a1546eb1683aa77193531
 1	site	potential-main	src/core/v5/role-management.ts#postRolesDelete	fs.rmSync	once	plain	237d484d80546dde34bf7243
+1	site	potential-main	src/core/v5/role-management.ts#postRolesLimit	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/v5/role-management.ts#postRolesRename	fs.existsSync	once	plain	25f0e1fca318d7d65489ceba
 1	site	potential-main	src/core/v5/role-management.ts#postRolesRename	fs.existsSync	once	plain	77728398720b319349b0b446
 1	site	potential-main	src/core/v5/role-management.ts#postRolesRename	fs.renameSync	once	plain	b5d10349d8ddb9e0a8b4c46b
 1	site	potential-main	src/core/v5/routes-extensions-and-stickers-services.ts#createRouteState.removeUserLocalFile	fs.existsSync	once	&&	e1ca3b7c848d3fd70ab047b0
 1	site	potential-main	src/core/v5/routes-extensions-and-stickers-services.ts#createRouteState.removeUserLocalFile	fs.unlinkSync	once	if	a50687bf784520e1f1e3dc82
+1	site	potential-main	src/core/v5/routes-social-v2-route-helpers-services.ts#createSessionOverrides.persistSessionWakeCustomTuning	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/session-catalog.ts#getAgyModel	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/session-controls.ts#getContextGuard	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/session-model-settings.ts#postEngineEffort	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/session-model-settings.ts#postEngineModel	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/session-model-settings.ts#postEngineModel.applyModelSelection	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/social-preset-actions.ts#applyPreset	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/social-preset-actions.ts#clearPreset	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/social-preset-actions.ts#deletePreset	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/social-preset-actions.ts#renamePreset	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/social-preset-actions.ts#savePreset	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/social-settings.ts#saveSocialPatch	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/social-state-storage.ts#createCommit	json.inject	src/core/v5/social-state-storage.ts#createCommit.syncWriteFn	906b2f2f94ced0992a19f0a9
+1	site	potential-main	src/core/v5/social-state-storage.ts#createCommit.syncWriteFn	json.port	structural	154af1c22ef893ccdcf11186
+1	site	potential-main	src/core/v5/social-voice.ts#configureTts.saveVoiceConfig	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/soul-market-assets.ts#createAvatarStorage	json.inject	src/core/v5/soul-market-assets.ts#createAvatarStorage.storeAvatarBytes	39f84ad415ea027270aa1a47
 1	site	potential-main	src/core/v5/soul-market-assets.ts#createAvatarStorage.readRoleAvatar	fs.existsSync	once	plain	9b31ea9fd4e945a06f09b9b0
 1	site	potential-main	src/core/v5/soul-market-assets.ts#createAvatarStorage.readRoleAvatar	fs.existsSync	once	||	5a14004a2133cc0ac8c23ea5
 1	site	potential-main	src/core/v5/soul-market-assets.ts#createAvatarStorage.readRoleAvatar	fs.readFileSync	once	plain	47a72a3c2591a44db6c2ee69
@@ -4734,20 +4960,27 @@
 1	site	potential-main	src/core/v5/soul-market-assets.ts#createAvatarStorage.storeAvatarBytes	fs.renameSync	once	if	aa59af3d7f2ee16b14b32579
 1	site	potential-main	src/core/v5/soul-market-assets.ts#createAvatarStorage.storeAvatarBytes	fs.writeFileSync	once	if	e18bd2c5f689ae935e75d969
 1	site	potential-main	src/core/v5/soul-market-assets.ts#createMarketAssets.uploadRoleAvatar	fs.existsSync	once	plain	9b31ea9fd4e945a06f09b9b0
+1	site	potential-main	src/core/v5/soul-market-assets.ts#createMarketAssets.uploadRoleAvatar	json.destructure	src/core/v5/soul-market-assets.ts#createAvatarStorage.storeAvatarBytes	cb1815babed96add98498980
+1	site	potential-main	src/core/v5/soul-market-catalog.ts#createCatalogReader.fetchCatalogRaw	json.port	structural	09ec65d04265cfb22f15c97b
+1	site	potential-main	src/core/v5/soul-market-catalog.ts#createCatalogReader.fetchCatalogRaw	json.port	structural	4d1d8b33393f037e03e649ec
+1	site	potential-main	src/core/v5/soul-market-catalog.ts#createCatalogReader.fetchCatalogRaw	json.port	structural	d14c657b012f2214bcf9f6b8
 1	site	potential-main	src/core/v5/soul-market-policy.ts#defaultAtomicWriteJson	fs.mkdirSync	once	plain	6df179aa75645f2f5c777a06
 1	site	potential-main	src/core/v5/soul-market-policy.ts#defaultAtomicWriteJson	fs.renameSync	once	plain	2d51e4572e031ff4898aa63c
 1	site	potential-main	src/core/v5/soul-market-policy.ts#defaultAtomicWriteJson	fs.writeFileSync	once	plain	35eb5384cb21bc8f1ed1874d
 1	site	potential-main	src/core/v5/soul-market-policy.ts#readJsonSafeLocal	fs.existsSync	once	plain	e897344f91a104c9a90af66a
 1	site	potential-main	src/core/v5/soul-market-policy.ts#readJsonSafeLocal	fs.readFileSync	once	plain	4670b61da8a0a430418e2aa7
+1	site	potential-main	src/core/v5/soul-market-services.ts#createLocalRoles.saveReceipts	json.port	structural	4b73cb1eff9a1fd2c8c79b93
 1	site	potential-main	src/core/v5/sticker-records.ts#loadStickerStore	fs.readFileSync	once	plain	4279116e1339c1de21c11143
 1	site	potential-main	src/core/v5/sticker-records.ts#saveStickerStore	fs.mkdirSync	once	plain	589e65ac312757bb25f0ee2f
 1	site	potential-main	src/core/v5/sticker-records.ts#saveStickerStore	fs.renameSync	once	plain	001422ff58f5ad401aab59bb
 1	site	potential-main	src/core/v5/sticker-records.ts#saveStickerStore	fs.unlinkSync	once	catch	1f9b1779929058311adc4b2c
 1	site	potential-main	src/core/v5/sticker-records.ts#saveStickerStore	fs.writeFileSync	once	plain	852557b1c6217ff9dbe3967b
+1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopPacks	json.inject	src/core/v5/tabletop-storage.ts#createTabletopPacks.savePackFile	c8220a8ee3e779b3d80c9e2c
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopPacks.deletePackFile	fs.rmSync	once	if	a726ef924d9c76951f2fea9a
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopPacks.savePackFile	fs.mkdirSync	once	plain	43a9598a33ef583fe70ec57b
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopPacks.savePackFile	fs.renameSync	once	plain	0674a3f9b88ac922fa139357
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopPacks.savePackFile	fs.writeFileSync	once	plain	ed100430b60496526cbde26a
+1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopTimeout	json.inject	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	0a34cc00541fb81593447ca8
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopTimeout.loadCustomPacksFromDisk	fs.existsSync	once	||	de4de20789d0c87307616bd1
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopTimeout.loadCustomPacksFromDisk	fs.readFileSync	loop	plain	69ecdbc146ba38dc0782a228
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopTimeout.loadCustomPacksFromDisk	fs.readdirSync	once	plain	f4b2d2b22417792cb2e0af70
@@ -4757,6 +4990,34 @@
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	fs.renameSync	once	plain	61e2a39cfc3c634d34d7321e
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	fs.unlinkSync	once	if→if	c098b96b4be5cf8199a3bc1c
 1	site	potential-main	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	fs.writeFileSync	once	plain	2ff5e426ebda5e9de401411c
+1	site	potential-main	src/core/v5/trpg-pc-cards.ts#createPcCards.bindPcCard	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-pc-cards.ts#createPcCards.createOrUpdatePcCard	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-pc-cards.ts#createPcCards.deletePcCard	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-pc-cards.ts#createPcCards.unbindPcCard	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createRoomSettings.advanceInitiative	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createRoomSettings.clearInitiative	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createRoomSettings.setInitiative	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createRoomSettings.setRoomRule	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createRoomSettings.setSessionBotMuted	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createRoomSettings.setSessionCopyPreset	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createTeams.addBotListEntry	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createTeams.addTeamMember	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createTeams.clearBotList	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createTeams.clearTeam	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createTeams.removeBotListEntry	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sessions.ts#createTeams.removeTeamMember	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createDirectory.deleteSheet	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createResources.clearSpellSlots	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createResources.restoreAllSpellSlots	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createResources.setSpellSlotLevel	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createSheetEditor.clearBuffs	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createSheetEditor.deleteMacro	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createSheetEditor.removeBuff	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createSheetEditor.setAttrs	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createSheetEditor.setBuff	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createSheetEditor.setMacros	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-sheet-records.ts#createSheetEditor.setSheetName	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+1	site	potential-main	src/core/v5/trpg-store-and-sheets-services.ts#openStorage	json.inject	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	6a577ab12d80cbab12f54642
 1	site	potential-main	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.load	fs.existsSync	once	plain	c580f9bb33eacf4318e91a07
 1	site	potential-main	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.load	fs.readFileSync	once	plain	4279116e1339c1de21c11143
 1	site	potential-main	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	fs.mkdirSync	once	plain	589e65ac312757bb25f0ee2f
@@ -4862,6 +5123,8 @@
 1	site	potential-main	src/core/v5/voice-ffmpeg.ts#resolveFfmpeg	fs.statSync	loop	plain	68a0cda21a466fb67c995d7b
 1	site	potential-main	src/core/v5/voice-ffmpeg.ts#syncLiveFfmpegPathFromDisk	fs.readFileSync	once	plain	98121236a923105ffbf8dbd2
 1	site	potential-main	src/core/v5/voice-ffmpeg.ts#syncLiveFfmpegPathFromDisk	fs.statSync	once	plain	3e9c246ddc9a3a2c6c185c86
+1	site	potential-main	src/core/v5/wake-settings.ts#postSocialV2SessionHints	json.port	structural	41c1e118aa285819dbaf97e0
+1	site	potential-main	src/core/v5/wake-settings.ts#postSocialV2SessionWake	json.port	structural	41c1e118aa285819dbaf97e0
 1	site	potential-main	src/core/v5/wallpaper-projects.ts#appendMediaFile	fs.statSync	once	plain	409ef6307fd76b080d87c127
 1	site	potential-main	src/core/v5/wallpaper-projects.ts#collectSlidesFromDir.visit	fs.readdirSync	once	plain	51bd827a2c0c5da17ec1ab5c
 1	site	potential-main	src/core/v5/wallpaper-projects.ts#createScanner.scan	fs.readdirSync	loop	plain	51bd827a2c0c5da17ec1ab5c
@@ -4924,6 +5187,7 @@
 1	site	potential-main	src/core/v5/whale-installations.ts#probeWechatAutoDriverVersion	fs.readdirSync	loop	plain	3ac231bf5956d49ae68af7af
 1	site	potential-main	src/core/v5/whale-installations.ts#queryWindowsUninstallLocations	child_process.execFileSync	loop	plain	e5ce148bf6cf11a27d3505e0
 1	site	potential-main	src/core/v5/whale-installations.ts#readDriverVersionFromMetadataFile	fs.readFileSync	once	plain	94a5721ab4f44340f7e2b69d
+1	site	potential-main	src/core/v5/whale-outbox-media.ts#createMediaStaging	json.inject	src/core/v5/whale-outbox-media.ts#createMediaStaging.stageImageBufferForStickerTransport	acd1de930c723dd6a32b491c
 1	site	potential-main	src/core/v5/whale-outbox-media.ts#createMediaStaging.resolveEffectiveFileOutboxDir	fs.mkdirSync	once	plain	c093a522ee786e568d568489
 1	site	potential-main	src/core/v5/whale-outbox-media.ts#createMediaStaging.resolveEffectiveStickerOutboxDir	fs.mkdirSync	once	if	00cd57997b46ee89d8c95191
 1	site	potential-main	src/core/v5/whale-outbox-media.ts#createMediaStaging.resolveEffectiveStickerOutboxDir	fs.mkdirSync	once	plain	831c84a374d935330bab1536
@@ -4931,6 +5195,11 @@
 1	site	potential-main	src/core/v5/whale-outbox-media.ts#createMediaStaging.unlinkQuietly	fs.existsSync	once	plain	e897344f91a104c9a90af66a
 1	site	potential-main	src/core/v5/whale-outbox-media.ts#createMediaStaging.unlinkQuietly	fs.unlinkSync	once	if	0111b83c7abc89e110ca1c5d
 1	site	potential-main	src/core/v5/whale-outbox-media.ts#decodeOneBotImageFileRef	fs.readFileSync	once	if	7b4be148cf8edf2cbcd2db96
+1	site	potential-main	src/core/v5/whitelist-settings.ts#handleAccess.@inOrder[1]	json.inject	src/core/v5/whitelist-settings.ts#handleAccess.@inOrder[1].atomicWriteJson	2159b6b516e21e92e3494300
+1	site	potential-main	src/core/v5/whitelist-settings.ts#postConsoleToken	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/workspace-settings.ts#postCompanionConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/workspace-settings.ts#postGroupStylesConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
+1	site	potential-main	src/core/v5/workspace-settings.ts#postSocial	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/voice-core.ts#cleanupTemp	fs.unlinkSync	once	plain	cf044ccb213ae876e3b9354a
 1	site	potential-main	src/core/voice-core.ts#listAudioFiles.walk	fs.readdirSync	once	plain	c098f6d528632916eb2fe192
 1	site	potential-main	src/core/voice-core.ts#probeWavHeaderFallback	fs.closeSync	once	finally	26ccd00b9106d142ba72c511
@@ -5004,6 +5273,8 @@
 1	site	potential-main	src/lite/roles.ts#loadRoles.card	fs.readFileSync	once	if	5788bed0a572439eb39d3551
 1	site	potential-main	src/lite/server.ts#json	fs.readFileSync	once	plain	5788bed0a572439eb39d3551
 1	site	potential-main	src/lite/server.ts#startLite	fs.existsSync	once	plain	ea61da383673bc9e7f264b81
+1	site	potential-main	src/market-catalog/src/fluidsynth-composer/index.mts#<module>	json.inject	src/market-catalog/src/fluidsynth-composer/index.mts#run	043840562488c2b1091b6e7d
+1	site	potential-main	src/market-catalog/src/fluidsynth-composer/index.mts#<module>	json.inject	src/market-catalog/src/fluidsynth-composer/index.mts#run	c3eb70f2e8650b74f24bbbdb
 1	site	potential-main	src/market-catalog/src/fluidsynth-composer/index.mts#run	fs.copyFileSync	once	plain	336891b6d547cd49ce5abadc
 1	site	potential-main	src/market-catalog/src/fluidsynth-composer/index.mts#run	fs.copyFileSync	once	plain	daf22e5baf728d95a24544c7
 1	site	potential-main	src/market-catalog/src/fluidsynth-composer/index.mts#run	fs.existsSync	once	plain	0028aa66fa708333933de0a6
@@ -5063,6 +5334,8 @@
 1	site	potential-main	src/market-catalog/src/fluidsynth-composer/unzip.mts#extractZipBuffer	fs.mkdirSync	once	plain	d51ec0f4c5e8c1e2c09e07c4
 1	site	potential-main	src/market-catalog/src/fluidsynth-composer/unzip.mts#extractZipBuffer	fs.writeFileSync	loop	plain	2450c2f3703bed1cfb08a335
 1	site	potential-main	src/market-catalog/src/fluidsynth-composer/unzip.mts#extractZipBuffer	zlib.inflateRawSync	loop	else→if	ef1a1546eb1683aa77193531
+1	site	potential-main	src/mods/hakimi-heart/index.mts#<module>	json.inject	src/mods/hakimi-heart/index.mts#command	1f5ff583d3f3747caf4a03c0
+1	site	potential-main	src/mods/hakimi-heart/index.mts#<module>	json.inject	src/mods/hakimi-heart/index.mts#command	6685ef0df6dd5608aab071b3
 1	site	potential-main	src/mods/hakimi-heart/index.mts#@hidden[1]	fs.readFileSync	once	plain	cf4e031722cd0f2a42f722f9
 1	site	potential-main	src/mods/hakimi-heart/index.mts#transact	fs.existsSync	once	plain	c580f9bb33eacf4318e91a07
 1	site	potential-main	src/mods/hakimi-heart/index.mts#transact	fs.mkdirSync	once	if	733cc83ae640531a28aadab7
@@ -5310,6 +5583,8 @@
 1	site	potential-main	src/scripts/soul-card-cli.mts#atomicWriteText	fs.writeFileSync	once	plain	0dffc3351f40f8b08f391d4a
 1	site	potential-main	src/scripts/soul-card-cli.mts#buildToolkit	fs.mkdirSync	once	plain	0880e5ef4dcb40f78bc6dcb6
 1	site	potential-main	src/scripts/soul-card-cli.mts#buildToolkit	fs.mkdirSync	once	plain	4306ab6715c5982441880c32
+1	site	potential-main	src/scripts/soul-card-cli.mts#buildToolkit	json.inject	src/scripts/soul-card-cli.mts#atomicWriteText	95d0424babbf8d250c88024b
+1	site	potential-main	src/scripts/soul-card-cli.mts#buildToolkit	json.inject	src/scripts/soul-card-cli.mts#buildToolkit.writeRoleState	3a22efd1be21bf3a2511c0ca
 1	site	potential-main	src/scripts/soul-card-cli.mts#buildToolkit.notifyLiveBridgeSelfRefSync	fs.existsSync	once	plain	411a15000201558418a0a012
 1	site	potential-main	src/scripts/soul-card-cli.mts#buildToolkit.notifyLiveBridgeSelfRefSync	fs.readFileSync	once	plain	70ed9669de9d356da8a45eb4
 1	site	potential-main	src/scripts/soul-card-cli.mts#buildToolkit.readRoleState	fs.existsSync	once	plain	0175b7d4828665ee3fc96712
@@ -5397,9 +5672,13 @@
 1	site	potential-main	src/sidecars/pet/lib/bridge-interop.mts#writePetSidecarManifest	fs.mkdirSync	loop	plain	931ee0ed80d63f93c0435cf3
 1	site	potential-main	src/sidecars/pet/lib/bridge-interop.mts#writePetSidecarManifest	fs.renameSync	loop	plain	33f2639223a50c5ed3852499
 1	site	potential-main	src/sidecars/pet/lib/bridge-interop.mts#writePetSidecarManifest	fs.writeFileSync	loop	plain	2107b7d01c62c8232964ee72
+1	site	potential-main	src/sidecars/pet/lib/chat.mts#Chat.Chat	json.inject	src/sidecars/pet/lib/chat.mts#lookWithAgy	22a8d046c1a92b43bde013cc
+1	site	potential-main	src/sidecars/pet/lib/chat.mts#Chat.Chat	json.inject	src/sidecars/pet/lib/chat.mts#lookWithAgy	dc28a0325eba60717b4ef7a7
 1	site	potential-main	src/sidecars/pet/lib/chat.mts#lookWithAgy	fs.mkdirSync	once	plain	fd9d3e7ce9b0eef8d13b32df
 1	site	potential-main	src/sidecars/pet/lib/chat.mts#lookWithAgy	fs.rmSync	once	finally	de2bf9d3be8a9ada5b56a3fe
 1	site	potential-main	src/sidecars/pet/lib/chat.mts#lookWithAgy	fs.writeFileSync	once	plain	dcbdac8291e249e1e73c114e
+1	site	potential-main	src/sidecars/pet/lib/desktop-pet.mts#DesktopPet.DesktopPet	json.inject	src/sidecars/pet/lib/electron-setup.mts#installElectron	341ca0d03f7d2e270dd70671
+1	site	potential-main	src/sidecars/pet/lib/desktop-pet.mts#DesktopPet.DesktopPet	json.inject	src/sidecars/pet/lib/electron-setup.mts#installElectron	3941a566e808fc0116e3a2ab
 1	site	potential-main	src/sidecars/pet/lib/electron-setup.mts#electronVersion	fs.readFileSync	once	plain	6aa578c8a1ea34ceaa1a8b84
 1	site	potential-main	src/sidecars/pet/lib/electron-setup.mts#findElectron	fs.existsSync	loop	plain	371431c8fdd85d32e113212b
 1	site	potential-main	src/sidecars/pet/lib/electron-setup.mts#findElectron	fs.readdirSync	loop	plain	b24450b478128ac1e0037b80
@@ -5477,6 +5756,7 @@
 1	site	potential-main	src/sidecars/pet/lib/updater.mts#readInstalledUpstreamBaseline	fs.readFileSync	once	if	6c4fe3bc73875c1b1cc6c691
 1	site	potential-main	src/sidecars/pet/lib/updater.mts#real	fs.realpathSync.native	once	plain	cf9e3633722978902de62fd3
 1	site	potential-main	src/sidecars/pet/lib/updater.mts#verifiedOutfitFile	fs.readFileSync	once	plain	0d49a1baed99094079b5c3a7
+1	site	potential-main	src/sidecars/pet/main.mts#<module>	json.inject	src/sidecars/pet/main.mts#onInstalled	21667e94674d99e3cc530049
 1	site	potential-main	src/sidecars/pet/main.mts#checkInstalled	fs.existsSync	once	plain	bc7906ad90e25587de9cd803
 1	site	potential-main	src/sidecars/pet/main.mts#greet	fs.unlinkSync	once	if	6bd57c62ae2f710bba29e68a
 1	site	potential-main	src/sidecars/pet/main.mts#onInstalled	fs.writeFileSync	once	plain	760215a55da930892f303bf6
@@ -5558,8 +5838,12 @@
 2	edge	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#isAllowedGenerateImageRef	call	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#getAllowedStateSubdirs
 2	edge	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#isAllowedGenerateImageRef	call	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#isAllowedGenerateImageRef.check
 2	edge	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#isAllowedStudioRefImagePath	call	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#isAllowedStudioRefImagePath.check
+2	edge	potential-main	src/core/admin-model-command.ts#createAdminModelCommandHandler.handleAdminModelCommand	call	src/core/admin-model-command.ts#createModelUpdates.applyExternalModelUpdate
+2	edge	potential-main	src/core/admin-model-command.ts#createAdminModelCommandHandler.handleAdminModelCommand	call	src/core/admin-model-command.ts#createModelUpdates.applyUpdate
+2	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleConfig.@ArrowFunction	call	src/core/agy-daily-schedule.ts#scheduleCommit.commit
 2	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleTimer.runTick	call	src/core/agy-daily-schedule.ts#createDayGenerator.generateDay
 2	edge	potential-main	src/core/agy-daily-schedule.ts#createScheduleTimer.runTick	call	src/core/agy-daily-schedule.ts#createDayStore.dayForDisplay
+2	edge	potential-main	src/core/agy-daily-schedule.ts#scheduleCommit.commit.@inOrder[1]	injection	src/core/agy-daily-schedule.ts#createScheduleConfig.@ArrowFunction.@commit[1]
 2	edge	potential-main	src/core/agy/bot-home-isolation.ts#syncBotAgyHomeCredentials	call	src/core/agy/bot-home-isolation.ts#inspectBotAgyHomeCredentials
 2	edge	potential-main	src/core/bili-client.ts#createStorage.ensureBuvidBundle	call	src/core/bili-client.ts#createOptions.buvidFile
 2	edge	potential-main	src/core/bridge-lifecycle.ts#recycleRunningBridge	call	src/core/bridge-lifecycle.ts#isVerifiedBridgeLockPid
@@ -5666,6 +5950,7 @@
 2	edge	potential-main	src/core/shared-memory.ts#createSharedStorage.publish	call	src/core/shared-memory.ts#writeJson
 2	edge	potential-main	src/core/shared-memory.ts#createSharedStorage.saveAll	call	src/core/shared-memory.ts#writeJson
 2	edge	potential-main	src/core/slang-learner.ts#loadSlang	call	src/core/slang-learner.ts#writeCorruptBackupLimited
+2	edge	potential-main	src/core/state-acl.mts#secureEmptyStage	call	src/core/state-acl.mts#hardenDir
 2	edge	potential-main	src/core/sticker-ops.ts#computeImageDHashDetailed	call	src/core/sticker-ops.ts#tryDecodeWithFfmpeg
 2	edge	potential-main	src/core/trpg-dice.ts#handleTrpgCommand	call	src/core/v5/trpg-sessions.ts#createRoomSettings.setSessionBotMuted
 2	edge	potential-main	src/core/trpg/store-and-sheets.ts#createDisplayNames.setSnMode	call	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save
@@ -5688,7 +5973,6 @@
 2	edge	potential-main	src/core/v5/market-catalog.ts#createSourceSettings.updateMarketConfig	call	src/core/v5/market-catalog.ts#createSourceSettings.getMarketConfig
 2	edge	potential-main	src/core/v5/market-packages.ts#createLocalInstaller.placeLocalPackageAtomic	call	src/core/v5/market-packages.ts#createLocalInstaller.reloadAndVerifyLocal
 2	edge	potential-main	src/core/v5/market-packages.ts#createPackageInstaller.placePackageAtomic	call	src/core/v5/market-packages.ts#createPackageInstaller.reloadAndVerify
-2	edge	potential-main	src/core/v5/memory-event-writes.ts#createEventWriter.recordEventAsync	callback	src/core/v5/memory-event-writes.ts#createEventWriter.recordEventAsync.attempt
 2	edge	potential-main	src/core/v5/memory-private-topics.ts#createPrivateTopics.privateInteractionHint	call	src/core/v5/memory-private-topics.ts#createPrivateTopics.hasTopicEvidence
 2	edge	potential-main	src/core/v5/migration-files.ts#checkRetained	repeat	src/core/v5/migration-files.ts#targetStat
 2	edge	potential-main	src/core/v5/migration-files.ts#commitLocked	call	src/core/v5/migration-files.ts#removeJournal
@@ -5708,8 +5992,6 @@
 2	edge	potential-main	src/core/v5/qzone-actions.ts#checkPostLimits	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
 2	edge	potential-main	src/core/v5/qzone-actions.ts#createComment.commentFeed	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 2	edge	potential-main	src/core/v5/qzone-actions.ts#createLike.likeFeed	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
-2	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
-2	edge	potential-main	src/core/v5/qzone-actions.ts#createPublisher.publishEmotion	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 2	edge	potential-main	src/core/v5/qzone-feed-reader.ts#createPersonalFeedReader.listFeeds	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
 2	edge	potential-main	src/core/v5/qzone-ledger.ts#createBrowsePolicy.guardBrowseSend.@ArrowFunction	injection	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 2	edge	potential-main	src/core/v5/remote-runner-inbox.ts#handleMultiturn	call	src/core/v5/remote-runner-lifecycle.ts#createLifecycle.cancelTask
@@ -5822,9 +6104,21 @@
 2	edge	potential-main	src/snapshot.ts#snapshot	call	src/snapshot.ts#snapshot.requireSettledMigration
 2	edge	potential-main	src/snapshot.ts#snapshot.visit	call	src/snapshot.ts#digest
 2	site	potential-main	src/core/bridge/social-v2-persistence.ts#createStartupReader.loadSocialV2State.@ArrowFunction	fs.statSync	once	plain	55289ab2a2c98d5cbf568c0d
+2	site	potential-main	src/core/douyin-watch.ts#createCommenting.commentCurrentVideo	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
+2	site	potential-main	src/core/douyin-watch.ts#createForwarding.forwardVideoToFriend	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
+2	site	potential-main	src/core/douyin-watch.ts#createGreeting.sendSparkGreeting	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
+2	site	potential-main	src/core/douyin-watch.ts#createReplies.replyDirectMessage	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
 2	site	potential-main	src/core/pet-art-store.ts#removeTreeSafeSync	fs.unlinkSync	once	if	04fdf57c85cea9a8bfb1e1c6
 2	site	potential-main	src/core/routes/desktop-pet.ts#findLocalChromiumAppBinary.@find[0]	fs.existsSync	once	plain	425fc102160a45138a0797f4
 2	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.exec	once	if	d145f98a0633ba08d941421a
+2	site	potential-main	src/core/soul-market.ts#createSoulMarketManager	json.inject	src/core/v5/soul-market-assets.ts#createAvatarStorage.storeAvatarBytes	39f84ad415ea027270aa1a47
+2	site	potential-main	src/core/tabletop-games.ts#createOperations	json.inject	src/core/v5/tabletop-storage.ts#createTabletopTimeout.persistActiveTables	0a34cc00541fb81593447ca8
+2	site	potential-main	src/core/trpg/store-and-sheets.ts#createDisplayNames.setSnMode	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
+2	site	potential-main	src/core/v5/douyin-poller.ts#createUnreadPoll.pollChatOnce	json.destructure	src/core/v5/douyin-history.ts#openWatchState.saveState	6ce4c862f52259036ce1710c
+2	site	potential-main	src/core/v5/qzone-actions.ts#createComment.commentFeed	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
+2	site	potential-main	src/core/v5/qzone-actions.ts#createLike.likeFeed	json.destructure	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	6ce4c862f52259036ce1710c
+2	site	potential-main	src/core/v5/session-model-settings.ts#saveSessionModel	json.port	structural	0bb113ce508c4e1f5d9b4601
+2	site	potential-main	src/core/v5/trpg-sheet-records.ts#createResources.deleteAttr	json.destructure	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save	d0a82a5321fc4be40ff26e05
 2	site	potential-main	src/core/v5/voice-ffmpeg.ts#discoverLocalFfmpegBinary	fs.statSync	loop	if	c7f73c64aa77d9dfe303c9de
 2	site	potential-main	src/core/wallpaper-engine.ts#createMediaResolver.resolveMediaTarget	fs.existsSync	once	if→||	e00eb69bcfcde46250d6d6e9
 2	site	potential-main	src/market-catalog/src/fluidsynth-composer/index.mts#run	fs.mkdirSync	once	plain	1b4c0e22141dc46ee112bc29
@@ -5832,6 +6126,7 @@
 2	site	potential-main	src/scripts/bump-version.mts#bumpProjectVersion	fs.readFileSync	loop	if	dfceaacb95e15cea0ea4b268
 2	site	potential-main	src/scripts/mods-registry-build.mts#readRegistryWorkspace	fs.existsSync	once	plain	18ebf573bb5bb10f9f486b24
 2	site	potential-main	src/scripts/pin-agy.mts#<module>	fs.existsSync	once	if	18e668f958493741cb372a40
+2	site	potential-main	src/scripts/soul-card-cli.mts#buildToolkit	json.inject	src/scripts/soul-card-cli.mts#atomicWriteJson	c4abd237c8799af2fd55e6ab
 2	site	potential-main	src/snapshot.ts#snapshot	fs.existsSync	once	plain	0f0a4d9f08eda762cae38dd2
 3	edge	potential-main	src/core/bridge/bootstrap-fs-and-lock.ts#createRoleResolver.setSessionRoleOverride	call	src/core/bridge/bootstrap-fs-and-lock.ts#createRoleStorage.writeRoleState
 3	edge	potential-main	src/core/bridge/companion-and-slow-runtime.ts#browseFeeds	repeat	src/core/bridge/companion-and-slow-runtime.ts#createBrowseRound.paused
@@ -5852,6 +6147,7 @@
 3	edge	potential-main	src/core/routes/desktop-pet.ts#runFloatAction	call	src/core/pet-art-store.ts#inspectCrossPetArtPack
 3	edge	potential-main	src/core/routes/reminders.ts#createReminderRoutes.handleReminderRoutes	call	src/core/reminders.ts#createReminderEditor.list
 3	edge	potential-main	src/core/routes/reminders.ts#createReminderRoutes.handleReminderRoutes	call	src/core/routes/reminders.ts#writeReminder
+3	edge	potential-main	src/core/runtime-db.ts#withoutLockWait	injection	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]
 3	edge	potential-main	src/core/runtime-db.ts#withoutLockWait	injection	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch.begin
 3	edge	potential-main	src/core/self-updater.ts#synchronizeFiles	repeat	src/core/v5/update-io.ts#findReparsePointInPath
 3	edge	potential-main	src/core/v5/agy-settings.ts#postAgyConfig	call	src/core/agy/bot-home-isolation.ts#inspectBotAgyHomeCredentials
@@ -5885,6 +6181,7 @@
 3	edge	potential-main	src/sidecars/pet/main.mts#handleAdminRequest	call	src/sidecars/pet/lib/desktop-pet.mts#DesktopPet.status
 3	edge	potential-main	src/sidecars/wechat-bridge/bridge.mts#OneBotReverseWsClient.connect	callback	src/sidecars/wechat-bridge/bridge.mts#OneBotReverseWsClient.connect.@on[1]
 3	site	potential-main	src/core/join-requests.ts#claimJoinRequest	sqlite.exec	once	if	f30dba07f2ab7a61b28ff930
+3	site	potential-main	src/core/v5/qzone-ledger.ts#createQzoneLedger	json.inject	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState	3140f310d9de0bc0d0c5a373
 4	edge	potential-main	src/core/agy/bot-home-isolation.ts#syncBotAgyHomeCredentials	repeat	src/core/agy/bot-home-isolation.ts#syncBotAgyHomeCredentials.copyAllowedFile
 4	edge	potential-main	src/core/bridge/companion-and-slow-runtime.ts#browseFeeds	repeat	src/core/bridge/companion-and-slow-runtime.ts#createBrowseRound.summary
 4	edge	potential-main	src/core/bridge/companion-and-slow-runtime.ts#browseReplies	repeat	src/core/bridge/companion-and-slow-runtime.ts#createBrowseRound.paused

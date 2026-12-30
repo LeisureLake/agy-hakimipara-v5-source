@@ -628,7 +628,6 @@ export async function postStickersDelete({
 export async function postStickersBatchAction({
   readBody,
   sendJson,
-  cfg,
   persistDisabledPacks,
   log,
   ctx,
@@ -656,12 +655,14 @@ export async function postStickersBatchAction({
         sendJson({ ok: false, error: 'pack 不能为空' }, 400);
         return true;
       }
-      const curDisabled = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
-      const nextSet = new Set(curDisabled);
-      const wantEnabled = typeof body?.enabled === 'boolean' ? body.enabled : nextSet.has(packName);
-      if (wantEnabled) nextSet.delete(packName);
-      else nextSet.add(packName);
-      const disabledPacks = persistDisabledPacks([...nextSet]);
+      const disabledPacks = await persistDisabledPacks((current: string[]) => {
+        const nextSet = new Set(current);
+        const enable = typeof body.enabled === 'boolean' ? body.enabled : nextSet.has(packName);
+        if (enable) nextSet.delete(packName);
+        else nextSet.add(packName);
+        return [...nextSet];
+      });
+      const wantEnabled = !disabledPacks.includes(packName);
       log(`控制台：分组 ${packName} 已${wantEnabled ? '启用' : '禁用'}`);
       sendJson({ ok: true, pack: packName, disabled: !wantEnabled, disabledPacks });
       return true;

@@ -8,6 +8,7 @@ type State = Record<string, unknown>;
  * 2. `token_daily_rollups`：按日 (`YYYY-MM-DD`) + 按群/私聊 (`session_key`) + 按模型自动聚合 Token 消耗与预估账单；
  * 3. `task_queue`：持久化 `fast` / `slow` 双通道后台任务队列（崩溃可恢复、指数退避重试、优先级出队）。
  */
+import { createBillReceipts, type BillReceipt } from './v5/bill-projection.js';
 import { fallbackChannel } from './runtime-error-telemetry.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,6 +73,12 @@ function openRuntimeStorage({
       updated_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS token_bill_receipts (
+      sample_id TEXT PRIMARY KEY,
+      seq INTEGER NOT NULL,
+      contribution TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS token_daily_rollups (
       day TEXT NOT NULL,
       session_key TEXT NOT NULL,
@@ -133,7 +140,7 @@ function openRuntimeStorage({
       cache_write_tokens = token_daily_rollups.cache_write_tokens + excluded.cache_write_tokens,
       output_tokens = token_daily_rollups.output_tokens + excluded.output_tokens,
       reasoning_tokens = token_daily_rollups.reasoning_tokens + excluded.reasoning_tokens,
-      estimated_cost = ROUND(token_daily_rollups.estimated_cost + excluded.estimated_cost, 6),
+      estimated_cost = token_daily_rollups.estimated_cost + excluded.estimated_cost,
       updated_at = excluded.updated_at
   `);
   return {
@@ -300,21 +307,28 @@ function createBillQueue(store: ReturnType<typeof openRuntimeStorage>) {
   }
 
   async function drainBills() {
+    let interval=40;
     try {
       while (pending.length) {
-        await pause(40);
+        await pause(interval);
         for (let n = 0; n < 16 && pending.length; n++) {
           const bill = pending[0]!;
           try {
             if (!attempt(bill.write)) {
               if (performance.now() < bill.deadline) break;
-              store.log('账单汇总等待数据库超时，原始用量请查看 Token 账本');
+              if (!store.closed) {
+                if (interval===40) store.log('旧式账单等待运行库解锁，尚未持久化');
+                interval=Math.min(1000,interval*2);
+                break;
+              }
+              store.log('关闭时旧式账单仍未持久化，不能自动重建无标识记录');
             }
           } catch (error) {
             fallbackChannel.publish('runtime-db:billing:retry', error);
             store.log('账单汇总写入失败，请检查运行库');
           }
           pending.shift();
+          interval=40;
         }
       }
     } finally {
@@ -334,14 +348,18 @@ function createBillQueue(store: ReturnType<typeof openRuntimeStorage>) {
     return false;
   }
 
-  return { submit, drain: () => draining, clear: () => { pending.length = 0; } };
+  return { submit, attempt, drain: () => draining, clear: () => { pending.length = 0; } };
 }
 
 function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
   const { stmtUpsertTokenRollup, db } = store;
 
   const queue = createBillQueue(store);
+  const applyReceipt = createBillReceipts(db,stmtUpsertTokenRollup,store.log);
 
+  function dimension(value: string) {
+    return String(value || 'unknown').trim() || 'unknown';
+  }
   function recordTokenTurn({
     sessionKey = 'unknown',
     model = 'unknown',
@@ -353,12 +371,12 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
     reasoningTokens = 0,
     estimatedCost = 0,
     at = Date.now(),
-  } = {}, deferBusy = false) {
+  } = {}, deferBusy = false, receipt?: BillReceipt) {
     if (store.closed) return false;
     const day = toBeijingDateStr(at);
-    const key = String(sessionKey || 'unknown').trim() || 'unknown';
-    const mod = String(model || 'unknown').trim() || 'unknown';
-    const write = () => stmtUpsertTokenRollup.run(
+    const key = dimension(sessionKey);
+    const mod = dimension(model);
+    const values: Parameters<typeof applyReceipt>[1] = [
       day,
       key,
       mod,
@@ -370,8 +388,9 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
       Math.max(0, Math.round(Number(reasoningTokens) || 0)),
       Math.max(0, Number(estimatedCost) || 0),
       Number(at) || Date.now(),
-    );
-    return queue.submit(write, deferBusy);
+    ];
+    if (receipt) return queue.attempt(() => applyReceipt(receipt,values));
+    return queue.submit(() => stmtUpsertTokenRollup.run(...values), deferBusy);
   }
 
   function queryDailyBill({ days = 14, sessionKey = '' } = {}) {
@@ -470,10 +489,20 @@ function createBillingQueries(store: ReturnType<typeof openRuntimeStorage>) {
     };
   }
 
-  function resetTokenRollups() {
-    if (store.closed) return;
-    db.exec(`DELETE FROM token_daily_rollups;`);
-    queue.clear();
+  function resetTokenRollups(clearJournal?: () => void) {
+    if (store.closed) throw Error('账单数据库已关闭');
+    withoutLockWait(db, () => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.exec("DELETE FROM token_daily_rollups; DELETE FROM token_bill_receipts; DELETE FROM runtime_meta WHERE meta_key='token_bill_seed'");
+        clearJournal?.();
+        db.exec('COMMIT');
+      } catch (error) {
+        if (db.isTransaction) db.exec('ROLLBACK');
+        throw error;
+      }
+      queue.clear();
+    });
   }
   return { recordTokenTurn, queryDailyBill, resetTokenRollups, drain: queue.drain };
 }

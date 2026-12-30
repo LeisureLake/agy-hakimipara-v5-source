@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { writerInjections } from './writer-injections101.mjs';
 import { graph, sourceProgram } from './indirect93.mjs';
 
 const source = node => path.relative('.',node.getSourceFile().fileName).replaceAll('\\','/');
@@ -106,6 +107,12 @@ export function inventory(program){
     add(worker?isolated:reviewed,record,node);
     if(!worker)affected.add(owner);
   }
+  writerInjections(check,nodes,sites,edges,(owner,node,target,kind)=>{
+    const worker=workerBranch(check,node,owner);
+    const record=['site',worker?'worker':'potential-main',key(owner),'json.'+kind,
+      target?key(target):'structural',signature(node)].join('\t');
+    add(worker?isolated:reviewed,record,node);
+  });
   // Traverse every incoming edge, not just one shortest witness per root.
   // A new caller of an unchanged wrapper changes the graph even when all sinks were already reachable.
   for(const to of affected){

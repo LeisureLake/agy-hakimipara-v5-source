@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { hardenDir } from '../state-acl.mjs';
+import { createProtectedStage } from '../state-acl.mjs';
 import { archiveIO } from './backup-archive.js';
 
 const { inspect, readText, records, snapshot, sourceVersion, stageText, sections, checksum } = archiveIO;
@@ -195,9 +195,9 @@ async function buildCandidate(original: string, stage: string, names: string[]) 
 async function isolated<T>(root: string, prefix: string, action: (stage: string, id: string) => Promise<T>) {
   const parent = path.dirname(path.resolve(root));
   const id = prefix + randomUUID();
-  const stage = await fs.mkdtemp(path.join(parent, '.hakimi-upgrade-'));
+  const stage = await createProtectedStage(parent, '.hakimi-upgrade-');
+  requireOk(stage, 'permission');
   try {
-    requireOk(hardenDir(stage).ok, 'permission');
     const result = await action(stage, id);
     await fs.rename(stage, path.join(parent, id));
     return result;

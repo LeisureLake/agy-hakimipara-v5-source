@@ -1,3 +1,4 @@
+import { inOrder } from '../v5/atomic-json-writer.js';
 type MemoryInput = Fields & {
   id: string;
   visibility: 'owner' | 'public';
@@ -452,7 +453,7 @@ async function handleGenericAdmin(input: SharedRequest) {
     const body = req.method === 'POST' ? await readBody() : null;
     let config;
     try {
-      config = botStore.load(file, key);
+      config = await botStore.load.async(file, key);
     } catch (e) {
       sendJson({ ok: false, error: (e as Error).message }, 400);
       return true;
@@ -474,7 +475,7 @@ async function handleGenericAdmin(input: SharedRequest) {
         }
       }
       try {
-        botStore.save(file, config);
+        await botStore.save.async(file, config);
       } catch (e) {
         sendJson({ ok: false, error: (e as Error).message }, 500);
         return true;
@@ -496,7 +497,7 @@ async function handleBotSettings(input: SharedRequest, boundBridgePort: number) 
     const body = req.method === 'POST' ? await readBody() : null;
     let config;
     try {
-      config = botStore.load(file, key, {
+      config = await botStore.load.async(file, key, {
         replaceToken: !botRoute[2] && Boolean(body?.clearToken || String(body?.token || '').trim()),
       });
     } catch (e) {
@@ -524,7 +525,7 @@ async function handleBotSettings(input: SharedRequest, boundBridgePort: number) 
         return true;
       }
       try {
-        botStore.save(file, config);
+        await botStore.save.async(file, config);
       } catch (e) {
         sendJson({ ok: false, error: (e as Error).message }, 500);
         return true;
@@ -653,6 +654,8 @@ export function createSharedMemoryAndGenericRoutes(ctx: Context) {
     if (url.pathname.startsWith('/api/shared-memory/admin/')) return handleSharedAdmin(input);
     if (url.pathname.startsWith('/api/shared-memory/desktop/')) return handleSharedDesktop(input);
     if (url.pathname.startsWith('/api/socialV2/shared-memory')) return handleSessionMemory(input);
+    const bot = /^\/api\/generic\/admin\/(discord|telegram)(?:\/(?:history|test))?$/.exec(url.pathname);
+    if (bot) return inOrder(path.join(ports.ROOT, 'state', bot[1] + '-bot.json'), () => handleGenericAdmin(input));
     if (url.pathname.startsWith('/api/generic/admin/')) return handleGenericAdmin(input);
     return false;
   };

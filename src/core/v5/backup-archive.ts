@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { hardenDir } from '../state-acl.mjs';
+import { createProtectedStage } from '../state-acl.mjs';
 import { sanitizeConfigTree } from '../config-snapshots.js';
 import { MIGRATION_BUNDLE_FORMAT, planImport } from './migration-plan.js';
 import { maxOfflineBundleBytes } from './migration-files.js';
@@ -257,9 +257,9 @@ export async function runArchive(root:string,mode:Operation,receipt='',categorie
   if (!(await inspect(source))?.isDirectory()) return fail();
   if(mode==='preview') return preview(source,match![2]!,pick);
   const id='hakimi-'+(mode==='create'?'backup':'recovered')+'-'+randomUUID();
-  const stage=await fs.mkdtemp(path.join(parent,'.hakimi-partial-'));
+  const stage=await createProtectedStage(parent,'.hakimi-partial-');
+  if (!stage) return fail();
   try {
-    if (!hardenDir(stage).ok) fail();
     const suffix=await assemble(source,stage,mode,match?.[2]??'',pick);
     await fs.rename(stage,path.join(parent,id));
     return id+suffix;

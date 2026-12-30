@@ -1,6 +1,5 @@
 import type { setupLifecycle, UsageEvent, Selection, Id, Journal, Snapshot } from './v5-lifecycle-services.js';
 import { createTurnCollector } from '../turn-collector.js';
-import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { DEFAULT_AGY_MODEL } from '../agy-client.js';
 import { GOOGLE_OFFICIAL_PRICE_TABLE, normalizeUsage, priceUsage, resolvePriceTable } from '../model-prices.js';
 import { createTokenLedger } from '../token-ledger.js';
@@ -22,6 +21,10 @@ export function createUsageLedger({
   const priceTable = resolvePriceTable(cfgInit.pricing ?? null, getIsAgyBackend() ? GOOGLE_OFFICIAL_PRICE_TABLE : undefined);
   const tokenLedger = createTokenLedger({
     file: TOKEN_USAGE_FILE,
+    projection: runtimeDb ? {
+      apply: (row,receipt) => runtimeDb.recordTokenTurn(row,true,receipt) !== false,
+      closed: () => runtimeDb.getRawDb?.() === null,
+    } : undefined,
     log: (...args) => log(...args),
     priceTable,
     resolveKey: (sessionId) =>
@@ -42,29 +45,6 @@ export function createUsageLedger({
     }
     return cfg.dsh?.model || 'deepseek-flash';
   };
-
-  try {
-    const curBill = runtimeDb?.queryDailyBill?.({ days: 365 });
-    if (runtimeDb && curBill && (Number(curBill.totals?.turns) || 0) === 0) {
-      const samples = tokenLedger.recent(500);
-      for (const s of samples) {
-        runtimeDb.recordTokenTurn({
-          sessionKey: String(s.key || s.sessionId || 'unknown'),
-          model: String(s.model || nominalModel() || 'unknown'),
-          turns: 1,
-          inputTokens: Number(s.cacheMiss) || 0,
-          cacheReadTokens: Number(s.cacheHit) || 0,
-          cacheWriteTokens: Number(s.cacheWrite) || 0,
-          outputTokens: Number(s.output) || 0,
-          reasoningTokens: Number(s.reasoning) || 0,
-          estimatedCost: Number(s.cost) || 0,
-          at: Number(s.time) || Date.now(),
-        }, true);
-      }
-    }
-  } catch (cause) {
-    fallbackChannel.publish('bridge.token-and-mode-lifecycle:fallback:createTokenAndModeLifecycle.queryDailyBill', cause);
-  }
 
   function rememberModel(sessionId: string, selection?: Selection | null) {
     const model = selection?.model;
@@ -91,45 +71,51 @@ export function createAccounting(
   >,
   { rememberModel, sessionModels, tokenLedger, nominalModel, priceTable }: ReturnType<typeof createUsageLedger>,
 ) {
+  // Legacy frames without a turn/step cannot be replayed from a stable
+  // identity. Preserve the original live-only path for these frames.
+  function recordUnindexedUsage(sessionId: string, event: UsageEvent, effectiveModel: string | undefined) {
+    if (Number.isFinite(Number(event.data?.turn)) && Number.isFinite(Number(event.data?.step))) return;
+    if (event.type !== 'assistant/message' || !event.data?.usage || !runtimeDb) return;
+    const u = event.data.usage;
+    const buckets = normalizeUsage({
+      inputTokens: u.inputTokens ?? u.input_tokens,
+      cacheReadTokens: u.cacheReadTokens ?? u.cache_read_tokens,
+      cacheWriteTokens: u.cacheWriteTokens ?? u.cache_write_tokens,
+      outputTokens: u.outputTokens ?? u.output_tokens,
+      reasoningTokens: u.reasoningTokens ?? u.thinking_tokens,
+    });
+    if (buckets.cacheMiss || buckets.cacheHit || buckets.cacheWrite || buckets.output || buckets.reasoning) {
+      const resolvedKey = reverse.get(sessionId) || String(sessionId || 'unknown');
+      const modLabel = String(effectiveModel || nominalModel() || 'unknown');
+      const nowAt = Number(event.time) || Date.now();
+      const priced = priceUsage(buckets, { model: modLabel, at: nowAt, table: priceTable });
+      runtimeDb.recordTokenTurn({
+        sessionKey: resolvedKey,
+        model: modLabel,
+        turns: 1,
+        inputTokens: buckets.cacheMiss,
+        cacheReadTokens: buckets.cacheHit,
+        cacheWriteTokens: buckets.cacheWrite,
+        outputTokens: buckets.output,
+        reasoningTokens: buckets.reasoning,
+        estimatedCost: Number(priced?.cost?.total) || 0,
+        at: nowAt,
+      }, true);
+    }
+  }
+
   function recordSessionUsage(sessionId: string, event: UsageEvent) {
     try {
       if (event?.type === 'model/selection') rememberModel(sessionId, event.data);
       const known = sessionModels.get(sessionId);
-      const effectiveModel = event?.data?.usage?.model ?? known?.model;
+      const effectiveModel = event?.data?.usage?.model ?? known?.model ?? event?.data?.model;
       tokenLedger.ingestEvent({
         sessionId,
         event,
-        ...(effectiveModel !== undefined ? { model: effectiveModel } : {}),
+        ...(effectiveModel || event.data?.usage ? {model: effectiveModel ?? nominalModel()} : {}),
         ...(event.data?.provider !== undefined || known?.provider !== undefined ? { provider: event.data?.provider ?? known?.provider! } : {}),
       });
-      if (event?.type === 'assistant/message' && event?.data?.usage && runtimeDb) {
-        const u = event.data.usage;
-        const buckets = normalizeUsage({
-          inputTokens: u.inputTokens ?? u.input_tokens,
-          cacheReadTokens: u.cacheReadTokens ?? u.cache_read_tokens,
-          cacheWriteTokens: u.cacheWriteTokens ?? u.cache_write_tokens,
-          outputTokens: u.outputTokens ?? u.output_tokens,
-          reasoningTokens: u.reasoningTokens ?? u.thinking_tokens,
-        });
-        if (buckets.cacheMiss || buckets.cacheHit || buckets.cacheWrite || buckets.output || buckets.reasoning) {
-          const resolvedKey = reverse.get(sessionId) || String(sessionId || 'unknown');
-          const modLabel = String(effectiveModel || nominalModel() || 'unknown');
-          const nowAt = Date.now();
-          const priced = priceUsage(buckets, { model: modLabel, at: nowAt, table: priceTable });
-          runtimeDb.recordTokenTurn({
-            sessionKey: resolvedKey,
-            model: modLabel,
-            turns: 1,
-            inputTokens: buckets.cacheMiss,
-            cacheReadTokens: buckets.cacheHit,
-            cacheWriteTokens: buckets.cacheWrite,
-            outputTokens: buckets.output,
-            reasoningTokens: buckets.reasoning,
-            estimatedCost: Number(priced?.cost?.total) || 0,
-            at: nowAt,
-          }, true);
-        }
-      }
+      recordUnindexedUsage(sessionId,event,effectiveModel);
     } catch (error) {
       log('token 账本：摄入事件失败', (error as { message?: unknown } | null)?.message ?? error);
     }

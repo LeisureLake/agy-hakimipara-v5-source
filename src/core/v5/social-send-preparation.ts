@@ -336,11 +336,20 @@ function validateMessage({ ctx, req, sendJson }: SendRequest, body: Body) {
     atUserId,
   };
 }
+// Only QQ prose uses the fast-reply separator. Keep operator examples and links literal.
+function qqChatLines(message: string) {
+  if (!message.includes('||') || /\x60|https?:\/\/|\[CQ:|\|{3}|[「“"'‘] *\|\||\b(?:if|return|const|let|var)\b/i.test(message))
+    return message;
+  const parts = message.split(/[ \t]*\|\|[ \t]*/);
+  if (parts.some(part => !part.trim()) || !parts.some(part => /\p{Script=Han}/u.test(part))) return message;
+  return parts.join('\n');
+}
+
 function filterOutgoing(input: NonNullable<ReturnType<typeof validateMessage>>) {
   const { ctx, key, messages, optKaomoji, sendCfg, sendJson, kind, id, atUserId, body, req } = input;
   const st = ctx.getSocialV2State(key);
   const prep = prepareOutboundV2Messages({
-    rawMessages: messages,
+    rawMessages: input.platform === 'qq' ? messages.map(qqChatLines) : messages,
     optKaomoji,
     st,
     socialV2Cfg: { ...ctx.cfg.socialV2, send: sendCfg },

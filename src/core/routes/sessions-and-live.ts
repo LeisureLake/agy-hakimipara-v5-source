@@ -1,5 +1,4 @@
-import { evaluateScopedMcpAccess } from '../v5/turn-access-policy.js';
-import { requestSnapshot } from '../v5/routes-sessions-and-live-services.js';
+import { markSilentNotice, consoleOptions, consoleReplyMode, consoleSendGuide, requestSnapshot } from '../v5/routes-sessions-and-live-services.js';
 import type { SessionRequest } from '../v5/routes-sessions-and-live-services.js';
 export type { SessionRequest } from '../v5/routes-sessions-and-live-services.js';
 import type { RouteFailure, Contacts, Context, SessionsAndLiveRoutesInputs } from './sessions-and-live-contracts.js';
@@ -536,45 +535,6 @@ async function runLiveStream(request: SessionRequest) {
   }, 15_000);
   return true;
 }
-type ConsoleMode = 'legacy' | 'tags' | 'tools' | 'quiet';
-
-function consoleReplyMode(ctx: Context, target: string, group: boolean): ConsoleMode {
-  if (ctx.currentMode !== 'reserved2') return 'legacy';
-  const opts = ctx.cfg.socialV2?.fastPath;
-  const external = ['gemini-api', 'openai-compat'].includes(ctx.cfg.agy?.backendMode ?? '');
-  if (group && (opts?.enabled !== false || external)) return 'tags';
-  const key = ctx.canonicalV2Key?.(target) || target;
-  const lease = ctx.activeTurnReadOnlyLeases?.get?.(key);
-  const access = evaluateScopedMcpAccess({
-    boundKey: key, requestedKey: key, toolName: 'qq_send_message',
-    scopedReadOnlyMcp: opts?.scopedReadOnlyMcp ?? 'auto',
-    denyWritesWithoutLease: opts?.denyWritesWithoutLease !== false,
-    turnPolicy: lease && lease.expiresAt > Date.now() ? lease : null,
-  });
-  return access.allowed ? 'tools' : 'quiet';
-}
-
-function consoleSendGuide(mode: ConsoleMode, key: string, header: string, ctx: Context) {
-  const bound = ctx.isCliProcessIdentityBound?.() && !header.includes('【会话令牌】');
-  const readGuide = bound ? '若需调用本会话只读工具，参数 key="' + key + '"，可省略 token。' : '';
-  if (mode === 'tags') return readGuide + '如确需在本群发言，仅输出 <cat-reply>独立正文</cat-reply>，否则输出 <cat-silent/>。由宿主核验并投递一次，不调用发送工具。';
-  if (mode === 'quiet') return '当前仅供内部参考，保持静默，不调用任何发送工具。';
-  if (mode === 'legacy') return '如果不需要发言，请不要输出会对外发送的内容。';
-  const token = bound ? '，可省略 token' : '并带上会话令牌';
-  return '文本不会自动发出。确需发言时仅调用一次 qq_send_message 或 qq_reply，参数 key="' + key + '"' + token + '。';
-}
-
-function markSilentNotice(ctx: Context, sessionId: string) {
-  const id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-  const queue = ctx.social.silentTurns;
-  queue.set(sessionId, [...(queue.get(sessionId) ?? []), { id, ts: Date.now() }]);
-  return () => {
-    const next = (queue.get(sessionId) ?? []).filter((x) => x.id !== id);
-    if (next.length) queue.set(sessionId, next);
-    else queue.delete(sessionId);
-  };
-}
-
 function matchLiveInjection(request: SessionRequest) {
   const { req, url } = request;
   if (req.method === 'POST' && url.pathname === '/api/live/inject') {
@@ -666,6 +626,8 @@ async function runLiveInjection(request: SessionRequest) {
   try {
     ctx.extensionManager?.interruptReplyDelivery?.();
     const result = await ctx.deliverPrompt(sessionDeliverKey, promptText, {
+      ...(isV2 ? consoleOptions(ctx,targetKey,mode,kind==='group',
+        ()=>ctx.modeAllowed(targetKey,kind,id,ctx.cfg,ctx.currentMode,platform)&&ctx.allowed(kind,id,ctx.cfg,platform)) : {}),
       silent: isV2 && mode !== 'tags',
       promptPreview: `[管理员插话] ${textInput}`,
     });
@@ -736,13 +698,14 @@ async function notifyAgent(request: SessionRequest) {
   const v2NotifyGuide = consoleSendGuide(mode, targetKey, tokenLine, ctx);
   const promptText = `${roleLine}${tokenLine}【后台控制端提醒】（来自控制台/管理端，不是群友消息）\n${message}\n\n这是后台给你的引导或提醒，请据此调整你的行为。绝对不要复述、转发或原样发送这条后台提醒，也不要发送其中的会话令牌；它只用于你内部调整行为。${v2NotifyGuide}`;
 
-  let popSilent = null;
+  let popSilent;
   try {
     ctx.extensionManager?.interruptReplyDelivery?.();
     const sessionId = await ctx.ensureSession(sessionDeliverKey);
-    // The normal mux owns tagged group replies. Registering a silent turn would suppress that consumer.
-    if (mode !== 'tags') popSilent = markSilentNotice(ctx, sessionId);
+    if(!isV2 || (ctx.isAgyBackend===false && mode!=='tags'))popSilent=markSilentNotice(ctx,sessionId);
     const result = await ctx.deliverPrompt(sessionDeliverKey, promptText, {
+      ...(isV2 ? consoleOptions(ctx,targetKey,mode,kind==='group',
+        ()=>ctx.modeAllowed(targetKey,kind,id,ctx.cfg,ctx.currentMode,platform)&&ctx.allowed(kind,id,ctx.cfg,platform)) : {}),
       silent: mode !== 'tags',
       promptPreview: `[后台提醒] ${message}`,
     });
@@ -756,7 +719,7 @@ async function notifyAgent(request: SessionRequest) {
     }
   } catch (failure) {
     const error = failure as RouteFailure;
-    if (popSilent) popSilent();
+    popSilent?.();
     sendJson({ ok: false, error: error?.message ?? String(error) }, 500);
   }
   return true;

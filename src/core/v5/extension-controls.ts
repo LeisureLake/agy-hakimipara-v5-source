@@ -43,7 +43,7 @@ export async function postExtensionsScheduler({
       nextAllowed = cur.allowedExtensions.filter((x) => x !== id);
       nextEnabled = typeof body?.enabled === 'boolean' ? body.enabled : cur.enabled;
     }
-    const scheduler = persistSchedulerSettings({
+    const scheduler = await persistSchedulerSettings({
       enabled: nextEnabled,
       allowedExtensions: nextAllowed,
     });
@@ -81,7 +81,7 @@ export async function postExtensionsScheduler({
     nextAllowed = [...seen];
   }
   const nextEnabled = hasEnabled ? body.enabled : cur.enabled;
-  const scheduler = persistSchedulerSettings({
+  const scheduler = await persistSchedulerSettings({
     enabled: nextEnabled,
     allowedExtensions: nextAllowed,
   });

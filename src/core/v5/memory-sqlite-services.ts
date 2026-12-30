@@ -80,6 +80,11 @@ export type Settings = Pick<PromptPorts, 'resolveWechatUid' | 'lookupFriendRemar
   getMoodState?: (() => { valence: number } | null) | null;
   getGrowthMood?: (() => { valence: number } | null) | null;
   getRoleText?: ((scope: string) => string) | null;
+  replayPolicy?: {
+    enabled(): boolean | undefined;
+    excluded(scope: string): boolean | undefined;
+    allowed(kind: string, id: string, platform: string): boolean;
+  } | null;
   getRoleName?: ((scope: string) => string) | null;
   getSelfAccount?: ((scope: string) => string) | null;
   querySlangFn?: QuerySlang;
@@ -133,6 +138,7 @@ export function openMemoryDatabase(filename: string, {
   getMoodState = null,
   getGrowthMood = null,
   getRoleText = null,
+  replayPolicy = null,
   getRoleName = null,
   getSelfAccount = null,
   querySlangFn = null,
@@ -182,6 +188,7 @@ export function openMemoryDatabase(filename: string, {
     recentInjectionTracker,
     getRoleText,
     getGrowthMood,
+    replayPolicy,
     getRoleName,
     getSelfAccount,
     getMoodState,

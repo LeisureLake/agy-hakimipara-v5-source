@@ -304,7 +304,7 @@ export function createQzonePosting(
     ROOT,
     log,
   } = ports;
-  const recent = recentPosts();
+  const recent = recentPosts(STATE_DIR);
   let posting=false;
   async function runAutonomousQzonePost(opts:Options={}) {
     if (posting) return {ok:false,skipped:true,error:'本轮说说尚未完成'};
@@ -384,20 +384,18 @@ export function createQzonePosting(
     }
     if (!content) return { ok: false, skipped: true, error: '未生成说说正文（请确认辅助语义模型可用）' };
 
-    if (!current() || recent.duplicate(content)) return {ok:false,skipped:true,error:'授权已变化或近期有相似内容'};
-    const imagePaths = await resolveDynamicQzoneImages({
-      qCfg,
-      current,
-      content,
-      imagePrompt,
-      slot,
-      studioText,
-      roleName,
-    });
     if (!current()) return {ok:false,skipped:true,error:'定时任务已取消'};
-    const sent=await qzoneClient.publishEmotion({ content, imagePaths, isAutonomous: true, markAutoDate: true });
-    if(sent.ok || ('uncertain' in sent && sent.uncertain))recent.add(content);
-    return sent;
+    const account=await qzoneClient.resolveCredentials?.();
+    if (account && !account.ok) return {ok:false,error:account.error};
+    const scope=account?.uin || (account?.mode==='webhook' ? account.webhookUrl : 'legacy');
+    return recent.post(scope,content,async()=>{
+      if (!current()) return {ok:false,skipped:true,error:'定时任务已取消'};
+      const imagePaths = await resolveDynamicQzoneImages({
+        qCfg, current, content, imagePrompt, slot, studioText, roleName,
+      });
+      if (!current()) return {ok:false,skipped:true,error:'定时任务已取消'};
+      return qzoneClient.publishEmotion({ content, imagePaths, isAutonomous: true, markAutoDate: true }, Date.now(), scope);
+    });
   }
 
   const recentQzoneImageIds: string[] = [];
