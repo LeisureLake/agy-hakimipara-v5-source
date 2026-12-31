@@ -447,7 +447,7 @@ export type Ports = {
   withSlangContext(text: string, key: string, opts: { contextQuery: string }): string;
   resolveMediaList(media: Media[], opts: { sessionKey: string }): Promise<Content[]>;
   isCurrentSession(key: string, id: string): boolean;
-  noteModelMessagesV2(st: Conversation, rows: { seq?: number; messageId?: Id | null }[]): void;
+  noteModelMessagesV2(st: Conversation, rows: { seq?: number; messageId?: Id | null }[], skipped?: Row[]): void;
   auditAndSend(key: string, text: string): Promise<boolean>;
   roleCardSignature(role: string): string;
   roleInjectStore(): Record<string, Inject>;

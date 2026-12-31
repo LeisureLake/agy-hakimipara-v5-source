@@ -4,7 +4,7 @@ import { createSnapshotAndNoticesRuntime } from '../.runtime-ts/src/bridge/socia
 import { confirmDelivery } from '../.runtime-ts/src/v5/qq-prompt.js';
 
 const key = 'qq:group:42';
-function fixture({ large = [13], limit = 8, count = 20 } = {}) {
+function fixture({ key = 'qq:group:42', large = [13], limit = 8, count = 20 } = {}) {
   const unread = Array.from({ length: count }, (_, i) => ({
     seq: i + 1, time: Date.now(), sender: '甲', text: large.includes(i + 1) ? '问'.repeat(900) : '行',
   }));
@@ -90,4 +90,37 @@ test('#367 ordinary backlog still advances independently in a fresh session', ()
   assert.equal(snap.messages[0].seq, 9);
   assert.equal(snap.partial, false);
   assert.equal(deliver(snap), 20);
+});
+
+test('#367 interleaved groups never claim undisplayed rows, even after acknowledgement and recovery', async () => {
+  async function conversation(key, seq) {
+    const {build,deliver,state,rt}=fixture({key,large:[seq]});
+    const shown=new Set();
+    let answers=0;
+    for (const [trigger,limit] of [[seq,620],[16,620],[20,620],[20,2400]]) {
+      const shot=build(trigger,limit);
+      await Promise.resolve();
+      for (const row of [...shot.messages,...shot.recent]) {
+        if (row.seq===seq && !state.modelSeenSeqs?.has(seq)) answers++;
+        shown.add(row.seq);
+      }
+      const through=deliver(shot);
+      assert.deepEqual([...state.modelSeenSeqs].sort((a,b)=>a-b),[...shown].sort((a,b)=>a-b));
+      if (limit===620) assert.ok(through<seq && !state.modelSeenSeqs.has(seq));
+      else assert.equal(through,20);
+    }
+    assert.equal(answers,1);
+    assert.equal(rt.acknowledgeMessagesV2(state,20),20);
+    assert.equal(rt.acknowledgeMessagesV2(state,20),0);
+    assert.equal(build(20,2400).messages.length,0);
+  }
+  await Promise.all([conversation('qq:group:42',13),conversation('qq:group:99',11)]);
+});
+test('#367 an ordinary skipped row becoming a trigger must block the cursor again',()=>{
+  const {state,build,deliver}=fixture({large:[11]});
+  assert.equal(deliver(build(20)),20);
+  assert.ok(!state.modelSeenSeqs.has(11));
+  const shot=build(11);
+  assert.ok(shot.readThroughSeq<11);
+  assert.ok(deliver(shot)<11);
 });

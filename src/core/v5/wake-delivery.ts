@@ -47,6 +47,7 @@ type WakeRequest = {
   triggerSeqArg: number;
   promptText: string;
   wakeAt: number;
+  targetValid: (() => boolean) | undefined;
 };
 function prepareWake(
   deps: Pick<Ports,
@@ -188,8 +189,15 @@ type SendWake = (
 type WakeReply =
   | { source: NonNullable<ReturnType<typeof ownerReplySource>>; deliver: (...args: never[]) => unknown }
   | undefined;
-function retryTargetExists(st: WakeState, seq: number) {
-  return st.unread.some(row => row?.seq === seq && !row.isSelf && !('recalled' in row && row.recalled));
+// Bind before awaiting extension hooks. A removed target cannot become a later speaker's retry.
+function pinWakeTarget(st: WakeState, seq: number, reason: string) {
+  if (!seq || isTimerWakeReason(reason)) return undefined;
+  const row = st.unread.find(m => m.seq === seq);
+  if (!row) return () => false;
+  const sender = row.userId ?? row.senderId;
+  const messageId = row.messageId;
+  return () => st.unread.some(m => m.seq === seq && !m.isSelf && !('recalled' in m && m.recalled) &&
+    (m.userId ?? m.senderId) === sender && m.messageId === messageId);
 }
 
 async function finishWake(
@@ -218,6 +226,10 @@ async function finishWake(
   } = deps;
   const { key, reason, scheduledAt, retry, prepTicket, triggerSeqArg, promptText, wakeAt } = request;
   const effectiveTriggerSeq = Number(retry?.triggerSeq || triggerSeqArg || wakeReasonSeq?.(reason)) || 0;
+  if (retry && request.targetValid?.() === false) {
+    rollbackFactCheckAutoCooldown(key, reason);
+    return;
+  }
   if (runtime().isConversationBusyV2(key, st)) {
     runtime().queueBusyWakeV2(key, st, reason, scheduledAt, effectiveTriggerSeq);
     return;
@@ -228,10 +240,11 @@ async function finishWake(
     if (!st.rateLimitRetryTimer) {
       const triggerSeq = effectiveTriggerSeq ||
         st.unread?.findLast((msg) => msg && !msg.isSelf && Number(msg.receivedAt) <= scheduledAt)?.seq;
+      const targetValid = request.targetValid ?? pinWakeTarget(st, triggerSeq ?? 0, reason);
       st.rateLimitRetryTimer = setTimeout(() => {
         st.rateLimitRetryTimer = null;
         if (deps.getSocialV2State(key) !== st) return;
-        if (triggerSeq && !isTimerWakeReason(reason) && !retryTargetExists(st, triggerSeq)) {
+        if (targetValid?.() === false) {
           rollbackFactCheckAutoCooldown(key, reason);
           return;
         }
@@ -370,10 +383,11 @@ export function createWakeDelivery(
     promptText = '',
   ): Promise<void> {
     const wakeAt = Date.now();
-    const request = { key, reason, scheduledAt, retry, prepTicket, triggerSeqArg, promptText, wakeAt };
     const ready = prepareWake(deps, runtime, checkOwnerChat, key, reason);
     if (!ready) return;
     const { canWake, st } = ready;
+    const targetValid = pinWakeTarget(st, retry?.triggerSeq || triggerSeqArg, reason);
+    const request = { key, reason, scheduledAt, retry, prepTicket, triggerSeqArg, promptText, wakeAt, targetValid };
     let replyDelivery;
     if (extensionManager) {
       const { trigger, recentUserText, ownerWake, heartSnapshot, replySource, voiceDelivery } = prepareHook(

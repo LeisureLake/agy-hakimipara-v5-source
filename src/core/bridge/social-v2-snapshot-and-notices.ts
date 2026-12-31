@@ -5,7 +5,7 @@ import { detectModelRefusalOutput } from '../v5/reply-output-guard.js';
 import { formatOwnerLabel } from './config-and-token-guard.js';
 import { normalizeLongMessageFoldConfig } from '../qq-model-view.js';
 
-import { createMessageHistory } from './v5-snapshot-history.js';
+import { createMessageHistory, restoreSkippedTrigger } from './v5-snapshot-history.js';
 import { createGroupNotices } from './v5-snapshot-groups.js';
 import { createImageCache } from './v5-snapshot-images.js';
 
@@ -794,6 +794,11 @@ function collectUnread(window: WakeWindow) {
   if (v2ToolEnabled('getUnread')) {
     const triggerIdx = resolveWakeTriggerIdx(window);
     const pending = protectWakeTrigger(st, triggerIdx);
+    const trigger = st.unread[triggerIdx];
+    if (trigger && restoreSkippedTrigger(st, trigger.seq)) {
+      window.resetCursor();
+      window.recount();
+    }
     const shouldFocusTail = triggerIdx >= maxUnread;
     let anchoredOk = false;
     if (shouldFocusTail) {

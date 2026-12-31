@@ -310,10 +310,11 @@ function queueBusyWakeV2(
   const seq = triggerSeq || st.lastUnreadSeq || 0;
   if (!st.pendingWakeReasons.some((r) => r && r.reason === reason && r.seq === seq)) {
     const now = Date.now();
-    const trigger = scheduledAt > 0 ? st.unread?.findLast((m) => m?.seq === seq) : undefined;
+    const trigger = st.unread?.findLast((m) => m?.seq === seq);
+    const pinned = triggerSeq ? { sender: trigger?.userId ?? trigger?.senderId, message: trigger?.messageId } : null;
     const arrived = Number(trigger?.receivedAt || trigger?.time);
     const queuedAt = arrived > 0 && arrived <= now && scheduledAt <= now ? Math.max(arrived, scheduledAt) : now;
-    st.pendingWakeReasons.push({ reason, seq, queuedAt, ...(triggerSeq ? { pinned: true } : {}) });
+    st.pendingWakeReasons.push({ reason, seq, queuedAt, ...(pinned ? { pinned } : {}) });
     if (st.pendingWakeReasons.length > 20) {
       const evicted = st.pendingWakeReasons.splice(0, st.pendingWakeReasons.length - 20);
       if (evicted.some((e) => e?.reason === 'fact_check_auto') && !st.pendingWakeReasons.some((e) => e?.reason === 'fact_check_auto')) {
@@ -528,6 +529,12 @@ function scheduleWakeV2(
   log(`[reserved2] 计划唤醒 ${key}（${reason}${useMerge ? '，对话合并中' : ''}），${Math.round(targetBatchMs / 100) / 10}s 后发送`);
 }
 
+function matchesPendingWake(item: Pending, m: Row) {
+  if (!item.pinned) return m && Number(m.seq) >= Number(item.seq);
+  return m?.seq === item.seq && !m.isSelf && !('recalled' in m && m.recalled) &&
+    (m.userId ?? m.senderId) === item.pinned.sender && m.messageId === item.pinned.message;
+}
+
 function replayPendingWakeReasonsV2(key: string, scope: QueueScope = standaloneQueueScope()) {
   const { getSocialV2State, log, rollbackFactCheckAutoCooldown, scheduleReplyCheckV2 } = scope;
   const st = getSocialV2State(key);
@@ -547,9 +554,7 @@ function replayPendingWakeReasonsV2(key: string, scope: QueueScope = standaloneQ
       timerItems.push(item);
       continue;
     }
-    const stillRelevant = Array.isArray(st.unread) && st.unread.some((m) =>
-      item.pinned ? m?.seq === item.seq && !m.isSelf && !('recalled' in m && m.recalled)
-        : m && Number(m.seq) >= Number(item.seq));
+    const stillRelevant = Array.isArray(st.unread) && st.unread.some((m) => matchesPendingWake(item, m));
     if (stillRelevant) {
       relevantMsgs.push(item);
     } else {

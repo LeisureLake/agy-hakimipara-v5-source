@@ -69,3 +69,16 @@ test('#367 a busy queue cannot replay a withdrawn trigger against a newer unread
   assert.equal(scheduler.replayPendingWakeReasonsV2(key),null);
   assert.deepEqual(st.pendingWakeReasons,[]);
 });
+for(const change of ['recalled-with-C','same-seq-new-sender','same-seq-new-message']){
+  test('#367 refuse a changed original while C interjects: '+change,async t=>{
+    const f=fixture(t);
+    f.st.unread[0].messageId='msg-A';
+    await f.start();
+    f.st.unread.push({seq:3,userId:'C',receivedAt:3});
+    if(change==='recalled-with-C')f.st.unread[0].recalled=true;
+    if(change==='same-seq-new-sender')f.st.unread[0].userId='C';
+    if(change==='same-seq-new-message')f.st.unread[0].messageId='msg-C';
+    await f.tick();
+    assert.deepEqual(f.delivered,[]);
+  });
+}

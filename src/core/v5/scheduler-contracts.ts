@@ -21,7 +21,7 @@ export type Row = Parameters<typeof canShortenQuestionWindow>[0][number] & {
   quoteTargetIsSelf?: boolean;
   mergeBody?: string;
 };
-export type Pending = { reason: string; seq: number; queuedAt: number; pinned?: boolean };
+export type Pending = { reason: string; seq: number; queuedAt: number; pinned?: { sender: Id | undefined; message: Id | undefined } };
 export type Direct = { msg: Row; text: string; intakeClear(): boolean };
 export type Merge = ReturnType<typeof normalizeMessageMergeConfig>;
 export type Owner = { syncEnabled?: boolean; ownerQQ?: Id; ownerQq?: Id; ownerWechatId?: string };

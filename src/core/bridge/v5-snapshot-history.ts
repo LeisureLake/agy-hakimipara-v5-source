@@ -35,8 +35,17 @@ export function createMessageHistory(deps: Pick<RuntimeDeps,
   };
 }
 
+// Old backlog can advance the cursor, but only visible rows may participate in delta deduplication.
+// Replacing the session's seen set also drops the associated skip policy.
+const cursorSkips = new WeakMap<Set<number>, Set<number>>();
+
+export function restoreSkippedTrigger(st: Cursor, seq: number) {
+  return st.modelSeenSeqs && cursorSkips.get(st.modelSeenSeqs)?.delete(seq);
+}
+
 function createReadCursor(st: Cursor) {
   const seen = new Set(st.modelSeenSeqs || []);
+  if (st.modelSeenSeqs) for (const seq of cursorSkips.get(st.modelSeenSeqs) ?? []) seen.add(seq);
   const unreadSeqs = new Set();
   const last = Number.isSafeInteger(st.lastUnreadSeq) ? st.lastUnreadSeq : 0;
   const read = Number.isSafeInteger(st.lastReadThroughSeq) ? st.lastReadThroughSeq : 0;
@@ -76,13 +85,18 @@ function readThroughSeqV2(st: Cursor, additional: Brief[] = []) {
   return cursor.through;
 }
 
-function noteModelMessagesV2(st: Cursor, messages: Brief[]) {
+function noteModelMessagesV2(st: Cursor, messages: Brief[], skipped: Brief[] = []) {
+  const prior = st.modelSeenSeqs && cursorSkips.get(st.modelSeenSeqs);
   const unread = new Set(st.unread.map((m) => m.seq));
   st.modelSeenSeqs = new Set([...(st.modelSeenSeqs || [])].filter((seq) => unread.has(seq)));
   for (const msg of messages) {
     if (msg?.seq !== undefined && Number.isSafeInteger(msg?.seq) && msg.seq > 0 && unread.has(msg.seq))
       st.modelSeenSeqs.add(msg.seq);
   }
+  const deferred = new Set(prior);
+  for (const row of skipped) if (row.seq !== undefined) deferred.add(row.seq);
+  for (const seq of deferred) if (!unread.has(seq) || st.modelSeenSeqs.has(seq)) deferred.delete(seq);
+  if (deferred.size) cursorSkips.set(st.modelSeenSeqs, deferred);
   return readThroughSeqV2(st);
 }
 

@@ -251,7 +251,7 @@ function confirmDelivery(
     if (injected) sqliteMemory.episodes.track(injected);
     if (snapshotIntactInPrompt) {
       const skipped = Array.isArray(wakeSnapshot._skippedUnreadMsgs) ? wakeSnapshot._skippedUnreadMsgs : [];
-      noteModelMessagesV2(wakeState, [...skipped, ...deliveredUnreadMsgs, ...deliveredRecentMsgs]);
+      noteModelMessagesV2(wakeState, [...deliveredUnreadMsgs, ...deliveredRecentMsgs], skipped);
     }
     if (isAgyBackend && cfg.socialV2?.fastPath?.promptDiet !== false) {
       let snapMaxSeq = snapshotIntactInPrompt
