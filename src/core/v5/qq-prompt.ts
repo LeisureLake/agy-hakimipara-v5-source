@@ -265,7 +265,7 @@ function confirmDelivery(
       const nextCursor = dietEligible && dietCursor
         ? advanceDietCursor(turn, snapshot, dietCursor, snapMaxSeq, injected)
         : bindFullPromptCursor(api, turn, snapshot, snapMaxSeq, injected);
-      nextCursor.lastScheduleSig = dietMeta.scheduleSig ?? '';
+      nextCursor.lastScheduleSig = dietMeta.scheduleSig;
       nextCursor.lastLegacySig = dietMeta.legacySig || '';
       nextCursor.legacySkips = dietMeta.legacySkipped ? (dietCursor?.legacySkips || 0) + 1 : 0;
       Object.defineProperty(wakeState, '_promptDietCursor', {

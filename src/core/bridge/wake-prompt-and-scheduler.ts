@@ -673,8 +673,7 @@ function assembleWakeContext(services: Pick<WakeServices, 'hashDietTextSig' | 'f
   st.pendingExtExtraPrompt = null;
   const rawExtPromptText =
     !providerActive &&
-    rawPendingExtPrompt &&
-    typeof rawPendingExtPrompt.text === 'string' &&
+    typeof rawPendingExtPrompt?.text === 'string' &&
     rawPendingExtPrompt.text.trim() &&
     Date.now() - Number(rawPendingExtPrompt.at || 0) < 60_000
       ? rawPendingExtPrompt.text.trim().slice(0, 1200)
