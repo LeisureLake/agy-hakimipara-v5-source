@@ -596,7 +596,6 @@
 1	edge	potential-main	src/core/bridge/v5-media-stickers.ts#createSelfImages.sendSelfImageV2	call	src/core/bridge/v5-media-stickers.ts#createRoleAvatarResolver.resolveSelfAvatarPath
 1	edge	potential-main	src/core/bridge/v5-media-video.ts#createVideoDelivery.sendExtractedVideoV2	call	src/core/bridge/v5-media-video.ts#readExtractedVideo
 1	edge	potential-main	src/core/bridge/v5-mux-control.ts#createToolHandler.handleMuxToolEvent	call	src/core/generated-preview.ts#recordGenerated
-1	edge	potential-main	src/core/bridge/v5-mux-lookup.ts#createSlangLookup.runAsyncHostLookupForSession.@ArrowFunction	call	src/core/web-search.ts#lookupMemeOnline
 1	edge	potential-main	src/core/bridge/v5-mux-session-state.ts#createMuxSessionState.recordToolEvent	call	src/core/bridge/v5-mux-control.ts#createToolHandler.handleMuxToolEvent
 1	edge	potential-main	src/core/bridge/v5-resource-scope.ts#createResourceScope.register	injection	src/core/bridge/v5-bridge-delivery.ts#wireCompanion.@register[2]
 1	edge	potential-main	src/core/bridge/v5-resource-scope.ts#createResourceScope.register	injection	src/core/bridge/v5-companion-sources.ts#createCompanionSources.@register[2]
@@ -5871,6 +5870,7 @@
 2	edge	potential-main	src/core/bridge.ts#<module>	callback	src/core/bridge.ts#@on[1]
 2	edge	potential-main	src/core/bridge.ts#@on[1]	call	src/core/bridge/bootstrap-fs-and-lock.ts#createLock.releaseLock
 2	edge	potential-main	src/core/bridge.ts#wireWake.onOwnerCrossChannelBubble	call	src/core/desktop-pet.ts#createPetClients.notifyCrossChannelOwnerMessage
+2	edge	potential-main	src/core/bridge/v5-mux-lookup.ts#createRankedWebLookup.@ArrowFunction	call	src/core/web-search.ts#lookupMemeOnline
 2	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticAndRolloverRuntime	call	src/core/bridge/v5-resource-scope.ts#createResourceScope.register
 2	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticService.antigravityChatFn	call	src/core/bridge/aux-runtime-wiring.ts#availableCliPath
 2	edge	potential-main	src/core/bridge/aux-runtime-wiring.ts#createSemanticService.antigravityChatFn	call	src/core/bridge/aux-runtime-wiring.ts#createSemanticService.antigravityChatFn.runCliFallback

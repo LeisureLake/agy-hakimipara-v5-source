@@ -6,7 +6,7 @@ export async function officialPackages(){
   const catalog = 'market-catalog/index.json';
   const index = JSON.parse(await readFile('resources/'+catalog,'utf8')) as {modules: Array<{id:string}>};
   const files = new Map<string,Uint8Array>();
-  for(const id of ['idiom-analyzer','video-extractor','repeat-chain']){
+  for(const id of ['idiom-analyzer','video-extractor','repeat-chain','search-ranking']){
     const entries=new Map<string,Uint8Array>();
     for(const name of ['extension.json','index.mjs','README.md','LICENSE']){
       const content=await readFile('plugins/'+id+'/'+name,'utf8');

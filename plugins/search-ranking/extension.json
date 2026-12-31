@@ -1,0 +1,15 @@
+{
+  "id": "search-ranking",
+  "name": "联网检索 · 来源排序",
+  "version": "1.0.0",
+  "api": 1,
+  "minPluginVersion": "5.0.0-rc.2",
+  "description": "在 QQ 宿主联网代查中优先展示不同站点，可选摘要优先。不接收搜索词、网址或正文。",
+  "author": "HakimiPara contributors",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "module": "daily",
+  "capabilities": [],
+  "hostAccess": [
+    "policy"
+  ]
+}
