@@ -323,7 +323,7 @@ type IdentityDependencies = {
     'memContactsCache' | 'selfUserId' | 'wechatEntityIds'>;
   files: Pick<BridgeAssembly['files'], 'ROOT' | 'SHARED_MEMORY_FILE' | 'STATE_DIR' | 'allowed' |
     'lateResolveOwnerWechatUid' | 'log' | 'state'>;
-  backend: Pick<BridgeAssembly['backend'], 'provider'>;
+  backend: Pick<BridgeAssembly['backend'], 'provider' | 'pluginControls'>;
   notices: Pick<BridgeAssembly['notices'], 'saveSocialV2State'>;
   delivery: Pick<BridgeAssembly['delivery'], 'isSessionAllowedInCurrentMode'>;
 };
@@ -391,7 +391,7 @@ export function wireIdentity(ctx: IdentityDependencies) {
     getExtraRoots: () => [cfg.wechat?.whaleWebhook?.managedLauncher?.installDir || ''],
   }) as ReturnType<typeof createBiliClient> & Resource<'biliClient'>;
   const musicClient = createMusicClient({ dataDir: ROOT, log });
-  const repeatChain = createRepeatChainTracker() as ReturnType<typeof createRepeatChainTracker> &
+  const repeatChain = createRepeatChainTracker(ctx.backend.pluginControls.repeatRules) as ReturnType<typeof createRepeatChainTracker> &
     Resource<'repeatChain'>;
   const groupWelcomeTracker = createGroupWelcomeTracker();
   const trpgStore = createTrpgStore(STATE_DIR) as ReturnType<typeof createTrpgStore> &

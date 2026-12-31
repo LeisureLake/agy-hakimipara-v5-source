@@ -50,6 +50,7 @@ import { createExtensionAdmin, createExtensionWatch, createReloadQueue } from '.
 
 // Privileged controls belong to the host, never to the legacy manager surface.
 type HostControls = {
+  repeatRules: () => ReturnType<ReturnType<typeof createPluginServices>['repeatRules']>;
   setHostAccess: ReturnType<typeof createPluginServices>['setHostAccess'];
   bindPluginAccounting(...args:Parameters<typeof createPluginModel>): void;
 };
@@ -164,6 +165,7 @@ export function createExtensionManager(options: ManagerOptions = {}) {
   };
   base.services.bindPolicies(manager,runAction);
   controls.set(manager,{
+    repeatRules:()=>base.services.repeatRules(base.configsById),
     setHostAccess:base.services.setHostAccess,
     bindPluginAccounting(...args) { base.services.bindModel(createPluginModel(...args)); },
   });

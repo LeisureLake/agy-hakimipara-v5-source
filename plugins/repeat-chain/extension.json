@@ -1,0 +1,15 @@
+{
+  "id": "repeat-chain",
+  "name": "群聊复读规则",
+  "version": "1.0.0",
+  "api": 1,
+  "minPluginVersion": "5.0.0-rc.2",
+  "description": "沿用原群聊复读配置，可只跟读纯文字或要求至少三人参与。",
+  "author": "HakimiPara contributors",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "module": "daily",
+  "capabilities": [],
+  "hostAccess": [
+    "policy"
+  ]
+}

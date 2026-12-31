@@ -66,7 +66,7 @@ const policies = new WeakMap<object, Open>();
 export function openPolicy(manager: object | null | undefined, id:string) {
   return manager ? policies.get(manager)?.(id) : undefined;
 }
-const policyIds = new Set(['idiom-analyzer','video-extractor']);
+const policyIds = new Set(['idiom-analyzer','video-extractor','repeat-chain']);
 function image(value:unknown) {
   if(typeof value!=='string'||value.length>262144||!/^[a-zA-Z0-9+/]+={0,2}$/.test(value))return;
   const bytes=Buffer.from(value,'base64');
@@ -141,7 +141,11 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
   async function revokeAbsentPolicies(registry: ReadonlyMap<string,Plugin>) {
     // Disabled packages may have no live entry after a cold start. Revoke by registry presence.
     for(const id of policyIds) {
-      if(registry.has(id)) absent.delete(id);
+      if(registry.has(id)) {
+        absent.delete(id);
+        // Synchronous group handling must know about an earlier opt-in even when disabled.
+        if (id==='repeat-chain' && await adoptedPolicy(id)) adopted.set(id,true);
+      }
       else if(!absent.has(id)){
         if(await adoptedPolicy(id) && adopted.has(id))await revokeRemoved(id);
         absent.add(id);
@@ -243,5 +247,16 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
     } catch { return {reply:current()?'插件服务暂不可用':''}; }
   }
   function close(){ for(const id of entries.keys()) forget(id); }
-  return {bindPolicies:(manager:object,run:PolicyAction)=>bindCommandPolicies(manager,run,adoptedPolicy,entries,active),describe,refresh,invalidate,close,execute,capture,setHostAccess,bindModel(fn:PluginModel){model=fn;}};
+  return {repeatRules:repeatRules(adopted,entries,active),bindPolicies:(manager:object,run:PolicyAction)=>bindCommandPolicies(manager,run,adoptedPolicy,entries,active),describe,refresh,invalidate,close,execute,capture,setHostAccess,bindModel(fn:PluginModel){model=fn;}};
+}
+
+function repeatRules(adopted:ReadonlyMap<string,boolean>,entries:ReadonlyMap<string,Entry>,active:(plugin:Plugin)=>boolean){
+  return (settings:ReadonlyMap<string,Row>)=>{
+    const id='repeat-chain';
+    if(!adopted.get(id))return undefined;
+    const entry=entries.get(id);
+    if(!entry || !active(entry.plugin) || !entry.granted.includes('policy'))return null;
+    const cfg=settings.get(id);
+    return {epoch:entry.generation.signal,textOnly:cfg?.textOnly===true,threePeople:cfg?.threePeople===true};
+  };
 }

@@ -124,8 +124,33 @@ export function extractRepeatablePayload(
 /**
  * 0 Token 网关层跟风复读状态机（按群独立追踪）。
  */
-export function createRepeatChainTracker() {
-  const groups = new Map<string, RepeatState>(); // key -> { key, text, count, users: Set<string>, repeatedKey, lastRepeatAt }
+type Rules = {epoch:AbortSignal;textOnly:boolean;threePeople:boolean};
+function changed(previous?:Rules,next?:Rules) {
+  return previous?.epoch !== next?.epoch || previous?.textOnly !== next?.textOnly || previous?.threePeople !== next?.threePeople;
+}
+
+function acceptRepeat(st: RepeatState, senderId: Id, payload: {key:string;text:string},
+  cfg: ReturnType<typeof normalizeRepeatChainConfig>, nowMs: number) {
+  const uid = String(senderId ?? '').trim() || `anon_${st.count}`;
+  if (payload.key === st.key) {
+    st.count += 1;
+    st.users.add(uid);
+  } else {
+    st.key = payload.key;
+    st.text = payload.text;
+    st.count = 1;
+    st.users = new Set([uid]);
+    if (st.repeatedKey !== payload.key) st.repeatedKey = '';
+  }
+  if (st.count < cfg.threshold || st.users.size < cfg.minDistinctUsers ||
+      st.repeatedKey === payload.key || !(nowMs - st.lastRepeatAt >= cfg.cooldownMs)) return false;
+  st.repeatedKey = payload.key;
+  st.lastRepeatAt = nowMs;
+  return true;
+}
+
+export function createRepeatChainTracker(readRules?:()=>Rules|null|undefined) {
+  const groups = new Map<string, RepeatState & {rules:Rules|undefined}>(); // key -> { key, text, count, users: Set<string>, repeatedKey, lastRepeatAt }
 
   /**
    * 喂入一条群消息，返回是否应当立即 0 Token 跟风复读。
@@ -140,18 +165,20 @@ export function createRepeatChainTracker() {
     rawSegments: Segment[] | null = null,
   ) {
     const cfg = normalizeRepeatChainConfig(rawCfg);
-    if (!cfg.enabled) return { shouldRepeat: false };
+    const rules = readRules?.();
+    if (!cfg.enabled || rules === null) return { shouldRepeat: false };
+    if (rules?.threePeople) cfg.minDistinctUsers = Math.max(3,cfg.minDistinctUsers);
     const key = String(groupKey || '').trim();
     if (!/^(?:(?:qq|wechat):)?group:\d+$/i.test(key)) return { shouldRepeat: false };
 
     let st = groups.get(key);
-    if (!st) {
-      st = { key: '', text: '', count: 0, users: new Set(), repeatedKey: '', lastRepeatAt: 0 };
+    if (!st || changed(st.rules,rules)) {
+      st = { key: '', text: '', count: 0, users: new Set(), repeatedKey: st?.repeatedKey ?? '', lastRepeatAt: st?.lastRepeatAt ?? 0, rules };
       groups.set(key, st);
     }
 
     const payload = extractRepeatablePayload(plainText, rawSegments, cfg.maxChars);
-    if (!payload) {
+    if (!payload || (rules?.textOnly && payload.segments.some(seg=>seg.type!=='text'))) {
       st.key = '';
       st.text = '';
       st.count = 0;
@@ -159,28 +186,7 @@ export function createRepeatChainTracker() {
       return { shouldRepeat: false };
     }
 
-    const uid = String(senderId ?? '').trim() || `anon_${st.count}`;
-    if (payload.key === st.key) {
-      st.count += 1;
-      st.users.add(uid);
-    } else {
-      st.key = payload.key;
-      st.text = payload.text;
-      st.count = 1;
-      st.users = new Set([uid]);
-      if (st.repeatedKey && st.repeatedKey !== payload.key) {
-        st.repeatedKey = '';
-      }
-    }
-
-    if (
-      st.count >= cfg.threshold &&
-      st.users.size >= cfg.minDistinctUsers &&
-      st.repeatedKey !== payload.key &&
-      nowMs - st.lastRepeatAt >= cfg.cooldownMs
-    ) {
-      st.repeatedKey = payload.key;
-      st.lastRepeatAt = nowMs;
+    if (acceptRepeat(st, senderId, payload, cfg, nowMs)) {
       return {
         shouldRepeat: true,
         text: payload.text,
