@@ -8,6 +8,10 @@ interface Media {
   fileId?: string | number;
 }
 interface Message {
+  userId?: string | number | null;
+  quotedMessageId?: string | number | null;
+  receivedAt?: number;
+  recalled?: boolean;
   plain?: string;
   text?: string;
   hasMedia?: boolean;
@@ -78,6 +82,25 @@ interface Backfill {
 const DIRECT_IMAGE_QUESTION_RE =
   /看(?:看|一下|下)?(?:这|那|上面)?(?:张|个|幅)?(?:图|照片|截图|表情|画面|视频)|图(?:里|上|中|片里)|这(?:张|个)?图|拍得怎么样|帮我看|看得见吗|识别一下|写的什么|报错|图片|照片|截图|看下这|看看这|表情|画的|上面写/i;
 
+function hasImage(m?: Message) {
+  return m?.media?.some((item) => (item?.kind || item?.type) === 'image') ||
+    Boolean(m?.hasMedia && !m.media?.length);
+}
+
+function recentVisionMessages(messages: Message[]) {
+  return Array.isArray(messages) ? messages.slice(-6).filter(m => m && !m.isSelf && !m.recalled) : [];
+}
+
+function followsImage(reason: string, recent: Message[]) {
+  const last = recent.at(-1);
+  if (last?.quotedMessageId && hasImage(last)) return true;
+  const previous = recent.at(-2);
+  if (!/^atMention(?:[:@]|$)/i.test(reason) || !last?.userId || !hasImage(previous)) return false;
+  const elapsed = Number(last.receivedAt) - Number(previous?.receivedAt);
+  const text = String(last.plain || last.text || '').trim().replace(/^@\S+\s*/u, '');
+  return String(last.userId) === String(previous?.userId) && elapsed >= 0 && elapsed <= 60_000 && text.length <= 24;
+}
+
 // Classify the rendered message once for both prewarming and dispatch. Media
 // markers come from the segment parser and are not requests to inspect an image.
 export function classifyWakeVision({
@@ -90,9 +113,7 @@ export function classifyWakeVision({
     /^(?:(?:atMention|nameMention|quote|poke|bootstrap|fact_check(?:_auto)?|direct)\b|keyword:)/i.test(
       reason,
     );
-  const recent = (Array.isArray(unreadMessages) ? unreadMessages : [])
-    .slice(-6)
-    .filter((m) => m && !m.isSelf);
+  const recent = recentVisionMessages(unreadMessages);
   const last = recent.at(-1);
   const plain = (m?: Message) => String(m?.plain || m?.text || '').trim();
   const explicitText = recent.some((m) => {
@@ -100,16 +121,13 @@ export function classifyWakeVision({
     return DIRECT_IMAGE_QUESTION_RE.test(text);
   });
   // A bare image or an @ followed only by an image still needs visual context.
-  const hasImage = (m?: Message) =>
-    m?.media?.some((item) => (item?.kind || item?.type) === 'image') ||
-    Boolean(m?.hasMedia && !m.media?.length);
   const soleImage = hasImage(last) && /^(?:@\S+\s*)?\[图片\d*\]$/u.test(plain(last));
   // Poke notices are appended as their own row; only look one row back inside
   // the chosen snapshot, rather than scanning previous turns for an image.
   const pokeAfterImage =
     /^poke(?:[:@]|$)/i.test(reason) && /\[拍一拍\]/u.test(plain(last)) && hasImage(recent.at(-2));
   const directNamedImage = /^nameMention(?:[:@]|$)/i.test(reason) && hasImage(last);
-  const imageQuestion = explicitText && recent.some(hasImage);
+  const imageQuestion = followsImage(reason, recent) || (explicitText && recent.some(hasImage));
   const explicit = Boolean(imageQuestion || soleImage || pokeAfterImage || directNamedImage);
   // Active mode often classifies a direct image question as anyMessage. Keep
   // that trigger's other behavior unchanged, and never prefetch unrelated bare images.

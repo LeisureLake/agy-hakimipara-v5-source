@@ -22,7 +22,7 @@ import {
   describeBrowseError,
 } from './v5-companion-contracts.js';
 
-import { qzoneAgent, qzonePhotos, judgeQzone, type QzoneModel } from '../v5/qzone-media.js';
+import { qzoneAgent, qzoneCliOnly, qzonePhotos, judgeQzone, type QzoneModel } from '../v5/qzone-media.js';
 import { createChannelRuntime } from './v5-companion-generic.js';
 import {
   createMemoryTasks,
@@ -304,6 +304,7 @@ function createBrowseRound(
   function livePolicy(uin?: string, selfUin = feedRes.selfUin) {
     if (!isCurrent()) return null;
     const current = normalizeQzoneConfig(getCfg().qzone);
+    if (current.browseMain && qzoneCliOnly(getCfg().agy)) return null;
     if (getCfg().liteRuntime || current.browseMain!==qCfg.browseMain || current.browseVision!==qCfg.browseVision) return null;
     if (!current.enabled || (!force && (!current.autoBrowseEnabled || getSocialV2().paused))) return null;
     if (uin && !isQzoneFriendAllowed(uin, current, selfUin)) return null;
@@ -725,6 +726,8 @@ function createBrowser(engine: BrowseEngine) {
     if (!force && (!qCfg.autoBrowseEnabled || getSocialV2().paused)) {
       return { ok: false, skipped: true, error: '未开启自主刷空间互动或全局暂停中' };
     }
+    if (qCfg.browseMain && qzoneCliOnly(getCfg().agy))
+      return {ok:false, skipped:true, error:'agy-cli 模式不支持桌面主模型巡检，请取消主模型巡检或切换桌面引擎'};
     const ledger = qzoneClient.getLedgerSummary(nowMs);
     if (ledger.pausedReason) {
       return {

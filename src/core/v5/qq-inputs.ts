@@ -18,6 +18,20 @@ export function wakeInputTrigger(opts: Options, wakeReasonSeq: WakeInputServices
   return Number(opts.triggerSeq || opts.retry?.triggerSeq || wakeReasonSeq?.(opts.wakeReason!) || 0) || 0;
 }
 
+function imageBudget(
+  fast: NonNullable<WakeInputServices['cfg']['socialV2']>['fastPath'],
+  explicit: boolean, external: boolean, reason: string, visionRows: Conversation['unread'],
+) {
+  const directed = /^(?:atMention|nameMention|quote|direct)\b/i.test(reason);
+  // External turns cannot retrieve a cold image later. Only extend directed
+  // media turns, keeping explicit user deadlines and passive wakes intact.
+  const cold = external && directed && visionRows.some(m =>
+    !m.isSelf && (m.media?.some(it => it.kind === 'image') || (m.hasMedia && !m.media?.length)));
+  return explicit
+    ? Number(fast?.explicitImagePreCacheTimeoutMs) || 1800
+    : Number(fast?.preCacheTimeoutMs) || (cold ? 1500 : 250);
+}
+
 function createInputPlan(base: Pick<BackendBase, 'cfg' | 'semanticAux' | 'deps' | 'isActiveExternalBackend'>) {
   const { cfg, semanticAux, deps, isActiveExternalBackend } = base;
 
@@ -84,12 +98,11 @@ function createInputPlan(base: Pick<BackendBase, 'cfg' | 'semanticAux' | 'deps' 
     const recall = history
       ? Number(cfg.semanticAux?.historyEmbedTimeoutMs) || 1200
       : Number(cfg.semanticAux?.wakeEmbedTimeoutMs) || 150;
-    const image = explicit
-      ? Number(fast?.explicitImagePreCacheTimeoutMs) || 1800
-      : Number(fast?.preCacheTimeoutMs) || 250;
+    const external = isActiveExternalBackend();
+    const image = imageBudget(fast, explicit, external, reason, visionRows);
     const cap = Number(fast?.wakePrepareTimeoutMs) || Math.max(recall, image);
     const ownerInterop = wakeAccess(key);
-    const deferVision = defer && !isActiveExternalBackend() && canBackfillVision(cfg);
+    const deferVision = defer && !external && canBackfillVision(cfg);
     return {
       start: Date.now(),
       deferVision,

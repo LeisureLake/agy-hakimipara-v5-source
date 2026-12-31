@@ -9,7 +9,7 @@ interface PolicyOptions {
   preSleepWaitEnabled?: boolean;
   scopedReadOnlyMcp?: Scope;
   allowSpontaneousVoice?: boolean;
-  intentSniff?: Partial<ReturnType<typeof sniffWakePromptIntents>> | null;
+  intentSniff?: (Partial<ReturnType<typeof sniffWakePromptIntents>> & { softImageGen?: boolean }) | null;
 }
 interface AccessOptions {
   boundKey?: string;
@@ -131,7 +131,7 @@ export function resolveTurnReadOnlyPolicy({
       allowedCategories: [],
     };
   }
-  const sniff = intentSniff && typeof intentSniff === 'object' ? intentSniff : {};
+  const sniff = intentSniff ?? {};
   const allowedCategories = [];
   if (sniff.needsImageGen) allowedCategories.push('imageGen');
   if (sniff.needsImageGen || sniff.needsImageDelivery) allowedCategories.push('imageSend');
@@ -166,7 +166,7 @@ export function resolveTurnReadOnlyPolicy({
   // 拍一拍（sendPoke）本身受群成员校验 + 60 秒群冷却 + 权限矩阵硬门控，在 auto 模式下默认放行以便自然回应或随手拍人。
   if (isGroup) {
     const allowTextForAsyncMedia = Boolean(
-      sniff.needsImageGen || sniff.needsImageDelivery || sniff.needsForward,
+      (!sniff.softImageGen && sniff.needsImageGen) || sniff.needsImageDelivery || sniff.needsForward,
     );
     const autoAllowedCategories = allowedCategories.includes('poke')
       ? allowedCategories

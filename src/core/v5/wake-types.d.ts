@@ -253,6 +253,7 @@ export type Ports = Omit<
     matchByText(text: string, opts: { maxCount: number }): Ref[];
     getSelfEntry(): Ref | null;
     imagegenGuard?: {
+      check?(opts: { sessionKey: string; callerUserId: string; isOwner: boolean }): { allowed: boolean };
       isSessionWhitelisted(opts: { sessionKey: string; isOwner: boolean }): { allowed: boolean };
     };
   };

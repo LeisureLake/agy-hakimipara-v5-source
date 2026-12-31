@@ -18,6 +18,7 @@ import type { Ports, Runtime } from './v5-wake-types.js';
 
 type Ref = Parameters<typeof buildRefImagePromptHint>[0][number];
 type MediaContext = {
+  triggerUserId?: string;
   key: string;
   reason: string;
   st: ReturnType<Ports['getSocialV2State']>;
@@ -104,7 +105,7 @@ function inspectWakeMedia(
     isPrivate: isPrivWakeNow,
     isOwner: Boolean(checkOwnerChat(key)),
     directedWake: isPrivWakeNow || /^(?:atMention|nameMention|bootstrap|direct)/i.test(String(reason || '')),
-    lazyEnabled: onDemandActive || (cfg.socialV2?.fastPath?.lazyToolGuides !== false && studioCfg.proactiveStrategy !== 'contextual'),
+    lazyEnabled: onDemandActive || cfg.socialV2?.fastPath?.lazyToolGuides !== false,
   });
   const localMemeHit = Boolean(
     intentSniff.needsMemeCheck &&
@@ -182,20 +183,54 @@ function managedProviders(config:Parameters<MediaSources['studioSupport']>[0],su
   return {...current,available:current.hasOpenAiStudio || current.hasComfyUiStudio};
 }
 
-function buildImagePlan(
-  { refImageStore, checkOwnerChat, studioSupport, v2ToolEnabled }: MediaSources,
-  { key, onDemandActive, reason }: MediaContext,
+function allowContextualImage(
+  { v2ToolEnabled }: MediaSources,
+  { key, reason, triggerUserId, providerActive }: MediaContext,
   { intentSniff, studioCfg }: ReturnType<typeof inspectWakeMedia>,
 ) {
-  const imagegenAllowedForSession = refImageStore?.imagegenGuard?.isSessionWhitelisted
-    ? refImageStore.imagegenGuard.isSessionWhitelisted({
-        sessionKey: key,
-        isOwner: checkOwnerChat(key),
-      })?.allowed !== false
-    : true;
-  const effectiveNeedsImageGen = Boolean(intentSniff.needsImageGen && imagegenAllowedForSession && (!onDemandActive || reason !== 'bootstrap'));
+  // Keep unrelated tools folded and never expand a random group wake.
+  const directed = isPrivateSessionKey(key) || /^(?:atMention|nameMention|quote|direct)\b/i.test(reason);
+  return directed && !!triggerUserId && !providerActive && studioCfg.proactiveStrategy === 'contextual' &&
+    !intentSniff.needsImageGen && !intentSniff.needsImageDelivery &&
+    (v2ToolEnabled('sendGeneratedImage') || v2ToolEnabled('codexGenerateImage'));
+}
+
+function preflightImage(
+  sources: MediaSources, media: MediaContext, hints: ReturnType<typeof inspectWakeMedia>,
+) {
+  const { key, triggerUserId = '' } = media;
+  const { intentSniff } = hints;
+  const guard = sources.refImageStore.imagegenGuard;
+  const actor = { sessionKey: key, isOwner: sources.checkOwnerChat(key) };
+  const whitelisted = guard?.isSessionWhitelisted?.(actor)?.allowed !== false;
+  const soft = allowContextualImage(sources, media, hints);
+  const requested = soft || intentSniff.needsImageGen || intentSniff.needsImageDelivery;
+  const ids = intentSniff.needsImageDelivery && !intentSniff.needsImageGen
+    ? intentSniff.imageDeliveryUserIds : intentSniff.imageGenUserIds;
+  const actors = new Set(ids);
+  if (triggerUserId || !actors.size) actors.add(triggerUserId);
+  const allowed = whitelisted && (!requested || [...actors].every(callerUserId =>
+    guard?.check?.({ ...actor, callerUserId })?.allowed !== false));
+  if (!allowed) {
+    intentSniff.needsImageGen = false;
+    intentSniff.needsImageDelivery = false;
+  } else if (soft) {
+    intentSniff.needsImageGen = true;
+    intentSniff.imageGenUserIds = [triggerUserId];
+  }
+  return { allowed, softImageGen: allowed && soft, blocked: requested && !allowed };
+}
+
+function buildImagePlan(
+  { studioSupport, v2ToolEnabled }: MediaSources,
+  { onDemandActive, reason }: MediaContext,
+  { intentSniff, studioCfg }: ReturnType<typeof inspectWakeMedia>,
+  {allowed: imagegenAllowedForSession, softImageGen, blocked}: ReturnType<typeof preflightImage>,
+) {
+  const active = imagegenAllowedForSession && (!onDemandActive || reason !== 'bootstrap');
+  const effectiveNeedsImageGen = Boolean(active && !softImageGen && intentSniff.needsImageGen);
   const effectiveDeliveryOnly = Boolean(
-    !intentSniff.needsImageGen && intentSniff.needsImageDelivery && imagegenAllowedForSession && (!onDemandActive || reason !== 'bootstrap'),
+    active && !intentSniff.needsImageGen && intentSniff.needsImageDelivery,
   );
   const {isAgyNativeStudio,available} = managedProviders(studioCfg,studioSupport);
   const hasCodexOrApi =
@@ -204,7 +239,11 @@ function buildImagePlan(
     (available || (!(isAgyNativeStudio && v2ToolEnabled('sendGeneratedImage')) && Boolean(resolveCodexBinary())));
   const proactiveImageHint =
     studioCfg.proactiveStrategy === 'contextual' ? '；当聊到穿搭、自拍或适合配图的场景时，可主动调画图或自拍工具分享一张图（保持克制，不刷屏）' : '';
-  const imageGenLine = effectiveDeliveryOnly
+  const imageGenLine = blocked
+    ? '【生图限制】本轮未通过授权或额度检查，禁止调用 generate_image、image-generator 或其他生图与投递工具。\n\n'
+    : softImageGen
+    ? '【按需制图】仅在上下文确有制图或重画需求时生成并投递，普通问答只回复文字。\n\n'
+    : effectiveDeliveryOnly
     ? v2ToolEnabled('sendGeneratedImage')
       ? '【成图补发】本轮仅放行投递当前会话中与原请求者绑定且仍在有效期内的近期成图（qq_send_generated_image）；若无匹配成图任务或被拦截，请明确告知需先说明想画的内容，勿触发新生图。\n\n'
       : ''
@@ -353,6 +392,7 @@ export function createWakeMediaHints(
 ) {
   const sources = captureMediaSources(deps, checkOwnerChat, studioSupport);
   return function buildWakeMediaHints({
+    triggerUserId = '',
     key,
     reason,
     st,
@@ -367,6 +407,7 @@ export function createWakeMediaHints(
     hasNativeSearchWeb,
   }: MediaContext) {
     const media = {
+      triggerUserId,
       key,
       reason,
       st,
@@ -383,14 +424,15 @@ export function createWakeMediaHints(
     const hints = inspectWakeMedia(sources, media);
     const { stickerGate, selfNameCandidates, intentSniff, suspectedMemeLine } = hints;
     const { stickerLine, kaomojiLine, qqFaceLine } = buildStickerLines(sources, media, hints);
-    const plan = buildImagePlan(sources, media, hints);
+    const gate = preflightImage(sources, media, hints);
+    const plan = buildImagePlan(sources, media, hints, gate);
     const { imagegenAllowedForSession, hasCodexOrApi, imageGenLine } = plan;
     const { turnRefs, refImageLine } = buildImageReferences(sources, media, hints, plan);
     const { unreadImgIds, collectStickerHintLine, ttsSpontaneous, ttsLine, reminderLine, composerLine } = buildDeliveryHints(sources, media, hints);
     return {
       stickerGate,
       selfNameCandidates,
-      intentSniff,
+      intentSniff: { ...intentSniff, softImageGen: gate.softImageGen },
       suspectedMemeLine,
       stickerLine,
       kaomojiLine,

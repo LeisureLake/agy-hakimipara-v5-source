@@ -75,3 +75,13 @@ audit-queue109 双连接实测，空队列、待办、过期任务三种场景�
 手工复核 renderAnimation → renderAnimationVideo → runFfmpeg 两条潜在主线程调用边，登记到 blocking94。没有增加直接同步站点。仅明确支持视频的 CLI 通道可触发转码，复用异步子进程及异步文件读取，不传同步错误文件。限 15 秒、480 像素、两线程及既有大小和超时约束，静音。失败仍使用图片通道，投递前复查后端。新增 audit-animation111 验证格式、缓存隔离和短动图降级。若改为同步等待、扩展后端范围、传入错误文件或取消资源上限，须重审上述两条边。
 
 第 111 轮补查：动态空间配图的首次配置读取改为调用已有 currentStudio，同一入口仍只读一次。撤销与回退复查仍取最新配置。移除原直接调用边，登记 resolveDynamicQzoneImages 到 currentStudio 的调用边。后者到 getStudioConfig 的既有同步文件读取仍计入 potential-main，未新增文件访问或改变频率。
+
+## 第 115 轮 QQ 空间与工作室
+
+手工复核 resolveDynamicQzoneImages 到 createIndex.list 的原有直接调用，现经 readReferenceImages 调用一次。保留 potential-main 追踪，两条边替换一条边。原有列表可能逐文件 statSync，图片内容继续用异步 readFileBuffer。仅定时动态配图使用，显式 CLI 模式要求桌面原生时在读取前退出。audit-qzone115 覆盖拒绝路径。若改为轮询、增加列表读取次数或扩展热路径，须重新测量并审查。
+
+同步点 163 为参考头像存在性检查，284 为安装清单核验，710–714 为工作室配置写入与失败清理。调用表达式与函数链未变，使用本轮成品重采样并更新 7 个点位，保留历史编号。新增 Vertex 通道复用原授权复查，提交请求前复核，服务账号和图片文件走异步 I/O。合成数据不能证明生产环境无阻塞。
+
+原测发现已完成的预热结果不能仅按图片源共享。现在先按事实核查允许的消息去重，再从受限批次生成任务。原 preCacheWakeSnapshotImages 循环到 loadSnapshotImages 改经 Array.from 映射回调，登记 callback 与 call 两条 potential-main 边。调用次数仍不超过 maxImages，未扩大等待或新增文件访问。若允许其他会话、未纳入快照的消息或超过图片数限制，必须重新审查。原测 batch5 与 audit-vision115 分别核验跨消息隔离和同批同源去重。
+
+控制台配置迁移、机器人权限和接入检查清单三个非首屏区域复用原压缩器，未新增资源读取。619–621 的源位置和表达式未变，使用本次构建重新采集 CSS 和解压器资源读取证据。

@@ -52,7 +52,7 @@ import { mimeFromBuffer } from '../v5/media-formats.js';
 
 const PHOTO_LIMIT = 1024 * 1024;
 const photoId = (src: string) => createHash('sha256').update(src).digest('hex');
-import { allowPhotoHost } from '../v5/qzone-media.js';
+import { allowPhotoHost, qzoneCliOnly } from '../v5/qzone-media.js';
 
 // 详情返回后，重新脱敏可能让配图下标变化。只按标识核对仍可见的 URL，不接受客户端指定地址。
 async function historyPhoto(history: History, params: URLSearchParams, fetchImage: typeof safeFetchBuffer) {
@@ -191,7 +191,7 @@ export function createQzoneRoutes(ctx: Context) {
     if (req.method === 'GET' && url.pathname === '/api/qzone/status') {
       const verify = url.searchParams.get('verify') === '1';
       const snap = await qzoneClient.getStatusSnapshot({ verifyCookie: verify });
-      sendJson({ ok: true, ...snap });
+      sendJson({ ok: true, ...snap, cliOnly: qzoneCliOnly(liveCfg.agy) });
       return true;
     }
 
@@ -372,6 +372,7 @@ async function postQzoneConfig({ readBody, ctx, qzoneClient, sendJson }: RouteIn
   sendJson({
     ok: true,
     ...snap,
+    cliOnly: qzoneCliOnly((ctx.getCfg?.() ?? ctx.cfg)?.agy),
     config: maskQzoneConfig(next),
     mcpRefreshed: Boolean(mcpRefresh?.ok),
   });

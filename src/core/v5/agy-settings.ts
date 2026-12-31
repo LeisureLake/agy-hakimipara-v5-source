@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { getClientLsHostStatus } from '../client-ls-runner.js';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn as spawnDetached } from 'node:child_process';
@@ -44,6 +45,14 @@ type AgyConfigRoute = Pick<
   | 'atomicWriteJson'
   | 'log'
 >;
+export function describeClientConnection(ls: Awaited<ReturnType<AgyConfigRoute['api']['refreshClientLsStatus']>>) {
+  return {
+    hostStatus: getClientLsHostStatus(),
+    clientLsConnected: Boolean(ls.connected),
+    clientLsAddress: ls.address || '',
+  };
+}
+
 function describeQuota(live: NonNullable<ReturnType<NonNullable<AgyConfigRoute['api']['getLiveStatus']>>>) {
   return {
     quotaFallbackActive: Boolean(live.quotaFallbackActive),
@@ -165,8 +174,7 @@ export async function postAgyConfig(route: AgyConfigRoute) {
     ok: true,
     backendMode: nextBackendMode,
     activeBackend: live.backend,
-    clientLsConnected: Boolean(ls.connected),
-    clientLsAddress: ls.address || '',
+    ...describeClientConnection(ls),
     binaryPath: rawBin,
     resolvedBinaryPath: live.binaryPath || resolvedBin,
     configuredPath: rawBin,

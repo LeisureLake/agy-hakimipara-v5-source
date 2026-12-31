@@ -382,21 +382,20 @@ function renderAgyEngineBadge(agyInfo: ObEngineInfo) {
     renderObAgyChecklistItem(agyInfo);
     return;
   }
-  if (mode === 'client-ls' || (mode === 'auto' && agyInfo.clientLsConnected)) {
-    if (agyInfo.clientLsConnected) {
+  const { client, cli, hint } = obLocalEngine(agyInfo);
+  if (client || !cli) {
+    if (client) {
       statusEl.textContent = `✅ 客户端内置引擎已就绪 (${agyInfo.clientLsAddress || '本地连接'}) · 无需安装 CLI${isoSuffix}${fbSuffix}`;
       statusEl.className = 'meta ok';
     } else {
-      statusEl.textContent = `⚠️ 未检测到运行中的反重力客户端窗口，请保持客户端开启${fbSuffix}`;
-      statusEl.className = ext.fallbackReady ? 'meta ok' : 'meta err';
+      statusEl.textContent = `⚠️ ${hint || '未检测到 agy CLI，请检查安装路径。'}${fbSuffix}`;
+      statusEl.className = 'meta err';
     }
     renderObAgyChecklistItem(agyInfo);
     return;
   }
-  statusEl.textContent = agyInfo.binaryExists
-    ? `✅ agy CLI 已就绪 (${agyInfo.resolvedBinaryPath || agyInfo.binaryPath})${isoSuffix}${fbSuffix}`
-    : `⚠️ 未检测到 agy CLI（推荐切换为客户端内置引擎，或使用 OpenAI / Gemini API）${fbSuffix}`;
-  statusEl.className = agyInfo.binaryExists || ext.fallbackReady ? 'meta ok' : 'meta err';
+  statusEl.textContent = `✅ agy CLI 已就绪 (${agyInfo.resolvedBinaryPath || agyInfo.binaryPath || 'agy'})${isoSuffix}${fbSuffix} ${hint}`;
+  statusEl.className = 'meta ok';
   renderObAgyChecklistItem(agyInfo);
 }
 
@@ -517,7 +516,9 @@ document.querySelectorAll<HTMLElement>('[data-ext-preset]').forEach((btn) => {
       const syncTip = r.credentialSync?.hasCredentials
         ? `（已同步桌面端 ${r.credentialSync.syncedCount ?? 0} 项登录凭据）`
         : '';
-      showConsoleToast(`✅ AI 推理引擎设置已保存生效${syncTip}`);
+      showConsoleToast(statusEl.classList.contains('err')
+        ? `设置已保存，尚未就绪。${statusEl.textContent}`
+        : `✅ AI 推理引擎设置已保存生效${syncTip}`);
       await loadOnboardingConfig();
       if (typeof refreshDshModel === 'function') {
         await refreshDshModel(true);

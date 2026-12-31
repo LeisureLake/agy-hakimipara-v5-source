@@ -1,3 +1,4 @@
+import { vertexImage } from './vertex-image.js';
 import fs from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import crypto from 'node:crypto';
@@ -16,17 +17,19 @@ type Studio = {
   apiBaseUrl?:string;
   apiKey?:string;
   model?:string;
+  vertexModel?:string;
 };
-type Renderer = 'agy-native'|'codex'|'openai-compat';
+type Renderer = 'vertex-gemini'|'agy-native'|'codex'|'openai-compat';
 type Job = Parameters<typeof generateImageWithCodex>[0];
 type Image = {outputPath:string;elapsedMs:number;bytes:number};
 type Reference = {buffer:Buffer;mimeType?:string};
 
 export function managedStudio(cfg:Studio={}) {
-  return ['agy-native','codex'].includes(cfg.provider || '') && (cfg.fallbackCli===true || cfg.fallbackApi===true);
+  return cfg.provider==='vertex-gemini' || ['agy-native','codex'].includes(cfg.provider || '') && (cfg.fallbackCli===true || cfg.fallbackApi===true);
 }
 
 function attempts(config:Studio):Renderer[] {
+  if(config.provider==='vertex-gemini')return ['vertex-gemini'];
   const first = config.provider==='agy-native'?'agy-native':'codex';
   const order:Renderer[]=[first];
   if(config.fallbackCli===true) order.push(first==='codex'?'agy-native':'codex');
@@ -41,12 +44,12 @@ function transient(err:unknown) {
 }
 
 // Only generation may retry. Quota reservation and message delivery stay with the caller.
-export async function runStudioChain(config:Studio,render:(name:Renderer)=>Promise<Image>,active=()=>true) {
+export async function runStudioChain(config:Studio,render:(name:Renderer,allowed:()=>boolean)=>Promise<Image>,active=()=>true) {
   const order = attempts(config);
   for(const name of order) {
     if (!active()) throw new DOMException('生图授权已变化','AbortError');
     try {
-      return {...await render(name),engine:name};
+      return {...await render(name,active),engine:name};
     } catch (err) {
       if (!transient(err) || name===order.at(-1)) throw err;
     }
@@ -115,7 +118,8 @@ export async function renderNative(job:Job,turn=executeClientLsTurn,home=os.home
 }
 
 export function renderStudio(config:Studio = {},job:Job,active?:()=>boolean,read?:()=>Studio|undefined) {
-  return runStudioChain(config,async name=>{
+  return runStudioChain(config,async (name,allowed)=>{
+    if (name==='vertex-gemini') return vertexImage(job,config.vertexModel,fetch,allowed);
     if (name==='agy-native') return renderNative(job);
     if (name==='codex') return generateImageWithCodex(job);
     return generateImageViaOpenAiCompat({...job,baseUrl:config.apiBaseUrl || '',
@@ -127,6 +131,6 @@ export function renderStudio(config:Studio = {},job:Job,active?:()=>boolean,read
     const current=read();
     return !!current && current.provider===config.provider && current.fallbackCli===config.fallbackCli &&
       current.fallbackApi===config.fallbackApi && current.apiBaseUrl===config.apiBaseUrl &&
-      current.apiKey===config.apiKey && current.model===config.model;
+      current.apiKey===config.apiKey && current.model===config.model && current.vertexModel===config.vertexModel;
   });
 }

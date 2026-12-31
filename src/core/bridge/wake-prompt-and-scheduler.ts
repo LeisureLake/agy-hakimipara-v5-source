@@ -303,6 +303,7 @@ function composeWakeHints(services: Pick<WakeServices,
     reminderLine,
     composerLine,
   } = buildWakeMediaHints({
+    triggerUserId: String(lastIncomingMsg?.userId ?? lastIncomingMsg?.senderId ?? ''),
     key,
     reason,
     st,

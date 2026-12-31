@@ -13,6 +13,12 @@ import type { createSemanticAuxClient } from '../semantic-backend.js';
 type Semantic = ReturnType<typeof createSemanticAuxClient>;
 export type QzoneModel = Pick<Semantic,'chatJson'> & Partial<Pick<Semantic,'chatJsonWithMeta'>>;
 
+// The CLI print executor cannot restrict tool access to these untrusted feed inputs.
+export function qzoneCliOnly(agy:unknown) {
+  return !!agy && typeof agy==='object' && 'backendMode' in agy &&
+    String(agy.backendMode).trim().toLowerCase()==='agy-cli';
+}
+
 export const allowPhotoHost = (host: string) =>
   /(?:^|\.)(?:qpic\.cn|photo\.store\.qq\.com|qzone(?:pic|style)\.gtimg\.cn)$/i.test(host);
 

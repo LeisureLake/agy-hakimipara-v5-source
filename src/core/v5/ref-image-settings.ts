@@ -28,6 +28,7 @@ export const REF_CATEGORY_LABELS: Readonly<Record<string, string>> = Object.free
 
 export const DEFAULT_STUDIO_CONFIG = Object.freeze({
   provider: 'agy-native',
+  vertexModel: 'gemini-3.1-flash-image',
   apiBaseUrl: '',
   apiKey: '',
   model: 'gpt-image-2.6-flare',
@@ -190,7 +191,7 @@ export function isStandaloneTokenMatch(textLower: string, tokenLower: string) {
  */
 function studioProviders(src:JsonRecord,base:JsonRecord) {
   const rawProv = String(src.provider !== undefined ? src.provider : base.provider || 'agy-native').trim();
-  const provider = ['agy-native', 'codex', 'openai-compat', 'comfyui'].includes(rawProv)
+  const provider = ['agy-native', 'codex', 'openai-compat', 'vertex-gemini', 'comfyui'].includes(rawProv)
     ? rawProv
     : 'agy-native';
   return {
@@ -297,6 +298,7 @@ export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT
   );
   return {
     ...studioProviders(src,base),
+    vertexModel:sanitizeRefText(src.vertexModel ?? base.vertexModel,100) || 'gemini-3.1-flash-image',
     apiBaseUrl,
     apiKey,
     model,

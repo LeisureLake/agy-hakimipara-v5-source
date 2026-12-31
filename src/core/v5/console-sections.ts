@@ -93,6 +93,9 @@ const MCP_SLIM_SECTIONS = [
   'section-generic-channel',
   'section-douyin-browser',
   'section-douyin-config',
+  'section-config-migration',
+  'section-bot-permissions',
+  'section-onboarding-checklist',
 ];
 
 /**

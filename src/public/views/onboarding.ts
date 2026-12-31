@@ -39,6 +39,7 @@ type ObExternal = EngineConfig &
 type ObEngineInfo = Partial<{
   backendMode: string;
   externalApi: ObExternal;
+  hostStatus: { configured: boolean; source: string; hint: string };
   clientLsConnected: boolean;
   binaryExists: boolean;
   clientLsAddress: string;

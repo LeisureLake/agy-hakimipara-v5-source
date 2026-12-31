@@ -206,6 +206,17 @@ studioNode('refImageResetSelfBtn')?.addEventListener('click', async function () 
     this.disabled = false;
   }
 });
+studioNode('studioIgSavingsBtn')?.addEventListener('click', () => {
+  const limits = { CooldownSec: 180, HourlyLimit: 3, MemberDailyLimit: 2, GlobalDailyLimit: 10 };
+  for (const [name, limit] of Object.entries(limits)) {
+    const field = studioNode(`studioIg${name}`);
+    if (!field) continue;
+    const old = Number(field.value);
+    const stricter = name === 'CooldownSec' ? old > limit : old > 0 && old < limit;
+    if (!stricter) field.value = String(limit);
+  }
+  showConsoleToast('已填入节省预设，点击「保存工作室设置」后生效');
+});
 studioNode('studioSaveCfgBtn')?.addEventListener('click', async function () {
   const msgEl = studioNode('studioCfgMsg');
   this.disabled = true;
@@ -221,6 +232,7 @@ studioNode('studioSaveCfgBtn')?.addEventListener('click', async function () {
       provider: studioNode('studioProvider')?.value || 'agy-native',
       proactiveStrategy: studioNode('studioProactiveStrategy')?.value || 'on_request',
       apiBaseUrl: studioNode('studioApiBaseUrl')?.value?.trim() || '',
+      vertexModel: studioNode('studioVertexModel')?.value?.trim() || 'gemini-3.1-flash-image',
       model: studioNode('studioModel')?.value?.trim() || 'gpt-image-2.6-flare',
       comfyuiBaseUrl: studioNode('studioComfyBaseUrl')?.value?.trim() || 'http://127.0.0.1:8188',
       comfyuiCheckpoint: studioNode('studioComfyCheckpoint')?.value?.trim() || '',

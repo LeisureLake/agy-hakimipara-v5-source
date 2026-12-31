@@ -145,7 +145,15 @@ function renderObMcpChecklistItem() {
   mcpItem.open = !mcpDone;
 }
 
-function renderObAgyChecklistItem(agyInfo?: ObEngineInfo) {
+function obLocalEngine(info: ObEngineInfo) {
+  const mode = info.backendMode || 'auto';
+  const client = mode !== 'agy-cli' && info.clientLsConnected;
+  const cli = !client && mode !== 'client-ls' && info.binaryExists;
+  const hint = mode === 'agy-cli' || client ? '' : info.hostStatus?.hint || '请检查桌面宿主授权和本地服务。';
+  return { client, cli, hint };
+}
+
+function renderObAgyChecklistItem(agyInfo: ObEngineInfo = {}) {
   const agyItem = document.getElementById('obCheckAgy') as HTMLDetailsElement;
   const agyTitle = document.getElementById('obCheckAgyTitle') as HTMLInputElement;
   const agyDesc = document.getElementById('obCheckAgyDesc') as HTMLInputElement;
@@ -173,19 +181,22 @@ function renderObAgyChecklistItem(agyInfo?: ObEngineInfo) {
       ? `通过 Google Gemini 官方 API 直连（模型 ${ext.geminiModel || 'gemini-2.5-flash'}），完整支持多模态看图与猫的记忆。`
       : '请前往「模型与思考 -> AI 推理引擎」填写 Gemini API Key 与默认模型。';
   } else {
-    ready = Boolean(agyInfo?.clientLsConnected || agyInfo?.binaryExists || ext.fallbackReady);
+    const { client, cli, hint } = obLocalEngine(agyInfo);
+    ready = Boolean(client || cli || agyInfo.quotaFallbackActive);
     const fbSuffix = ext.fallbackReady
       ? `（已开启 429 自动降级至 ${ext.effectiveFallbackProvider === 'gemini-api' ? 'Gemini API' : 'OpenAI 兼容 API'}）`
       : '';
-    if (agyInfo?.clientLsConnected) {
+    if (client) {
       titleTxt = '✅ AI 引擎：客户端内置引擎已就绪';
       descTxt = `正在使用客户端内置引擎（${agyInfo.clientLsAddress || '本地连接'}），免装 CLI${fbSuffix}。`;
-    } else if (agyInfo?.binaryExists) {
+    } else if (cli) {
       titleTxt = '✅ AI 引擎：agy CLI 已就绪';
       descTxt = `已就绪（${agyInfo.resolvedBinaryPath || agyInfo.binaryPath || 'agy'}）${fbSuffix}。`;
-    } else if (ext.fallbackReady) {
+    } else if (agyInfo.quotaFallbackActive) {
       titleTxt = '✅ AI 引擎：备用外部 API 守护已就绪';
       descTxt = `反重力未开启，但已配置 ${ext.effectiveFallbackProvider === 'gemini-api' ? 'Google Gemini API' : 'OpenAI 兼容 API'} 备用通道。`;
+    } else {
+      descTxt = hint || '请安装 agy CLI 并确认可执行路径。';
     }
   }
   if (agyTitle) agyTitle.textContent = titleTxt;
