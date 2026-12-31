@@ -1,16 +1,7 @@
 import path from 'node:path';
 import { videoPlugin } from '../v5/video-plugin.js';
-import {
-  buildIdiomLlmDirective,
-  detectIdiomTrigger,
-  formatIdiomHelpText,
-  formatIdiomNotFoundReply,
-  formatLocalIdiomReply,
-  lookupIdiomLocal,
-  normalizeIdiomAnalyzerConfig,
-  parseIdiomAdminCommand,
-  resolveIdiomEntry,
-} from '../idiom-analyzer.js';
+import { detectIdiomTrigger, normalizeIdiomAnalyzerConfig, parseIdiomAdminCommand } from '../idiom-analyzer.js';
+import { planIdiom } from '../v5/idiom-plugin.js';
 import { extractVideoFromSocialUrl } from '../v5/public-video.js';
 import { probeVideoDurationSecViaFfprobe } from '../v5/social-video-format.js';
 type DirectReplyPort = { prepareDirectReply: ReturnType<typeof import('./v5-incoming-reply.js').createDirectReply> };
@@ -226,75 +217,30 @@ export async function tryIdiom(runtime: TryIdiomPorts, input: TurnState) {
       atOnly: isAtOnlyGroup,
       explicitAtBot: explicitAtSelfForRepeat,
     });
-    if (idiomTrigger.triggered) {
-      if (!idiomTrigger.word && idiomTrigger.mode === 'slash') {
-        const reply = prepareDirectReply(key, st);
-        const helpText = formatIdiomHelpText(idiomCfg);
-        await reply.send(helpText);
-        return true;
-      }
-      if (idiomTrigger.word) {
-        if (!idiomTrigger.useLlm) {
-          const entry = await resolveIdiomEntry(idiomTrigger.word, {
-            enableOnline: idiomCfg.enableOnlineLookup !== false,
-          });
-          const reply = prepareDirectReply(key, st);
-          const replyText = entry
-            ? formatLocalIdiomReply(entry, {
-                showDerivation: idiomCfg.showDerivation,
-                prefix: idiomCfg.replyPrefix,
-              })
-            : formatIdiomNotFoundReply(idiomTrigger.word, { prefix: idiomCfg.replyPrefix });
-          const idiomForwardMode = idiomCfg.packAsForward ? 'force' : 'never';
-          if (await reply.send(replyText, idiomForwardMode)) {
-            idiomHistoryStore?.addRecord({
-              word: idiomTrigger.word,
-              sessionKey: key,
-              userId: event.user_id,
-              sender,
-              mode: 'local',
-              triggerMode: idiomTrigger.mode,
-              source: entry?.source || 'not_found',
-              preview: replyText.slice(0, 260),
-            });
-            appendActivity(`${key} [idiom_analyze] 0-Token 秒回「${idiomTrigger.word}」（${entry?.source || 'not_found'}）`);
-          }
-          return true;
-        }
-        // 大模型分支仅需本地拼音/释义/出处参考，跳过 zdic 在线抓取避免白等 2.3s
-        const entry = lookupIdiomLocal(idiomTrigger.word);
-        const directive = buildIdiomLlmDirective({
-          word: idiomTrigger.word,
-          entry,
-          config: idiomCfg,
-          sender,
-        });
-        pendingIdiomByKey?.set(key, {
-          word: idiomTrigger.word,
-          entry,
-          directive,
-          mode: idiomTrigger.mode,
-          sender,
-          at: Date.now(),
-        });
-        idiomHistoryStore?.addRecord({
-          word: idiomTrigger.word,
-          sessionKey: key,
-          userId: event.user_id,
-          sender,
-          mode: 'llm',
-          triggerMode: idiomTrigger.mode,
-          source: entry?.source || 'web_search',
-          preview: `已直唤大模型润色（参考来源：${entry?.source || '待联网核实'}）`,
-        });
-        st.bootstrapSent = true;
-        saveSocialV2State({ key });
-        scheduleWakeV2(key, 'idiom_analyze');
-        appendActivity(`${key} [idiom_analyze] 触发大模型成语解析「${idiomTrigger.word}」（${idiomTrigger.mode}）`);
-        return true;
-      }
+    if (!idiomTrigger.triggered) return false;
+    if (input.ticket.recalled) return true;
+    // Capture the read watermark before dictionary I/O can admit later messages.
+    const reply = idiomTrigger.useLlm ? null : prepareDirectReply(key, st);
+    const plan = await planIdiom(idiomTrigger, idiomCfg, sender);
+    if (input.ticket.recalled) return true;
+    if (plan.kind === 'none') return false;
+    if (plan.kind === 'help') {
+      await reply?.send(plan.text);
+      return true;
     }
+    if (plan.kind === 'local') {
+      if (!(await reply?.send(plan.text, plan.forward))) return true;
+    } else {
+      pendingIdiomByKey?.set(key, { ...plan.pending, at: Date.now() });
+    }
+    idiomHistoryStore?.addRecord({ ...plan.history, sessionKey: key, userId: event.user_id });
+    if (plan.kind === 'llm') {
+      st.bootstrapSent = true;
+      saveSocialV2State({ key });
+      scheduleWakeV2(key, 'idiom_analyze');
+    }
+    appendActivity(`${key} ${plan.activity}`);
+    return true;
   }
-
   return false;
 }

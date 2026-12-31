@@ -571,8 +571,9 @@
 1	edge	potential-main	src/core/bridge/v5-contacts-transport.ts#createWechatHealth.resolveWechatLauncherConfig	call	src/core/v5/wechat-config.ts#resolveBundledWechatBridge
 1	edge	potential-main	src/core/bridge/v5-envelope-plan.ts#completeTurn	call	src/core/fact-check.ts#finalizeDeferredFactCheckCache
 1	edge	potential-main	src/core/bridge/v5-incoming-commands.ts#tryIdiom	call	src/core/idiom-analyzer.ts#detectIdiomTrigger
-1	edge	potential-main	src/core/bridge/v5-incoming-commands.ts#tryIdiom	call	src/core/idiom-analyzer.ts#lookupIdiomLocal
-1	edge	potential-main	src/core/bridge/v5-incoming-commands.ts#tryIdiom	call	src/core/idiom-analyzer.ts#resolveIdiomEntry
+1	edge	potential-main	src/core/bridge/v5-incoming-commands.ts#tryIdiom	call	src/core/v5/idiom-plugin.ts#planIdiom
+1	edge	potential-main	src/core/v5/idiom-plugin.ts#planIdiom	call	src/core/idiom-analyzer.ts#lookupIdiomLocal
+1	edge	potential-main	src/core/v5/idiom-plugin.ts#planIdiom	call	src/core/idiom-analyzer.ts#resolveIdiomEntry
 1	edge	potential-main	src/core/bridge/v5-incoming-state.ts#recordIncoming	call	src/core/memory/hakimi-heart-core.ts#createConversationHooks.observeMessage
 1	edge	potential-main	src/core/bridge/v5-lifecycle-accounting.ts#createAccounting.recordSessionSnapshot	call	src/core/token-ledger.ts#createBaselineWriter.ingestBaseline
 1	edge	potential-main	src/core/bridge/v5-lifecycle-accounting.ts#createAccounting.recordSessionSnapshot	call	src/core/token-ledger.ts#createEventWriter.ingestSnapshotRecords

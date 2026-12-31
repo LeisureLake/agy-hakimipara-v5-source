@@ -91,6 +91,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ['src', 'v5', 'client-models.js'],
   ['src', 'v5', 'ledger-reports.js'],
   ['src', 'v5', 'idiom-history.js'],
+  ['src', 'v5', 'idiom-plugin.js'],
   ['src', 'v5', 'mux-streaming.js'],
   ['src', 'v5', 'wake-delivery.js'],
   ['src', 'bridge.js'],
