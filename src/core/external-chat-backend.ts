@@ -153,7 +153,8 @@ function initializeTurn({
 
   const abortCtrl = new AbortController();
   if (turnState && typeof turnState === 'object') {
-    turnState.cancelClientLs = async () => {
+    const cancel = async () => {
+      if (turnState.cancelClientLs !== cancel) return;
       turnState.aborted = true;
       try {
         abortCtrl.abort(new Error('turn aborted'));
@@ -161,6 +162,7 @@ function initializeTurn({
         fallbackChannel.publish('external-chat-backend:cleanup:executeExternalChatTurn.abort', cause);
       }
     };
+    turnState.cancelClientLs = cancel;
     if (turnState.aborted) {
       try {
         abortCtrl.abort(new Error('turn aborted'));
@@ -209,8 +211,7 @@ function turnImages(options: TurnOptions, vision: boolean, input: ReturnType<typ
   return options.botImages ?? loadTurnImages(promptText, { stateDir, workspaceDir, sessionKey:input.sessionKey,signal:input.abortCtrl.signal });
 }
 
-async function prepareTurn(options: TurnOptions) {
-  const input = initializeTurn(options);
+async function prepareTurn(options: TurnOptions, input: ReturnType<typeof initializeTurn>) {
   const {
     enableBuiltinTools,
     extCfg,
@@ -453,7 +454,17 @@ async function continueTurn(ctx: TurnContext, runner: typeof runGeminiNativeRequ
  * 完整对齐 `executeClientLsTurn` 的流式回调、工具事件与会话轮转语义。
  */
 export async function executeExternalChatTurn(options: TurnOptions = {}) {
-  const ctx = await prepareTurn(options);
+  const input = initializeTurn(options);
+  const state = input.turnState;
+  const cancel = state?.cancelClientLs;
+  try {
+    return await runPreparedTurn(await prepareTurn(options, input));
+  } finally {
+    if (state && state.cancelClientLs === cancel) state.cancelClientLs = null;
+  }
+}
+
+async function runPreparedTurn(ctx: TurnContext) {
   const {
     timeline,
     effProvider,
