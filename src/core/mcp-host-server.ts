@@ -125,7 +125,7 @@ async function gatewayInfo(): Promise<{ reachable: boolean; hint?: string; [name
   }
 }
 
-const server = new McpServer({ name: 'onebot-host', version: '5.0.0-rc.1' });
+const server = new McpServer({ name: 'onebot-host', version: '5.0.0-rc.2' });
 
 server.registerTool(
   'onebot_status',
