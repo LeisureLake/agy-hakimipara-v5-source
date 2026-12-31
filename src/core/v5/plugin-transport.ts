@@ -2,6 +2,7 @@ import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { ChildProcessWithoutNullStreams as Worker } from 'node:child_process';
 import { createPluginWorkQuota } from '../extensions/work-quota.js';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { parsePlatformKey } from '../platform-key.js';
@@ -435,6 +436,29 @@ function createWorker(host: HostState, options: RuntimeOptions, services: Servic
   }
   return ensureChild;
 }
+// Recovery must not silently reuse a previous grant for a replacement entry.
+async function recoveryIdentity(list: PluginManifest[], targetDir: string) {
+  const rows: string[] = [];
+  for (const item of list) {
+    if (item.loadFailed || item.skippedDisabled) continue;
+    const grants = item.hostAccess ?? [];
+    let digest = '';
+    if (grants.length) {
+      const file = path.resolve(targetDir, item.fileName);
+      const rel = path.relative(targetDir, file);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+      try {
+        const hash = createHash('sha256');
+        for await (const bytes of fs.createReadStream(file)) hash.update(bytes);
+        digest = hash.digest('hex');
+      } catch {
+        return null; // An unreadable entry may only be re-admitted by explicit reload.
+      }
+    }
+    rows.push(JSON.stringify([item.id, item.version, item.marketSource?.sha256, item.fileName, grants, digest]));
+  }
+  return JSON.stringify(rows.sort());
+}
 export function createPluginRuntime(options: RuntimeOptions) {
   const host = createHostState();
   const services = createServices(host);
@@ -443,20 +467,20 @@ export function createPluginRuntime(options: RuntimeOptions) {
   const { callTimeoutMs, log } = options;
   const { extractActiveGroupSessionKey, pending, releaseGroupSessionLease, acquireGroupSessionLease } = services;
   const { killChild, syncChildRefState, writeChildStdin } = lifecycle;
+  const identities = new WeakMap<PluginManifest[], string | null>();
   async function restore(plan: Plan) {
     await host.lastExitPromise;
     if (host.closed || plan !== host.loadPlan) throw new Error('插件加载计划已变更');
     try {
-      const loaded = await dispatch('load', plan);
-      if (host.closed || plan !== host.loadPlan) throw new Error('插件加载计划已变更');
-      const ids = (list: PluginManifest[]) =>
-        list
-          .filter((m) => !m.loadFailed && !m.skippedDisabled)
-          .map((m) => JSON.stringify([m.id, m.version, m.marketSource?.sha256]))
-          .sort();
-      if (JSON.stringify(ids(loaded)) !== JSON.stringify(ids(host.cachedManifests))) {
+      const manifest = host.cachedManifests;
+      const expected = identities.get(manifest);
+      if (!expected || await recoveryIdentity(manifest, options.targetDir) !== expected) {
         throw new Error('插件恢复清单不一致，请手动重载');
       }
+      if (host.closed || plan !== host.loadPlan) throw new Error('插件加载计划已变更');
+      const loaded = await dispatch('load', plan);
+      if (host.closed || plan !== host.loadPlan) throw new Error('插件加载计划已变更');
+      if (identities.get(loaded) !== expected) throw new Error('插件恢复清单不一致，请手动重载');
       host.recoveries++;
       host.retryAt = 0;
     } catch (err) {
@@ -491,7 +515,7 @@ export function createPluginRuntime(options: RuntimeOptions) {
     const id = ++host.rpcSeq;
     const budget = Math.max(200, Number(timeoutMs) || callTimeoutMs);
     const leasedGroupKey = extractActiveGroupSessionKey(method, params);
-    return new Promise((resolve, reject) => {
+    const result = new Promise<MethodMap[M]>((resolve, reject) => {
       const label = method === 'runAction' && params?.actionId ? `${method}:${params.actionId}` : method;
       const timer = setTimeout(() => {
         pending.delete(id);
@@ -524,6 +548,11 @@ export function createPluginRuntime(options: RuntimeOptions) {
         killChild(err.message);
         reject(err);
       }
+    });
+    if (method !== 'load') return result;
+    return result.then(async rows => {
+      if (Array.isArray(rows)) identities.set(rows, await recoveryIdentity(rows, options.targetDir));
+      return rows;
     });
   }
   return { host, dispatch, callRpc, killChild, diagnostics: services.diagnostics, workQuota: services.workQuota };
