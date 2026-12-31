@@ -48,7 +48,7 @@ const SILENCE_STRICTNESS_PROMPTS: Record<string, string> = {
     '判断机器人此刻是否应该接话（极严·高冷潜水档）：仅对明确公开提问/求助或与机器人上一句直接强承接的消息返回 speak=true，其余一切普通闲聊、晒日常、他人互聊与水词一律返回 speak=false。',
 };
 
-export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
+export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi, readCfg?: () => {timeoutMs?:number}) {
   async function judgeSilenceWithLlm({
     key = '',
     text = '',
@@ -100,7 +100,8 @@ export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
     scope = '',
     events = [],
     roleName = '',
-  }: { scope?: string; events?: Dialogue[]; roleName?: string } = {}) {
+    timeoutMs = 0,
+  }: { scope?: string; events?: Dialogue[]; roleName?: string; timeoutMs?: number } = {}) {
     // The caller advances its watermark over the whole batch (up to 120 rows).
     // Use the same bounded batch here, including the oldest human messages.
     const list = Array.isArray(events) ? events.slice(0, 120) : [];
@@ -128,7 +129,10 @@ export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
       '返回 JSON：{"summary":"本批对话近况纪要(<=110字)","facts":[{"content":"客观第三人称事实(禁止编造原文未出现的具体数字)","category":"喜好|生活|事件|技术|身份|关系|共识|其他","importance":1到5整数,"factKey":"分类.属性 或 空串","ownerUid":"数字UID 或 空串","hooks":["可选触发词"]}]}',
     ].join('\n');
     const userPrompt = `会话范围: ${scope}\n近期聊天切片:\n${lines}`;
-    const parsed = await chatJson({ systemPrompt, userPrompt,taskKind:'sleep_consolidation' });
+    const parsed = await chatJson({
+      systemPrompt, userPrompt, taskKind:'sleep_consolidation',
+      timeoutMs: Math.max(45_000, Number(timeoutMs) || 0, Number(readCfg?.().timeoutMs) || 0),
+    });
     const facts = readRows(parsed.facts)
       .slice(0, 4)
       .map((row) => {

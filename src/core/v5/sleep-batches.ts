@@ -127,7 +127,7 @@ async function processScope(ports: Ports, totals: Counts, row: EventRow, pass: M
 
   const { llmConsolidate, nowMs, firstRunWindowMs, sliceLimit, batchCap, offThreadSanitizeFn } = pass;
   const sc = String(row.scope || '').trim();
-  if (!sc) return;
+  if (!sc) return 0;
   let cursorId = Math.max(Number(row.wm_id) || 0, getWatermark(sc)?.lastEventId || 0);
   if (cursorId <= 0) {
     const anchor = db
@@ -142,7 +142,7 @@ async function processScope(ports: Ports, totals: Counts, row: EventRow, pass: M
     if (anchor?.id) cursorId = Math.max(0, Number(anchor.id) - 1);
   }
 
-  let scopeProcessed = false;
+  let attempts = 0;
   for (let bIdx = 0; bIdx < batchCap; bIdx += 1) {
     const rawEvents = db
       .prepareCached<Dialogue>(
@@ -199,12 +199,10 @@ async function processScope(ports: Ports, totals: Counts, row: EventRow, pass: M
       ) === sourceIds.length;
     try {
       if (!stillExists()) break;
+      attempts++;
       const out = await llmConsolidate({ scope: sc, events });
       if (!stillExists()) break;
-      if (!scopeProcessed) {
-        totals.llmScopesProcessed += 1;
-        scopeProcessed = true;
-      }
+      if (attempts === 1) totals.llmScopesProcessed += 1;
 
       persistSummary(ports, totals, sc, events, out, nowMs, maxEventTs, maxEventId);
       setWatermark(sc, { lastEventId: maxEventId, lastEventTs: maxEventTs, nowMs });
@@ -227,6 +225,12 @@ async function processScope(ports: Ports, totals: Counts, row: EventRow, pass: M
       break;
     }
   }
+  return attempts;
+}
+
+function positive(value: unknown, fallback: number, cap: number) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.min(cap, Math.max(1, Math.round(n))) : fallback;
 }
 
 export function createNightlyPasses(ports: Ports) {
@@ -239,8 +243,9 @@ export function createNightlyPasses(ports: Ports) {
     embedFn = null,
     embedModel = '',
     maxScopes = 4,
-    batchSize = 45,
-    maxBatchesPerScope = 2,
+    batchSize = 60,
+    maxBatchesPerScope,
+    maxTotalBatches,
     offThreadSanitizeFn = null,
   }: Sleep = {}) {
     const base = runSleepConsolidation({ nowMs, maxRawEvents });
@@ -261,14 +266,16 @@ export function createNightlyPasses(ports: Ports) {
     const totals = counters();
     if (typeof llmConsolidate === 'function') {
       const firstRunWindowMs = nowMs - 7 * 24 * 60 * 60 * 1000;
-      const scopeCap = Math.min(10, Math.max(1, Math.round(Number(maxScopes) || 4)));
-      const sliceLimit = Math.min(120, Math.max(15, Math.round(Number(batchSize) || 60)));
-      const batchCap = Math.min(5, Math.max(1, Math.round(Number(maxBatchesPerScope) || 2)));
+      const scopeCap = positive(maxScopes, 4, 10);
+      const sliceLimit = Math.max(15, positive(batchSize, 60, 120));
+      const fixed = positive(maxBatchesPerScope, 0, 8);
+      let remaining = positive(maxTotalBatches, fixed ? fixed * scopeCap : 16, 80);
 
       const candidateScopes = db
         .prepareCached<EventRow>(
           `
-        SELECT r.scope,
+        WITH pending AS (SELECT r.scope,
+               COALESCE(w.updated_at, 0) AS last_run,
                COALESCE(w.last_event_id, 0) AS wm_id,
                COUNT(*) AS pending_cnt
         FROM raw_events r
@@ -283,14 +290,24 @@ export function createNightlyPasses(ports: Ports) {
           )
         GROUP BY r.scope
         HAVING pending_cnt >= 4
-        ORDER BY pending_cnt DESC
+        ), ranked AS (
+          SELECT *, ROW_NUMBER() OVER (ORDER BY last_run, scope) AS age_rank,
+                    ROW_NUMBER() OVER (ORDER BY pending_cnt DESC, scope) AS load_rank
+          FROM pending
+        )
+        SELECT * FROM ranked
+        ORDER BY CASE WHEN ? >= 2 AND age_rank = 1 THEN 0 ELSE load_rank END
         LIMIT ?
       `,
         )
-        .all(firstRunWindowMs, scopeCap);
+        .all(firstRunWindowMs, scopeCap, scopeCap);
 
-      for (const row of candidateScopes) {
-        await processScope(ports, totals, row, {
+      candidateScopes.sort((a,b) => a.pending_cnt - b.pending_cnt);
+      for (const [index,row] of candidateScopes.entries()) {
+        if (remaining <= 0 || isClosed()) break;
+        const fairShare = Math.ceil(remaining / (candidateScopes.length - index));
+        const batchCap = Math.min(remaining, fixed || Math.min(8, fairShare));
+        remaining -= await processScope(ports, totals, row, {
           llmConsolidate,
           nowMs,
           firstRunWindowMs,

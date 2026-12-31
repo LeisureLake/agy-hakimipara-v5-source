@@ -398,7 +398,7 @@ export function createSemanticAuxClient(options: ClientOptions = {}) {
   const embedText = createEmbedding(context);
   const testConnectivity = createConnectivity(context, api, embedText);
   const memoryChat=createMemoryChat(readCfg,chatJson,context.log,options.onTrace);
-  const { judgeSilenceWithLlm, consolidateEventsWithLlm } = createDialogueTasks({...api,chatJson:memoryChat});
+  const { judgeSilenceWithLlm, consolidateEventsWithLlm } = createDialogueTasks({...api,chatJson:memoryChat}, readCfg);
   const consolidateMemberProfileWithLlm = createProfileTask(readCfg, memoryChat, profileReference);
   const evaluateAffectionWithLlm = createAffectionTask(chatJson);
   return {
