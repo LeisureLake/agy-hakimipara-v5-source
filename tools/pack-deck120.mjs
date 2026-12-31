@@ -15,7 +15,7 @@ const topics=[
 
 // Export literals as data only. Refuse an unfamiliar build instead of evaluating
 // a source fragment or silently leaving new groups out of a distribution.
-export async function deckPacks(){
+export async function deckPacks({includeAdventures=false}={}){
   const source=await readFile(new URL('../.runtime-ts/src/trpg-deck.js',import.meta.url),'utf8');
   const literal=source.match(/const BUILTIN_STARTER_DECK_RAW = Object\.freeze\((\{[\s\S]*?\n\})\);/)?.[1];
   assert.ok(literal,'未找到内置牌堆，请复核当前构建的静态内容格式');
@@ -27,7 +27,9 @@ export async function deckPacks(){
       ...Object.fromEntries([key,...hidden].map(k=>[k,groups.get(k)]))};
     packs.set('hakimi-'+name+'.json',JSON.stringify(content,null,2)+'\n');
   }
-  for(const file of ['hakimi-fogport.json','hakimi-narrative-die.json']){
+  const originals=['hakimi-fogport.json','hakimi-narrative-die.json'];
+  if(includeAdventures)originals.push('hakimi-cloud-rail.json');
+  for(const file of originals){
     packs.set(file,(await readFile(new URL('../plugins/decks/'+file,import.meta.url),'utf8')).replaceAll('\r\n','\n'));
   }
   for(const [id,text] of packs){
@@ -42,7 +44,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   await mkdir(dir,{recursive:true});
   await copyFile(new URL('../plugins/decks/README.md',import.meta.url),join(dir,'README.md'));
   const checks=[];
-  for(const [id,text] of await deckPacks()){
+  for(const [id,text] of await deckPacks({includeAdventures:true})){
     await writeFile(join(dir,id),text);
     checks.push(createHash('sha256').update(text).digest('hex')+'  '+id);
   }
