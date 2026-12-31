@@ -85,7 +85,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
     'mention-guard.js', 'developer-check.js', 'developer-zip.js', 'vertex-tts.js', 'studio-fallback.js', 'qzone-media.js',
     'backup-archive.js', 'upgrade-assistant.js', 'bot-turn-images.js', 'owner-control.js', 'owner-group-bridge.js', 'lite-runtime-mode.js',
     'ui-preferences.js', 'wake-scheduler-helpers.js', 'wechat-config.js', 'public-video-request.js',
-    'wechat-bridge.js', 'chat-pacing-guards.js', 'memory-graph-cards.js',
+    'wechat-bridge.js', 'chat-pacing-guards.js', 'memory-graph-cards.js', 'slang-precheck.js',
   ),
   ['sidecars', 'pet', 'lib', 'host-client.mjs'],
   ['src', 'v5', 'client-models.js'],
