@@ -103,6 +103,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ['src', 'douyin', 'cdp-helpers-and-capture.js'],
   ['src', 'remote-task', 'command-and-prompt.js'],
   ['src', 'v5', 'social-video-format.js'],
+  ['src', 'v5', 'video-plugin.js'],
   ['src', 'image-dhash-decoder.js'],
   ['src', 'bili-qr.js'],
   ['src', 'shared-memory.js'],

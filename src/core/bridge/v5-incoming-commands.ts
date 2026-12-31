@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { truncateText } from '../md-to-plain.js';
+import { videoPlugin } from '../v5/video-plugin.js';
 import {
   buildIdiomLlmDirective,
   detectIdiomTrigger,
@@ -10,10 +10,9 @@ import {
   normalizeIdiomAnalyzerConfig,
   parseIdiomAdminCommand,
   resolveIdiomEntry,
-  stripLeadingAtMentions,
 } from '../idiom-analyzer.js';
 import { extractVideoFromSocialUrl } from '../v5/public-video.js';
-import { parseDirectVideoExtractCommand, probeVideoDurationSecViaFfprobe } from '../v5/social-video-format.js';
+import { probeVideoDurationSecViaFfprobe } from '../v5/social-video-format.js';
 type DirectReplyPort = { prepareDirectReply: ReturnType<typeof import('./v5-incoming-reply.js').createDirectReply> };
 import type { IncomingPorts } from './v5-incoming-contracts.js';
 
@@ -143,14 +142,11 @@ export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract
   } = input;
   if (cfg.socialV2?.tools?.sendExtractedVideo !== false) {
     const earlyQuotedVid = replySegIds.length > 0 ? findLocalMsgByMessageIdEarly(replySegIds[0]) : null;
-    const vidQuotedBlob = [quotedMetaList[0]?.text, earlyQuotedVid?.text, earlyQuotedVid?.plain, textContent].filter(Boolean).join('\n');
-    const directVideoCmd = parseDirectVideoExtractCommand(stripLeadingAtMentions(plainContent), vidQuotedBlob);
+    const directVideoCmd = videoPlugin.match(plainContent, quotedMetaList[0]?.text, earlyQuotedVid, textContent);
     if (directVideoCmd?.matched) {
       const reply = prepareDirectReply(key, st);
       if (!directVideoCmd.url) {
-        const helpMsg =
-          '🎬 外链视频提取用法：发送「.提取视频 <微博/小红书/抖音/B站/X链接>」，或引用一条带视频链接/卡片的消息回复「.提取视频」，即可免唤醒 0-Token 提取 MP4 视频直发群里。';
-        await reply.send(helpMsg);
+        await reply.send(videoPlugin.help);
         return true;
       }
       let extracted, captionLine;
@@ -165,16 +161,12 @@ export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract
           lookupFn: socialVideoLookupFn || undefined,
         });
         if (ticket.recalled) return true;
-        captionLine = `🎬 ${extracted.platform}视频${extracted.title ? '：' + truncateText(extracted.title, 48) : ''}`;
+        const description = videoPlugin.describe(extracted);
+        captionLine = description.captionLine;
         const whaleAdapter = typeof getWhaleWechatAdapter === 'function' ? getWhaleWechatAdapter() : null;
         if (incomingChannel === 'wechat' && whaleAdapter?.isTransportReady?.()) {
-          const safeTitle =
-            String(extracted.title || extracted.platform || 'video')
-              .replace(/[\\/:*?"<>|\r\n]+/g, '_')
-              .trim()
-              .slice(0, 48) || 'video';
           await whaleAdapter.enqueueFileSend(key, extracted.filePath, {
-            fileName: `${safeTitle}.mp4`,
+            fileName: description.fileName,
           });
           const caption = captionLine;
           queueCaption = () => whaleAdapter.enqueueAsyncTextMessage(key, caption);
@@ -189,8 +181,7 @@ export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract
         }
       } catch (err) {
         if (ticket.recalled) return true;
-        const errReply = `⚠️ 视频提取失败：${truncateText(String(err instanceof Error ? err.message : err), 120)}`;
-        await reply.send(errReply);
+        await reply.send(videoPlugin.failure(err));
         return true;
       }
       // Delivery already succeeded. A local write failure must never trigger another reply.
