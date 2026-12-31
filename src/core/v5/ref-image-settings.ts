@@ -28,7 +28,6 @@ export const REF_CATEGORY_LABELS: Readonly<Record<string, string>> = Object.free
 
 export const DEFAULT_STUDIO_CONFIG = Object.freeze({
   provider: 'agy-native',
-  vertexModel: 'gemini-3.1-flash-image',
   apiBaseUrl: '',
   apiKey: '',
   model: 'gpt-image-2.6-flare',
@@ -194,8 +193,10 @@ function studioProviders(src:JsonRecord,base:JsonRecord) {
   const provider = ['agy-native', 'codex', 'openai-compat', 'vertex-gemini', 'comfyui'].includes(rawProv)
     ? rawProv
     : 'agy-native';
+  const vertexModel = sanitizeRefText(src.vertexModel ?? base.vertexModel, 100);
   return {
     provider,
+    ...(vertexModel ? { vertexModel } : {}),
     ...((src.fallbackCli ?? base.fallbackCli) === true ? {fallbackCli:true} : {}),
     ...((src.fallbackApi ?? base.fallbackApi) === true ? {fallbackApi:true} : {}),
   };
@@ -298,7 +299,6 @@ export function normalizeStudioConfig(raw: unknown = {}, prev: unknown = DEFAULT
   );
   return {
     ...studioProviders(src,base),
-    vertexModel:sanitizeRefText(src.vertexModel ?? base.vertexModel,100) || 'gemini-3.1-flash-image',
     apiBaseUrl,
     apiKey,
     model,

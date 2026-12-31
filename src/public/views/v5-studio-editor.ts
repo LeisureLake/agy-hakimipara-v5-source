@@ -232,7 +232,6 @@ studioNode('studioSaveCfgBtn')?.addEventListener('click', async function () {
       provider: studioNode('studioProvider')?.value || 'agy-native',
       proactiveStrategy: studioNode('studioProactiveStrategy')?.value || 'on_request',
       apiBaseUrl: studioNode('studioApiBaseUrl')?.value?.trim() || '',
-      vertexModel: studioNode('studioVertexModel')?.value?.trim() || 'gemini-3.1-flash-image',
       model: studioNode('studioModel')?.value?.trim() || 'gpt-image-2.6-flare',
       comfyuiBaseUrl: studioNode('studioComfyBaseUrl')?.value?.trim() || 'http://127.0.0.1:8188',
       comfyuiCheckpoint: studioNode('studioComfyCheckpoint')?.value?.trim() || '',
@@ -252,6 +251,9 @@ studioNode('studioSaveCfgBtn')?.addEventListener('click', async function () {
         perGroupUserLimits: studioNode('studioIgPerGroupUserLimits')?.value || '',
       },
     };
+    if (body.provider === 'vertex-gemini') {
+      body.vertexModel = studioNode('studioVertexModel')?.value?.trim() || 'gemini-3.1-flash-image';
+    }
     const keyInput = studioNode('studioApiKey')?.value?.trim() || '';
     if (keyInput) body.apiKey = keyInput;
     const r = await api('/api/ref-images/studio-config', 'POST', body);

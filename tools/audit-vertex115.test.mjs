@@ -58,3 +58,12 @@ test('#382 studio config failed rename preserves target and removes temporary fi
   assert.deepEqual(await fs.readdir(dir),['settings']);
   assert.equal((await fs.stat(target)).isDirectory(),true);
 });
+
+test('#382 old studio configs retain their shape and explicit Vertex selections survive switching',()=>{
+  for(const provider of ['agy-native','comfyui','openai-compat','codex']){
+    const legacy=normalizeStudioConfig({provider});
+    assert.equal(Object.hasOwn(legacy,'vertexModel'),false);
+    const selected=normalizeStudioConfig({provider:'vertex-gemini',vertexModel:'gemini-test-image'},legacy);
+    assert.equal(normalizeStudioConfig({provider},selected).vertexModel,'gemini-test-image');
+  }
+});
