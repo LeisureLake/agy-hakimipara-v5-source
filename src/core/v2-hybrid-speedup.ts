@@ -49,6 +49,7 @@ export {
   COMPOSE_MUSIC_INTENT_RE,
   sniffWakePromptIntents,
   syncWakeImageTaskLease,
+  wakeSpeaker,
 } from './v5/wake-intents.js';
 
 export {
