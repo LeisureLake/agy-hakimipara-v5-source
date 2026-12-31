@@ -3,6 +3,7 @@
   "name": "外链视频提取",
   "description": "按命令与引用选择视频候选，生成 QQ 说明与微信文件名。下载和投递仍由宿主控制。",
   "api": 1,
+  "minPluginVersion": "5.0.0-rc.2",
   "version": "1.0.0",
   "author": "HakimiPara",
   "license": "PolyForm-Noncommercial-1.0.0",

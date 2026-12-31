@@ -126,7 +126,9 @@ const version: string = JSON.parse(
 const additions = new Map<string, string>();
 import { developerMarkdownKit } from './developer-guide.js';
 const guideFile='public/views/hakimipara-ai.md';
-const generatedAssets = [guideFile];
+import { officialPackages } from './official-packages.js';
+const bundled = await officialPackages();
+const generatedAssets = [guideFile,...[...bundled.keys()].filter(name=>!files.includes(name))];
 import { developerAssets, writeDeveloperView } from './developer-kit.js';
 const internalModule = (file: string) => file === 'public/views/market-developer.js' || file === 'src/memory/mentioned-members.js' ||
   file.startsWith('sidecars/wechat-bridge/v5-') ||
@@ -371,6 +373,11 @@ for (const file of [...outputFiles, ...additions.keys(), ...generatedAssets]) {
   mkdirSync(dirname(out), { recursive: true });
   const input =
     additions.get(file) ?? replacements.get(file) ?? resolve(standalone ? 'resources' : 'compat', file);
+  const archive = bundled.get(file);
+  if (archive && (standalone || file.endsWith('.zip'))) {
+    await writeFile(out,archive);
+    continue;
+  }
   if (file === guideFile) {
     await writeFile(out,developerMarkdownKit(await developerAssets(version),'ts','# 开发需求\n请按使用者在对话中提出的需求开发。'));
   } else if (file === 'public/console.html') {
