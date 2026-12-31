@@ -215,6 +215,7 @@ function renderTrpgDecksState(data: TrpgDecks = {}) {
       delBtn.className = 'small is-subtle-danger';
       delBtn.textContent = '移除牌堆';
       delBtn.addEventListener('click', async () => {
+        if (!(await uiConfirm('移除 ' + d.fileName + '？同名的其他牌组将重新生效。'))) return;
         const r = await api('/api/trpg/decks/delete', 'POST', { id: d.id });
         if (r?.ok) renderTrpgDecksState(r);
       });
@@ -595,54 +596,40 @@ document.getElementById('v2TrpgDocFileInput')?.addEventListener('change', async 
 (document.getElementById('v2TrpgDeckPickBtn') as HTMLButtonElement | null)?.addEventListener('click', () => {
   document.getElementById('v2TrpgDeckFileInput')?.click();
 });
-document.getElementById('v2TrpgDeckFileInput')?.addEventListener('change', async (ev) => {
-  const file = (ev.target as HTMLInputElement | null)?.files?.[0];
-  if (!file) return;
+async function saveTrpgDeck(fileName: string, source: File | string) {
   const msgEl = document.getElementById('v2TrpgDeckMsg');
   try {
-    const content = await file.text();
-    const r = await api('/api/trpg/decks/upload', 'POST', { fileName: file.name, content });
+    if (!(await uiConfirm('导入 ' + fileName + '？同名文件将被覆盖，同名牌组会按加载顺序生效。'))) return false;
+    const content = typeof source === 'string' ? source : await source.text();
+    const r = await api('/api/trpg/decks/upload', 'POST', { fileName, content });
     if (!r?.ok) throw new Error(r?.error || '导入牌堆失败');
     renderTrpgDecksState(r);
     if (msgEl) {
-      msgEl.textContent = `已导入牌堆 ${r.deck?.title || file.name}（公开牌组 ${r.deck?.publicKeys?.length || 0} 个）`;
+      msgEl.textContent = `已导入牌堆 ${r.deck?.title || fileName}（公开牌组 ${r.deck?.publicKeys?.length || 0} 个）`;
       msgEl.className = 'meta ok';
     }
+    return true;
   } catch (err) {
     if (msgEl) {
       msgEl.textContent = String((err as Error)?.message ?? err);
       msgEl.className = 'meta err';
     }
-  } finally {
-    (ev.target as HTMLInputElement).value = '';
+    return false;
   }
+}
+document.getElementById('v2TrpgDeckFileInput')?.addEventListener('change', async (ev) => {
+  const input = ev.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  input.value = '';
+  await saveTrpgDeck(file.name, file);
 });
-(document.getElementById('v2TrpgDeckPasteSaveBtn') as HTMLButtonElement | null)?.addEventListener(
-  'click',
-  async () => {
-    const fileName =
-      (document.getElementById('v2TrpgDeckNameInput') as HTMLInputElement | null)?.value?.trim() ||
-      'custom-deck.json';
-    const content = (document.getElementById('v2TrpgDeckContentInput') as HTMLInputElement | null)?.value || '';
-    const msgEl = document.getElementById('v2TrpgDeckMsg');
-    try {
-      const r = await api('/api/trpg/decks/upload', 'POST', { fileName, content });
-      if (!r?.ok) throw new Error(r?.error || '保存牌堆失败');
-      renderTrpgDecksState(r);
-      const contentEl = document.getElementById('v2TrpgDeckContentInput') as HTMLInputElement | null;
-      if (contentEl) contentEl.value = '';
-      if (msgEl) {
-        msgEl.textContent = `已保存牌堆 ${r.deck?.fileName}`;
-        msgEl.className = 'meta ok';
-      }
-    } catch (err) {
-      if (msgEl) {
-        msgEl.textContent = String((err as Error)?.message ?? err);
-        msgEl.className = 'meta err';
-      }
-    }
-  },
-);
+document.getElementById('v2TrpgDeckPasteSaveBtn')?.addEventListener('click', async () => {
+  const fileName = (document.getElementById('v2TrpgDeckNameInput') as HTMLInputElement | null)?.value?.trim() || 'custom-deck.json';
+  const input = document.getElementById('v2TrpgDeckContentInput') as HTMLTextAreaElement | null;
+  const content = input?.value || '';
+  if (await saveTrpgDeck(fileName, content) && input && input.value === content) input.value = '';
+});
 (document.getElementById('v2TrpgDeckDrawBtn') as HTMLButtonElement | null)?.addEventListener('click', async () => {
   const key = (document.getElementById('v2TrpgDeckKeySelect') as HTMLInputElement | null)?.value || '今日运势';
   const msgEl = document.getElementById('v2TrpgDeckMsg');
