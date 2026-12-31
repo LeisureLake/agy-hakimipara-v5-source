@@ -102,14 +102,12 @@ import {
   parseExtractionJson,
   normalizeSlangScope,
   slangScopeVisible,
-  shouldReinferSlangEntry,
   parseInlineSlangTeaching,
   upsertSlangEntry,
   SLANG_STATUS,
   SLANG_KIND,
   SLANG_MAX_ENTRIES,
 } from '../slang-learner.js';
-import { precheckResearchCandidates, unsafeSlangTeaching } from '../v5/slang-precheck.js';
 
 import { createSlangVectorIndex } from '../slang-vector-index.js';
 import { createMemeWikiStore } from '../meme-wiki-store.js';
@@ -467,7 +465,7 @@ function createExtraction(
     maybeQueueSlangResearch,
     slangExtractionCooldowns,
   }: ExtractionPorts,
-  { saveSlangStore, invalidateSlangLearnerSession, queueSlangTask }: ReturnType<typeof createSlangStore>,
+  { saveSlangStore, invalidateSlangLearnerSession, queueSlangTask, revision }: ReturnType<typeof createSlangStore>,
   { ensureSlangLearnerSession, waitLearnerTurn }: ReturnType<typeof createLearner>,
 ) {
   function discardExtractedSlangMessages(key: string, messages: Message[]) {
@@ -484,15 +482,18 @@ function createExtraction(
     return cfg.slang?.enabled !== false && allowsBackground() && getDshReady();
   }
 
-  async function runSlangExtraction(key: string) {
+  async function runSlangExtraction(key: string, permitted = () => true) {
     const cfg = getCfg();
     const api = getApi();
     const isAgyBackend = getIsAgyBackend();
-    if (!learnerReady(cfg)) return;
+    if (!learnerReady(cfg) || !permitted()) return;
     const min = normalizeSlangExtractMinMessages(cfg.slang?.extractMinMessages);
     const win = slangWindows.get(key) ?? [];
     if (win.length < min) return;
     const messages = win.slice(-Math.max(80, min));
+    const settings = cfg.slang;
+    // Clearing the window or replacing its policy revokes this batch.
+    const active = () => learnerReady(getCfg()) && permitted() && cfg.slang === settings && slangWindows.get(key) === win;
 
     let sessionId;
     try {
@@ -502,6 +503,9 @@ function createExtraction(
       return;
     }
 
+    if (!active()) return;
+    const generation = revision();
+    const current = () => generation === revision() && active();
     const scope = canonicalV2Key(key) || key;
     const promptText = buildExtractionPrompt(messages, selectSlangExtractionHints(getSlangEntries(), scope, messages));
     // A local engine may emit turn/end before prompt() acknowledges the request.
@@ -521,6 +525,7 @@ function createExtraction(
       }
       const output = await reply;
       waiter = undefined;
+      if (!current()) return;
       if (typeof output !== 'string') throw output.error;
       const items = parseExtractionJson(output);
       if (!items.length) {
@@ -528,37 +533,21 @@ function createExtraction(
         discardExtractedSlangMessages(key, messages);
         return;
       }
-      const policy = { thresholds: cfg.slang?.inferenceThresholds };
+      const { planSlangResearch } = await import('../v5/slang-precheck.js');
+      if (!current()) return;
       const entries = getSlangEntries();
       const { added, updated, researchable } = applySlangExtractionBatch(entries, items, messages, scope);
-      const researchCandidates = researchable.filter(
-        (entry) => !String(entry.meaning || '').trim() && shouldReinferSlangEntry(entry, policy),
-      );
-      const queuedIds = new Set(researchCandidates.map((e) => e.id || e.content));
-      const reinferCandidates = [];
-      for (const entry of entries || []) {
-        if (!entry || !slangScopeVisible(entry.scope, scope)) continue;
-        const k = entry.id || entry.content;
-        if (queuedIds.has(k)) continue;
-        if (shouldReinferSlangEntry(entry, policy)) {
-          reinferCandidates.push(entry);
-          queuedIds.add(k);
-          if (reinferCandidates.length >= 3) break;
-        }
-      }
-      const allResearchCandidates = [...researchCandidates, ...reinferCandidates];
-      const pre = precheckResearchCandidates(allResearchCandidates, {
-        autoConfirm: cfg.slang?.autoConfirm === true,
-      });
+      const pre = planSlangResearch(entries, researchable, scope, settings);
       discardExtractedSlangMessages(key, messages);
       if (added || updated || pre.resolvedLocally.length) saveSlangStore();
       log(
-        `黑话提取：${key} 新增 ${added} 条，更新 ${updated} 条${pre.logSuffix}${reinferCandidates.length ? `，触发阶梯纠偏重修 ${reinferCandidates.length} 条` : ''}`,
+        `黑话提取：${key} 新增 ${added} 条，更新 ${updated} 条${pre.logSuffix}${pre.reinferCount ? `，触发阶梯纠偏重修 ${pre.reinferCount} 条` : ''}`,
       );
       if (pre.toResearch.length) {
         maybeQueueSlangResearch(pre.toResearch);
       }
     } catch (error) {
+      if (generation !== revision()) return;
       const errMsg = String((error as { message?: unknown } | null)?.message ?? error);
       if (/turn 超时|timeout/i.test(errMsg)) {
         try {
@@ -572,7 +561,7 @@ function createExtraction(
       log(`黑话提取失败 (${key}):`, errMsg);
     } finally {
       waiter?.cancel?.('黑话任务未获受理');
-      if (isAgyBackend && sessionId) {
+      if (isAgyBackend && sessionId && generation === revision()) {
         try {
           api.rotateSessionConversation?.(sessionId, 'slang_stateless_reset');
         } catch (cause) {
@@ -592,8 +581,17 @@ function createExtraction(
     const messages = slangWindows.get(key) ?? [];
     const min = normalizeSlangExtractMinMessages(cfg.slang?.extractMinMessages);
     if (messages.length < min) return;
-    slangExtractionCooldowns.set(key, Date.now());
-    queueSlangTask(() => runSlangExtraction(key));
+    const queuedAt = Date.now();
+    const settings = cfg.slang;
+    const permitted = () => cfg.slang === settings && settings.enabled === true && settings.autoExtract === true;
+    slangExtractionCooldowns.set(key, queuedAt);
+    queueSlangTask(async () => {
+      try {
+        await runSlangExtraction(key, permitted);
+      } finally {
+        if (!permitted() && slangExtractionCooldowns.get(key) === queuedAt) slangExtractionCooldowns.delete(key);
+      }
+    });
   }
   return { maybeQueueSlangExtraction, runSlangExtraction };
 }
@@ -612,10 +610,10 @@ function createTeaching(
   function tryCaptureInlineSlangTeaching(key: string, rawText: string, { sender = '', isOwner = false } = {}) {
     const cfg = getCfg();
     if (cfg.slang?.enabled === false) return { captured: false };
-    const parsed = parseInlineSlangTeaching(rawText);
+    const parsed = parseInlineSlangTeaching(rawText, true);
     const term = String(parsed?.content ?? '').trim();
     if (!parsed || !term) return { captured: false };
-    if (unsafeSlangTeaching(term, parsed)) {
+    if ('blocked' in parsed && parsed.blocked) {
       return { captured: false, blocked: true };
     }
     const scope = normalizeSlangScope(canonicalV2Key(key) || key);

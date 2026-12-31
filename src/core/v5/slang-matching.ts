@@ -5,6 +5,7 @@ import {
   SLANG_STATUS,
   SLANG_REINFER_MILESTONES,
   slangScopeVisible,
+  unsafeSlangTeaching,
   escapeLearnerText,
 } from './slang-scope.js';
 type IndexedEntry = { e: Entry; idx: number };
@@ -200,7 +201,14 @@ export function shouldReinferSlangEntry(entry: Partial<Entry>, options?: { thres
  * - "不对，坐牢在我们群是指打本一直卡关"
  * - "教个暗号 叮咚鸡 接 大狗叫"
  */
-export function parseInlineSlangTeaching(rawText = '') {
+export function parseInlineSlangTeaching(rawText = '', checkSafety = false) {
+  const parsed = parseTeaching(rawText);
+  return parsed && checkSafety && unsafeSlangTeaching(parsed.content, parsed)
+    ? { ...parsed, blocked: true }
+    : parsed;
+}
+
+function parseTeaching(rawText: string) {
   const s = String(rawText ?? '')
     .replace(/\[CQ:[^\]]*\]/gi, ' ')
     .replace(/\s+/g, ' ')

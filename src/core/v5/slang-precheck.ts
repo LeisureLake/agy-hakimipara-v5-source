@@ -7,9 +7,9 @@
  * 3. 跨发言人数门槛：防止单人刷屏触发黑话研究（要求 ≥2 位不同群友用过，或累计高频 ≥4 次）。
  */
 
-import { unsafeSlang } from '../slang-packs.js';
 import type { Entry } from '../slang-learner-contracts.js';
-import { SLANG_STATUS } from './slang-scope.js';
+import { SLANG_STATUS, slangScopeVisible } from './slang-scope.js';
+import { shouldReinferSlangEntry } from './slang-matching.js';
 
 export interface PublicSlangDef {
   meaning: string;
@@ -145,7 +145,33 @@ export function precheckResearchCandidates(
   };
 }
 
-// Check all user-supplied parts together before either manual or pending storage.
-export function unsafeSlangTeaching(term: string, fields: {meaning?: string; replyHint?: string; usage?: string}) {
-  return unsafeSlang([term, fields.meaning, fields.replyHint, fields.usage].join(' ').trim());
+export { unsafeSlangTeaching } from './slang-scope.js';
+
+// Local research is optional. Do not load the public dictionary for prompt
+// retrieval, inline teaching or empty extractions.
+export function planSlangResearch(
+  entries: Entry[], researchable: Entry[], scope: string,
+  settings?: { inferenceThresholds?: number[]; autoConfirm?: boolean },
+) {
+  const policy = { thresholds: settings?.inferenceThresholds };
+  const researchCandidates = researchable.filter(
+    (entry) => !String(entry.meaning || '').trim() && shouldReinferSlangEntry(entry, policy),
+  );
+  const queuedIds = new Set(researchCandidates.map((e) => e.id || e.content));
+  const reinferCandidates = [];
+  for (const entry of entries || []) {
+    if (!entry || !slangScopeVisible(entry.scope, scope)) continue;
+    const k = entry.id || entry.content;
+    if (queuedIds.has(k)) continue;
+    if (shouldReinferSlangEntry(entry, policy)) {
+      reinferCandidates.push(entry);
+      queuedIds.add(k);
+      if (reinferCandidates.length >= 3) break;
+    }
+  }
+  const allResearchCandidates = [...researchCandidates, ...reinferCandidates];
+  const pre = precheckResearchCandidates(allResearchCandidates, {
+    autoConfirm: settings?.autoConfirm === true,
+  });
+  return { ...pre, reinferCount: reinferCandidates.length };
 }
