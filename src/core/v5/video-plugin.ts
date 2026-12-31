@@ -7,6 +7,8 @@ type Video = { platform: string; title?: string | null | undefined };
 
 // First-party policy only. Lookup, download, recall and delivery stay with the host.
 export const videoPlugin = {
+  enabled: (tools?: {sendExtractedVideo?: boolean}) => tools?.sendExtractedVideo !== false,
+  reserves: (text: string) => Boolean(parseDirectVideoExtractCommand(text)),
   help: '🎬 外链视频提取用法：发送「.提取视频 <微博/小红书/抖音/B站/X链接>」，或引用一条带视频链接/卡片的消息回复「.提取视频」，即可免唤醒 0-Token 提取 MP4 视频直发群里。',
 
   match(plain: string, quotedText: string | undefined, local: Quote | null, text: string) {

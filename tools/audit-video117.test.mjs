@@ -97,3 +97,11 @@ test('recalled downloads stay silent, extraction errors bounded and post-send er
   await assert.rejects(sent.run(), /synthetic disk full/);
   assert.deepEqual(sent.calls.map(x => x[0]), ['extract','qq']);
 });
+
+test('video feature switch controls command precedence without reserving unrelated text',async()=>{
+  const {videoPlugin}=await import('../.runtime-ts/src/v5/video-plugin.js');
+  assert.equal(videoPlugin.enabled(),true);
+  assert.equal(videoPlugin.enabled({sendExtractedVideo:false}),false);
+  for(const token of ['.提取视频','/解析视频','！扒视频','。转视频','#搬视频']) assert.ok(videoPlugin.reserves(token));
+  assert.equal(videoPlugin.reserves('视频不错'),false);
+});

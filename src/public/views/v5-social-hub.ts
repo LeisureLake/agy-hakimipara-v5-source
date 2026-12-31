@@ -12,7 +12,7 @@ function v2HubToolFeatures(): HubFeature[] {
         id: 'tool:' + key,
         cat: 'tools',
         tool: true,
-        name: label?.querySelector<HTMLElement>('b')?.textContent?.trim() || key,
+        name: (key === 'sendExtractedVideo' ? '内置插件 · 视频提取 · ' : '') + (label?.querySelector<HTMLElement>('b')?.textContent?.trim() || key),
         cost: key === 'setStickerRemark' ? 'high' : 'low',
         desc: label?.querySelector<HTMLElement>('.meta')?.textContent?.trim() || '',
         input,

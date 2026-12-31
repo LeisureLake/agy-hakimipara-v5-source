@@ -131,7 +131,7 @@ export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract
     event,
     sender,
   } = input;
-  if (cfg.socialV2?.tools?.sendExtractedVideo !== false) {
+  if (videoPlugin.enabled(cfg.socialV2?.tools)) {
     const earlyQuotedVid = replySegIds.length > 0 ? findLocalMsgByMessageIdEarly(replySegIds[0]) : null;
     const directVideoCmd = videoPlugin.match(plainContent, quotedMetaList[0]?.text, earlyQuotedVid, textContent);
     if (directVideoCmd?.matched) {
