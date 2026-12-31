@@ -13,8 +13,7 @@ import { createExternalChatProbeMethods } from './external-chat-probe.js';
 import crypto from 'node:crypto';
 import { randomUUID } from 'node:crypto';
 import { parseV2FastEnvelope } from './v5/fast-envelope.js';
-import { DEFAULT_MAX_EXTERNAL_TOOL_ROUNDS, buildDefaultExternalChatToolset, sniffExternalToolIntents } from './external-chat-tools.js';
-import type { TurnOptions, Completion } from './v5/external-types.js';
+import type { TurnOptions, RequestOptions, Completion } from './v5/external-types.js';
 import {
   CURATED_OPENAI_MODELS,
   CURATED_GEMINI_API_MODELS,
@@ -37,8 +36,6 @@ import {
   normalizeExternalV2Response,
 } from './v5/external-history.js';
 import { mergeNormalizedUsage } from './v5/external-protocol.js';
-import { runOpenAiCompatRequest } from './v5/external-openai.js';
-import { runGeminiNativeRequest } from './v5/external-gemini.js';
 export type { AssistantStep, TurnOptions } from './v5/external-types.js';
 export {
   EXTERNAL_CHAT_PROVIDERS,
@@ -80,6 +77,19 @@ export {
   shouldAttachExplicitPromptCacheControl,
   formatOpenAiSystemMessageContent,
 } from './v5/external-protocol.js';
+
+// Probes, ordinary turns and inline follow-ups share these two boundaries.
+// Cache only the ESM code. Credentials, callbacks and abort signals belong to each request.
+async function runOpenAiCompatRequest(options: RequestOptions) {
+  const adapter = await import('./v5/external-openai.js');
+  return adapter.runOpenAiCompatRequest({ ...options, extCfg: { ...options.extCfg, geminiApiKey: '' } });
+}
+
+async function runGeminiNativeRequest(options: RequestOptions) {
+  const adapter = await import('./v5/external-gemini.js');
+  return adapter.runGeminiNativeRequest({ ...options, extCfg: { ...options.extCfg, openaiApiKey: '' } });
+}
+
 function shouldMountBuiltinExternalTools(sessionKey = '', enableBuiltinTools: boolean | 'auto' = 'auto') {
   if (enableBuiltinTools === false) return false;
   if (enableBuiltinTools === true) return true;
@@ -106,7 +116,7 @@ function initializeTurn({
   tools = null,
   executeToolCall = null,
   enableBuiltinTools = 'auto',
-  maxToolRounds = DEFAULT_MAX_EXTERNAL_TOOL_ROUNDS,
+  maxToolRounds,
   timeoutMs = 120_000,
   turnState = null,
   timeline = null,
@@ -179,7 +189,7 @@ function initializeTurn({
     conversationStore,
     activeConvId,
     timeline,
-    maxToolRounds,
+    roundLimit: maxToolRounds === undefined ? {} : { maxToolRounds },
     timeoutMs,
     abortCtrl,
     onThinking,
@@ -229,11 +239,12 @@ async function prepareTurn(options: TurnOptions) {
     activeTools = tools;
     activeExecutor = executeToolCall;
   } else if (shouldMountBuiltinExternalTools(sessionKey, effectiveEnableBuiltinTools)) {
+    const externalTools = await import('./external-chat-tools.js');
     const useIntentGate = effectiveEnableBuiltinTools === 'auto' && isV2EnvelopeTurn;
     const hasBridgeSessionAuth = Boolean(sessionKey && boundToken && sessionKey !== 'semantic-aux' && !String(sessionKey).startsWith('internal:'));
-    const intentRes = sniffExternalToolIntents(promptText, { hasBridgeSessionAuth });
-    if (!useIntentGate || intentRes.hasAnyIntent || incomingBiliDmReply) {
-      const built = buildDefaultExternalChatToolset({
+    const intentRes = externalTools.sniffExternalToolIntents(promptText, { hasBridgeSessionAuth });
+    if (!input.abortCtrl.signal.aborted && (!useIntentGate || intentRes.hasAnyIntent || incomingBiliDmReply)) {
+      const built = externalTools.buildDefaultExternalChatToolset({
         sessionKey,
         boundToken,
         incomingBiliDmReply,
@@ -243,7 +254,7 @@ async function prepareTurn(options: TurnOptions) {
         fetchImpl,
         includeReminder: !isV2EnvelopeTurn || intentRes.matchedTools.has('qq_reminder_add'),
         includeStickerCollection: intentRes.matchedTools.has('qq_collect_sticker'),
-        ...(useIntentGate && intentRes ? { intentFilter: intentRes.matchedTools } : {}),
+        ...(useIntentGate ? { intentFilter: intentRes.matchedTools } : {}),
       });
       activeTools = built.tools;
       activeExecutor = built.executeToolCall;
@@ -314,7 +325,7 @@ async function continueTurn(ctx: TurnContext, runner: typeof runGeminiNativeRequ
     systemInstruction,
     activeTools,
     activeExecutor,
-    maxToolRounds,
+    roundLimit,
     timeoutMs,
     abortCtrl,
     fetchImpl,
@@ -380,7 +391,7 @@ async function continueTurn(ctx: TurnContext, runner: typeof runGeminiNativeRequ
           images: await retryTurnImages(ctx),
           tools: activeTools,
           executeToolCall: activeExecutor,
-          maxToolRounds,
+          ...roundLimit,
           isV2EnvelopeTurn,
           timeoutMs,
           signal: abortCtrl.signal,
@@ -454,7 +465,7 @@ export async function executeExternalChatTurn(options: TurnOptions = {}) {
     images,
     activeTools,
     activeExecutor,
-    maxToolRounds,
+    roundLimit,
     isV2EnvelopeTurn,
     timeoutMs,
     abortCtrl,
@@ -485,7 +496,7 @@ export async function executeExternalChatTurn(options: TurnOptions = {}) {
     images,
     tools: activeTools,
     executeToolCall: activeExecutor,
-    maxToolRounds,
+    ...roundLimit,
     isV2EnvelopeTurn,
     timeoutMs,
     signal: abortCtrl.signal,
