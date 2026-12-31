@@ -518,8 +518,8 @@
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#startSlowQueue.@setTimeout[0]	call	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createGalleryPicker.pickGalleryQzoneImage	call	src/core/ref-image-lib.ts#createIndex.list
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages	call	src/core/bridge/v5-companion-qzone.ts#createGalleryPicker.pickGalleryQzoneImage
+1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages	call	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages.currentStudio
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages	call	src/core/ref-image-lib.ts#createIndex.list
-1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages	call	src/core/ref-image-lib.ts#createStudioConfig.getStudioConfig
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages	call	src/core/v5/ref-image-studio.ts#generateImageViaOpenAiCompat
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages	call	src/core/v5/studio-fallback.ts#renderStudio
 1	edge	potential-main	src/core/bridge/v5-companion-qzone.ts#createQzoneImages.resolveDynamicQzoneImages.currentStudio	call	src/core/ref-image-lib.ts#createStudioConfig.getStudioConfig

@@ -73,3 +73,5 @@ audit-queue109 双连接实测，空队列、待办、过期任务三种场景�
 ## 第111轮 动图媒体处理
 
 手工复核 renderAnimation → renderAnimationVideo → runFfmpeg 两条潜在主线程调用边，登记到 blocking94。没有增加直接同步站点。仅明确支持视频的 CLI 通道可触发转码，复用异步子进程及异步文件读取，不传同步错误文件。限 15 秒、480 像素、两线程及既有大小和超时约束，静音。失败仍使用图片通道，投递前复查后端。新增 audit-animation111 验证格式、缓存隔离和短动图降级。若改为同步等待、扩展后端范围、传入错误文件或取消资源上限，须重审上述两条边。
+
+第 111 轮补查：动态空间配图的首次配置读取改为调用已有 currentStudio，同一入口仍只读一次。撤销与回退复查仍取最新配置。移除原直接调用边，登记 resolveDynamicQzoneImages 到 currentStudio 的调用边。后者到 getStudioConfig 的既有同步文件读取仍计入 potential-main，未新增文件访问或改变频率。
