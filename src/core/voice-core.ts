@@ -407,17 +407,44 @@ function probeWavHeaderFallback(file: string): (Audio & { ok: true }) | null {
   return null;
 }
 
-export async function inspectAudio(
-  file: string,
-  {
-    maxBytes = DEFAULT_MAX_BYTES,
-    maxSeconds = DEFAULT_MAX_SECONDS,
-    ffprobePath = process.env.FFPROBE_PATH || 'ffprobe',
-    signal = null,
-  }: Probe = {},
-) {
-  if (signal?.aborted) throw createVoiceCoreAbortError(signal);
-  const warnings: string[] = [];
+// Uncompressed 16-bit PCM with exactly one fmt chunk and one data chunk.
+// Noncanonical headers, padding and codecs still require the external probe.
+function hasInvalidPcmHeader(head: Buffer, size: number) {
+  return head.toString('latin1',0,4)!=='RIFF' || head.readUInt32LE(4)!==size-8 ||
+      head.toString('latin1',8,16)!=='WAVEfmt ' || head.readUInt32LE(16)!==16 ||
+      head.readUInt16LE(20)!==1 || head.readUInt16LE(34)!==16 ||
+      head.toString('latin1',36,40)!=='data' || head.readUInt32LE(40)!==size-44;
+}
+
+function canonicalPcm(head: Buffer, size: number): (Audio & { ok: true }) | null {
+  if (hasInvalidPcmHeader(head, size)) return null;
+  const channels = head.readUInt16LE(22);
+  const sampleRate = head.readUInt32LE(24);
+  const frame = channels * 2;
+  if (![1,2].includes(channels) || sampleRate < 8000 || sampleRate > 192000) return null;
+  if (head.readUInt16LE(32)!==frame || head.readUInt32LE(28)!==frame*sampleRate || (size-44)%frame) return null;
+  const duration = (size-44)/(frame*sampleRate);
+  return {ok:true,codec:'pcm_s16le',formatName:'wav',sampleRate,channels,duration};
+}
+
+async function quickPcm(file: string, size: number) {
+  if (size <= 44 || path.extname(file).toLowerCase() !== '.wav') return null;
+  try {
+    const handle = await fs.promises.open(file,'r');
+    try {
+      const head = Buffer.alloc(44);
+      const { bytesRead } = await handle.read(head,0,head.length,0);
+      return bytesRead === head.length ? canonicalPcm(head,size) : null;
+    } finally {
+      await handle.close();
+    }
+  } catch (cause) {
+    fallbackChannel.publish('voice-core:probe:pcm',cause);
+    return null;
+  }
+}
+
+async function validateAudioFile(file: string, maxBytes: number) {
   let st;
   try {
     st = await fs.promises.stat(file);
@@ -432,13 +459,31 @@ export async function inspectAudio(
       size: st.size,
       error: `文件过大（${formatBytes(st.size)} > 上限 ${formatBytes(maxBytes)}）`,
     };
+  return { st };
+}
+
+export async function inspectAudio(
+  file: string,
+  {
+    maxBytes = DEFAULT_MAX_BYTES,
+    maxSeconds = DEFAULT_MAX_SECONDS,
+    ffprobePath = process.env.FFPROBE_PATH || 'ffprobe',
+    signal = null,
+  }: Probe = {},
+) {
+  if (signal?.aborted) throw createVoiceCoreAbortError(signal);
+  const warnings: string[] = [];
+  const checked = await validateAudioFile(file, maxBytes);
+  if (!checked.st) return { ok: false, error: checked.error, ...('size' in checked ? {size: checked.size} : {}) };
+  const { st } = checked;
   if (!isAudioFile(file))
     warnings.push(`扩展名 ${path.extname(file) || '(无)'} 不在常见音频列表内，将交给网关自行识别`);
 
   if (SILK_EXTS.has(path.extname(file).toLowerCase())) {
     return { ok: true, size: st.size, duration: null, codec: 'silk', formatName: 'silk', warnings };
   }
-  let p = await probeAudio(file, { ffprobePath, signal });
+  const pcm = ffprobePath === 'ffprobe' ? await quickPcm(file, st.size) : null;
+  let p: ProbeResult = pcm ?? await probeAudio(file, { ffprobePath, signal });
   if (p.aborted || signal?.aborted) throw createVoiceCoreAbortError(signal);
   if (!p.ok) {
     const wavFallback = probeWavHeaderFallback(file);
