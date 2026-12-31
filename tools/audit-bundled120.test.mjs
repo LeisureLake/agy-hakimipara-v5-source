@@ -23,6 +23,9 @@ test('bundled policy ZIPs install offline, never replace the old index or silent
   for(const id of ['repeat-chain','idiom-analyzer','video-extractor']){
     const row=catalog.modules.find(m=>m.id===id);
     assert.ok(row,id);
+    assert.equal(row.capsuleId,id);
+    assert.equal(row.capsuleLabel,row.name);
+    assert.equal(row.minPluginVersion,'5.0.0-rc.2');
     const pack=await packOfficial(id);
     assert.equal(row.sha256,pack.sha256);
     assert.deepEqual(await readFile(join(localCatalogDir,row.path)),pack.bytes);

@@ -17,8 +17,8 @@ export async function officialPackages(){
       throw Error('Invalid bundled plugin: '+id);
     const bytes=developerPack(entries);
     const path='packages/'+id+'-v'+manifest.version+'.zip';
-    const entry={...manifest,path,sizeBytes:bytes.byteLength,sha256:createHash('sha256').update(bytes).digest('hex'),
-      minPluginVersion:'5.0.0-rc.2',requires:[],tags:['官方','可选']};
+    const entry={...manifest,path,capsuleId:id,capsuleLabel:manifest.name,sizeBytes:bytes.byteLength,sha256:createHash('sha256').update(bytes).digest('hex'),
+      requires:[],tags:['官方','可选']};
     index.modules.push(entry);
     files.set('market-catalog/'+path,bytes);
   }
