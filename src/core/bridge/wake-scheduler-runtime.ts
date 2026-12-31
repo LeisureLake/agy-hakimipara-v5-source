@@ -298,6 +298,11 @@ function extendPendingMessageMergeV2(scope: QueueScope, key: string, st: Convers
   return true;
 }
 
+function pendingIdentity(trigger: Row | undefined) {
+  if (!trigger) return undefined;
+  return { sender: trigger.userId ?? trigger.senderId, message: trigger.messageId };
+}
+
 function queueBusyWakeV2(
   { log, rollbackFactCheckAutoCooldown, busyReasonV2 }: QueueScope,
   key: string,
@@ -311,7 +316,7 @@ function queueBusyWakeV2(
   if (!st.pendingWakeReasons.some((r) => r && r.reason === reason && r.seq === seq)) {
     const now = Date.now();
     const trigger = st.unread?.findLast((m) => m?.seq === seq);
-    const pinned = triggerSeq ? { sender: trigger?.userId ?? trigger?.senderId, message: trigger?.messageId } : null;
+    const pinned = triggerSeq ? pendingIdentity(trigger) : undefined;
     const arrived = Number(trigger?.receivedAt || trigger?.time);
     const queuedAt = arrived > 0 && arrived <= now && scheduledAt <= now ? Math.max(arrived, scheduledAt) : now;
     st.pendingWakeReasons.push({ reason, seq, queuedAt, ...(pinned ? { pinned } : {}) });

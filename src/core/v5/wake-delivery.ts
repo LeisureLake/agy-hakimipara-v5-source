@@ -200,9 +200,13 @@ function pinWakeTarget(st: WakeState, seq: number, reason: string) {
     (m.userId ?? m.senderId) === sender && m.messageId === messageId);
 }
 
+function resolveTriggerSeq(retry: Retry | null, explicit: number, reason: string, lookup: Ports['wakeReasonSeq']) {
+  return Number(retry?.triggerSeq || explicit || lookup?.(reason)) || 0;
+}
+
 async function finishWake(
   deps: Pick<Ports,
-  | 'getSocialV2State' | 'pendingWakeKeys' | 'saveSocialV2State' | 'wakeReasonSeq' | 'rollbackFactCheckAutoCooldown' | 'clearPendingFactCheckCooldown'
+  | 'getSocialV2State' | 'pendingWakeKeys' | 'saveSocialV2State' | 'rollbackFactCheckAutoCooldown' | 'clearPendingFactCheckCooldown'
   | 'armPendingWakeLease' | 'disarmPendingWakeLease' | 'deliverPrompt' | 'log'
 > & WakePolicy,
   runtime: () => Runtime,
@@ -216,7 +220,6 @@ async function finishWake(
   const {
     pendingWakeKeys,
     saveSocialV2State,
-    wakeReasonSeq,
     rollbackFactCheckAutoCooldown,
     clearPendingFactCheckCooldown,
     armPendingWakeLease,
@@ -224,8 +227,7 @@ async function finishWake(
     deliverPrompt,
     log,
   } = deps;
-  const { key, reason, scheduledAt, retry, prepTicket, triggerSeqArg, promptText, wakeAt } = request;
-  const effectiveTriggerSeq = Number(retry?.triggerSeq || triggerSeqArg || wakeReasonSeq?.(reason)) || 0;
+  const { key, reason, scheduledAt, retry, prepTicket, triggerSeqArg: effectiveTriggerSeq, promptText, wakeAt } = request;
   if (retry && request.targetValid?.() === false) {
     rollbackFactCheckAutoCooldown(key, reason);
     return;
@@ -386,7 +388,8 @@ export function createWakeDelivery(
     const ready = prepareWake(deps, runtime, checkOwnerChat, key, reason);
     if (!ready) return;
     const { canWake, st } = ready;
-    const targetValid = pinWakeTarget(st, retry?.triggerSeq || triggerSeqArg, reason);
+    triggerSeqArg = resolveTriggerSeq(retry, triggerSeqArg, reason, deps.wakeReasonSeq);
+    const targetValid = pinWakeTarget(st, triggerSeqArg, reason);
     const request = { key, reason, scheduledAt, retry, prepTicket, triggerSeqArg, promptText, wakeAt, targetValid };
     let replyDelivery;
     if (extensionManager) {
