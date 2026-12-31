@@ -278,6 +278,8 @@ with tempfile.TemporaryDirectory() as d:
   const timing = new Set([
     "scripts/test-beta86-speed-and-stability.mjs",
     "scripts/test-beta86-full-optimizations.mjs",
+    // Voice commit races a real media probe against a 200 ms pre-send deadline.
+    "scripts/test-v413-all-fixes-speedup-and-arch.mjs",
   ]);
   for (const file of timing) {
     assert(suites.includes(file));

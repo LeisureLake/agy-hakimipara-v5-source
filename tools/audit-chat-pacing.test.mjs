@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-const RUNTIME = 'D:/codex/wt-chat-quality/.runtime-ts';
-const mod = (rel) => pathToFileURL(path.join(RUNTIME, rel)).href;
+const mod = (rel) => new URL('../.runtime-ts/' + rel, import.meta.url).href;
 
 const { createSilenceJudge } = await import(mod('src/silence-judge.js'));
 const { evaluateTurnMicroTactic } = await import(mod('src/turn-micro-tactics.js'));
