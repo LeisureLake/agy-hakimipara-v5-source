@@ -134,6 +134,12 @@ type DouyinWatch = ReturnType<typeof createDouyinWatchManager>;
 type IncomingChat = NonNullable<
   NonNullable<Parameters<typeof createDouyinWatchManager>[0]>['onIncomingChat']
 >;
+function safeChatReply(text: unknown, hasKnownTokenFragment: Ports['hasKnownTokenFragment']) {
+  const reply = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!reply || /\[SILENT\]/i.test(reply) || SENSITIVE_RE.test(reply) || hasKnownTokenFragment(reply)) return '';
+  return reply;
+}
+
 function createIncomingChat(ports: Pick<Ports,
   | 'getSocialV2' | 'getCfg' | 'getSemanticAux' | 'currentRoleHintV2'
   | 'hasKnownTokenFragment' | 'log' | 'appendActivity'
@@ -147,7 +153,7 @@ function createIncomingChat(ports: Pick<Ports,
     log,
     appendActivity,
   } = ports;
-  return async (item, { cfg: dyCfg, roleName } = {}) => {
+  return async (item, { cfg: dyCfg, roleName, isCurrent = () => true } = {}) => {
     if (!item?.recipientName || !item?.latestMessage) return;
     if (!dyCfg?.allowAutoReply || getSocialV2().paused) return;
     try {
@@ -186,18 +192,9 @@ function createIncomingChat(ports: Pick<Ports,
       const parsed = await semanticAux
         .chatJson({ systemPrompt: sys, userPrompt: usr, timeoutMs: 25000 })
         .catch(() => null);
-      const rawReply = String(parsed?.reply || '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 120);
-      if (
-        !rawReply ||
-        /\[SILENT\]/i.test(rawReply) ||
-        SENSITIVE_RE.test(rawReply) ||
-        hasKnownTokenFragment(rawReply)
-      ) {
-        return;
-      }
+      if (!isCurrent() || getSocialV2().paused) return;
+      const rawReply = safeChatReply(parsed?.reply, hasKnownTokenFragment);
+      if (!rawReply) return;
       const groupAutoMentions =
         inGroup && item.senderName
           ? [{ name: item.senderName, secUid: item.senderSecUid || '' }]

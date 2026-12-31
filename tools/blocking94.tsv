@@ -1419,6 +1419,7 @@
 1	edge	potential-main	src/core/routes/douyin.ts#dispatchWatchAgent	call	src/core/routes/douyin.ts#postDouyinAgentObserve
 1	edge	potential-main	src/core/routes/douyin.ts#dispatchWatchAgent	call	src/core/routes/douyin.ts#postDouyinAgentReply
 1	edge	potential-main	src/core/routes/douyin.ts#dispatchWatchAgent	call	src/core/routes/douyin.ts#postDouyinAgentSocial
+1	edge	potential-main	src/core/routes/douyin.ts#postDouyinConfig	call	src/core/v5/douyin-playback.ts#createPlayback.stopAutonomousWatch
 1	edge	potential-main	src/core/routes/douyin.ts#dispatchWatchAgent	call	src/core/routes/douyin.ts#postDouyinAgentWatch
 1	edge	potential-main	src/core/routes/douyin.ts#getDouyinAgentReport	call	src/core/v5/douyin-history.ts#createObservationHistory.generateDailyReport
 1	edge	potential-main	src/core/routes/douyin.ts#getDouyinAgentStatus	call	src/core/v5/douyin-history.ts#createWatchSession.getWatchSnapshot

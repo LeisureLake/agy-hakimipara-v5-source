@@ -78,7 +78,7 @@ export type WatchDeps = {
   getRoleName?: () => string;
   decideFn?: ((input: { roleName: string; topTopics: string; state: DyPage; storyboardBase64: string }) => Promise<Partial<Decision> | null>) | null;
   onShareToMemory?: ((summary: string, entry: VideoObservation | null) => unknown) | null;
-  onIncomingChat?: ((item: DyMessage, params: { cfg?: DyConfig; roleName?: string }) => unknown) | null;
+  onIncomingChat?: ((item: DyMessage, params: { cfg?: DyConfig; roleName?: string; isCurrent?: () => boolean }) => unknown) | null;
   hasKnownTokenFragment?: ((v: string) => boolean) | null;
   log?: (message: string) => void;
 };

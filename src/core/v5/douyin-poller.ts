@@ -1,3 +1,4 @@
+import { allowsBackground } from './lite-runtime-mode.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { classifyDouyinConversationId, extractDouyinSecUid } from '../douyin-cdp.js';
 import { type DyConfig, type DyProfile, type Binding, normalizeDouyinConfig, cleanShortText } from './douyin-policy.js';
@@ -196,17 +197,44 @@ function preparePoll({ chatPoller, getConfig, ensureLedgerToday, cdp }: WatchSes
 
   return { cfg, ledger, cdp };
 }
+async function watchSharedVideo(cdp: NonNullable<WatchSession['cdp']>, videoId: string,
+  isCurrent: () => boolean, log: WatchSession['log']) {
+  if (!/^\d{15,24}$/.test(videoId) || !cdp.openVideo || !cdp.observeVideo) return;
+  const url = `https://www.douyin.com/video/${videoId}`;
+  try {
+    await cdp.openVideo({ url });
+    if (!isCurrent()) return;
+    const { state } = await cdp.observeVideo({ seconds: 2, frames: 4 });
+    if (!state || state.captchaDetected || state.loginRequired) return;
+    const video = {
+      videoId, url,
+      title: cleanShortText(state.title || state.pageTitle, 140),
+      author: cleanShortText(state.author, 50),
+      danmaku: Array.isArray(state.danmaku) ? state.danmaku.slice(0, 6) : [],
+    };
+    return { state, video };
+  } catch (err) {
+    if (isCurrent()) log(`[douyin-chat] 自动观看好友分享视频 (${videoId}) 跳过: ${(err as Error)?.message ?? err}`);
+    return;
+  }
+}
+
 function createUnreadPoll(
   session: WatchSession,
   { collectActiveAllowedSecUids, learnFriendBinding }: ReturnType<typeof createContactLearning>,
   resolveWhitelistedTarget: ReturnType<typeof createContactResolver>,
   stopChatPoller: () => unknown,
+  getEpoch: () => number,
 ) {
   const { chatPoller, getRoleName, runtime, saveState, state, recordObservation, log, onIncomingChat } = session;
   async function pollChatOnce({ force = false } = {}, nowMs = Date.now()) {
     const prepared = preparePoll(session, force, nowMs);
     if ('ok' in prepared) return prepared;
     const { cfg, ledger, cdp } = prepared;
+    const epoch = getEpoch();
+    const isCurrent = () => epoch === getEpoch() && allowsBackground();
+    const cancelled = { ok: true, skipped: true, reason: 'cancelled', handled: 0, items: [] };
+    if (!isCurrent()) return cancelled;
     chatPoller.busy = true;
     chatPoller.lastPollAt = nowMs;
     try {
@@ -217,6 +245,7 @@ function createUnreadPoll(
         selfName: getRoleName(),
         maxOpen: 2,
       });
+      if (!isCurrent()) return cancelled;
       if (res?.state) runtime.lastState = res.state;
       if (res?.blocked) {
         ledger.pausedReason = cleanShortText(res.error || '私信巡检遇到登录或验证弹窗，已自动熔断停止', 200);
@@ -275,39 +304,19 @@ function createUnreadPoll(
           continue;
         }
 
-        const sharedId = String(item.sharedVideoId ?? '');
-        if (/^\d{15,24}$/.test(sharedId) && cfg.autoWatchSharedVideo !== false) {
-          if (typeof cdp.openVideo === 'function' && typeof cdp.observeVideo === 'function') {
-            try {
-              const shareUrl = `https://www.douyin.com/video/${sharedId}`;
-              await cdp!.openVideo({ url: shareUrl });
-              const obs = await cdp!.observeVideo({ seconds: 2, frames: 4 });
-              if (obs?.state && !obs.state.captchaDetected && !obs.state.loginRequired) {
-                runtime.lastState = obs.state;
-                item.watchedSharedVideo = {
-                  videoId: sharedId,
-                  url: shareUrl,
-                  title: cleanShortText(obs.state.title || obs.state.pageTitle || '', 140),
-                  author: cleanShortText(obs.state.author || '', 50),
-                  danmaku: Array.isArray(obs.state.danmaku) ? obs.state.danmaku.slice(0, 6) : [],
-                };
-                recordObservation({
-                  url: shareUrl,
-                  title: item.watchedSharedVideo.title,
-                  author: item.watchedSharedVideo.author,
-                  danmaku: item.watchedSharedVideo.danmaku,
-                  topic: '好友分享',
-                  signal: 'like',
-                });
-              }
-            } catch (watchErr) {
-              log(`[douyin-chat] 自动观看好友分享视频 (${item.sharedVideoId}) 跳过: ${(watchErr as Error)?.message ?? watchErr}`);
-            }
+        if (item.sharedVideoId && cfg.autoWatchSharedVideo) {
+          const watched = await watchSharedVideo(cdp, item.sharedVideoId, isCurrent, log);
+          if (!isCurrent()) return cancelled;
+          if (watched) {
+            runtime.lastState = watched.state;
+            item.watchedSharedVideo = watched.video;
+            recordObservation({ ...watched.video, topic: '好友分享', signal: 'like' });
           }
         }
 
         if (typeof onIncomingChat === 'function') {
-          await onIncomingChat({ ...item, convType: itemConvType }, { cfg, roleName: getRoleName() });
+          await onIncomingChat({ ...item, convType: itemConvType }, { cfg, roleName: getRoleName(), isCurrent });
+          if (!isCurrent()) return cancelled;
         }
         chatPoller.handledCount += 1;
         handled += 1;
@@ -322,6 +331,7 @@ function createUnreadPoll(
         state: res?.state || null,
       };
     } catch (err) {
+      if (!isCurrent()) return cancelled;
       chatPoller.lastError = cleanShortText((err as Error)?.message ?? err, 180);
       log(`[douyin-chat] 巡检未读私信异常: ${chatPoller.lastError}`);
       return { ok: false, error: chatPoller.lastError, handled: 0, items: [] };
@@ -347,6 +357,7 @@ export function createChatPoller(session: WatchSession) {
   }
 
   function stopChatPoller() {
+    chatPollEpoch++;
     if (chatPollTimer) {
       clearTimeout(chatPollTimer);
       chatPollTimer = null;
@@ -355,20 +366,14 @@ export function createChatPoller(session: WatchSession) {
     return { running: false };
   }
 
-  const pollChatOnce = createUnreadPoll(session, learning, resolveWhitelistedTarget, stopChatPoller);
+  const pollChatOnce = createUnreadPoll(session, learning, resolveWhitelistedTarget, stopChatPoller, () => chatPollEpoch);
   function syncChatPoller() {
-    const myEpoch = ++chatPollEpoch;
-    if (chatPollTimer) {
-      clearTimeout(chatPollTimer);
-      chatPollTimer = null;
-    }
+    const stopped = stopChatPoller();
+    if (!allowsBackground()) return stopped;
+    const myEpoch = chatPollEpoch;
     const cfg = normalizeDouyinConfig(getConfig());
-    const ledger = ensureLedgerToday();
     const hasWhitelist = cfg.allowedFriends.length > 0 || Boolean(cfg.ownerSecUid);
-    if (!cfg.enabled || !cfg.allowAutoReply || !hasWhitelist || ledger.pausedReason) {
-      chatPoller.running = false;
-      return { running: false };
-    }
+    if (!cfg.enabled || !cfg.allowAutoReply || !hasWhitelist || ensureLedgerToday().pausedReason) return stopped;
     chatPoller.running = true;
     const scheduleNext = () => {
       if (myEpoch !== chatPollEpoch || !chatPoller.running) return;
@@ -378,7 +383,7 @@ export function createChatPoller(session: WatchSession) {
         chatPollTimer = null;
         if (myEpoch !== chatPollEpoch || !chatPoller.running) return;
         await pollChatOnce({ force: false }).catch((cause) => fallbackChannel.publish('v5.douyin-poller:fallback:scheduleNext.pollChatOnce', cause));
-        if (myEpoch !== chatPollEpoch) return;
+        if (myEpoch !== chatPollEpoch || !allowsBackground()) return;
         const curCfg = normalizeDouyinConfig(getConfig());
         const curLedger = ensureLedgerToday();
         const curHasWhitelist = curCfg.allowedFriends.length > 0 || Boolean(curCfg.ownerSecUid);
