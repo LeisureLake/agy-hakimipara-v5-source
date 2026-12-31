@@ -55,9 +55,11 @@ export function remoteHead(cwd,project,branch) {
   check(name===ref&&/^[a-f0-9]{40}$/.test(oid),'remote-head');
   return oid;
 }
-export function checkPrivate(cwd) {
-  const output=command(cwd,'gh',['api','--hostname','github.com','repos/'+projects.source,'--jq','.visibility'],{timeout:20000});
-  check(output.toString().trim()==='private','not-private');
+function visibility(cwd,project) {
+  return command(cwd,'gh',['api','--hostname','github.com','repos/'+project,'--jq','.visibility'],{timeout:20000}).toString().trim();
+}
+export function checkPublicRepos(cwd,read=visibility) {
+  for(const project of Object.values(projects)) check(read(cwd,project)==='public','not-public');
 }
 const handover=new Set(['docs/ASTRA-OWNER-GROUP-BRIDGE.md','docs/ASTRA-V5-RELEASE-PLAN.md','docs/GITHUB-ISSUES-PR-V5-AUDIT.md','docs/V5-SYNC-IO-BASELINE85.csv']);
 export function sourceLock(repo){

@@ -154,6 +154,8 @@ export async function stageGates({source,scratch,work,clean,report,dir,gate,env,
       USERPROFILE:process.env.USERPROFILE,HAKIMI_DEVELOPER_PACKAGE:clean
     });
   }
+  if(report.preserved?.includes('scripts/test-second-batch.mjs'))
+    gate(clean,'main-374',['node','scripts/run-tests.mjs','scripts/test-second-batch.mjs'],env);
   const start=Date.now(),file=path.join(scratch,'stage-results.json');
   const trial=gate(clean,'package-tests',['npm','test'],{
     ...env,HAKIMI_TEST_GIT_REPO:repo,HAKIMI_REQUIRE_FULL:'1',HAKIMI_VERIFY_TRACKED:'1',HAKIMI_TEST_REPORT:file

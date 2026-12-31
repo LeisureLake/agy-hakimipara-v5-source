@@ -45,6 +45,26 @@ export function pinned(repo){
   const originals=new Map(files.map((file,i)=>[file,blobs[i]]));
   return {suites,fixtures,originals};
 }
+export const fixedSuite='scripts/test-second-batch.mjs';
+const fixedHash='f770db3acf6309a62ca4493a23bb1a66c5694778e7c6e732e4c9db484f163402';
+
+export function mainEdits(repo,base) {
+  const fork=git(repo,'merge-base',base,'refs/remotes/origin/beta').toString().trim();
+  const names=nul(git(repo,'diff','--no-renames','--name-only','-z',fork,base));
+  // Retain #374 even after the two branches share the fix.
+  if(!names.includes(fixedSuite))names.push(fixedSuite);
+  const blobs=readObject(repo,names.map(name=>base+':'+name));
+  return new Map(names.map((name,i)=>[name,blobs[i]]));
+}
+
+export function preserveMain(files,edits) {
+  for(const [name,bytes] of edits) {
+    if(name===fixedSuite && files.has(name) && hash(bytes)===fixedHash) files.set(name,bytes);
+    check(files.get(name)?.equals(bytes),'main-conflict-'+name);
+  }
+  return [...edits.keys()];
+}
+
 export function validateRegression(report,pin){
   check(report.commit===releaseTag&&report.registry===singer&&exactList(report.results.map(r=>r.file),[...pin.suites].sort()),'wrong-suite-inventory');
   for(const row of report.results) {
@@ -134,6 +154,6 @@ export function createStage({scratch,repo,base,files,pin}){
   git(work,'checkout-index','--all','--prefix='+clean.replaceAll('\\','/')+'/');
   for(const [i,file] of names.entries())check(safeFile(clean,file).equals(staged[i]),'checkout-mismatch');
   const summary={tree,normalized,tracked:names.length,added:changes.filter(c=>c==='A').length,modified:changes.filter(c=>c==='M').length,deleted:0,
-    fingerprint:fingerprint(new Map(names.map((name,i)=>[name,staged[i]]))),originalTests:pin.suites.length,fixtures:pin.fixtures.length};
+    fingerprint:fingerprint(new Map(names.map((name,i)=>[name,staged[i]]))),originalTests:pin.suites.filter(name=>files.get(name).equals(pin.originals.get(name))).length,fixtures:pin.fixtures.length};
   return {work,clean,summary};
 }

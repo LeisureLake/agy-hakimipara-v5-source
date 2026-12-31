@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {
-  check,checkOrigin,checkPrivate,childEnvironment,command,deliverPair,git,json,parseOptions,
+  check,checkOrigin,checkPublicRepos,childEnvironment,command,deliverPair,git,json,parseOptions,
   projects,releaseTag,ReleaseError,remoteHead,rev,singer,sourceLock,sourcePrivacy,workspace,
 } from './release-control.mjs';
-import {assembleFiles,createStage,fingerprint,pinned} from './release-artifact.mjs';
+import {assembleFiles,createStage,fingerprint,pinned,mainEdits,preserveMain} from './release-artifact.mjs';
 import {recorder,sourceGates,stageGates} from './release-gates.mjs';
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -28,16 +28,16 @@ function preflight(report,publish) {
   report.privateBase=rev(root,'refs/remotes/origin/main');
   report.publicBase=rev(repo,'refs/remotes/origin/'+report.target);
   report.sourcePrivacy=sourcePrivacy(root);
-  if(report.sourcePrivacy.personalPaths||report.sourcePrivacy.credentialFiles)report.blockers.push('private-source-privacy');
+  if(report.sourcePrivacy.personalPaths||report.sourcePrivacy.credentialFiles)report.blockers.push('source-privacy');
   // A detached local history prevents publication. Still collect every independent rehearsal gate.
   try { git(root,'merge-base','--is-ancestor',report.privateBase,report.source.commit); }
-  catch { report.blockers.push('private-fast-forward-unverified'); }
+  catch { report.blockers.push('source-fast-forward-unverified'); }
   const pin=pinned(repo);
   report.original={tag:releaseTag,singer,suites:pin.suites.length,fixtures:pin.fixtures.length};
   try {
-    checkPrivate(root);
-    report.privateConfirmed=true;
-  } catch {report.blockers.push('private-visibility-unverified');}
+    checkPublicRepos(root);
+    report.bothPublic=true;
+  } catch {report.blockers.push('public-visibility-unverified');}
   report.remote={};
   for(const kind of ['source','public']) {
     try {
@@ -79,7 +79,7 @@ function verifyLocal(report) {
   checkOrigin(repo,projects.public);
   check(JSON.stringify(sourceLock(root))===JSON.stringify(report.source),'source-changed');
   check(rev(repo,'refs/remotes/origin/'+report.target)===report.publicBase,'public-reference-changed');
-  check(rev(root,'refs/remotes/origin/main')===report.privateBase,'private-reference-changed');
+  check(rev(root,'refs/remotes/origin/main')===report.privateBase,'source-reference-changed');
 }
 
 async function publishPair(report,approved,work,save) {
@@ -93,14 +93,14 @@ async function publishPair(report,approved,work,save) {
   };
   await deliverPair({
     proposal:report.proposal,approved:approved.proposal,readHead,write,completed:report.resume,
-    verify(){verifyLocal(report);checkPrivate(root);},
+    verify(){verifyLocal(report);checkPublicRepos(root);},
     record(which){report.writes.push(which);save();},
   });
 }
 
 function approvedReport(){
   const initial=json(approvalPath(process.env.HAKIMI_APPROVED_RELEASE));
-  check(initial.mode==='dry-run'&&initial.status==='passed'&&initial.proposal,'invalid-approval');
+  check(initial.bothPublic===true&&initial.mode==='dry-run'&&initial.status==='passed'&&initial.proposal,'invalid-approval');
   const id=process.env.HAKIMI_RESUME_RELEASE;
   if(!id)return {initial,resume:false};
   const previous=json(approvalPath(id));
@@ -140,11 +140,13 @@ export async function main(argv) {
     const context={source,scratch,env,report,dir,gate,repo,pin,oldFile};
     report.runtimeInstall=await sourceGates(context);
     const files=assembleFiles(source,pin);
+    if(target==='main') report.preserved=preserveMain(files,mainEdits(repo,report.publicBase));
     report.fingerprint=fingerprint(files);
     report.version=JSON.parse(files.get('package.json')).version;
     check(report.version===JSON.parse(files.get('plugin.json')).version&&report.version===JSON.parse(files.get('package-lock.json')).version,'version-mismatch');
     const stage=createStage({scratch,repo,base:report.publicBase,files,pin});
     report.stage=stage.summary;
+    if(report.preserved?.length)git(stage.work,'diff','--cached','--exit-code',report.publicBase,'--',...report.preserved);
     await stageGates({...context,...stage});
     verifyLocal(report);
     report.proposal={source:report.source.commit,target,privateBase:report.privateBase,publicBase:report.publicBase,
