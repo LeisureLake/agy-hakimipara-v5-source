@@ -98,6 +98,8 @@ jobs:
       - run: node tools/check-deltas77.mjs
       - run: npm run check:quality
       - run: node tools/check-evolution92.mjs
+      - run: node --test --test-concurrency=1 "tools/audit-*9[5-9].test.mjs" "tools/audit-*100.test.mjs"
+      - run: node tools/run-remaining-audits.mjs
       - run: node --test --test-concurrency=1 "tools/audit-*101.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*102.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*103.test.mjs"

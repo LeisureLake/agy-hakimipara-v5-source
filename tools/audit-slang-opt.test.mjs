@@ -1,17 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-const RUNTIME = 'D:/codex/wt-slang-opt/.runtime-ts';
-const mod = (rel) => pathToFileURL(path.join(RUNTIME, rel)).href;
-
-const {
+import {
   lookupBuiltinPublicSlang,
   isCohesiveSlangTerm,
   countDistinctSlangSpeakers,
   precheckResearchCandidates,
-} = await import(mod('src/v5/slang-precheck.js'));
+} from '../.runtime-ts/src/v5/slang-precheck.js';
 
 test('slang-precheck: 内置公共梗 0-Token 本地秒解，跳过大模型研究', () => {
   assert.ok(lookupBuiltinPublicSlang('YYDS')?.meaning.includes('永远的神'));

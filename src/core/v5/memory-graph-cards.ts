@@ -63,15 +63,16 @@ export function createGraphCardSelector({
   maxCards = 2,
   maxChars = 120,
 } = {}) {
-  const turnCounter = new Map<string, number>();
-  const lastShown = new Map<string, Map<string, number>>();
+  // A delivery timestamp is meaningful only for the clock that produced it.
+  const sessions = new Map<string, { turn: number; lastShown?: Map<string, number> }>();
 
   function bumpScopeTurn(scope: string) {
-    const next = (turnCounter.get(scope) || 0) + 1;
-    turnCounter.delete(scope);
-    if (turnCounter.size >= 1024) turnCounter.delete(turnCounter.keys().next().value!);
-    turnCounter.set(scope, next);
-    return next;
+    const state = sessions.get(scope) ?? { turn: 0 };
+    state.turn++;
+    sessions.delete(scope);
+    if (sessions.size >= 1024) sessions.delete(sessions.keys().next().value!);
+    sessions.set(scope, state);
+    return state;
   }
 
   function select({
@@ -90,8 +91,7 @@ export function createGraphCardSelector({
     const qTokens = extractBigrams(q);
     if (qTokens.size < 2) return { ids: [], lines: [] };
 
-    const turn = bumpScopeTurn(scope);
-    const seenMap = lastShown.get(scope);
+    const { turn, lastShown: seenMap } = bumpScopeTurn(scope);
     const ranked = facts
       .map((fact) => {
         const fid = String(fact.id ?? '');
@@ -129,13 +129,10 @@ export function createGraphCardSelector({
 
   function markDelivered(scope: string, ids?: string[]) {
     if (!scope || !ids?.length) return;
-    const turn = turnCounter.get(scope) || 1;
-    let seenMap = lastShown.get(scope);
-    if (!seenMap) {
-      seenMap = new Map();
-      if (lastShown.size >= 1024) lastShown.delete(lastShown.keys().next().value!);
-      lastShown.set(scope, seenMap);
-    }
+    const state = sessions.get(scope);
+    if (!state) return;
+    const { turn } = state;
+    const seenMap = state.lastShown ??= new Map<string, number>();
     for (const id of ids) {
       seenMap.delete(id);
       if (seenMap.size >= 128) seenMap.delete(seenMap.keys().next().value!);
