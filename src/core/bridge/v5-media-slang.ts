@@ -70,13 +70,11 @@ export function createSlangResearch(ports: Pick<MediaPorts,
     invalidateSlangLearnerSession,
   } = ports;
   const slangEntries: Entry[] = [];
-  const dshReady = false;
   // 更新本地 AI 认知（含义/标签/用法）。
   async function runSlangResearch(candidates: Entry[]) {
     if (!candidates?.length) return;
     if (cfg.slang?.enabled === false) return;
-    const liveReady = typeof getDshReady === 'function' ? getDshReady() : dshReady;
-    if (!liveReady) return;
+    if (!getDshReady?.()) return;
     const batches = new Map<string, Entry[]>();
     for (const entry of candidates) {
       if (!entry) continue;
@@ -91,10 +89,12 @@ export function createSlangResearch(ports: Pick<MediaPorts,
     }
     const targets = candidates.filter((e) => e && !slangResearchingIds.has(e.id));
     if (!targets.length) return;
-    const MAX_RESEARCH_BATCH = 6;
-    if (targets.length > MAX_RESEARCH_BATCH) {
-      for (let i = 0; i < targets.length; i += MAX_RESEARCH_BATCH) {
-        await runSlangResearch(targets.slice(i, i + MAX_RESEARCH_BATCH));
+    // Automatic research can combine two batches after local pre-screening.
+    const MAX_RESEARCH_BATCH = 3;
+    const batchSize = cfg.slang?.autoResearch === true ? MAX_RESEARCH_BATCH * 2 : MAX_RESEARCH_BATCH;
+    if (targets.length > batchSize) {
+      for (let i = 0; i < targets.length; i += batchSize) {
+        await runSlangResearch(targets.slice(i, i + batchSize));
       }
       return;
     }

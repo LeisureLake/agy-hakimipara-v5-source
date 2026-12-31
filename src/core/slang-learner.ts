@@ -8,7 +8,6 @@ export type {
   SlangPromptOptions,
 } from './slang-learner-contracts.js';
 import { SLANG_KIND, SLANG_STATUS, SCOPE_QUARANTINE, escapeLearnerText, normalizeSlangScope, slangScopeVisible } from './v5/slang-scope.js';
-export { precheckResearchCandidates } from './v5/slang-precheck.js';
 export {
   SLANG_KIND,
   SLANG_STATUS,

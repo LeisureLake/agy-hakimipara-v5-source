@@ -7,6 +7,7 @@
  * 3. 跨发言人数门槛：防止单人刷屏触发黑话研究（要求 ≥2 位不同群友用过，或累计高频 ≥4 次）。
  */
 
+import { unsafeSlang } from '../slang-packs.js';
 import type { Entry } from '../slang-learner-contracts.js';
 import { SLANG_STATUS } from './slang-scope.js';
 
@@ -142,4 +143,9 @@ export function precheckResearchCandidates(
     toResearch: buckets.research,
     logSuffix: suffix,
   };
+}
+
+// Check all user-supplied parts together before either manual or pending storage.
+export function unsafeSlangTeaching(term: string, fields: {meaning?: string; replyHint?: string; usage?: string}) {
+  return unsafeSlang([term, fields.meaning, fields.replyHint, fields.usage].join(' ').trim());
 }

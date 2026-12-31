@@ -78,7 +78,7 @@ export type Config = Parameters<typeof sessionSendConfig>[0] & {
   workspaceTitle?: string;
   imagegenGuard?: ImageGuard;
   agy?: { botAgyHome?: string };
-  slang?: { enabled?: boolean; autoConfirm?: boolean };
+  slang?: { enabled?: boolean; autoConfirm?: boolean; autoResearch?: boolean };
   socialV2?: {
     send?: NonNullable<Parameters<typeof checkImageRateLimit>[1]>;
     memoryV2?: { enabled?: boolean };
