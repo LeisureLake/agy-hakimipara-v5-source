@@ -480,6 +480,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ['src', 'bridge', 'audit-and-tool-log.js'],
   ['src', 'bridge', 'bili-and-reminder-scheduler.js'],
   ['src', 'bridge', 'bili-poll-runtime.js'],
+  ['src', 'bridge', 'v5-bili-inbox.js'],
   ['src', 'bridge', 'bootstrap-fs-and-lock.js'],
   ['src', 'bridge', 'burst-and-v2-sender.js'],
   ['src', 'bridge', 'companion-and-slow-runtime.js'],

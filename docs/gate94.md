@@ -116,3 +116,7 @@ inOrder 是多个模块复用的任务队列。本轮这四个队列调用点只
 手工核对 plugin-services.ts 的两条 potential-main 边。refresh 调用 revokeAbsentPolicies 一次，后者遍历两个固定功能 ID，按需调用 revokeRemoved。此前仅从活动表判断卸载，会漏掉停用后重启、已无活动实例的包。现按安装清单判断，缺席状态缓存到该 ID 再次出现。冷启动只读授权状态，确有残留指纹才在原有异步队列中原子更新，不持有数据库事务，不在收消息路径轮询。未增加同步点。若改为遍历任意插件、按消息执行或引入新文件操作，必须重新核对这两条边。
 
 实测反例见 audit-market118.test.mjs 的停用、重启、卸载和重装用例。原行为会恢复旧权限，当前重装后授权为空。用合成安装与沙箱场景重新采集 235、239–247、692–694、X085 共 14 个位置，最高 2421 微秒。未以合成采样替代真实长测。
+
+## 第 120 轮 · B 站轮询计时器
+
+逐段核对 wireTransport → createBiliDispatch.scheduleBiliWatch → createBiliPollRuntime.scheduleBiliWatch → createResourceScope.register。每段各一个直接调用，启用时给同一 biliRuntime 登记一个 timers 释放函数。注册操作按对象覆盖 Map 项，停止时清除 interval 并使旧代失效，不读写文件，不新建第二条轮询链。关闭后尝试注册会调用清理并报错。三条边保持 potential-main 分类。未调整既有次数、同步点或线程预算。若改为每轮注册、增加重试或在释放函数中进行存储操作，需重新审查。audit-social120 覆盖轮询、图片缓存、投递等待阶段停用及停机清理。

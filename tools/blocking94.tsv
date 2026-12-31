@@ -6249,3 +6249,6 @@
 1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.revokeRemoved	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.setHostAccess	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/v5/plugin-services.ts#storage	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/bridge/bili-poll-runtime.ts#createBiliPollRuntime.scheduleBiliWatch	call	src/core/bridge/v5-resource-scope.ts#createResourceScope.register
+1	edge	potential-main	src/core/bridge/bili-and-reminder-scheduler.ts#createBiliDispatch.scheduleBiliWatch	call	src/core/bridge/bili-poll-runtime.ts#createBiliPollRuntime.scheduleBiliWatch
+1	edge	potential-main	src/core/bridge/v5-bridge-channels.ts#wireTransport	call	src/core/bridge/bili-and-reminder-scheduler.ts#createBiliDispatch.scheduleBiliWatch
