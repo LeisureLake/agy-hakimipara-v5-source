@@ -117,7 +117,8 @@ jobs:
       - run: node --test "tools/audit-*83*.test.mjs"
       - run: node --test "tools/audit-*84*.test.mjs"
       - run: node --test "tools/audit-*85*.test.mjs"
-      - run: node --test "tools/audit-*86*.test.mjs"
+      # Keep the 2 ms updater heartbeat independent of backup and archive stress in other files.
+      - run: node --test --test-concurrency=1 "tools/audit-*86*.test.mjs"
       - run: node --test "tools/audit-*87*.test.mjs"
       - run: node --test "tools/audit-*88*.test.mjs"
       - run: node --test "tools/audit-*89*.test.mjs"
