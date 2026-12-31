@@ -202,11 +202,12 @@ export function createRepeatChainTracker() {
 /**
  * 判断一条发往 QQ 群的消息是否应当自动打包为合并转发卡片。
  */
-export function shouldPackLongForward(text: string, rawCfg: ForwardConfig = {}) {
-  const cfg = normalizeLongForwardConfig(rawCfg);
-  if (!cfg.enabled) return false;
+export function shouldPackLongForward(text: string, rawCfg: ForwardConfig & { factCheckForward?: boolean } = {}) {
   const s = String(text ?? '').trim();
   if (!s) return false;
+  if (s.includes('【基米求真】') && rawCfg?.factCheckForward !== false) return true;
+  const cfg = normalizeLongForwardConfig(rawCfg);
+  if (!cfg.enabled) return false;
   const lineCount = s.split(/\r?\n/).length;
   return s.length >= cfg.minChars || lineCount >= cfg.minLines;
 }

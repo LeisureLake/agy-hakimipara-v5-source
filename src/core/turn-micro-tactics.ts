@@ -1,3 +1,4 @@
+import { evaluateWindDownOrChat } from './v5/chat-pacing-guards.js';
 /**
  * 单轮接话微策略、黑话接梗冷场反馈与句尾防漂移人设锚点 (src/turn-micro-tactics.js)
  *
@@ -141,7 +142,8 @@ export function evaluateTurnMicroTactic({
     };
   }
 
-  return { mode: 'chat', line: '' };
+  // 7) 话题收尾 / 连续短句空转：自然收口，严禁句尾反问拉长空聊
+  return evaluateWindDownOrChat(compact, recentHumanTexts, isGroup);
 }
 
 // ─────────────────────────────── 2. 黑话接梗冷场反馈闭环

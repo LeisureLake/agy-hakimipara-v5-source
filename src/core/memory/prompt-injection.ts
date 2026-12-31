@@ -43,6 +43,7 @@ import { appendLinkedGroupInjections } from './linked-groups.js';
 import { sanitizeDisplayName } from './text-and-member-heuristics.js';
 
 import { createProfileRenderer, appendProfile } from '../v5/injection-profile.js';
+import { createGraphCardSelector } from '../v5/memory-graph-cards.js';
 function createFactRecheck({
   buildOwnerInteropPlan,
   prepareRecallStmt,
@@ -110,6 +111,7 @@ function resolveInjectionServices({
   const { enqueueTrace, flushTraces, listRecentRecalls } = createRecallTraces({ db, metrics, isClosed });
   const proactiveRecallCooldowns = new Map<string, number>();
   const conflictHintCooldowns = new Map<string, number>();
+  const graphCardSelector = createGraphCardSelector();
   function markHintDelivered(cache: Map<string, number>, key: string, nowMs: number) {
     cache.delete(key);
     if (cache.size >= 2048) cache.delete(cache.keys().next().value!);
@@ -149,6 +151,7 @@ function resolveInjectionServices({
     listRecentRecalls,
     proactiveRecallCooldowns,
     conflictHintCooldowns,
+    graphCardSelector,
     markHintDelivered,
     renderProfileHint,
     recheckFacts,
@@ -501,6 +504,7 @@ function appendRelationshipHints(
     buildRoleBondPromptLines,
     proactiveRecallCooldowns,
     conflictHintCooldowns,
+    graphCardSelector,
     db,
     recheckFacts,
   }: InjectionServices,
@@ -601,7 +605,9 @@ function appendRelationshipHints(
     }
   }
 
-  return { conflictLine, diaryReminderLine, proactiveLine, conflictKey };
+  const graphCardIds = graphCardSelector.appendToLines(lines, sc, query, facts);
+
+  return { conflictLine, diaryReminderLine, proactiveLine, conflictKey, graphCardIds };
 }
 type DeliveryContext = PromptLines & ReturnType<typeof appendRelationshipHints>;
 function deliverPrompt(
@@ -610,6 +616,7 @@ function deliverPrompt(
     markHintDelivered,
     proactiveRecallCooldowns,
     conflictHintCooldowns,
+    graphCardSelector,
     metrics,
     recentInjectionTracker,
     enqueueTrace,
@@ -624,6 +631,7 @@ function deliverPrompt(
     nowMs,
     conflictLine,
     conflictKey,
+    graphCardIds,
     renderedFacts,
     suppressRecentRepeats,
     canonTrackScope,
@@ -651,6 +659,7 @@ function deliverPrompt(
       markHintDelivered(proactiveRecallCooldowns, sc, nowMs);
     if (conflictLine && finalText.includes(conflictLine))
       markHintDelivered(conflictHintCooldowns, conflictKey, nowMs);
+    graphCardSelector.markDelivered(sc, graphCardIds);
     const shown = renderedFacts.filter((row) => finalText.includes(row.line));
     metrics.delivered += shown.length;
     metrics.quoted += shown.filter((row) => row.quoted).length;
