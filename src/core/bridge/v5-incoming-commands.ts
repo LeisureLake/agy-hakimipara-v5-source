@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { videoPlugin } from '../v5/video-plugin.js';
-import { detectIdiomTrigger, normalizeIdiomAnalyzerConfig, parseIdiomAdminCommand } from '../idiom-analyzer.js';
-import { planIdiom } from '../v5/idiom-plugin.js';
+import { detectIdiomTrigger, normalizeIdiomAnalyzerConfig, parseIdiomAdminCommand, stripLeadingAtMentions } from '../idiom-analyzer.js';
+import { planIdiom, reservesIdiomCommand } from '../v5/idiom-plugin.js';
 import { extractVideoFromSocialUrl } from '../v5/public-video.js';
 import { probeVideoDurationSecViaFfprobe } from '../v5/social-video-format.js';
 type DirectReplyPort = { prepareDirectReply: ReturnType<typeof import('./v5-incoming-reply.js').createDirectReply> };
@@ -26,6 +26,15 @@ type TryIdiomPorts = Pick<
 >;
 
 import type { IncomingMessageData, TurnState } from './v5-incoming-state.js';
+// Reserve only enabled commands before third-party hooks and the unknown slash guard.
+export function reserveBuiltinCommands({plainContent, idiomCfgEarly, cfg}: Pick<IncomingMessageData, 'plainContent' | 'idiomCfgEarly' | 'cfg'>) {
+  const text = stripLeadingAtMentions(plainContent);
+  return {
+    isBuiltinIdiomSlash: idiomCfgEarly.enabled && reservesIdiomCommand(text),
+    isBuiltinVideoSlash: videoPlugin.enabled(cfg.socialV2?.tools) && videoPlugin.reserves(text),
+  };
+}
+
 export async function handleIdiomAdmin(runtime: HandleIdiomAdminPorts, input: IncomingMessageData) {
   const { getSelfUserId, sendToQQ, readConfigObject, atomicWriteJson, ROOT } = runtime;
   const { idiomCfgEarly, plainContent, event, isOwner, key, cfg } = input;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tryIdiom} from '../.runtime-ts/src/bridge/v5-incoming-commands.js';
+import {tryIdiom,reserveBuiltinCommands} from '../.runtime-ts/src/bridge/v5-incoming-commands.js';
 import {createDirectReply} from '../.runtime-ts/src/bridge/v5-incoming-reply.js';
 
 function fixture(enabled=true) {
@@ -38,4 +38,12 @@ test('disabled idiom path has no effects and owner model stays bound to the inpu
   assert.equal(await tryIdiom(on.runtime,on.input),true);
   assert.deepEqual(on.events,[['history',on.input.key,'llm'],['wake',on.input.key]]);
   assert.equal(on.pending.get(on.input.key).word,'画蛇添足');
+});
+
+test('independent feature switches return disabled commands to the normal chain',()=>{
+  for(const enabled of [true,false]) for(const sendExtractedVideo of [true,false]){
+    const reserve=plainContent=>reserveBuiltinCommands({plainContent,idiomCfgEarly:{enabled},cfg:{socialV2:{tools:{sendExtractedVideo}}}});
+    assert.deepEqual(reserve('/成语 水到渠成'),{isBuiltinIdiomSlash:enabled,isBuiltinVideoSlash:false});
+    assert.deepEqual(reserve('/提取视频'),{isBuiltinIdiomSlash:false,isBuiltinVideoSlash:sendExtractedVideo});
+  }
 });
