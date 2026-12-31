@@ -220,6 +220,7 @@ jobs:
           # Capture browser action timings without logging payloads or user data.
           $env:PYTHONUNBUFFERED = '1'
           python -X utf8 tools/verify-presets123.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-enhanced124.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-developer88.py
