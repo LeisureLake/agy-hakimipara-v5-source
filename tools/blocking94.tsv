@@ -501,9 +501,12 @@
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createUpdateCheck.checkAndNotifyOwnerUpdate	call	src/core/v5/update-remote.ts#checkPluginUpdate
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createVisionListener.@ArrowFunction	call	src/core/v5/memory-event-writes.ts#createEventWriter.recordEvent
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#queueNightlyMembers	repeat	src/core/runtime-db.ts#createQueueIntake.enqueueTask
-1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember	call	src/core/bridge/v5-companion-jobs.ts#finishNightlyMember
-1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember	timer	src/core/bridge/v5-companion-jobs.ts#runQueuedMember.@setInterval[0]
-1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember.@setInterval[0]	call	src/core/runtime-db.ts#createTaskCompletion.heartbeatTask
+1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember	call	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat
+1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat	timer	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat.@setInterval[0]
+1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat.@setInterval[0]	call	src/core/runtime-db.ts#createTaskCompletion.heartbeatTask
+1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat	injection	src/core/bridge/v5-companion-jobs.ts#runQueuedMember.@withTaskHeartbeat[2]
+1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember.@withTaskHeartbeat[2]	call	src/core/bridge/v5-companion-jobs.ts#finishNightlyMember
+2	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue	repeat	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers	call	src/core/bridge/v5-resource-scope.ts#createResourceScope.register
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers	timer	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers.@setTimeout[0]
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers.@setInterval[0]	call	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue

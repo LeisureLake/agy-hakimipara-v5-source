@@ -119,3 +119,76 @@ test('#389 balanced graph keeps fresh global knowledge, separates platforms and 
   assert.ok(local.length && local.every(x=>['group:42','qq:group:42'].includes(x.scope)));
   assert.ok(local.filter(x=>x.category==='群友画像').length<=Math.ceil(local.length*.35));
 });
+import {sleepFactWriter} from '../.runtime-ts/src/v5/sleep-knowledge.js';
+import {normalizeSemanticAuxConfig} from '../.runtime-ts/src/semantic-backend.js';
+const publicFact={content:'音频分轨处理需要分别绑定独立轨道',category:'知识卡片',factKey:'知识.音频分轨',globalScope:true};
+const sampleEvents=[{userId:'67890',nickname:'【管理员】晨风',text:'分别给音频源绑定轨道就能分轨录制'}];
+test('#391 private, unknown, disabled, stale and malformed promotions stay local',async()=>{
+  assert.equal(normalizeSemanticAuxConfig({}).autoPromoteGlobalKnowledge,false);
+  assert.equal(normalizeSemanticAuxConfig({autoPromoteGlobalKnowledge:'true'}).autoPromoteGlobalKnowledge,false);
+  let enabled=false, prompt, row=publicFact;
+  const {consolidateEventsWithLlm:run}=createDialogueTasks({chatJson:async opts=>{
+    prompt=opts.systemPrompt;return {facts:[row]};
+  }},()=>({autoPromoteGlobalKnowledge:enabled}));
+  const parse=async scope=>(await run({scope,roleName:'小星',events:sampleEvents})).facts[0];
+  const write=(scope,fact)=>sleepFactWriter(scope,sampleEvents,1)(fact,'原话');
+  const group='qq:group:42';
+  assert.equal(write(group,await parse(group)).scope,group);
+  assert.doesNotMatch(prompt,/globalScope/);
+  enabled=true;
+  for(const scope of ['private:42','wechat:private:42','qq:private:42','desktop:pet','ext:group:42','group:','']){
+    assert.equal(write(scope,await parse(scope)).scope,scope);
+    assert.doesNotMatch(prompt,/globalScope/);
+  }
+  const good=await parse(group);
+  assert.match(prompt,/globalScope/);
+  assert.equal(write(group,structuredClone(good)).scope,group);
+  assert.equal(write('group:43',good).scope,'group:43');
+  const writer=sleepFactWriter(group,sampleEvents,1);
+  const accepted=writer(good,'原文');
+  assert.equal(accepted.scope,'global');
+  assert.equal(accepted.quote,'');
+  assert.equal(accepted.ownerUid,'');
+  assert.deepEqual(accepted.hooks,[]);
+  assert.equal(writer(await parse(group),'原文').scope,'global');
+  assert.equal(writer(await parse(group),'原文').scope,group);
+  for(const patch of [{ownerUid:'x'},{hooks:['晨风']},{factKey:'知识.晨风'},{globalScope:'true'},
+      ...['本群','晨风','小星','IP 127.0.0.1','@A','QQ123456','www.test.invalid','群友'].map(x=>({content:x+publicFact.content}))]){
+    row={...publicFact,...patch};
+    assert.equal(write(group,await parse(group)).scope,group,JSON.stringify(patch));
+  }
+  enabled=false;
+  assert.equal(write(group,good).scope,group);
+});
+
+test('#391 SQLite sleep and DLQ replay use the same unquoted knowledge path',async t=>{
+  const mem=await memory(t);
+  let row=publicFact;
+  const {consolidateEventsWithLlm}=createDialogueTasks({chatJson:async()=>({facts:[row]})},
+    ()=>({autoPromoteGlobalKnowledge:true}));
+  const add=()=>{for(let i=0;i<6;i++)mem.recordEvent({...sampleEvents[0],text:sampleEvents[0].text+i,
+    scope:'qq:group:42',groupId:'42',ts:Date.now()+i});};
+  add();
+  const pass=await mem.runSleepConsolidationAsync({llmConsolidate:consolidateEventsWithLlm});
+  assert.equal(pass.llmFactsAdded,1);
+  const cards=()=>mem.getStarMapGraph({}).nodes.filter(n=>n.type==='fact'&&n.scope==='global'&&n.factKey===publicFact.factKey);
+  assert.equal(cards().length,1);
+  add();
+  row={...publicFact,content:'音频分轨导出时应设置每条轨道的独立编码参数'};
+  const fail=await mem.runSleepConsolidationAsync({llmConsolidate:async()=>{throw Error('offline')}});
+  assert.equal(fail.dlqEnqueued,1);
+  const replay=await mem.replayDlqItem(mem.listDlq({})[0].id,{llmConsolidate:consolidateEventsWithLlm});
+  assert.ok(replay.ok,JSON.stringify(replay));
+  assert.deepEqual(cards().map(n=>n.content),[row.content]);
+  assert.ok(mem.archiveFact(cards()[0].factId));
+  assert.equal(cards().length,0);
+});
+test('#391 opt in survives partial settings edits and can be fully revoked',()=>{
+  const enabled=normalizeSemanticAuxConfig({autoPromoteGlobalKnowledge:true});
+  const saved=JSON.parse(JSON.stringify(enabled));
+  assert.equal(saved.autoPromoteGlobalKnowledge,true);
+  const next=normalizeSemanticAuxConfig({sleepLlmEnabled:true},enabled);
+  assert.equal(next.autoPromoteGlobalKnowledge,true);
+  const revoked=normalizeSemanticAuxConfig({autoPromoteGlobalKnowledge:false},next);
+  assert.equal(normalizeSemanticAuxConfig(JSON.parse(JSON.stringify(revoked))).autoPromoteGlobalKnowledge,false);
+});

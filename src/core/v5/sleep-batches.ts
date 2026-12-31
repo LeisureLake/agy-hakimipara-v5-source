@@ -1,3 +1,4 @@
+import { sleepFactWriter } from './sleep-knowledge.js';
 import { getAffectionBeijingDate } from '../affection-system.js';
 import { groundSleepFact } from '../cat-memory-v20.js';
 import { filterEventsWithAntiFeedbackFirewall } from '../memory/text-and-member-heuristics.js';
@@ -48,7 +49,7 @@ function persistSummary(
 
   const privM = /^(?:(?:qq|wechat):)?private:(\d+)/i.exec(sc);
   const isPriv = Boolean(privM);
-  const ownerUid = privM ? privM[1]! : '';
+  const prepare=sleepFactWriter(sc,events,nowMs);
   const batchFacts = [];
   for (const f of Array.isArray(out?.facts) ? out.facts : []) {
     const gCheck = groundSleepFact(f?.content, events);
@@ -64,21 +65,13 @@ function persistSummary(
       );
       continue;
     }
-    const added = addFact({
-      scope: sc,
-      kind: 'llm_sleep',
-      source: 'sleep_llm',
-      groupSourceIds: events.filter(e=>!e.isSelf).map(e=>e.id),
-      category: f.category || '其他',
-      factKey: f.factKey || '',
-      ownerUid: f.ownerUid || ownerUid,
-      visibility: isPriv ? 'dm' : 'public',
-      content: f.content,
-      hooks: f.hooks,
-      quote: gCheck.quote,
-      importance: f.importance || 3,
-      nowMs,
+    const prepared=prepare(f,gCheck.quote || '');
+    const added=addFact({...prepared,
+      groupSourceIds:prepared.scope==='global' ? [] : events.filter(e=>!e.isSelf).map(e=>e.id),
     });
+    if (added.ok && prepared.scope==='global' && sc!=='global') {
+      writeAudit('promote','fact',sc,prepared.factKey,'公共知识卡片',nowMs);
+    }
     if (added.ok && !added.merged) totals.llmFactsAdded += 1;
     if (added.ok && f.content) batchFacts.push(f);
   }

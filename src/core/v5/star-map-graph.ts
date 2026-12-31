@@ -358,7 +358,7 @@ function balanceFacts(rows:ReturnType<typeof sampledFacts>, globals:ReturnType<t
   return [...reserved,...selected,...portraits.slice(0,count),...globals.slice(quota),...portraits.slice(count)].slice(0,limit);
 }
 
-function readMapFacts(
+function visibleFacts(
   {
     ensureOwnerFirstEraSynced,
     isPrivateProfileGroupId,
@@ -367,9 +367,8 @@ function readMapFacts(
     buildClusterWhereSql,
     getIdentityCluster,
     db,
-    getGroupMemory,
   }: Stars,
-  { cleanGid, privUid, privIsWc, privCompatScopes, isPriv, nodeMap, addNode, nowMs, nodes, maxTotalNodes }: MapContext,
+  { cleanGid, privUid, privIsWc, privCompatScopes, isPriv }: MapContext,
 ) {
   // 4. L1 事实星点 + 归属连线 + 共享属性键/罕见词橙色弱共振边
   ensureOwnerFirstEraSynced();
@@ -380,19 +379,25 @@ function readMapFacts(
   const privFactOwnerWhere = privUid
     ? buildClusterWhereSql(getIdentityCluster(privUid, privIsWc).members, 'owner_uid', 'scope')
     : { sql: '1 = 0', args: [] };
-  const overview=!cleanGid && !isPriv;
-  const initialCap=Math.min(65,Math.max(0,maxTotalNodes-nodes.length-10));
-  if (!initialCap) return [];
-  const globalRows=overview ? globalMix(db,Math.max(1,Math.floor(initialCap*.25))) : [];
   const visible="COALESCE(visibility,'public') <> 'dm'";
   const slots=(values:string[])=>values.map(()=>'?').join(',');
-  const rows=factScopeFilter.length
+  return factScopeFilter.length
     ? sampledFacts(db,`${visible} AND scope IN (${slots(factScopeFilter)})`,factScopeFilter)
     : privCompatScopes.length
       ? sampledFacts(db,`scope IN (${slots(privCompatScopes)}) OR (${visible} AND ${privFactOwnerWhere.sql})`,
           [...privCompatScopes,...privFactOwnerWhere.args])
-      : sampledFacts(db,isPriv ? '1=1' : `${visible} AND scope <> 'global' AND scope NOT LIKE 'private:%'
+      : sampledFacts(db,isPriv ? '1=0' : `${visible} AND scope <> 'global' AND scope NOT LIKE 'private:%'
           AND scope NOT LIKE '%:private:%' AND LOWER(scope) <> 'desktop:pet'`,[]);
+}
+
+function readMapFacts(ports:Stars, ctx:MapContext) {
+  const {db,getGroupMemory}=ports;
+  const {cleanGid,isPriv,nodeMap,addNode,nowMs,nodes,maxTotalNodes}=ctx;
+  const rows=visibleFacts(ports,ctx);
+  const overview=!cleanGid && !isPriv;
+  const initialCap=Math.min(65,Math.max(0,maxTotalNodes-nodes.length-10));
+  if (!initialCap) return [];
+  const globalRows=overview ? globalMix(db,Math.max(1,Math.floor(initialCap*.25))) : [];
   const extra=globalRows.length && !nodeMap.has('group:global') ? 1 : 0;
   const factRows=balanceFacts(rows,globalRows,Math.min(65,maxTotalNodes-nodes.length-10-extra),overview);
 

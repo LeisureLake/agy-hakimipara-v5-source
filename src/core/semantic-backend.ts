@@ -259,6 +259,7 @@ export function maskSemanticAuxConfig(cfg: Settings = DEFAULT_SEMANTIC_AUX_CONFI
     historyEmbedTimeoutMs: c.historyEmbedTimeoutMs,
     llmSilenceJudgeEnabled: c.llmSilenceJudgeEnabled,
     ...(Object.prototype.propertyIsEnumerable.call(c,'memoryModelBackend') ? {
+    autoPromoteGlobalKnowledge:c.autoPromoteGlobalKnowledge===true,
     memoryModelBackend:c.memoryModelBackend, memoryOpenaiModel:c.memoryOpenaiModel,
     memoryOpenaiBaseUrl:c.memoryOpenaiBaseUrl, memoryAntigravityModel:c.memoryAntigravityModel,
     hasMemoryOpenaiApiKey:Boolean(c.memoryOpenaiApiKey),memoryModelFallbackToDefault:c.memoryModelFallbackToDefault,

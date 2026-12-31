@@ -128,3 +128,9 @@ inOrder 是多个模块复用的任务队列。本轮这四个队列调用点只
 - 抖音配置保存成功且禁用时调用原有停止流程，先撤销计时器，再按既有行为暂停播放。只有正在播放且有历史时才走现有同步日报落盘，不在每轮轮询增加写入。保留关停前生成日报的兼容语义，实际慢盘耗时未测。若改为后台高频自动切换或有长尾证据，应先处理报告和状态写入顺序再迁移。
 
 均保留 potential-main 分类，不更改同步位置、线程判定或上限。独立用例见 audit-search123、audit-presets123 和 audit-social123。
+
+## Issues 126 · 夜间任务心跳
+
+人工核对 blocking94.tsv 的三条旧边和六条新边。原 runQueuedMember 的计时器和 heartbeatTask 调用移至 withTaskHeartbeat，原 finishNightlyMember 调用移至其回调。runQueuedMember 与慢队列的睡眠归纳、死信重放共用同一处理函数。慢队列串行取任务，不并发开启多个心跳。原 SQLite 语句仍是按任务 ID、running 状态和 attempts 限定的一次更新时间写入。新增的两种任务运行超过 30 秒时会产生额外写入，不在每条消息上执行，不跨模型等待持有事务。
+
+测试 tools/audit-issues126.test.mjs 用模拟时钟验证抛错后清理，不能推断磁盘锁等待为零。仍有 SQLite 同步写的风险。若提高频率、改为并行、增加语句或变更 SQLite 等待策略应撤销该核定并实测。安装清单仅加入 sleep-knowledge.js，第 284 点路径校验逻辑未变，按实际编译产物重新采样。

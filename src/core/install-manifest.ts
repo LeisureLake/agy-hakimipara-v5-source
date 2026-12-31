@@ -133,7 +133,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
     'memory-event-writes.js', 'memory-event-recovery.js', 'bill-projection.js', 'console-sections.js', 'memory-storage.js', 'memory-records.js',
     'memory-search.js', 'semantic-memory-channel.js', 'memory-housekeeping.js', 'sleep-async-member.js', 'sleep-batches.js',
     'sleep-cursors.js', 'sleep-nightly.js', 'sleep-profile.js', 'sleep-queries.js',
-    'sleep-types.js', 'idiom-online.js', 'slang-matching.js', 'slang-scope.js',
+    'sleep-types.js', 'sleep-knowledge.js', 'idiom-online.js', 'slang-matching.js', 'slang-scope.js',
     'tabletop-soups-first.js', 'tabletop-soups-second.js', 'qq-context.js',
   ),
   ['src', 'bridge', 'v5-qq-transport.js'],

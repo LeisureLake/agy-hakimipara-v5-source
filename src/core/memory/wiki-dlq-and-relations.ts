@@ -1,3 +1,4 @@
+import { sleepFactWriter } from '../v5/sleep-knowledge.js';
 import type { Id, Row, Fact, Group, Events, Consolidate, Ports } from './wiki-dlq-and-relations-contracts.js';
 export type { Row, Fact, Group, Ports } from './wiki-dlq-and-relations-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
@@ -519,7 +520,7 @@ function createReplay(
           return { ok: false, id: jobId, error: 'dlq_source_changed_retry' };
         const privM = /^(?:(?:qq|wechat):)?private:(\d+)/i.exec(sc);
         const isPriv = Boolean(privM);
-        const ownerUid = privM ? privM[1]! : '';
+        const prepare=sleepFactWriter(sc,fw.events,nowMs);
         for (const f of Array.isArray(out?.facts) ? out.facts : []) {
           const gCheck = groundSleepFact(f?.content, fw.events);
           if (!gCheck.ok) {
@@ -533,20 +534,11 @@ function createReplay(
             );
             continue;
           }
-          const added = addFact({
-            scope: sc,
-            kind: 'llm_sleep',
-            source: 'sleep_llm',
-            category: f.category || '其他',
-            factKey: f.factKey || '',
-            ownerUid: f.ownerUid || ownerUid,
-            visibility: isPriv ? 'dm' : 'public',
-            content: f.content,
-            hooks: f.hooks,
-            quote: gCheck.quote,
-            importance: f.importance || 3,
-            nowMs,
-          });
+          const prepared=prepare(f,gCheck.quote || '');
+          const added=addFact(prepared);
+          if (added.ok && prepared.scope==='global' && sc!=='global') {
+            writeAudit('promote','fact',sc,prepared.factKey,'公共知识卡片',nowMs);
+          }
           if (added.ok && !added.merged) factsAdded += 1;
         }
         if (!isPriv && out?.summary) saveGroupMemory({ scope: sc, summary: out.summary, nowMs });

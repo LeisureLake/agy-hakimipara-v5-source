@@ -8,6 +8,7 @@ export interface Fallback {
 }
 
 export interface MemoryOptions {
+  autoPromoteGlobalKnowledge?: boolean;
   memoryModelBackend:'inherit'|'antigravity'|'openai-compatible';
   memoryAntigravityModel:string;
   memoryOpenaiBaseUrl:string;
