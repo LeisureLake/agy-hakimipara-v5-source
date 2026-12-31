@@ -84,3 +84,38 @@ test('#390 slow task heartbeat is cleared even after an error',async t=>{
   t.mock.timers.tick(60000);
   assert.deepEqual(beats,[task]);
 });
+
+import {DatabaseSync} from 'node:sqlite';
+test('#389 balanced graph keeps fresh global knowledge, separates platforms and excludes private rows',async t=>{
+  const stateDir=await mkdtemp(join(tmpdir(),'map126-'));
+  const mem=createSqliteMemoryEngine({stateDir,log(){}});
+  t.after(async()=>{mem.close();await rm(stateDir,{recursive:true,force:true,maxRetries:4});});
+  const db=new DatabaseSync(join(stateDir,'memory-v2.sqlite'));
+  try{
+    const stmt=db.prepare('INSERT INTO memory_facts(scope,category,content,importance,created_at,updated_at,visibility) VALUES(?,?,?,?,?,?,?)');
+    const add=(scope,category,text,score,visibility='public')=>stmt.run(scope,category,text,score,Date.now(),Date.now(),visibility);
+    for(let i=0;i<95;i++){
+      add('group:42','群友画像','member'+i,5);
+      add(i%2?'group:42':'qq:group:42','技术','qq'+i,3);
+      add('wechat:group:42','技术','wx'+i,2);
+      add('global','知识卡片','hot'+i,4);
+    }
+    add('global','知识卡片','fresh',1);
+    add('private:123','其他','secret',5);
+    add('desktop:pet','其他','secret',5);
+    add('global','其他','secret',5,'dm');
+  } finally {db.close();}
+  const facts=(opts={})=>mem.getStarMapGraph(opts).nodes.filter(x=>x.type==='fact');
+  const all=facts();
+  assert.equal(all.length,65);
+  assert.ok(all.some(x=>x.content==='fresh'));
+  assert.ok(all.every(x=>x.content!=='secret'));
+  assert.ok(all.filter(x=>x.category==='群友画像').length<=16);
+  const count=p=>all.filter(x=>x.content.startsWith(p)).length;
+  assert.ok(count('wx')>0 && Math.abs(count('wx')-count('qq'))<=1);
+  const small=facts({limitNodes:30});
+  assert.ok(small.length>0 && small.filter(x=>x.scope==='global').length<=Math.ceil(small.length/4));
+  const local=facts({groupId:'42'});
+  assert.ok(local.length && local.every(x=>['group:42','qq:group:42'].includes(x.scope)));
+  assert.ok(local.filter(x=>x.category==='群友画像').length<=Math.ceil(local.length*.35));
+});

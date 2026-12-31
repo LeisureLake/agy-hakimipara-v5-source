@@ -319,6 +319,45 @@ function addRelations(
     }
   }
 }
+// Rank lightweight keys first. Never fetch the text of the entire history.
+function sampledFacts(db:Database, where:string, args:(number|string)[]) {
+  return prepareFor(db)(`
+    WITH ranked AS (
+      SELECT id, category='群友画像' AS portrait,
+        ROW_NUMBER() OVER (
+          PARTITION BY CASE WHEN scope LIKE 'group:%' THEN 'qq:'||scope ELSE scope END,
+                       category='群友画像'
+          ORDER BY importance DESC, hits DESC, updated_at DESC, id DESC
+        ) AS turn
+      FROM memory_facts WHERE archived=0 AND (${where})
+    ), chosen AS (
+      SELECT id,turn,portrait FROM ranked ORDER BY portrait, turn, id DESC LIMIT 130
+    )
+    SELECT f.* FROM chosen c JOIN memory_facts f ON f.id=c.id
+    ORDER BY c.portrait,c.turn,f.id DESC
+  `).all(...args);
+}
+
+function globalMix(db:Database, cap:number) {
+  const base = "SELECT * FROM memory_facts WHERE scope='global' AND archived=0 AND COALESCE(visibility,'public')<>'dm' ";
+  const hot=prepareFor(db)(base+'ORDER BY importance DESC,hits DESC,updated_at DESC,id DESC LIMIT 25').all();
+  const fresh=prepareFor(db)(base+'ORDER BY updated_at DESC,id DESC LIMIT 15').all();
+  const split=Math.floor(cap*.7);
+  const mixed=[...hot.slice(0,split),...fresh,...hot.slice(split)];
+  return [...new Map(mixed.map(f=>[f.id,f])).values()];
+}
+
+function balanceFacts(rows:ReturnType<typeof sampledFacts>, globals:ReturnType<typeof globalMix>, limit:number, overview:boolean) {
+  const quota=Math.max(1,Math.floor(limit*.25));
+  const portraits=rows.filter(f=>f.category==='群友画像');
+  const other=rows.filter(f=>f.category!=='群友画像');
+  const reserved=globals.slice(0,quota);
+  const portraitCap=Math.floor(limit*(overview ? .25 : .35));
+  const count=Math.min(portraitCap,portraits.length);
+  const selected=other.slice(0,Math.max(0,limit-reserved.length-count));
+  return [...reserved,...selected,...portraits.slice(0,count),...globals.slice(quota),...portraits.slice(count)].slice(0,limit);
+}
+
 function readMapFacts(
   {
     ensureOwnerFirstEraSynced,
@@ -330,7 +369,7 @@ function readMapFacts(
     db,
     getGroupMemory,
   }: Stars,
-  { cleanGid, privUid, privIsWc, privCompatScopes, isPriv, nodeMap, addNode, nowMs }: MapContext,
+  { cleanGid, privUid, privIsWc, privCompatScopes, isPriv, nodeMap, addNode, nowMs, nodes, maxTotalNodes }: MapContext,
 ) {
   // 4. L1 事实星点 + 归属连线 + 共享属性键/罕见词橙色弱共振边
   ensureOwnerFirstEraSynced();
@@ -341,36 +380,21 @@ function readMapFacts(
   const privFactOwnerWhere = privUid
     ? buildClusterWhereSql(getIdentityCluster(privUid, privIsWc).members, 'owner_uid', 'scope')
     : { sql: '1 = 0', args: [] };
-  const factRows =
-    factScopeFilter.length > 0
-      ? prepareFor(db)(
-          `
-          SELECT * FROM memory_facts
-          WHERE archived = 0 AND COALESCE(visibility, 'public') <> 'dm'
-            AND scope IN (${factScopeFilter.map(() => '?').join(', ')})
-          ORDER BY importance DESC, hits DESC, updated_at DESC
-          LIMIT 65
-        `,
-        ).all(...factScopeFilter)
-      : privCompatScopes.length > 0
-        ? prepareFor(db)(
-            `
-              SELECT * FROM memory_facts
-              WHERE archived = 0
-                AND (scope IN (${privCompatScopes.map(() => '?').join(', ')}) OR (COALESCE(visibility, 'public') <> 'dm' AND ${privFactOwnerWhere.sql}))
-              ORDER BY importance DESC, hits DESC, updated_at DESC
-              LIMIT 65
-            `,
-          ).all(...privCompatScopes, ...privFactOwnerWhere.args)
-        : prepareFor(db)(
-            `
-              SELECT * FROM memory_facts
-              WHERE archived = 0
-                AND (${isPriv ? '1 = 1' : "COALESCE(visibility, 'public') <> 'dm' AND scope NOT LIKE 'private:%' AND scope NOT LIKE '%:private:%' AND LOWER(scope) <> 'desktop:pet'"})
-              ORDER BY importance DESC, hits DESC, updated_at DESC
-              LIMIT 65
-            `,
-          ).all();
+  const overview=!cleanGid && !isPriv;
+  const initialCap=Math.min(65,Math.max(0,maxTotalNodes-nodes.length-10));
+  if (!initialCap) return [];
+  const globalRows=overview ? globalMix(db,Math.max(1,Math.floor(initialCap*.25))) : [];
+  const visible="COALESCE(visibility,'public') <> 'dm'";
+  const slots=(values:string[])=>values.map(()=>'?').join(',');
+  const rows=factScopeFilter.length
+    ? sampledFacts(db,`${visible} AND scope IN (${slots(factScopeFilter)})`,factScopeFilter)
+    : privCompatScopes.length
+      ? sampledFacts(db,`scope IN (${slots(privCompatScopes)}) OR (${visible} AND ${privFactOwnerWhere.sql})`,
+          [...privCompatScopes,...privFactOwnerWhere.args])
+      : sampledFacts(db,isPriv ? '1=1' : `${visible} AND scope <> 'global' AND scope NOT LIKE 'private:%'
+          AND scope NOT LIKE '%:private:%' AND LOWER(scope) <> 'desktop:pet'`,[]);
+  const extra=globalRows.length && !nodeMap.has('group:global') ? 1 : 0;
+  const factRows=balanceFacts(rows,globalRows,Math.min(65,maxTotalNodes-nodes.length-10-extra),overview);
 
   if (!cleanGid && factRows.some((f) => f.scope === 'global') && !nodeMap.has('group:global')) {
     const gmGlobal = getGroupMemory('global');
