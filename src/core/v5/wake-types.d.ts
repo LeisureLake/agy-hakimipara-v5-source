@@ -90,7 +90,7 @@ export type Config = { wechat?: { ownerId?: Id } } & Scheduler['cfg'] &
       context?: { recentLimit?: number; unreadLimit?: number };
       affection?: { enabled?: boolean; llmEvalEnabled?: boolean; injectPromptStyle?: boolean };
       wake?: { chineseThinkingEnabled?: boolean };
-      sticker?: { privateStealHint?: boolean; sendProbability?: number };
+      sticker?: { privateStealHint?: boolean; sendProbability?: number; collect?: { enabled?: boolean } };
       fastPath?: {
         lazyToolGuides?: boolean;
         scopedReadOnlyMcp?: boolean | 'auto';

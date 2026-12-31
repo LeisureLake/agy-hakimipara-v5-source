@@ -18,6 +18,7 @@ type GeneratedImage = DeliveryTarget & {
 };
 type WebImage = DeliveryTarget & { imageUrl?: string; fallbackUrl?: string; caption?: string };
 type CollectionInput = {
+  checkLearning?: () => void;
   messageId?: unknown;
   imageUrl?: string;
   fallbackUrl?: string;

@@ -1,0 +1,13 @@
+{
+  "id": "music-policy",
+  "name": "点歌 · 来源与分享偏好",
+  "version": "1.0.0",
+  "api": 1,
+  "minPluginVersion": "5.0.0-rc.2",
+  "description": "双源自动搜索中为同分候选指定优先平台，可选在自动分享时改用链接。无需读取歌名、会话或账号。",
+  "author": "HakimiPara contributors",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "module": "daily",
+  "capabilities": [],
+  "hostAccess": ["policy"]
+}

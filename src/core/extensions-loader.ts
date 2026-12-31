@@ -163,7 +163,7 @@ export function createExtensionManager(options: ManagerOptions = {}) {
     },
     getStats,
   };
-  base.services.bindPolicies(manager,runAction);
+  base.services.bindPolicies(manager,runAction,base.configsById);
   controls.set(manager,{
     repeatRules:()=>base.services.repeatRules(base.configsById),
     setHostAccess:base.services.setHostAccess,

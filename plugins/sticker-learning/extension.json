@@ -1,0 +1,15 @@
+{
+  "id": "sticker-learning",
+  "name": "表情学习规则",
+  "version": "1.0.0",
+  "api": 1,
+  "minPluginVersion": "5.0.0-rc.2",
+  "description": "限制 AI 收藏表情的场景和来源，保留原有表情库与手动导入。",
+  "author": "HakimiPara contributors",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "module": "daily",
+  "capabilities": [],
+  "hostAccess": [
+    "policy"
+  ]
+}

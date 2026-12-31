@@ -229,6 +229,7 @@ export function createCollectionFinalizer(
           if (current && isEligiblePreDedupEntry(current)) dupMatch = matchPreDedupCandidate(current);
         }
       }
+      opts.checkLearning?.();
       if (dupMatch?.entry?.id) {
         const dupId = dupMatch.entry.id;
         const dupScope = getStickerPrivacyScope(dupMatch.entry);

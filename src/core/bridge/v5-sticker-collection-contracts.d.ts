@@ -4,6 +4,7 @@ export type Id = string | number;
 type Media = { kind: string; [key: string]: unknown };
 type Payload = { buffer: Buffer };
 export type Request = {
+  checkLearning?: () => void;
   messageId?: unknown;
   seq?: Id;
   imageUrl?: string;

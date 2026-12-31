@@ -177,8 +177,10 @@ function setMarketInstallSpinning(id: string, spinning: boolean) {
 async function installMarketBundle(mode:string) {
   if (marketBusy) return;
   if (mode === 'lite') return uiAlert('轻量组合无需加装插件。现有插件保持不变。');
-  if (mode !== 'standard' && mode !== 'full') return;
-  const packages = [['idiom-analyzer','成语解析'], ['repeat-chain','群聊复读']] as [string,string][];
+  if (mode !== 'standard' && mode !== 'full' && mode !== 'enhanced') return;
+  const packages:[string,string][] = mode === 'enhanced'
+    ? [['music-policy','点歌偏好'],['fact-check-policy','事实核查降噪'],['sticker-learning','表情学习']]
+    : [['idiom-analyzer','成语解析'], ['repeat-chain','群聊复读']];
   if (mode === 'full') packages.push(['video-extractor','外链视频'], ['search-ranking','搜索排序']);
   if (!await uiConfirm('从本地随包目录补装以下插件？\n'+packages.map(p=>p[1]).join('、')+'\n已有插件原样保留，不会自动授权。')) return;
   await runMarketOperation(async()=>{

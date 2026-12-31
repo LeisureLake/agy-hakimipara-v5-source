@@ -1,0 +1,15 @@
+{
+  "id": "fact-check-policy",
+  "name": "基米求真 · 自动降噪",
+  "version": "1.0.0",
+  "api": 1,
+  "minPluginVersion": "5.0.0-rc.2",
+  "description": "减少 QQ 群长图文分享引起的自动求真，保留手动求真和风险提示。",
+  "author": "HakimiPara contributors",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "module": "daily",
+  "capabilities": [],
+  "hostAccess": [
+    "policy"
+  ]
+}

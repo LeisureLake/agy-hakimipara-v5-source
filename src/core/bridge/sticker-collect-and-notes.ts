@@ -232,6 +232,7 @@ function createCollector(
     const assertSendAllowed = captureSendGuard(key, { ai: true, explicitAllow: Boolean(primaryUrl) });
     const st = getSocialV2State(key);
     const rawBuf = await loadStickerImage({ primaryUrl, altUrl, messageRef, st, imageIndex });
+    opts.checkLearning?.();
     const liveFfmpegFromCfg = syncLiveFfmpegPathFromDisk(cfg);
     const extraRoot = String(cfg?.wechat?.whaleWebhook?.managedLauncher?.installDir || '').trim();
     const ffmpegPath =
@@ -250,6 +251,7 @@ function createCollector(
       throw new Error(comp.error || '图片压缩失败，无法收藏');
     }
 
+    opts.checkLearning?.();
     assertSendAllowed();
     const collectionScope = key ? normalizeNoteScope(key) : 'global';
     const rawMd5 = crypto.createHash('md5').update(rawBuf).digest('hex').toUpperCase();
@@ -257,6 +259,7 @@ function createCollector(
     const shared = opts.forceDuplicate === true ? undefined : inFlightCollects.get(inflightKey);
     if (shared) {
       const sharedRes = await shared.catch(() => null);
+      opts.checkLearning?.();
       if (sharedRes?.emojiId) {
         recordCollectionNotes(sharedRes.emojiId);
         const latestShared = findSticker(getStickerEntries(), sharedRes.emojiId) || sharedRes.entry;

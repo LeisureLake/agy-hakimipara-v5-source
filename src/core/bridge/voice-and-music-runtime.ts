@@ -31,6 +31,7 @@ type Send = {
 type Song = {
   platform: string;
   platformName: string;
+  linkOnly?: boolean;
   songId?: Id;
   id: Id;
   title: string;
@@ -55,7 +56,7 @@ interface Services {
   ROOT: string;
   getCfg(): { socialV2?: { voice?: Voice; send?: Send } };
   getState(): { sessions?: Record<string, string> };
-  getMusicClient(): { resolveSongForShare(input: unknown, opts: { platform: string }): Promise<Song> };
+  getMusicClient(): { resolveSongForShare(input: unknown, opts: { platform: string; format?: string }): Promise<Song> };
   getBotForKey(key: string): {
     peerId?: string;
     call(
@@ -538,7 +539,7 @@ function createMusicDelivery({
     format: NonNullable<Share['format']>,
   ) {
     // QQ may acknowledge a card that the receiver cannot render.
-    const linkOnly = format === 'link' || (format === 'auto' && chatPlat === 'qq' && song.platform === 'qq');
+    const linkOnly = format === 'link' || (format === 'auto' && (song.linkOnly || (chatPlat === 'qq' && song.platform === 'qq')));
     let deliveryMode = 'card';
     let messageId = null;
     const activeBot = getBotForKey(key);
@@ -704,7 +705,7 @@ function createMusicShare(
       throw rateErr;
     }
 
-    const song = await musicClient.resolveSongForShare(targetInput, { platform });
+    const song = await musicClient.resolveSongForShare(targetInput, { platform, format });
     for (let i = 0; i < neededSlots; i++) st.sendTimes.push(now);
     if (st.sendTimes.length > 500) st.sendTimes = st.sendTimes.slice(-500);
 

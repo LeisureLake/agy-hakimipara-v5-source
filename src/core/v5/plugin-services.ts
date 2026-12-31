@@ -66,7 +66,12 @@ const policies = new WeakMap<object, Open>();
 export function openPolicy(manager: object | null | undefined, id:string) {
   return manager ? policies.get(manager)?.(id) : undefined;
 }
-const policyIds = new Set(['idiom-analyzer','video-extractor','repeat-chain','search-ranking']);
+const policyIds = new Set(['idiom-analyzer','video-extractor','repeat-chain','search-ranking','music-policy','fact-check-policy','sticker-learning']);
+type LearningRules = {epoch:AbortSignal;groupsOnly:boolean;messageOnly:boolean;requireRemark:boolean};
+const learning = new WeakMap<object,()=>LearningRules|null|undefined>();
+export function stickerLearningRules(manager:object|null|undefined){
+  return manager ? learning.get(manager)?.() : undefined;
+}
 function image(value:unknown) {
   if(typeof value!=='string'||value.length>262144||!/^[a-zA-Z0-9+/]+={0,2}$/.test(value))return;
   const bytes=Buffer.from(value,'base64');
@@ -144,7 +149,7 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
       if(registry.has(id)) {
         absent.delete(id);
         // Synchronous group handling must know about an earlier opt-in even when disabled.
-        if (id==='repeat-chain' && await adoptedPolicy(id)) adopted.set(id,true);
+        if ((id==='repeat-chain'||id==='sticker-learning') && await adoptedPolicy(id)) adopted.set(id,true);
       }
       else if(!absent.has(id)){
         if(await adoptedPolicy(id) && adopted.has(id))await revokeRemoved(id);
@@ -247,7 +252,17 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
     } catch { return {reply:current()?'插件服务暂不可用':''}; }
   }
   function close(){ for(const id of entries.keys()) forget(id); }
-  return {repeatRules:repeatRules(adopted,entries,active),bindPolicies:(manager:object,run:PolicyAction)=>bindCommandPolicies(manager,run,adoptedPolicy,entries,active),describe,refresh,invalidate,close,execute,capture,setHostAccess,bindModel(fn:PluginModel){model=fn;}};
+  return {repeatRules:repeatRules(adopted,entries,active),bindPolicies:(manager:object,run:PolicyAction,settings:ReadonlyMap<string,Row>)=>{
+    bindCommandPolicies(manager,run,adoptedPolicy,entries,active);
+    learning.set(manager,()=>{
+      const id='sticker-learning';
+      if(!adopted.get(id))return undefined;
+      const entry=entries.get(id);
+      if(!entry || !active(entry.plugin) || !entry.granted.includes('policy'))return null;
+      const cfg=settings.get(id);
+      return {epoch:entry.generation.signal,groupsOnly:cfg?.groupsOnly===true,messageOnly:cfg?.messageOnly===true,requireRemark:cfg?.requireRemark===true};
+    });
+  },describe,refresh,invalidate,close,execute,capture,setHostAccess,bindModel(fn:PluginModel){model=fn;}};
 }
 
 function repeatRules(adopted:ReadonlyMap<string,boolean>,entries:ReadonlyMap<string,Entry>,active:(plugin:Plugin)=>boolean){

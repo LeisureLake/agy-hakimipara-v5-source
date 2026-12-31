@@ -8,7 +8,7 @@ import { buildSuspectedMemeTurnHint, hasConfirmedLocalSlangMatch } from '../meme
 import { resolveTurnComposerOwnerContext } from '../v5/turn-rollover.js';
 import { sniffWakePromptIntents } from '../v5/wake-intents.js';
 
-import { buildStickerContext, buildStickerStrategyHint, evaluateStickerTurnGate } from '../sticker-lib.js';
+import { buildStickerContext, buildStickerStrategyHint, evaluateStickerTurnGate, stickerLearningGate } from '../sticker-lib.js';
 import { evaluateKaomojiTurnGate, buildKaomojiPromptLine } from '../kaomoji-lib.js';
 import { buildQqFacePromptHint, isQqFaceEnabled, normalizeQqFaceConfig } from '../qq-faces.js';
 import { managedStudio } from '../v5/studio-fallback.js';
@@ -32,7 +32,7 @@ type MediaContext = {
   specBundle: ReturnType<Runtime['consumeSpeculativeWakeBundleV2']>;
   hasNativeSearchWeb: boolean;
 };
-import { isPrivateSessionKey } from '../platform-key.js';
+import { isGroupSessionKey, isPrivateSessionKey } from '../platform-key.js';
 function captureMediaSources(
   deps: Pick<Ports,
   | 'cfg' | 'refImageStore' | 'agyDailySchedule' | 'stickerVectorIndex'
@@ -309,12 +309,18 @@ function buildImageReferences(
   const refImageLine = hint ? `${hint}\n\n` : '';
   return { turnRefs, refImageLine };
 }
+function allowStickerLearning({cfg, extensionManager, v2ToolEnabled}: Pick<MediaSources, 'cfg'|'extensionManager'|'v2ToolEnabled'>, key: string) {
+  const sticker = cfg.socialV2?.sticker;
+  if (sticker?.enabled === false || sticker?.collect?.enabled === false || !v2ToolEnabled('collectSticker')) return false;
+  return typeof stickerLearningGate(extensionManager, isGroupSessionKey(key)) === 'function';
+}
+
 function buildDeliveryHints(
   { cfg, v2ToolEnabled, resolveSessionRole, botPermissions, autoVoiceRng, checkOwnerChat, extensionManager }: MediaSources,
   { st, key, reason }: MediaContext,
   { intentSniff }: ReturnType<typeof inspectWakeMedia>,
 ) {
-  const canStealSticker = cfg.socialV2?.sticker?.enabled !== false && v2ToolEnabled('collectSticker');
+  const canStealSticker = allowStickerLearning({cfg, extensionManager, v2ToolEnabled}, key);
   const unreadImgIds = canStealSticker
     ? [
         ...new Set(

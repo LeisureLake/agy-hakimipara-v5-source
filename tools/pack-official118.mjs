@@ -8,7 +8,7 @@ import {developerCheck} from '../.runtime-ts/src/v5/developer-check.js';
 import {auditExtensionFileEntries} from '../.runtime-ts/src/extension-publisher.js';
 
 export async function packOfficial(id, version){
-  assert.ok(['idiom-analyzer','video-extractor','repeat-chain','search-ranking'].includes(id));
+  assert.ok(['idiom-analyzer','video-extractor','repeat-chain','search-ranking','music-policy','fact-check-policy','sticker-learning'].includes(id));
   const files=new Map();
   for(const name of ['extension.json','index.mjs','README.md','LICENSE']){
     const bytes=await readFile(new URL('../plugins/'+id+'/'+name,import.meta.url));
@@ -33,7 +33,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const folder=resolve('.data/official118');
   await mkdir(folder,{recursive:true});
   const checks=[];
-  for(const id of ['idiom-analyzer','video-extractor','repeat-chain','search-ranking']){
+  for(const id of ['idiom-analyzer','video-extractor','repeat-chain','search-ranking','music-policy','fact-check-policy','sticker-learning']){
     const {bytes,version,sha256}=await packOfficial(id);
     const file=id+'-'+version+'.zip';
     await writeFile(join(folder,file),bytes);

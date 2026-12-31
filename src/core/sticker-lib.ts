@@ -1,3 +1,4 @@
+import { stickerLearningRules } from './v5/plugin-services.js';
 import { truncateText } from './md-to-plain.js';
 import type { Normalized, Options, NotePatch, Sticker } from './v5/sticker-records.js';
 export type { Sticker };
@@ -867,4 +868,25 @@ export function markStickerUsed(entries: unknown[], id: string, context = '') {
   if (!next) return { entries: list, entry: null };
   list[idx] = next;
   return { entries: list, entry: next };
+}
+
+/** Only the collection endpoint knows the requested source; the wake prompt checks the scope. */
+export function stickerLearningGate(manager: object | null | undefined, group: boolean, source?: {external:boolean; hasRemark:boolean}) {
+  function denied(rules: ReturnType<typeof stickerLearningRules>) {
+    if (rules === null) return '表情学习已暂停，请检查插件开关和授权';
+    if (rules?.groupsOnly && !group) return '表情学习仅限群聊';
+    if (source) {
+      if (rules?.messageOnly && source.external) return '表情学习仅允许当前会话消息中的图片';
+      if (rules?.requireRemark && !source.hasRemark) return '表情学习需要填写备注';
+    }
+    return '';
+  }
+  const rules = stickerLearningRules(manager);
+  const error = denied(rules);
+  if (error) return error;
+  // A settings edit can tighten the policy without changing the plugin generation.
+  return () => {
+    const current = stickerLearningRules(manager);
+    if (current?.epoch !== rules?.epoch || denied(current)) throw Error('表情学习授权已变更');
+  };
 }

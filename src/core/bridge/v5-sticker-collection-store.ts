@@ -185,6 +185,7 @@ export function createCollectionStore(services: Pick<Services,
     const { bot, cfg, comp, key, collectionScope } = job;
     let emojiId = '';
     let officialErrMsg = '';
+    job.opts.checkLearning?.();
     const canTryOfficial = Boolean(bot?.isConnected || cfg.onebot?.httpUrl);
     if (canTryOfficial) {
       try {
@@ -231,8 +232,8 @@ export function createCollectionStore(services: Pick<Services,
         }
       }
     }
-    return emojiId
-      ? commitOfficial(job, emojiId, stampCollectedScope)
-      : commitLocal(job, officialErrMsg, stampCollectedScope);
+    if (emojiId) return commitOfficial(job, emojiId, stampCollectedScope);
+    job.opts.checkLearning?.();
+    return commitLocal(job, officialErrMsg, stampCollectedScope);
   };
 }

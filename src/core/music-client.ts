@@ -8,8 +8,9 @@ import { resolveDataDir } from './runtime-paths.js';
 import { validateFetchUrl } from './safe-fetch.js';
 import { proxyAwareFetch } from './system-proxy.js';
 import { createListening } from './v5/music-listen.js';
-import { createProviders } from './v5/music-services.js';
+import { createProviders, openMusicPreferences } from './v5/music-services.js';
 interface ServiceOptions {
+  extensionManager?: object;
   dataDir?: string;
   log?: (text: string) => void;
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
@@ -536,6 +537,7 @@ function createRuntime(paths: ServicePaths) {
   };
 }
 export function createMusicClient({
+  extensionManager,
   dataDir = resolveDataDir(),
   log = () => {},
   fetchImpl = proxyAwareFetch,
@@ -550,14 +552,18 @@ export function createMusicClient({
   const { loadCredentials, saveCredentials, getMaskedCredentialStatus, resolveShortRedirectTarget } = runtime;
   const providers = createProviders(runtime);
   const {
-    searchMusic,
     fetchNeteaseSongDetail,
     fetchQqSongDetail,
     resolveNeteaseAudioStream,
     resolveQqAudioStream,
   } = providers;
+  async function searchMusic(query: string, opts?: Parameters<typeof providers.searchMusic>[1]) {
+    const policy = !opts?.platform || opts.platform === 'auto' ? await openMusicPreferences(extensionManager) : undefined;
+    return providers.searchMusic(query, opts, policy);
+  }
   const listenMusic = createListening({
     ...providers,
+    searchMusic,
     resolveShortRedirectTarget,
     formatDurationMmSs,
     normalizeMusicClipSec,
@@ -565,7 +571,7 @@ export function createMusicClient({
     mediaCacheDir,
     log,
   });
-  async function resolveSongForShare(targetOrQuery: string, { platform = 'auto' } = {}) {
+  async function findShareSong(targetOrQuery: string, platform: string, policy: Awaited<ReturnType<typeof openMusicPreferences>>) {
     let parsed = extractMusicTargetFromInput(targetOrQuery);
     if (parsed.kind === 'empty') throw new Error('请提供要分享的歌曲名称、链接或 ID');
     if (parsed.kind === 'redirect') {
@@ -577,9 +583,10 @@ export function createMusicClient({
     } else if (parsed.kind === 'qq') {
       song = await fetchQqSongDetail({ songMid: parsed.songMid, songId: parsed.songId });
     } else {
-      const searchRes = await searchMusic(
+      const searchRes = await providers.searchMusic(
         (parsed.kind === 'search' && parsed.query) || String(targetOrQuery),
         { platform, limit: 5 },
+        policy,
       );
       const candidate = searchRes.items?.[0];
       if (!candidate) throw new Error(`未搜到可分享的歌曲：${targetOrQuery}`);
@@ -597,6 +604,13 @@ export function createMusicClient({
             )
           : await fetchNeteaseSongDetail(candidate.id).catch(() => candidate);
     }
+    return song;
+  }
+
+  async function resolveSongForShare(targetOrQuery: string, { platform = 'auto', format = 'card' } = {}) {
+    const policy = await openMusicPreferences(extensionManager);
+    const song = await findShareSong(targetOrQuery, platform, policy);
+    if (format === 'auto' && policy?.()?.linkOnly) return { ...song, audioStreamUrl: '', linkOnly: true };
     let audioStreamUrl = '';
     try {
       const st =

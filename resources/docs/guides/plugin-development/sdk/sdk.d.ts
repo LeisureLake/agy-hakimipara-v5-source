@@ -12,7 +12,9 @@ export interface CommandContext extends Context {
 export interface Message extends Context { text:string }
 export interface Wake extends Context { recentUserText?:string; isOwnerSession?:boolean }
 export interface Tick { nowMs:number; minuteKey:string; config:Context['config']; signal?:AbortSignal }
+/** policy only applies to host-defined integrations. Installation never grants access. */
 export type HostAccess = 'storage'|'model'|'media'|'policy';
+/** previousKey reads a legacy key within the same plugin and session. It never removes the legacy value. */
 export type HostRequest =
   | {kind:'get'|'increment'|'remove';key:string;previousKey?:string}
   | {kind:'set';key:string;value:string}

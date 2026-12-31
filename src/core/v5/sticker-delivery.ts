@@ -3,6 +3,7 @@ import { sessionSendConfig } from '../send-limits.js';
 import { truncateText } from '../md-to-plain.js';
 import {
   evaluateStickerTurnGate,
+  stickerLearningGate,
   filterStickerEntries,
   formatStickerList,
   stickerForScope,
@@ -388,6 +389,14 @@ export async function postSocialV2CollectSticker({
     sendJson({ ok: false, error: target.error }, target.status);
     return true;
   }
+  const checkLearning = stickerLearningGate(ctx.extensionManager, target.kind === 'group', {
+    external: Boolean(imageUrl || fallbackUrl),
+    hasRemark: typeof body.remark === 'string' && Boolean(remark),
+  });
+  if (typeof checkLearning === 'string') {
+    sendJson({ ok: false, error: checkLearning }, 403);
+    return true;
+  }
   const collectSticker = async () => {
     const st = ctx.getSocialV2State(key);
     const collectCfg = ctx.cfg.socialV2?.sticker?.collect ?? {};
@@ -412,6 +421,7 @@ export async function postSocialV2CollectSticker({
     if (st.stickerCollectTimes.length > 500) st.stickerCollectTimes = st.stickerCollectTimes.slice(-500);
     try {
       const result = await ctx.collectStickerV2(key, {
+        checkLearning,
         messageId: messageRef,
         imageIndex,
         imageUrl,
