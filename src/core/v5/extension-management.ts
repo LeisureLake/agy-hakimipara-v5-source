@@ -100,6 +100,7 @@ export function createReloadQueue(runtime: ExtensionServices) {
     for (const [k, v] of nextMap.entries()) {
       registry.set(k, v);
     }
+    await runtime.services.refresh(registry);
     return list();
   }
 
@@ -504,7 +505,10 @@ export function createExtensionAdmin<Stats>(
     if (!persistEnabled(clean,enabled)) {
       return {ok:false,error:'扩展启停状态保存失败，请检查文件或权限'};
     }
-    if (!enabled) discardObservations(clean);
+    if (!enabled) {
+      runtime.services.invalidate(clean);
+      discardObservations(clean);
+    }
     const wasEnabled = rec.enabled;
     rec.enabled = Boolean(enabled) && !rec.loadFailed;
     if (

@@ -15,6 +15,9 @@ interface UserMessage {
   time: number;
 }
 interface Reply {
+  face?: number;
+  image?: string;
+  checkCurrentTarget?: () => boolean;
   extensionId?: string | undefined;
   reply?: string | undefined;
   historySummary?: string | undefined;
@@ -91,7 +94,7 @@ interface Dependencies {
   ownerContext?: { isTargetKey?(key: string): boolean } | null;
   recordSentMessagesV2?(key: string, texts: string[]): void;
   saveSocialV2State?(opts: { key: string }): void;
-  sendToQQ(key: string, reply: string): Promise<unknown>;
+  sendToQQ(key: string, reply: string, options?: {segments?: {type:string;data:{id?:number;file?:string}}[];checkCurrentTarget?:()=>boolean}): Promise<unknown>;
   appendActivity?(text: string): void;
   log(text: string): void;
 }
@@ -466,6 +469,18 @@ async function dispatchSlash(input: Dispatch) {
     appendActivity,
     extSenderLabel,
   } = input;
+  async function deliver(result: Reply) {
+    const checkCurrentTarget=result.checkCurrentTarget;
+    if (checkCurrentTarget && !checkCurrentTarget()) return;
+    if (result.image && checkCurrentTarget) {
+      await sendToQQ(key,'',{checkCurrentTarget,segments:[{type:'image',data:{file:result.image}}]});
+    } else if (result.face!==undefined && checkCurrentTarget) {
+      await sendToQQ(key,'',{checkCurrentTarget,segments:[{type:'face',data:{id:result.face}}]});
+    } else if (result.reply) {
+      if (checkCurrentTarget) await sendToQQ(key,result.reply,{checkCurrentTarget});
+      else await sendToQQ(key,result.reply);
+    }
+  }
   const scopedExt = resolveScopedExtensionCommand(plainContent, extensionManager);
   if (scopedExt && typeof extensionManager.runCommand === 'function') {
     const scopedRes = await extensionManager.runCommand(scopedExt.innerCommand, extCtx, {
@@ -474,7 +489,7 @@ async function dispatchSlash(input: Dispatch) {
       extensionId: scopedExt.extensionId,
     });
     if (scopedRes?.handled) {
-      if (scopedRes.reply) await sendToQQ(key, scopedRes.reply);
+      await deliver(scopedRes);
       if (scopedRes.recordToHistory === true) {
         writeExtensionHistory(
           [
@@ -499,7 +514,7 @@ async function dispatchSlash(input: Dispatch) {
     admitEpoch: ticket.admitEpoch,
   });
   if (cmdRes?.handled) {
-    if (cmdRes.reply) await sendToQQ(key, cmdRes.reply);
+    await deliver(cmdRes);
     if (cmdRes.recordToHistory === true) {
       writeExtensionHistory(
         [

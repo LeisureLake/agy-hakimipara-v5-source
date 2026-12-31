@@ -85,3 +85,22 @@ audit-queue109 双连接实测，空队列、待办、过期任务三种场景�
 原测发现已完成的预热结果不能仅按图片源共享。现在先按事实核查允许的消息去重，再从受限批次生成任务。原 preCacheWakeSnapshotImages 循环到 loadSnapshotImages 改经 Array.from 映射回调，登记 callback 与 call 两条 potential-main 边。调用次数仍不超过 maxImages，未扩大等待或新增文件访问。若允许其他会话、未纳入快照的消息或超过图片数限制，必须重新审查。原测 batch5 与 audit-vision115 分别核验跨消息隔离和同批同源去重。
 
 控制台配置迁移、机器人权限和接入检查清单三个非首屏区域复用原压缩器，未新增资源读取。619–621 的源位置和表达式未变，使用本次构建重新采集 CSS 和解压器资源读取证据。
+
+
+## 第 116 轮 · 插件宿主服务
+
+核对 11 条 potential-main 调用关系，涉及 4 个入口。原有同步调用点和调用次数预算均不变。以下每行对应 blocking94.tsv 中的具名边，全部按照主线程执行审查。
+
+| 入口与定位 | 方向和次数 | 核对内容 |
+|---|---|---|
+| extension-execution / createCommandDispatch.dispatchCommand | call、repeat 各一条 → serviceReply | 沙箱和进程内两种命令分发。仅处理显式声明的宿主请求，普通命令不触发存储。 |
+| 同一 serviceReply | call → plugin-services / createPluginServices.execute | 根据宿主注册的命令所有者、授权代际和会话键检查，不接受插件指定的目标会话。 |
+| execute 和 storage | call → storage，call → atomic-json-writer / inOrder | 仅对当前插件当前会话的文件排队。读使用 promises.readFile；写使用 publishAtomicText 异步提交。每个文件限制 64 键、16 KiB。 |
+| routes/extensions-and-stickers / handleExtensions | call → setHostAccess，后者 call → inOrder | 控制台保存授权，失效旧代际。授权文件使用独立队列，拒绝过期指纹。 |
+| extension-management / createReloadQueue.doReload | call → refresh | 在装载、更换插件时核对入口摘要，不在每条普通消息上读盘。 |
+| refresh | repeat → inOrder，repeat → revokeRemoved | 仅在声明能力时异步读授权，卸载时删除授权。 |
+| revokeRemoved | call → inOrder | promises.rm 删除独立授权文件，保留会话数据。 |
+
+inOrder 是多个模块复用的任务队列。本轮这四个队列调用点只传异步文件操作，未引入同步回退。若将来加入同步读写、引入其他任务、扩大文件上限、改变触发频率或允许跨会话访问，必须撤销对应核定并重新采样。
+
+在当前独立构建执行 node --import ./tools/profile-io86.mjs --test --test-concurrency=1 tools/audit-plugin116.test.mjs tools/audit-portable80.test.mjs，设置 HAKIMI_IO_PROFILE 为独立空目录。使用 audit-io88 的 consume 核对编译摘要、实际调用位置和调用栈，另以 LITE86_ROUNDS=1 运行 node tools/bench-lite86.mjs，重新采集 139、235、239–247、284、631–632、X048–X049。仅更新这 16 个旧同步点的证据。共执行 10 项合成测试及一轮模式切换。旧配置写入前两轮最高分别为 1348 和 23492 微秒（位置 241，管理员配置保存，非每条消息执行）。本次复采位置 241 最高 2019 微秒，16 处最高 2333 微秒（位置 242）。保留此前结果，旧接口需要另行评估异步迁移。未匹配其余模块的调用不作为本次证据。计时不能推算生产磁盘延迟或长稳结果。

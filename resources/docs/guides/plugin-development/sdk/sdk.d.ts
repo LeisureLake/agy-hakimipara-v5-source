@@ -12,12 +12,20 @@ export interface CommandContext extends Context {
 export interface Message extends Context { text:string }
 export interface Wake extends Context { recentUserText?:string; isOwnerSession?:boolean }
 export interface Tick { nowMs:number; minuteKey:string; config:Context['config']; signal?:AbortSignal }
-export type Result = {handled?:boolean; reply?:string};
+export type HostAccess = 'storage'|'model'|'media';
+export type HostRequest =
+  | {kind:'get'|'increment'|'remove';key:string;previousKey?:string}
+  | {kind:'set';key:string;value:string}
+  | {kind:'model';prompt:string}
+  | {kind:'image';base64:string}
+  | {kind:'face';id:number};
+export type Result = {handled?:boolean; reply?:string} | {handled:true;hostRequest:HostRequest};
 type Callback<T,R>=(ctx:T)=>R|Promise<R>;
 export interface Plugin {
   id:string; name:string; description:string; version:string;
   module:'daily'|'behavior'|'ops'|'channels';
   capabilities: ('network'|'filesystem'|'process'|'dynamic-code'|'plugin-config'|'onebot'|'external-mcp')[];
+  hostAccess?: HostAccess[];
   settings?:Array<{key:string;label:string;type:'text'|'number'|'boolean'|'password'|'textarea'|'select';default?:string|number|boolean}>;
   menuCommands?:Array<{command:string;description:string}>;
   commands?:Record<string,Callback<CommandContext,Result>>;

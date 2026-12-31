@@ -157,7 +157,7 @@ type DeliveryDependencies = {
     'pendingWakeLeaseTimers' | 'qqEntityIds' | 'reverse' | 'sendToolSucceededSessions' | 'slangLearnerSessionId' |
     'slangSubmitTimes' | 'slangWindows' | 'social' | 'socialV2' | 'toolCallNames' | 'turnLeaseNoted' |
     'turnNoticeTimes' | 'v2TurnStartAt' | 'wakeConfigMissCount' | 'wakeConfigUpdatedKeys' | 'wechatEntityIds'>;
-  backend: Pick<BridgeAssembly['backend'], 'api' | 'isAgyBackend'>;
+  backend: Pick<BridgeAssembly['backend'], 'api' | 'isAgyBackend' | 'pluginControls'>;
   companion: Pick<BridgeAssembly['companion'], 'runtimeDb'>;
   identity: Pick<BridgeAssembly['identity'], 'isOwnerChatSessionKey' | 'isOwnerQqSessionKey' | 'ownerContext' |
     'resolveOwnerWechatUid'>;
@@ -284,6 +284,7 @@ export function wireDelivery(ctx: DeliveryDependencies) {
     sessionStorage,
     dispatchLifecycle,
   }) as Provider<typeof createTokenAndModeLifecycle, 'queued' | 'enqueueForRetry' | 'modeAllowed'>;
+  ctx.backend.pluginControls.bindPluginAccounting(() => cfg.semanticAux, recordSessionUsage);
   return {
     isSessionAllowedInCurrentMode, QUEUE_MAX, queued, sessionPolicy, disarmPendingWakeLease, enqueueForRetry,
     isCurrentSession, retireSession, resolvePresetName, stopRetiredSessionWork, modeAllowed, armPendingWakeLease,

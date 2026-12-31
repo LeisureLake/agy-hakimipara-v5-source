@@ -149,6 +149,7 @@ export async function reloadExtensionsSandboxed({
         .slice(0, 40),
       tags: Array.isArray(m.tags) ? m.tags : [],
       capabilities: caps,
+      hostAccess: m.hostAccess,
       menuGroup: normalizeMenuGroup(m.menuGroup),
       menuAliases: normalizeMenuAliases(m.menuAliases),
       menuCommands: normalizeMenuCommands(m.menuCommands),

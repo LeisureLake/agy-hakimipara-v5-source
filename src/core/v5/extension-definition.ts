@@ -1,3 +1,4 @@
+import { requestedAccess } from './plugin-services.js';
 import fs from 'node:fs';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import {
@@ -421,6 +422,7 @@ export function normalizeExtensionDef(rawMod: unknown, fileName: string, manifes
       capsuleLabel,
       tags,
       capabilities,
+      hostAccess: requestedAccess(manifest?.hostAccess,def.hostAccess),
       menuGroup,
       menuAliases,
       menuCommands,

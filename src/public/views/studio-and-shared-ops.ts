@@ -32,6 +32,9 @@ type GuardReply = {
   compactedCount: number;
 };
 type ExtensionTableItem = {
+  hostAccess?: string[];
+  granted?: string[];
+  fingerprint?: string;
   capsuleId?: string;
   capsuleLabel?: string;
   author?: string;

@@ -216,7 +216,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
   ...v5Files(
     'update-console.js', 'wake-ownership.js', 'reply-output-guard.js', 'turn-access-policy.js',
     'wake-policy.js', 'qq-turn.js', 'qq-wake.js', 'qq-prompt.js',
-    'qq-types.js', 'extension-common.js', 'extension-execution.js', 'extension-management.js',
+    'qq-types.js', 'extension-common.js', 'plugin-services.js', 'plugin-model.js', 'extension-execution.js', 'extension-management.js',
     'memory-first-era.js', 'mux-session-state.js',
   ),
   ['public', 'views', 'ops-hub.js'],

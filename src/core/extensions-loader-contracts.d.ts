@@ -54,6 +54,7 @@ export interface ManagerOptions extends GroupReaders {
 
 /** Shared state owned by one extension manager instance. */
 export interface ExtensionBase {
+  services: ReturnType<typeof import('./v5/plugin-services.js').createPluginServices>;
   extDir: string;
   stateDir: string;
   resolvedSandboxHome: string;

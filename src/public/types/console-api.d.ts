@@ -171,7 +171,7 @@ declare function api(
   body?: Record<string, unknown>,
 ): Promise<GuardReply>;
 declare function api(
-  path: '/api/extensions' | '/api/extensions/toggle' | '/api/extensions/reload',
+  path: '/api/extensions' | '/api/extensions/toggle' | '/api/extensions/access' | '/api/extensions/reload',
   method?: 'POST',
   body?: Record<string, unknown>,
 ): Promise<ExtensionTableReply>;

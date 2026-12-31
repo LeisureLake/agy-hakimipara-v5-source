@@ -18,7 +18,7 @@ import { createTrpgStore, } from '../trpg-dice.js';
 import { createFactCheckStore, } from '../fact-check.js';
 import { createIdiomHistoryStore, initCustomIdiomDict, } from '../idiom-analyzer.js';
 import { createReminderStore, } from '../reminders.js';
-import { createExtensionManager, } from '../extensions-loader.js';
+import { createExtensionManager, extensionHostControls } from '../extensions-loader.js';
 import { createExtensionMarket, } from '../extension-market.js';
 import { createIdentityResolver, } from '../identity-links.js';
 import { loadSlang, } from '../slang-learner.js';
@@ -310,6 +310,7 @@ export async function wireBackend(ctx: BackendDependencies) {
     getSocialV2State: (k) => getSocialV2State(k), getMessageMediaStore: () => messageMediaStore, extractMediaFromSegments, log,
   }) as Provider<typeof createMediaPipeline, 'fetchMediaData' | 'fetchOneBotAvBuffer' | 'fetchFaceMedia'>;
   return {
+    pluginControls:extensionHostControls(extensionManager),
     provider, api, isAgyBackend, extensionManager, fetchMediaData, resolveMediaList, MAX_MEDIA_BYTES,
     MEDIA_FETCH_ALLOW_PORTS, MAX_MEDIA_PIXELS, fetchOneBotImage, fetchFaceMedia, mediaHintFor, findMessageMedia,
     toModelMedia, MAX_MEDIA_COUNT, extensionMarket, fetchOneBotAvBuffer, MAX_MEDIA_STORE_PER_KEY,

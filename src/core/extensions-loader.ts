@@ -8,6 +8,8 @@ export type {
   RunOptions,
   ReloadOptions,
 } from './extensions-loader-contracts.js';
+import { createPluginModel } from './v5/plugin-model.js';
+import { createPluginServices } from './v5/plugin-services.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,6 +48,18 @@ import { createExtensionAdmin, createExtensionWatch, createReloadQueue } from '.
  * @param {object} opts
  */
 
+// Privileged controls belong to the host, never to the legacy manager surface.
+type HostControls = {
+  setHostAccess: ReturnType<typeof createPluginServices>['setHostAccess'];
+  bindPluginAccounting(...args:Parameters<typeof createPluginModel>): void;
+};
+const controls = new WeakMap<object,HostControls>();
+export function extensionHostControls(manager:object) {
+  const control=controls.get(manager);
+  if(!control) throw Error('扩展宿主未初始化或已关闭');
+  return control;
+}
+
 export function createExtensionManager(options: ManagerOptions = {}) {
   const base = createExtensionBase(options);
   const {
@@ -83,6 +97,8 @@ export function createExtensionManager(options: ManagerOptions = {}) {
   function close() {
     subscriptions.reset();
     lifecycle.closed = true;
+    base.services.close();
+    controls.delete(manager);
     registry.clear();
     for (const id of observers.keys()) discardObservations(id);
     stopWatch();
@@ -108,7 +124,7 @@ export function createExtensionManager(options: ManagerOptions = {}) {
     };
   }
 
-  return {
+  const manager = {
     extensionsDir: extDir,
     stateDir: stateDir ? path.resolve(stateDir) : '',
     getExtensionsDir: () => extDir,
@@ -146,6 +162,11 @@ export function createExtensionManager(options: ManagerOptions = {}) {
     },
     getStats,
   };
+  controls.set(manager,{
+    setHostAccess:base.services.setHostAccess,
+    bindPluginAccounting(...args) { base.services.bindModel(createPluginModel(...args)); },
+  });
+  return manager;
 }
 function createExtensionBase({
   extensionsDir = '',
@@ -214,9 +235,10 @@ function createExtensionBase({
     extDir,
   });
   const { getConfig, getSecretConfiguredMap } = storage;
+  const services=createPluginServices(stateDir,rec=>!lifecycle.closed && registry.get(rec.id)===rec && !disabledIds.has(rec.id));
   const list = () =>
     [...registry.values()].map((r) =>
-      formatExtensionRegistryEntry(r, { disabledIds, useSandbox, getConfig, getSecretConfiguredMap }),
+      ({...formatExtensionRegistryEntry(r, { disabledIds, useSandbox, getConfig, getSecretConfiguredMap }),...services.describe(r.id)}),
     );
   const getMenuCatalog = () =>
     buildMenuCatalogFromRegistry(registry, disabledIds, typeof getCfg === 'function' ? getCfg() : null);
@@ -225,6 +247,7 @@ function createExtensionBase({
 
   return {
     ...storage,
+    services,
     list,
     getMenuCatalog,
     hasMatchingMenuConsumer,

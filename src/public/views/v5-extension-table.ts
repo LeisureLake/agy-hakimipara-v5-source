@@ -1,5 +1,14 @@
 // ── 热插拔扩展插件 & 表情包批量运维面板（operations 页签 · 设置/调试统一收口至 ext:<id> 专属胶囊页）──
 
+function hostGrantControls(ext:ExtensionTableItem) {
+  const labels:Record<string,string>={storage:'会话存储',model:'辅助模型（消耗 Token）',media:'本会话 QQ 图片和表情'};
+  return (ext.hostAccess||[]).map(key=>{
+    const granted=ext.granted?.includes(key);
+    return '<button type="button" class="small" data-host-right="'+esc(key)+'" data-plugin="'+esc(ext.id)+'">'+
+      (granted?'撤销':'授权')+' · '+esc(labels[key]||key)+'</button>';
+  });
+}
+
 function renderExtensionsTable(data: ExtensionTableSnapshot) {
   window.syncInstalledExtensionsData?.(data);
   const listEl = studioNode('extList');
@@ -22,8 +31,10 @@ function renderExtensionsTable(data: ExtensionTableSnapshot) {
     '<table><tr><th>扩展名 / ID</th><th>归属模块</th><th>版本</th><th>能力</th><th>状态</th><th>统计 / 错误</th><th>操作</th></tr>';
   for (const ext of list) {
     const escapedId = esc(ext.id);
+    const permissions=hostGrantControls(ext);
     const caps =
       [
+        ...permissions,
         ...(ext.commands || []).map((c) => `<code>${esc(c)}</code>`),
         ...(ext.hooks || []).map((h) => `<span class="pill b">${esc(h)}</span>`),
         ...((ext.actions || []).length ? [`<span class="pill">${ext.actions.length} 动作</span>`] : []),
@@ -89,6 +100,27 @@ function renderExtensionsTable(data: ExtensionTableSnapshot) {
       window.setPluginCapsuleHidden?.(btn.dataset.extHide!, btn.dataset.nextHidden === '1');
     }),
   );
+
+  listEl.querySelectorAll<HTMLButtonElement>('[data-host-right]').forEach(btn=>{
+    btn.addEventListener('click',async()=>{
+      const ext=list.find(item=>item.id===btn.dataset.plugin);
+      const right=btn.dataset.hostRight;
+      if(!ext || !right || !ext.fingerprint)return;
+      const granted=new Set(ext.granted??[]);
+      if(granted.has(right))granted.delete(right);
+      else {
+        if(!window.confirm('允许 '+ext.id+' 使用此能力？'+(right==='model'?'插件提交的文本会发送给辅助模型并产生费用。':'')))return;
+        granted.add(right);
+      }
+      btn.disabled=true;
+      try {
+        const r=await api('/api/extensions/access','POST',{id:ext.id,granted:[...granted],fingerprint:ext.fingerprint});
+        if(r?.ok)renderExtensionsTable(r);
+        else uiAlert(r?.error||'授权失败');
+      } catch { uiAlert('授权保存失败，请刷新后重试'); }
+      finally {btn.disabled=false;}
+    });
+  });
 
   listEl.querySelectorAll<HTMLButtonElement>('[data-ext-toggle]').forEach((btn) =>
     btn.addEventListener('click', async () => {

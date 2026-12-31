@@ -6235,3 +6235,14 @@
 8	edge	potential-main	src/core/whale-bridge-launcher.ts#ManagedBridge.start	call	src/core/whale-bridge-launcher.ts#ManagedBridge.getStatus
 8	edge	potential-main	src/sidecars/pet/main.mts#onEvent	call	src/sidecars/pet/main.mts#moment
 9	edge	potential-main	src/core/memory/hakimi-heart-core.ts#createHeartCommand.handleCommand	call	src/core/memory/hakimi-heart-core.ts#createHeartStorage.save
+1	edge	potential-main	src/core/routes/extensions-and-stickers.ts#handleExtensions	call	src/core/v5/plugin-services.ts#createPluginServices.setHostAccess
+1	edge	potential-main	src/core/v5/extension-execution.ts#createCommandDispatch.dispatchCommand	call	src/core/v5/extension-execution.ts#createCommandDispatch.dispatchCommand.serviceReply
+1	edge	potential-main	src/core/v5/extension-execution.ts#createCommandDispatch.dispatchCommand	repeat	src/core/v5/extension-execution.ts#createCommandDispatch.dispatchCommand.serviceReply
+1	edge	potential-main	src/core/v5/extension-execution.ts#createCommandDispatch.dispatchCommand.serviceReply	call	src/core/v5/plugin-services.ts#createPluginServices.execute
+1	edge	potential-main	src/core/v5/extension-management.ts#createReloadQueue.doReload	call	src/core/v5/plugin-services.ts#createPluginServices.refresh
+1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.execute	call	src/core/v5/plugin-services.ts#storage
+1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.refresh	repeat	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.refresh	repeat	src/core/v5/plugin-services.ts#createPluginServices.revokeRemoved
+1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.revokeRemoved	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.setHostAccess	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/v5/plugin-services.ts#storage	call	src/core/v5/atomic-json-writer.ts#inOrder

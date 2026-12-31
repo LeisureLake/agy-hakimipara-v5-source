@@ -41,6 +41,7 @@ export interface PluginManifest {
   capsuleLabel?: string;
   tags?: string[];
   capabilities?: string[];
+  hostAccess?: string[] | undefined;
   source?: string;
   marketSource?: RecordMap | null;
   isDirectory?: boolean;
@@ -118,6 +119,7 @@ export interface Outcome {
   recordToHistory?: boolean;
   recordUserMessage?: boolean;
   historySummary?: string;
+  hostRequest?: unknown;
 }
 export interface Management {
   ok: boolean;

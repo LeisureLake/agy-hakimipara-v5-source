@@ -538,6 +538,16 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
       if (!hasActiveCandidate()) return { handled: false };
     }
 
+    const snapshot=runtime.services.capture();
+    async function serviceReply(id:string|undefined, result:Parameters<typeof commandReply>[0] & {hostRequest?:unknown}) {
+      const request=result.hostRequest;
+      if (!request || !id) return commandReply(result,id);
+      const rec=registry.get(id);
+      if (!rec?.hostAccess?.length) return commandReply(result,id);
+      if (!rec?.commands[cmdToken] || (cleanTargetId && id!==cleanTargetId)) return {handled:true,reply:''};
+      const response=await runtime.services.execute(id,request,ctx.sessionKey,snapshot);
+      return {handled:true,extensionId:id,...response};
+    }
     const selected = cleanTargetId ? new Set([cleanTargetId]) : null;
     const menuCatalog = hasMatchingMenuConsumer('commands', cmdToken, selected) ? getMenuCatalog() : null;
     ctx = attachVoiceDeliveryOffer(
@@ -570,7 +580,7 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
           }
         }
         if (res?.handled || res?.matched) {
-          return commandReply(res, res.extensionId || res.pluginId);
+          return serviceReply(res.pluginId || res.extensionId,res);
         }
       } catch (err) {
         log(`[extensions] 沙箱命令 ${cmdToken} 调用异常: ${reason(err)}`);
@@ -600,7 +610,7 @@ function createCommandDispatch(runtime: ExtensionServices, attachVoiceDeliveryOf
         );
         rec.hitCount = (rec.hitCount || 0) + 1;
         if (isPlainObject(res) && (res.handled || res.reply)) {
-          return commandReply(res, rec.id);
+          return serviceReply(rec.id,res);
         }
       } catch (err) {
         rec.errorCount = (rec.errorCount || 0) + 1;
