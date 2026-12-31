@@ -21,6 +21,15 @@ export function developerFiles(developerKit:KitAssets,language:string,request:st
 export function developerMarkdownKit(kit:KitAssets,language:string,request:string){
   const files=developerFiles(kit,language,request,true);
   delete files['AI-PROMPT.txt'];
+  // Keep the standalone SDK example out of the starter project's executable files.
+  const counter=files['session-counter.mjs'];
+  if(counter){
+    files['docs/API.md']+=[
+      '', '### 会话计数器示例', '如需单独安装，可将以下完整代码保存为 session-counter.mjs。',
+      '```js', counter.trim(), '```', '',
+    ].join('\n');
+    delete files['session-counter.mjs'];
+  }
   let fence='~~~~~';
   while(Object.values(files).some(body=>body.includes(fence)))fence+='~';
   const extractor=[
