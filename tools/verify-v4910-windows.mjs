@@ -72,11 +72,10 @@ for (const f of fixturePaths) {
 }
 const fixtureHashes = Object.fromEntries(fixturePaths.map((f) => [f, sha(blobs.get(f))]));
 console.log({ eol, mismatched, fixtureHashes });
-// Use the same short, MSYS-compatible root as the public Windows runner
-// on hosted machines. Native media tests retain a separate user temp root.
-const hostRoot = process.env.GITHUB_ACTIONS === "true"
-  ? path.join(process.env.SystemRoot || "C:/Windows", "Temp")
-  : path.resolve("..");
+// The immutable singer suite embeds a Windows filename in Python -c. MSYS
+// can turn e.g. the start of a "release" directory into a carriage return.
+// Match runTaggedTests on local Windows as well as hosted runners.
+const hostRoot = path.join(process.env.SystemRoot || "C:/Windows", "Temp");
 const scratch = fs.mkdtempSync(path.join(hostRoot, "QA-Hakimi-")),
   app = path.join(scratch, "app");
 for (const k of [
