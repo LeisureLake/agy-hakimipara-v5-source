@@ -158,7 +158,9 @@ export async function stageGates({source,scratch,work,clean,report,dir,gate,env,
     gate(clean,'main-374',['node','scripts/run-tests.mjs','scripts/test-second-batch.mjs'],env);
   const start=Date.now(),file=path.join(scratch,'stage-results.json');
   const trial=gate(clean,'package-tests',['npm','test'],{
-    ...env,HAKIMI_TEST_GIT_REPO:repo,HAKIMI_REQUIRE_FULL:'1',HAKIMI_VERIFY_TRACKED:'1',HAKIMI_TEST_REPORT:file
+    // Keep the staged Windows timing probes isolated from other suites too.
+    ...env,...(process.platform==='win32'?{HAKIMI_TEST_CONCURRENCY:'1'}:{}),
+    HAKIMI_TEST_GIT_REPO:repo,HAKIMI_REQUIRE_FULL:'1',HAKIMI_VERIFY_TRACKED:'1',HAKIMI_TEST_REPORT:file
   },{observe:true});
   if(fs.existsSync(file)){
     const result=json(file);

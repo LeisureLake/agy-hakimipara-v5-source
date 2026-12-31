@@ -279,6 +279,8 @@ with tempfile.TemporaryDirectory() as d:
     "scripts/test-beta86-full-optimizations.mjs",
     // Voice commit races a real media probe against a 200 ms pre-send deadline.
     "scripts/test-v413-all-fixes-speedup-and-arch.mjs",
+    // Batch 5 already races multiple delayed transcript probes internally.
+    "scripts/test-client-ls-speedup-batch5.mjs",
   ]);
   for (const file of timing) {
     assert(suites.includes(file));
