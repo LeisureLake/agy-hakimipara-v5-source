@@ -57,3 +57,8 @@ export async function planIdiom(trigger: Trigger, config: Config, sender: string
     activity: `[idiom_analyze] 0-Token 秒回「${word}」（${source}）`,
   };
 }
+
+export function reservesIdiomCommand(text: string) {
+  return /^\/(?:成语|idiom)(?:\s|$|[\u4e00-\u9fff])/iu.test(text) &&
+    !/^\/成语(?:加白|移白|白名单)(?:\s|$)/u.test(text);
+}

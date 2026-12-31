@@ -5,6 +5,7 @@ import { liveReplyInput } from './reply-ticket.js';
 import { handleBuiltinCommands } from './incoming-builtin-commands.js';
 import { rewriteUnifiedSlashForBuiltin } from '../command-hub.js';
 import { normalizeIdiomAnalyzerConfig, stripLeadingAtMentions } from '../idiom-analyzer.js';
+import { reservesIdiomCommand } from '../v5/idiom-plugin.js';
 import { videoPlugin } from '../v5/video-plugin.js';
 import { createRuntime, type Runtime } from './v5-incoming-services.js';
 import { type IncomingMessageData, type SocialTurn, recordIncoming, resolveTurnState, type TurnState, wakeSocialTurn } from './v5-incoming-state.js';
@@ -269,10 +270,7 @@ async function runConversation(runtime: ConversationPorts, message: IncomingMess
     idiomCfgEarly,
   } = message;
   const strippedIdiomText = stripLeadingAtMentions(plainContent);
-  const isBuiltinIdiomSlash =
-    idiomCfgEarly.enabled &&
-    /^\/(?:成语|idiom)(?:\s|$|[\u4e00-\u9fff])/iu.test(strippedIdiomText) &&
-    !/^\/成语(?:加白|移白|白名单)(?:\s|$)/u.test(strippedIdiomText);
+  const isBuiltinIdiomSlash = idiomCfgEarly.enabled && reservesIdiomCommand(strippedIdiomText);
   const isBuiltinVideoSlash = videoPlugin.enabled(cfg.socialV2?.tools) && videoPlugin.reserves(strippedIdiomText);
   const extensionStage = await runExtensions({
     kind,

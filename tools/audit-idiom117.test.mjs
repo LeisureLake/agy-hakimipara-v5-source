@@ -63,3 +63,9 @@ test('only local plan uses online enrichment, without contaminating concurrent m
   assert.equal(known.pending.mode, 'slash');
   assert.equal(known.history.sender, '测试10002');
 });
+
+test('idiom routing keeps management messages separate from lookup commands',async()=>{
+  const {reservesIdiomCommand}=await import('../.runtime-ts/src/v5/idiom-plugin.js');
+  for(const text of ['/成语','/成语画蛇添足','/IDIOM 画蛇添足'])assert.ok(reservesIdiomCommand(text));
+  for(const text of ['/成语加白 123','/成语移白 123','/成语白名单','/成语2','聊天'])assert.equal(reservesIdiomCommand(text),false);
+});

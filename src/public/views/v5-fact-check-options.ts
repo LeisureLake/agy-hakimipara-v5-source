@@ -330,7 +330,7 @@ function syncIdiomStatusPill() {
     .map((s) => s.replace(/[^\d]/g, ''))
     .filter(Boolean).length;
   if (pill) {
-    pill.textContent = on ? `🟢 已启用 · 白名单 ${wlCount} 人` : '⏸ 未启用';
+    pill.textContent = on ? `内置插件 · 已启用 · 白名单 ${wlCount} 人` : '内置插件 · 未启用';
     pill.className = on ? 'pill g' : 'pill';
   }
 }
