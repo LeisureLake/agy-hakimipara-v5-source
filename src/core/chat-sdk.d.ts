@@ -17,7 +17,7 @@ declare module 'grammy' {
     getUpdates(
       opts: FieldMap,
       signal: AbortSignal,
-    ): Promise<Array<{ message?: import('./chat-bots.js').TelegramMessage; update_id: number }>>;
+    ): Promise<Array<{ message?: import('./chat-wire.js').TelegramMessage; update_id: number }>>;
     getFile(id: string, signal: AbortSignal): Promise<FileInfo>;
     getUserProfilePhotos(
       id: number,
@@ -55,11 +55,12 @@ declare module 'discord.js' {
   export const Partials: { Channel: number };
   export class Client {
     constructor(cfg: Record<string, unknown>);
-    user: import('./chat-bots.js').Account;
+    user: import('./chat-wire.js').Account;
     on(event: 'shardDisconnect', fn: (event: { code: number }) => void): this;
-    on(event: 'messageCreate', fn: (event: import('./chat-bots.js').DiscordMessage) => void): this;
+    on(event: 'messageCreate', fn: (event: import('./chat-wire.js').DiscordMessage) => void): this;
     on(event: 'ready' | 'shardResume' | 'shardReconnecting' | 'error', fn: () => void): this;
     login(token: string): Promise<string>;
+    removeAllListeners(event?: string): this;
     destroy(): Promise<void>;
   }
 }

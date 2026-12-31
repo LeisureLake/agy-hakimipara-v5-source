@@ -28,49 +28,8 @@ type Sender = (text: string, quote: boolean, media?: Media) => Promise<unknown>;
 type Receive = (data: Inbound, send: Sender) => void;
 type Status = (text: string) => void;
 type Cursor = { offset?: number };
-type Entity = { offset: number; length: number; type: string };
-export interface TelegramReplyMessage extends TelegramMedia {
-  message_id?: number;
-  from?: { id: number; first_name?: string; is_bot?: boolean };
-  text?: string;
-  caption?: string;
-  voice?: { file_id?: string; duration?: number; file_size?: number };
-  forum_topic_created?: unknown;
-}
-export interface TelegramMessage extends TelegramMedia {
-  message_id: number;
-  chat: { type: string; id: number; title?: string };
-  from?: { id: number; is_bot: boolean; first_name: string };
-  message_thread_id?: number;
-  is_topic_message?: boolean;
-  reply_to_message?: TelegramReplyMessage;
-  quote?: { text?: string };
-  text?: string;
-  sender_chat?: unknown;
-  voice?: { file_id: string; duration: number; file_size: number };
-  caption?: string;
-  caption_entities?: Entity[];
-  entities?: Entity[] | undefined;
-}
-export type Account = {
-  id: string;
-  username: string;
-  bot?: boolean;
-  displayAvatarURL?(opts: Fields): string;
-};
-type Attachment = { contentType: string; size: number; duration: number; url: string };
-export type DiscordMessage = {
-  id: string;
-  channelId: string;
-  author: Account;
-  content: string;
-  guildId: string | null;
-  channel: { name?: string; send(opts: Fields): Promise<unknown> };
-  mentions: { repliedUser?: Account };
-  webhookId?: string;
-  system?: boolean;
-  attachments?: { find(test: (item: Attachment) => boolean): Attachment | undefined };
-};
+import type { TelegramMessage, TelegramReplyMessage, Account, DiscordMessage } from './chat-wire.js';
+export type { TelegramMessage, TelegramReplyMessage, Account, DiscordMessage } from './chat-wire.js';
 type LogRow = {
   sessionKey: string;
   bot: string;
@@ -150,7 +109,7 @@ import { fallbackChannel } from './runtime-error-telemetry.js';
 import { botConversation, channelMessage } from './channel-message.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { proxyAwareFetch } from './system-proxy.js';
-import { botDownload, botImage, telegramImage, telegramPhoto, telegramAlbums, type TelegramMedia } from './bot-images.js';
+import { botDownload, botImage, telegramImage, telegramPhoto, telegramAlbums } from './bot-images.js';
 
 export const platforms: Platform[] = ['discord', 'telegram'];
 
@@ -230,8 +189,9 @@ export function settings(
   };
 }
 
-async function telegramApi(config: Config) {
+async function telegramApi(config: Config, signal: AbortSignal) {
   const { Api } = await import('grammy');
+  signal.throwIfAborted();
   return new Api(config.token, {
     fetch: (url, init) =>
       proxyAwareFetch(url, init, {
@@ -244,7 +204,7 @@ async function telegramApi(config: Config) {
 export async function probe(platform: Platform, config: Config) {
   if (!config.token) throw Error('请填写 Token');
   const signal = AbortSignal.timeout(12000);
-  if (platform === 'telegram') return (await (await telegramApi(config)).getMe(signal)).username;
+  if (platform === 'telegram') return (await (await telegramApi(config, signal)).getMe(signal)).username;
   const r = await fetch('https://discord.com/api/v10/users/@me', {
     headers: { Authorization: 'Bot ' + config.token },
     signal,
@@ -325,12 +285,14 @@ async function telegram(
   status: Status,
   cursor: Cursor,
 ) {
-  const api = await telegramApi(config);
+  const api = await telegramApi(config, signal);
   const bot = await api.getMe(signal);
+  signal.throwIfAborted();
   if ((await api.getWebhookInfo(signal)).url) {
     status('已有 Webhook，请使用独立 Bot');
     return;
   }
+  signal.throwIfAborted();
   status('已认证 · 等待首轮轮询');
   const albums = telegramAlbums(signal, receive);
   try {
@@ -339,6 +301,7 @@ async function telegram(
         { offset: cursor.offset, timeout: 20, allowed_updates: ['message'] },
         signal,
       );
+      signal.throwIfAborted();
       status('在线 · @' + bot.username);
       for (const update of updates) {
         const m = telegramMessage(update.message, bot, config.images, config.voice);
@@ -366,6 +329,7 @@ async function telegram(
             if (quote) opts.reply_parameters = { message_id: m.id, allow_sending_without_reply: true };
             if (!media) return api.sendMessage(m.chat, text, opts, signal);
             const { InputFile } = await import('grammy');
+            signal.throwIfAborted();
             const file = new InputFile(media.buffer, media.name);
             return api[
               media.method as 'sendVoice' | 'sendSticker' | 'sendPhoto' | 'sendAnimation' | 'sendDocument'
@@ -422,31 +386,41 @@ async function discord(config: Config, signal: AbortSignal, receive: Receive, st
     partials: [Partials.Channel],
     allowedMentions: { parse: [], repliedUser: false },
   });
+  const ended = Promise.withResolvers<void>();
+  let retired = false;
+  const stop = () => ended.resolve();
+  signal.addEventListener('abort', stop, { once: true });
   try {
-    await new Promise<unknown>((resolve, reject) => {
-      signal.addEventListener('abort', resolve, { once: true });
-      const online = () => status('在线 · ' + client.user.username);
-      client.on(Events.ClientReady, online);
-      client.on(Events.ShardResume, online);
-      client.on(Events.ShardReconnecting, () => status('重连中'));
-      client.on(Events.Error, () => status('连接异常'));
-      client.on(Events.ShardDisconnect, (e) => {
-        if ([4004, 4013, 4014].includes(e.code)) reject(Error('Gateway'));
-      });
-      client.on(Events.MessageCreate, (m) => {
-        const event = discordMessage(m, client.user, config.images, config.voice);
-        if (event)
-          receive(event, (content, quote, media) =>
-            m.channel.send({
-              ...(media ? { files: [{ attachment: media.buffer, name: media.name }] } : { content }),
-              ...(quote ? { reply: { messageReference: m.id, failIfNotExists: false } } : {}),
-            }),
-          );
-      });
-      client.login(config.token).catch(reject);
+    const online = () => status('在线 · ' + client.user.username);
+    client.on(Events.ClientReady, online);
+    client.on(Events.ShardResume, online);
+    client.on(Events.ShardReconnecting, () => status('重连中'));
+    client.on(Events.Error, () => status('连接异常'));
+    client.on(Events.ShardDisconnect, (e) => {
+      if ([4004, 4013, 4014].includes(e.code)) ended.reject(Error('Gateway'));
     });
+    client.on(Events.MessageCreate, (m) => {
+      const event = discordMessage(m, client.user, config.images, config.voice);
+      if (!event) return;
+      receive(event, (content, quote, media) => {
+        if (retired || signal.aborted) throw Error('Discord 连接已关闭');
+        return m.channel.send({
+          ...(media ? { files: [{ attachment: media.buffer, name: media.name }] } : { content }),
+          ...(quote ? { reply: { messageReference: m.id, failIfNotExists: false } } : {}),
+        });
+      });
+    });
+    client.login(config.token).catch(ended.reject);
+    await ended.promise;
   } finally {
-    await client.destroy();
+    retired = true;
+    signal.removeEventListener('abort', stop);
+    client.removeAllListeners(Events.MessageCreate);
+    try {
+      await client.destroy();
+    } finally {
+      client.removeAllListeners();
+    }
   }
 }
 
@@ -520,6 +494,7 @@ function createBotServices({
     redact,
     connect,
     running,
+    transports: new Map<Platform, Promise<void>>(),
     reserve,
     stop,
     owner: {
@@ -613,7 +588,13 @@ function createConnection(key: Platform, config: Config, { archive, running, his
     }
     return entry.pending;
   }
-  signal.addEventListener('abort', () => timers.forEach(clearTimeout), { once: true });
+  signal.addEventListener('abort', () => {
+    timers.forEach(clearTimeout);
+    timers.clear();
+    active.clear();
+    senders.clear();
+    avatars.clear();
+  }, { once: true });
   function setRates(rates: Rates) {
     for (const id of new Set([...Object.keys(config.rates), ...Object.keys(rates)])) {
       if (JSON.stringify(config.rates[id]) === JSON.stringify(rates[id])) continue;
@@ -896,7 +877,7 @@ async function processReply(
 }
 function startBot(connection: BotConnection, services: BotServices) {
   const { queues, active, dirty, state, signal, key, config, status, cursor } = connection;
-  const { connect } = services;
+  const { connect, transports } = services;
   function receive(m: Inbound, send: Sender, proactive = false) {
     const accepted = acceptInbound(connection, services, m, send, proactive, receive);
     if (!accepted) return;
@@ -918,7 +899,13 @@ function startBot(connection: BotConnection, services: BotServices) {
       });
     queues.set(sessionKey, task);
   }
+  // Serialize transport retirement per platform. Preserve synchronous first
+  // registration, including connectors which call back during startup.
+  const previous = transports.get(key);
+  const retired = Promise.withResolvers<void>();
+  transports.set(key, retired.promise);
   void (async () => {
+    if (previous) await previous;
     let backoff = 3000;
     while (!signal.aborted) {
       try {
@@ -928,11 +915,16 @@ function startBot(connection: BotConnection, services: BotServices) {
       } catch {
         if (signal.aborted) return;
         status('连接失败，自动重试中 · 请检查网络、Token 和权限');
-        await delay(backoff, undefined, { signal, ref: false }).catch((cause) => fallbackChannel.publish('chat-bots:fallback:startBot.delay', cause));
+        await delay(backoff, undefined, { signal, ref: false }).catch((cause) => {
+          if (!signal.aborted) fallbackChannel.publish('chat-bots:fallback:startBot.delay', cause);
+        });
         backoff = Math.min(60000, backoff * 2);
       }
     }
-  })();
+  })().finally(() => {
+    if (transports.get(key) === retired.promise) transports.delete(key);
+    retired.resolve();
+  });
 }
 
 export function createChatBots(options: Options) {
@@ -941,7 +933,7 @@ export function createChatBots(options: Options) {
   function apply(key: Platform, config: Config) {
     if (!allowsBackground()) return stop(key);
     const current = running.get(key);
-    if (current && !current.finished) {
+    if (config.enabled && current && !current.finished) {
       const { images, quote, preview, persist, voice, speak } = config;
       const toggles = { images, quote, preview, persist, voice, speak };
       if (JSON.stringify({ ...current.config, ...toggles }) === JSON.stringify(config)) {
@@ -953,7 +945,7 @@ export function createChatBots(options: Options) {
     stop(key);
     if (!config.persist || !config.token) archive?.clear(key);
     if (!config.enabled) return;
-    startBot(createConnection(key, config, services), services);
+    startBot(createConnection(key, structuredClone(config), services), services);
   }
   async function manageSticker(
     key: Platform,
