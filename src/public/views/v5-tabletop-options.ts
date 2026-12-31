@@ -236,7 +236,7 @@ document.getElementById('v2TabletopPackFileInput')?.addEventListener('change', a
     if (!r?.ok) throw new Error(r?.error || '导入题包失败');
     renderTabletopStatus(r);
     if (msgEl) {
-      msgEl.textContent = `已导入题包 ${r.pack?.name || file.name}（海龟汤 ${r.pack?.soupCount || 0} · 卧底词 ${r.pack?.undercoverCount || 0}）`;
+      msgEl.textContent = `已导入题包 ${r.pack?.name || file.name}（海龟汤 ${r.pack?.soupCount || 0} · 卧底词 ${r.pack?.pairCount ?? r.pack?.undercoverCount ?? 0}）`;
       msgEl.className = 'meta ok';
     }
   } catch (err) {
