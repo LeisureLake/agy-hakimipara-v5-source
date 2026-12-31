@@ -252,26 +252,27 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
     } catch { return {reply:current()?'插件服务暂不可用':''}; }
   }
   function close(){ for(const id of entries.keys()) forget(id); }
-  return {repeatRules:repeatRules(adopted,entries,active),bindPolicies:(manager:object,run:PolicyAction,settings:ReadonlyMap<string,Row>)=>{
+  const rules=declarativeRules(adopted,entries,active);
+  function bindPolicies(manager:object,run:PolicyAction,settings:ReadonlyMap<string,Row>){
     bindCommandPolicies(manager,run,adoptedPolicy,entries,active);
-    learning.set(manager,()=>{
-      const id='sticker-learning';
+    learning.set(manager,()=>rules.sticker(settings));
+  }
+  return {repeatRules:rules.repeat,bindPolicies,describe,refresh,invalidate,close,execute,capture,setHostAccess,bindModel(fn:PluginModel){model=fn;}};
+}
+
+function declarativeRules(adopted:ReadonlyMap<string,boolean>,entries:ReadonlyMap<string,Entry>,active:(plugin:Plugin)=>boolean){
+  function reader<T>(id:string,parse:(cfg:Row|undefined)=>T){
+    return (settings:ReadonlyMap<string,Row>)=>{
       if(!adopted.get(id))return undefined;
       const entry=entries.get(id);
       if(!entry || !active(entry.plugin) || !entry.granted.includes('policy'))return null;
-      const cfg=settings.get(id);
-      return {epoch:entry.generation.signal,groupsOnly:cfg?.groupsOnly===true,messageOnly:cfg?.messageOnly===true,requireRemark:cfg?.requireRemark===true};
-    });
-  },describe,refresh,invalidate,close,execute,capture,setHostAccess,bindModel(fn:PluginModel){model=fn;}};
-}
-
-function repeatRules(adopted:ReadonlyMap<string,boolean>,entries:ReadonlyMap<string,Entry>,active:(plugin:Plugin)=>boolean){
-  return (settings:ReadonlyMap<string,Row>)=>{
-    const id='repeat-chain';
-    if(!adopted.get(id))return undefined;
-    const entry=entries.get(id);
-    if(!entry || !active(entry.plugin) || !entry.granted.includes('policy'))return null;
-    const cfg=settings.get(id);
-    return {epoch:entry.generation.signal,textOnly:cfg?.textOnly===true,threePeople:cfg?.threePeople===true};
+      return {epoch:entry.generation.signal,...parse(settings.get(id))};
+    };
+  }
+  return {
+    repeat:reader('repeat-chain',cfg=>({textOnly:cfg?.textOnly===true,threePeople:cfg?.threePeople===true})),
+    sticker:reader('sticker-learning',cfg=>({
+      groupsOnly:cfg?.groupsOnly===true,messageOnly:cfg?.messageOnly===true,requireRemark:cfg?.requireRemark===true,
+    })),
   };
 }
