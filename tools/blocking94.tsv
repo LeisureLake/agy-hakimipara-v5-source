@@ -2921,7 +2921,6 @@
 1	edge	potential-main	src/core/web-search.ts#resolveSearchApiKey	call	src/core/web-search.ts#readDshCredential
 1	edge	potential-main	src/core/web-search.ts#validateSearchEndpoint	call	src/core/safe-fetch.ts#resolveSafeAddresses
 1	edge	potential-main	src/core/web-search.ts#webImageSearch	repeat	src/core/safe-fetch.ts#safeFetch
-1	edge	potential-main	src/core/web-search.ts#webSearch	call	src/core/web-search.ts#loadSearchConfig
 1	edge	potential-main	src/core/web-search.ts#webSearch.attemptBing	call	src/core/web-search.ts#bingSearch
 1	edge	potential-main	src/core/web-search.ts#webSearch.attemptDeepSeek	call	src/core/web-search.ts#deepseekSearch
 1	edge	potential-main	src/core/whale-bridge-launcher.ts#ManagedBridge.detect	call	src/core/whale-bridge-launcher.ts#ManagedBridge.detectInstallations

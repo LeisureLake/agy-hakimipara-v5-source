@@ -55,6 +55,7 @@ type Config = {
 type QueryOptions = {
   root?: string;
   config?: Config;
+  snapshot?: ReturnType<typeof loadSearchConfig> | undefined;
   maxResults?: number;
   provider?: string;
   pageno?: number;
@@ -120,13 +121,25 @@ function num(value:unknown, fallback:number, min:number, max:number) {
 
 /** 读取 config.json 里的 webSearch 段（不存在就用默认值）。 */
 export function loadSearchConfig(root:string) {
-  let file:{webSearch?:Config} = {};
   try {
-    const text = fs.readFileSync(path.join(root, 'config.json'), 'utf8');
-    file = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+    return parseSearchConfig(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
   } catch (cause) {
     fallbackChannel.publish('web-search:lookup:loadSearchConfig.readFileSync', cause);
+    return parseSearchConfig('{}');
   }
+}
+
+async function readSearchConfig(root:string) {
+  try {
+    return parseSearchConfig(await fs.promises.readFile(path.join(root, 'config.json'), 'utf8'));
+  } catch (cause) {
+    fallbackChannel.publish('web-search:lookup:readSearchConfig.readFile', cause);
+    return parseSearchConfig('{}');
+  }
+}
+
+function parseSearchConfig(text:string) {
+  const file:{webSearch?:Config} = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
   const raw = file?.webSearch && typeof file.webSearch === 'object' && !Array.isArray(file.webSearch) ? file.webSearch : {};
   const provider = raw.provider === 'deepseek' || raw.provider === 'bing' || raw.provider === 'searxng' ? raw.provider : 'auto';
   return {
@@ -394,11 +407,19 @@ async function bingHtmlDirectSearch(query:string, { maxResults = 8, fetchImpl = 
 }
 
 
-const cache = new Map<string,Cached<SearchResult>>();
+function searchCacheKey(root:string, config:Config | undefined, parts:unknown[]) {
+  const source = [path.resolve(root), resolveDshHome(), config, process.env.DEEPSEEK_SEARCH_BASE_URL,
+    process.env[config?.apiKeyEnv || DEFAULT_API_KEY_ENV], parts];
+  return crypto.createHash('sha256').update(JSON.stringify(source)).digest('hex');
+}
+
+// In-flight searches retain their own cache when the host invalidates a provider.
+let activeSearchCache = new Map<string,Cached<SearchResult>>();
  // `${provider}|${query}` -> { at, value }
 
 export function clearSearchCache() {
-  cache.clear();
+  activeSearchCache = new Map();
+  clearMemeLookupCache();
 }
 
 
@@ -409,9 +430,12 @@ export function clearSearchCache() {
 export async function webSearch(query:string, options:QueryOptions = {}) {
   const q = String(query ?? '').trim();
   if (!q) throw new Error('查询词为空');
-  const config = { ...loadSearchConfig(options.root ?? process.cwd()), ...(options.config ?? {}) };
+  const cache = activeSearchCache;
+  const root = options.root ?? process.cwd();
+  const config = { ...(options.snapshot ?? await readSearchConfig(root)), ...options.config };
+  config.maxResults = num(options.maxResults, config.maxResults, 1, 20);
   const wanted = options.provider ?? config.provider;
-  const cacheKey = `${wanted}|${q}|${config.maxResults}`;
+  const cacheKey = searchCacheKey(root, config, [wanted, q, options.pageno, options.timeRange]);
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
 
@@ -547,11 +571,11 @@ export async function webImageSearch(query:string, { maxResults = 6, fetchImpl =
 }
 
 
-const memeLookupCache = new Map<string,Cached<MemeResult>>();
+let activeMemeLookupCache = new Map<string,Cached<MemeResult>>();
 
 
 export function clearMemeLookupCache() {
-  memeLookupCache.clear();
+  activeMemeLookupCache = new Map();
 }
 
 
@@ -607,7 +631,9 @@ export async function lookupMemeOnline(query:string, {
   const normMode = mode === 'web' ? 'web' : 'slang';
   const limit = Math.max(1, Math.min(8, Math.round(Number(maxResults) || 4)));
   const { searchQuery, coreTerm, isMemeQuery } = buildMemeSearchQuery(cleanTerm, { mode: normMode, selfNames });
-  const cacheHash = crypto.createHash('sha1').update(`${normMode}|${searchQuery}|${limit}`).digest('hex').slice(0, 20);
+  const memeLookupCache = activeMemeLookupCache;
+  const snapshot = searchFn ? undefined : await readSearchConfig(root);
+  const cacheHash = searchCacheKey(root, snapshot, [normMode, searchQuery, limit]);
   if (!searchFn) {
     const cached = memeLookupCache.get(cacheHash);
     if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
@@ -618,20 +644,24 @@ export async function lookupMemeOnline(query:string, {
   const execOneQuery = (qStr:string, cTerm:string, tierName = 'full_meme'):Promise<Returned> => (typeof searchFn === 'function'
     ? Promise.resolve(searchFn(qStr, { root, maxResults: limit, mode: normMode, rawTerm: cleanTerm, coreTerm: cTerm, tier: tierName }))
     : webSearch(qStr, {
-        root,
+        root, snapshot,
         config: {
           maxResults: fetchCount,
           timeoutMs: Math.max(5000, effTimeout),
         },
       }));
 
-  const runWithDeadline = <T>(promise:Promise<T>, fallbackVal:T) => Promise.race([
-    promise,
-    new Promise<T>((resolve) => {
-      const t = setTimeout(() => resolve(fallbackVal), effTimeout);
-      t.unref?.();
-    }),
-  ]);
+  const runWithDeadline = async <T>(promise:Promise<T>, fallbackVal:T) => {
+    let timer:NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([promise, new Promise<T>(resolve => {
+        timer = setTimeout(() => resolve(fallbackVal), effTimeout);
+        timer.unref?.();
+      })]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   let primaryError = '';
   const [webOut, wikiHits] = await Promise.all([

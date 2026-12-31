@@ -101,15 +101,25 @@ export type EdgeSpeechProvider = (
   }>,
 ) => Promise<Uint8Array>;
 
-let hostSpeech: { provider: EdgeSpeechProvider } | undefined;
+let hostSpeech: { provider: EdgeSpeechProvider; lifetime: AbortController } | undefined;
 
 /** One registration per host. Disposing an old registration cannot detach a newer one. */
 export function attachEdgeSpeechProvider(provider: EdgeSpeechProvider) {
   if (typeof provider !== 'function') throw new TypeError('需要语音合成函数');
-  const registration = { provider };
+  const lifetime = new AbortController();
+  const scoped: EdgeSpeechProvider = request => {
+    const signal = AbortSignal.any([request.signal, lifetime.signal]);
+    signal.throwIfAborted();
+    return raceWithAbortSignal(provider({ ...request, signal }), signal);
+  };
+  const previous = hostSpeech;
+  const registration = { provider: scoped, lifetime };
   hostSpeech = registration;
+  previous?.lifetime.abort();
   return () => {
-    if (hostSpeech === registration) hostSpeech = undefined;
+    if (hostSpeech !== registration) return;
+    hostSpeech = undefined;
+    lifetime.abort();
   };
 }
 
