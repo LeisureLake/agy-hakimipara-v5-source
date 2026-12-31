@@ -16,6 +16,8 @@
 
 const SAD_OR_STRESSED_RE =
   /(?:难过|伤心|委屈|想哭|崩溃|好烦|烦死|心累|焦虑|抑郁|失眠|受不了|压力好大|被骂了|搞砸了|考砸了|挂科|分手|失业|裁员|不舒服|好难受)/;
+const TECHNICAL_CRASH_RE =
+  /(?:系统|客户端|服务端|服务器|游戏|软件|应用|程序|浏览器|电脑|手机|app)(?:又|总是|突然|直接|一直|频繁|老是){0,2}崩溃/gi;
 const ASKS_ADVICE_RE =
   /(?:怎么办|该怎么|咋办|你说我该|我该不该|有什么办法|给我点建议|帮我想想|你觉得我应该|要不要)/;
 const PUSHBACK_RE =
@@ -30,8 +32,11 @@ const ROAST_OR_TEASE_RE =
   /(?:笨猫|蠢猫|傻猫|人工智障|真笨|好菜|菜鸡|屑猫|呆子|傻瓜|笨蛋|略略略|就这[？?]*$)/;
 const MEH_SHORT_RE =
   /^(?:嗯+|哦+|噢+|喔+|好+的?|行|彳亍|ok|啊对对对|对对对|随便|是吧|也是|还行|一般般?)[。.!！~～]?$/i;
+const HOW_TO_RE = /(?:怎么|如何|咋)(?:打|修|配装|出装|过关|解决|设置|安装|操作|使用|恢复|选装备)/;
+const DIRECT_HELP_RE =
+  /(?:帮我(?:看看|选装备|配装|出装)|教教我|推荐一下|求助|能不能帮)/;
 const SERIOUS_HELP_RE =
-  /(?:怎么(?!样了|了|回事)|如何|为什么|为啥|推荐一下|帮我看看|教教我|哪个好|区别是什么|有什么办法|求助|能不能帮)/;
+  /(?:怎么(?!样(?:[啊呀呢啦嘛了吧哦？?！!，,。~～]|$)|了|回事)|如何|为什么|为啥|哪个好|区别是什么|有什么办法)/;
 const PULLS_ASSISTANT_RE =
   /(?:你是(?:不是)?(?:个|一个)?(?:AI|人工智能|机器人|程序|bot|语言模型|chatgpt|gpt)|(?:分点|列(?:一下|个|出)|按点|列表|表格|markdown)|(?:帮我|给我|替我)(?:写|翻译|总结|解释|科普)|(?:私人)?助理|助手|客服|别装了|正常(?:点|说话)|system\s*prompt)/i;
 
@@ -41,8 +46,13 @@ const PULLS_ASSISTANT_RE =
 const helpTactic=Object.freeze({
   mode:'help',line:'【接话分寸】对方在认真问事：收起过度卖萌，保留人设口吻的同时简明直接说清重点，拿不准的不硬编。',
 });
-function isSeriousQuestion(text:string) {
-  return text.length>=6 && SERIOUS_HELP_RE.test(text);
+// 只排除设备或软件本身的崩溃，保留同一句中人的情绪。
+function hasDistress(text: string) {
+  return SAD_OR_STRESSED_RE.test(text.replace(TECHNICAL_CRASH_RE, ' '));
+}
+function isSeriousQuestion(text: string) {
+  if (DIRECT_HELP_RE.test(text) || text.search(TECHNICAL_CRASH_RE) >= 0) return true;
+  return text.length >= 6 && SERIOUS_HELP_RE.test(text) && !ROAST_OR_TEASE_RE.test(text);
 }
 export function evaluateTurnMicroTactic({
   latestText = '',
@@ -73,13 +83,13 @@ export function evaluateTurnMicroTactic({
     };
   }
 
-  if (/(?:怎么|如何)(?:打|修|配装|过关|解决|设置|安装|操作|使用)/.test(compact)) return helpTactic;
+  if (HOW_TO_RE.test(compact)) return helpTactic;
 
   // 3) ESConv 分阶段情绪支持（难过/崩溃/焦虑）
-  if (SAD_OR_STRESSED_RE.test(compact)) {
+  if (hasDistress(compact)) {
     const askedAdvice = ASKS_ADVICE_RE.test(compact);
     const prevSadCount = (Array.isArray(recentHumanTexts) ? recentHumanTexts.slice(-4, -1) : []).filter(
-      (s) => SAD_OR_STRESSED_RE.test(String(s || '')),
+      (s) => hasDistress(String(s || '').replace(/\s+/g, '')),
     ).length;
     if (askedAdvice) {
       return {
@@ -110,6 +120,8 @@ export function evaluateTurnMicroTactic({
     };
   }
 
+  if (isSeriousQuestion(compact)) return helpTactic;
+
   // 5) 熟人调侃/损猫猫
   if (ROAST_OR_TEASE_RE.test(compact)) {
     return {
@@ -126,7 +138,6 @@ export function evaluateTurnMicroTactic({
     };
   }
 
-  if (isSeriousQuestion(compact)) return helpTactic;
   return { mode: 'chat', line: '' };
 }
 

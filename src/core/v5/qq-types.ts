@@ -234,12 +234,13 @@ export type Info = {
   skipped?: boolean;
 };
 export type Inputs = {
+  triggerSeq: number;
   st: Conversation;
   access: string;
   token: string;
   seq: number;
   query: string;
-  facts: { task: Promise<Fact[] | null>; info: Info } | null;
+  facts: { task: Promise<Fact[] | null>; info: Info; current(): boolean } | null;
   images: { task: Promise<Image[]>; info: Info } | null;
   messages: ModelRow[] | undefined;
 };

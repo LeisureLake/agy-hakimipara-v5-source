@@ -1,3 +1,4 @@
+import { wakeSpeaker } from '../v5/wake-intents.js';
 import { buildStickerContext } from '../sticker-lib.js';
 import { type Owner, type Conversation, type Delivery, type Bundle, type Source, type RuntimePorts, type Ports } from './v5-scheduler-contracts.js';
 
@@ -109,18 +110,8 @@ function createPromptBuilder(ports: Pick<Ports,
       typeof isOwnerPrivateSessionKey === 'function' ? Boolean(isOwnerPrivateSessionKey(key)) : Boolean(isOwnerQqSessionKey(key));
     const rawOwnerInterop = isOwnerMemorySession && typeof getOwnerInteropContext === 'function' ? getOwnerInteropContext() : null;
     const activeOwnerInterop = rawOwnerInterop && rawOwnerInterop.syncEnabled !== false ? rawOwnerInterop : null;
-    const recentHumanMessages = () => {
-      const recent = Array.isArray(st.recentMessages) ? st.recentMessages : [];
-      const result = [];
-      for (let i = recent.length - 1; i >= 0 && result.length < 4; i--) {
-        const message = recent[i];
-        if (message && !message.isSelf) result.push(message);
-      }
-      return result;
-    };
-    const humanMessages = recentHumanMessages();
-    const lastIncomingMsg = humanMessages[0];
-    const recentHumanLines = humanMessages.reverse().map((m) => String(m.plain || m.text || ''));
+    const { lastIncomingMsg, speakerId, recentHumanLines, signature } =
+      wakeSpeaker(st.recentMessages, st.unread, st.pendingWakeTriggerSeq);
     const useDietGuess = Boolean(
       cfg.socialV2?.fastPath?.promptDiet !== false &&
       st._promptDietCursor?.convId &&
@@ -141,7 +132,7 @@ function createPromptBuilder(ports: Pick<Ports,
         ? sqliteMemory.buildPromptInjection({
             scope: key,
             query: contextQuery,
-            speakerId: String(lastIncomingMsg?.userId ?? lastIncomingMsg?.senderId ?? ''),
+            speakerId,
             ownerInterop: activeOwnerInterop,
             maxChars: Number(memory?.injectMaxChars) || 420,
             linkedGroups: memory?.linkedGroups || [],
@@ -192,7 +183,7 @@ function createPromptBuilder(ports: Pick<Ports,
     }
     bundleSources.set(bundle, {
       state: new WeakRef(st),
-      context: bundleContext(st, activeOwnerInterop),
+      context: bundleContext(st, activeOwnerInterop, signature),
       asyncRecall: wantAsyncEmbed,
       revision,
       delivery,
@@ -209,9 +200,10 @@ function createPromptCache(ports: Pick<Ports, 'cfg'>) {
   const SPECULATIVE_PREBUILD_TTL_MS = 1500;
   const speculativePromptBundles = new Map<string, Bundle>();
   const bundleSources = new WeakMap<Bundle, Source>();
-  function bundleContext(st: Conversation, owner: Owner | null) {
+  function bundleContext(st: Conversation, owner: Owner | null, signature: string) {
     return JSON.stringify([
       st.agentToken,
+      signature,
       !!owner,
       owner?.ownerQq ?? owner?.ownerQQ,
       owner?.ownerWechatId,
@@ -243,6 +235,7 @@ export function createSpeculativePrompts(ports: Pick<Ports,
     useDiet: boolean,
     hasFacts = false,
     owner: Owner | null = null,
+    signature = wakeSpeaker(st.recentMessages, st.unread, st.pendingWakeTriggerSeq).signature,
   ) {
     const bundle = speculativePromptBundles.get(key);
     if (!bundle) return null;
@@ -252,7 +245,7 @@ export function createSpeculativePrompts(ports: Pick<Ports,
     if (bundle.query !== contextQuery || bundle.roleName !== activeRole) return null;
     if (bundle.useDietGuess !== Boolean(useDiet)) return null;
     const source = bundleSources.get(bundle);
-    if (!source || source.state.deref() !== st || source.context !== bundleContext(st, owner)) return null;
+    if (!source || source.state.deref() !== st || source.context !== bundleContext(st, owner, signature)) return null;
     // Async prebuild never contains authoritative SQLite text, even on timeout.
     if (source.asyncRecall || hasFacts || source.revision !== sqliteMemory?.getRecallRevision?.()) {
       bundle.sqliteMemText = null;

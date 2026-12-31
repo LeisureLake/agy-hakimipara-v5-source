@@ -304,15 +304,16 @@ function queueBusyWakeV2(
   st: Conversation,
   reason: string,
   scheduledAt = 0,
+  triggerSeq = 0,
 ) {
   if (!Array.isArray(st.pendingWakeReasons)) st.pendingWakeReasons = [];
-  const seq = st.lastUnreadSeq || 0;
+  const seq = triggerSeq || st.lastUnreadSeq || 0;
   if (!st.pendingWakeReasons.some((r) => r && r.reason === reason && r.seq === seq)) {
     const now = Date.now();
     const trigger = scheduledAt > 0 ? st.unread?.findLast((m) => m?.seq === seq) : undefined;
     const arrived = Number(trigger?.receivedAt || trigger?.time);
     const queuedAt = arrived > 0 && arrived <= now && scheduledAt <= now ? Math.max(arrived, scheduledAt) : now;
-    st.pendingWakeReasons.push({ reason, seq, queuedAt });
+    st.pendingWakeReasons.push({ reason, seq, queuedAt, ...(triggerSeq ? { pinned: true } : {}) });
     if (st.pendingWakeReasons.length > 20) {
       const evicted = st.pendingWakeReasons.splice(0, st.pendingWakeReasons.length - 20);
       if (evicted.some((e) => e?.reason === 'fact_check_auto') && !st.pendingWakeReasons.some((e) => e?.reason === 'fact_check_auto')) {
@@ -508,7 +509,7 @@ function scheduleWakeV2(
   if (st.pendingWakeTimer) return updatePendingWake(scope, key, st, reason, replay, direct, batch);
   const { latest, directSender, useMerge, firstAt, targetBatchMs } = batch;
   if (isConversationBusyV2(key, st)) {
-    queueBusyWakeV2(scope, key, st, reason);
+    queueBusyWakeV2(scope, key, st, reason, 0, replay?.seq || direct?.msg?.seq);
     return;
   }
   cancelReplyCheckV2(key);
@@ -546,7 +547,9 @@ function replayPendingWakeReasonsV2(key: string, scope: QueueScope = standaloneQ
       timerItems.push(item);
       continue;
     }
-    const stillRelevant = Array.isArray(st.unread) && st.unread.some((m) => m && Number(m.seq) >= Number(item.seq));
+    const stillRelevant = Array.isArray(st.unread) && st.unread.some((m) =>
+      item.pinned ? m?.seq === item.seq && !m.isSelf && !('recalled' in m && m.recalled)
+        : m && Number(m.seq) >= Number(item.seq));
     if (stillRelevant) {
       relevantMsgs.push(item);
     } else {

@@ -6,7 +6,7 @@ import { truncateText } from '../md-to-plain.js';
 import { isPrivateSessionKey } from '../platform-key.js';
 import { sanitizeUntrustedText } from '../qq-model-view.js';
 
-import { type DeliveryServices } from './qq-inputs.js';
+import { wakeInputTrigger, type DeliveryServices } from './qq-inputs.js';
 import { type Turn, type WakeOptions } from './qq-turn.js';
 import type { Audit, Conversation, Fact, Image, Row, Timing } from './qq-types.js';
 
@@ -54,13 +54,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
     wakeState?.modelSeenSeqs instanceof Set &&
     wakeState.modelSeenSeqs.size > 0,
   );
-  const effectiveWakeTriggerSeq =
-    Number(
-      opts.triggerSeq ||
-        opts.retry?.triggerSeq ||
-        (typeof wakeReasonSeq === 'function' ? wakeReasonSeq(opts.wakeReason) : 0) ||
-        0,
-    ) || 0;
+  const effectiveWakeTriggerSeq = wakeInputTrigger(opts, wakeReasonSeq);
   let deltaAnchorRecent = 2;
   const only = wakeState.unread?.length === 1 ? wakeState.unread[0] : null;
   const fast = cfg.socialV2?.fastPath;
@@ -185,6 +179,7 @@ function startRecall(base: Pick<DeliveryServices,
   const deferVision = !wakeSnapshot || plan.deferVision;
   const reuse =
     early &&
+    early.triggerSeq === snapshot.effectiveWakeTriggerSeq &&
     early.access === plan.access &&
     early.st === wakeState &&
     early.seq === wakeState.lastUnreadSeq &&
@@ -193,7 +188,7 @@ function startRecall(base: Pick<DeliveryServices,
   const recallTask = wantRecallAsync
     ? reuse && early.facts
       ? early.facts
-      : recallWakeFacts(key, wakeState, plan)
+      : recallWakeFacts(key, wakeState, plan, snapshot.effectiveWakeTriggerSeq)
     : null;
   const preCacheTask =
     !deferVision && wakeSnapshot && typeof preCacheWakeSnapshotImages === 'function'
@@ -225,7 +220,7 @@ function finishRecall(
   const { key, sessionStartAt, sessionReadyAt, early } = turn;
   const { recallTask, preCacheTask, plan, wakeTiming, reuse } = tasks;
   const [facts, rawPreCachedImages] = values;
-  const precomputedFacts = recallTask && plan.access === accessKey(wakeAccess(key)) ? facts : null;
+  const precomputedFacts = recallTask?.current() && plan.access === accessKey(wakeAccess(key)) ? facts : null;
   if (wakeTiming)
     Object.assign(wakeTiming, {
       sessionStartAt,

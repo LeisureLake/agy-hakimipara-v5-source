@@ -22,7 +22,7 @@ import type { Ports, Retry, WakeAssemblyServices } from './wake-types.js';
 interface Runtime {
   proactiveTargetEnabled(key: string): boolean;
   isConversationBusyV2(key: string, state: WakeState): boolean;
-  queueBusyWakeV2(key: string, state: WakeState, reason: string, scheduledAt: number): void;
+  queueBusyWakeV2(key: string, state: WakeState, reason: string, scheduledAt: number, triggerSeq?: number): void;
   cancelReplyCheckV2(key: string): void;
   setupSleepTimerV2(key: string): void;
 }
@@ -188,9 +188,13 @@ type SendWake = (
 type WakeReply =
   | { source: NonNullable<ReturnType<typeof ownerReplySource>>; deliver: (...args: never[]) => unknown }
   | undefined;
+function retryTargetExists(st: WakeState, seq: number) {
+  return st.unread.some(row => row?.seq === seq && !row.isSelf && !('recalled' in row && row.recalled));
+}
+
 async function finishWake(
   deps: Pick<Ports,
-  | 'pendingWakeKeys' | 'saveSocialV2State' | 'wakeReasonSeq' | 'rollbackFactCheckAutoCooldown' | 'clearPendingFactCheckCooldown'
+  | 'getSocialV2State' | 'pendingWakeKeys' | 'saveSocialV2State' | 'wakeReasonSeq' | 'rollbackFactCheckAutoCooldown' | 'clearPendingFactCheckCooldown'
   | 'armPendingWakeLease' | 'disarmPendingWakeLease' | 'deliverPrompt' | 'log'
 > & WakePolicy,
   runtime: () => Runtime,
@@ -213,19 +217,24 @@ async function finishWake(
     log,
   } = deps;
   const { key, reason, scheduledAt, retry, prepTicket, triggerSeqArg, promptText, wakeAt } = request;
+  const effectiveTriggerSeq = Number(retry?.triggerSeq || triggerSeqArg || wakeReasonSeq?.(reason)) || 0;
   if (runtime().isConversationBusyV2(key, st)) {
-    runtime().queueBusyWakeV2(key, st, reason, scheduledAt);
+    runtime().queueBusyWakeV2(key, st, reason, scheduledAt, effectiveTriggerSeq);
     return;
   }
   const now = Date.now();
   const { waitMs, isDirectWake } = wakeRateLimitV2(key, reason, st, now);
   if (waitMs) {
     if (!st.rateLimitRetryTimer) {
-      const triggerSeq =
-        retry?.triggerSeq ??
+      const triggerSeq = effectiveTriggerSeq ||
         st.unread?.findLast((msg) => msg && !msg.isSelf && Number(msg.receivedAt) <= scheduledAt)?.seq;
       st.rateLimitRetryTimer = setTimeout(() => {
         st.rateLimitRetryTimer = null;
+        if (deps.getSocialV2State(key) !== st) return;
+        if (triggerSeq && !isTimerWakeReason(reason) && !retryTargetExists(st, triggerSeq)) {
+          rollbackFactCheckAutoCooldown(key, reason);
+          return;
+        }
         if (
           !isTimerWakeReason(reason) &&
           !deps.isDirectedWakeReason(reason) &&
@@ -291,12 +300,6 @@ async function finishWake(
     let result: Awaited<ReturnType<Ports['deliverPrompt']>>;
     try {
       armPendingWakeLease(key);
-      const effectiveTriggerSeq =
-        Number(
-          retry?.triggerSeq ||
-            triggerSeqArg ||
-            (typeof wakeReasonSeq === 'function' ? wakeReasonSeq(reason) : 0),
-        ) || 0;
       result = await deliverPrompt(key, promptText, {
         wakeReason: reason,
         ownsLease,

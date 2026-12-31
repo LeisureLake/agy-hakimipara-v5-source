@@ -443,7 +443,7 @@ export function assembleSendChainAndPromptQueue(parts: QueueAssembly) {
     sqliteMemory: base.sqliteMemory, preCacheWakeSnapshotImages: base.preCacheWakeSnapshotImages, api: base.api,
     getDshReady: base.getDshReady, isAgyBackend: base.isAgyBackend,
     extractContextQueryV2: base.extractContextQueryV2, ownerContext: base.ownerContext,
-    buildWakeSnapshotV2: base.buildWakeSnapshotV2,
+    buildWakeSnapshotV2: base.buildWakeSnapshotV2, wakeReasonSeq: base.wakeReasonSeq,
   });
   const dispatch = createTurnDispatcher({
     session: {

@@ -12,6 +12,37 @@ export interface Message {
   senderId?: Id;
   media?: { kind?: string }[];
 }
+type SpeakerRow = Pick<Message, 'userId' | 'senderId' | 'plain' | 'text' | 'isSelf'> & {
+  seq?: number;
+  recalled?: boolean;
+  messageId?: Id | null;
+};
+function speakerOf(row?: SpeakerRow) {
+  return String(row?.userId ?? row?.senderId ?? '').trim();
+}
+
+// Preserve the latest-message fallback for stale sequence numbers. An existing
+// recalled or self-authored target cannot identify a human speaker.
+export function wakeSpeaker<T extends SpeakerRow>(
+  recent: readonly T[] = [], unread: readonly T[] = [], triggerSeq = 0,
+) {
+  const human = (m: T) => m && !m.isSelf && !m.recalled;
+  const matches = (m: T) => m && m.seq === triggerSeq;
+  const explicit = triggerSeq > 0 ? unread.find(matches) ?? recent.find(matches) : undefined;
+  const target = explicit ?? unread.findLast(human) ?? recent.findLast(human);
+  const lastIncomingMsg = target && human(target) ? target : undefined;
+  const speakerId = speakerOf(lastIncomingMsg);
+  const index = recent.findLastIndex(m => m === target || (target?.seq != null && m?.seq === target.seq));
+  const before = (m: T, i: number) => human(m) && speakerId && speakerOf(m) === speakerId &&
+    (m.seq != null && target?.seq != null ? m.seq < target.seq : i < index);
+  const history = lastIncomingMsg ? [...recent.filter(before).slice(-3), lastIncomingMsg] : [];
+  const recentHumanLines = history.map(m => String(m.plain || m.text || ''));
+  const signature = JSON.stringify([
+    triggerSeq || lastIncomingMsg?.seq, lastIncomingMsg?.messageId, speakerId, recentHumanLines,
+  ]);
+  return { lastIncomingMsg, speakerId, recentHumanLines, signature };
+}
+
 interface WakeOptions {
   allowRecentFallback?: boolean;
   unreadMessages?: Message[];
