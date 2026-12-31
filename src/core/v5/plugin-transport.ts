@@ -53,7 +53,7 @@ type RuntimeOptions = Required<
   >
 > & { targetDir: string; spawnWorker: () => Worker };
 function createServices(host: HostState) {
-  const pending = new Map<number, Pending>();
+  const pending = new Map<number, Pending & { method: keyof MethodMap }>();
   const workQuota = createPluginWorkQuota();
   const activeHostDownloads = new Set<AbortController>();
   const activeGroupSessions = new Map<string, number>();
@@ -319,6 +319,20 @@ function handleDownload(
       }
     });
 }
+// Only retain known categories. Third-party stderr can contain credentials or private paths.
+const sandboxFailure = /\b(?:ERR_ACCESS_DENIED|ERR_MODULE_NOT_FOUND|ERR_REQUIRE_ESM|ERR_DLOPEN_FAILED|ERR_WORKER_OUT_OF_MEMORY|MODULE_NOT_FOUND|EACCES|ENOENT|EPERM|EBUSY|EMFILE|EPIPE|ENOMEM|SyntaxError|RangeError|ReferenceError|TypeError|heap out of memory)\b/;
+function observeWorkerErrors(proc: Worker, log: RuntimeOptions['log']) {
+  let category = 'none';
+  proc.stderr.setEncoding('utf8');
+  proc.stderr.on('data', (chunk: string) => {
+    const next = sandboxFailure.exec(chunk)?.[0] ?? (category === 'none' ? 'unclassified' : category);
+    if (category !== next) {
+      category = next;
+      log(`[plugin-host] stderr: ${category}`);
+    }
+  });
+  return () => category;
+}
 function createWorker(host: HostState, options: RuntimeOptions, services: Services, lifecycle: Lifecycle) {
   const { spawnWorker, log, getGroupMemberName, getGroupMembers } = options;
   const { canonicalGroupLeaseKey, activeGroupSessions, pending, releaseGroupSessionLease, recordTimings } = services;
@@ -401,20 +415,18 @@ function createWorker(host: HostState, options: RuntimeOptions, services: Servic
       }
     });
 
-    proc.stderr.setEncoding('utf8');
-    proc.stderr.on('data', (chunk) => {
-      const text = String(chunk || '').trim();
-      if (text) log(`[plugin-host] stderr: ${text.slice(0, 300)}`);
-    });
-
-    proc.on('exit', (code) => {
+    const started = Date.now();
+    const stderr = observeWorkerErrors(proc, log);
+    proc.on('exit', (code, signal) => {
       if (host.child === proc) {
-        killChild(`plugin sandbox exited (${code ?? 'signal'})`);
+        const methods = new Set(Array.from(pending.values(), entry => entry.method));
+        const detail = `rpc=${[...methods].join(',')} pending=${pending.size} stderr=${stderr()} elapsedMs=${Date.now() - started}`;
+        killChild(`plugin sandbox exited (${code ?? signal}) ${detail}`);
       }
     });
-    proc.on('error', (err) => {
+    proc.on('error', (err: NodeJS.ErrnoException) => {
       if (host.child === proc) {
-        killChild(`plugin sandbox error: ${err?.message ?? err}`);
+        killChild(`plugin sandbox error: ${err.code ?? 'unknown'}`);
       }
     });
 
@@ -497,6 +509,7 @@ export function createPluginRuntime(options: RuntimeOptions) {
       timer.unref?.();
       acquireGroupSessionLease(leasedGroupKey);
       pending.set(id, {
+        method,
         resolve: (value) => resolve(value as MethodMap[M]),
         reject,
         timer,
