@@ -186,13 +186,11 @@ function createQzoneImages(ports: ImagePorts) {
       return selfieImages();
     }
     if (mode === 'dynamic') {
-      const studioCfg =
+      const currentStudio = () =>
         (typeof refImageStore?.getStudioConfig === 'function'
           ? refImageStore.getStudioConfig({ maskSecret: false })
-          : null) ||
-        getCfg()?.studioImage ||
-        {};
-      const currentStudio=()=>refImageStore?.getStudioConfig?.({maskSecret:false}) ?? getCfg()?.studioImage;
+          : null) || getCfg()?.studioImage;
+      const studioCfg = currentStudio() || {};
       const native = qCfg?.postNativeImage === true;
       const useComfy = !native && studioCfg?.provider === 'comfyui';
       const useOpenAi = !native && studioCfg?.provider === 'openai-compat';
