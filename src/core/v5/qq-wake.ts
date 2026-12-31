@@ -175,7 +175,7 @@ function startRecall(base: Pick<DeliveryServices,
   const slangContextQuery =
     wakeContextQuery || (typeof extractContextQueryV2 === 'function' ? extractContextQueryV2(wakeState) : '');
   const recallSignal = watchWakeMessages(visionRows, snapshot.effectiveWakeTriggerSeq);
-  const plan = inputPlan(key, wakeState, wakeContextQuery, opts.wakeReason, visionRows);
+  const plan = inputPlan(key, wakeState, wakeContextQuery, opts.wakeReason, visionRows, snapshot.effectiveWakeTriggerSeq);
   const deferVision = !wakeSnapshot || plan.deferVision;
   const reuse =
     early &&
@@ -201,7 +201,7 @@ function startRecall(base: Pick<DeliveryServices,
             msg.messageId === wakeSnapshot!.messages[i]!.messageId,
         )
         ? early.images
-        : cacheWakeImages(key, wakeSnapshot, plan)
+        : cacheWakeImages(key, wakeSnapshot, plan, snapshot.effectiveWakeTriggerSeq)
       : null;
 
   return { visionRows, wakeTiming, slangContextQuery, recallSignal, plan, reuse, recallTask, preCacheTask };
