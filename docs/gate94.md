@@ -132,3 +132,5 @@ inOrder 是多个模块复用的任务队列。本轮这四个队列调用点只
 ### 第 125 轮搜索配置
 
 删除 webSearch → loadSearchConfig 这一条允许的同步依赖。在线请求通过异步 readSearchConfig 读取并复用本次快照。旧同步导出仍保留 918、919 的登记与合成测试。新增 audit-providers125 覆盖配置切换、缓存清空与定时器释放。恢复同步边将重新触发门禁。
+
+在线 DeepSeek 查询还移除了 deepseekSearch → resolveSearchApiKey 这一条同步回退边。相同的文件解析器保留指定引用和配置优先级。audit-resolver125 使用临时合成配置验证两次查询从两次同步读取降为零，坏地址与缺失配置均在联网前终止。

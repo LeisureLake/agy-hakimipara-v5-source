@@ -172,23 +172,43 @@ export function readDshCredential(ref:unknown) {
   const name = String(ref ?? '').trim();
   if (!name) return '';
   try {
-    const doc = YAML.load(fs.readFileSync(path.join(resolveDshHome(), '.credentials.yaml'), 'utf8'));
-    const value = (doc as {refs?:Fields}|null)?.refs?.[name];
-    return typeof value === 'string' ? value.trim() : '';
+    return parseDshKey(fs.readFileSync(path.join(resolveDshHome(), '.credentials.yaml'), 'utf8'),name);
   } catch {
     return '';
   }
 }
 
 
-/** 解析搜索用的 DeepSeek key；返回 { key, source } —— key 只在这里出现，不落日志。 */
-export function resolveSearchApiKey(config:Config) {
+function parseDshKey(text:string,name:string) {
+  const doc = YAML.load(text);
+  const value = (doc as {refs?:Fields}|null)?.refs?.[name];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function configuredSearchKey(config:Config) {
   const literal = String(config?.apiKey ?? '').trim();
   if (literal) return { key: literal, source: 'config' };
   const envName = String(config?.apiKeyEnv || DEFAULT_API_KEY_ENV);
   const fromEnv = String(process.env[envName] ?? '').trim();
   if (fromEnv) return { key: fromEnv, source: 'env' };
-  const fromDsh = readDshCredential(envName);
+  return {key:'',source:'none',name:envName.trim()};
+}
+
+async function onlineSearchKey(config:Config) {
+  const selected=configuredSearchKey(config);
+  if (selected.key || !selected.name) return selected.key;
+  try {
+    const text=await fs.promises.readFile(path.join(resolveDshHome(),'.credentials.yaml'),'utf8');
+    return parseDshKey(text,selected.name);
+  } catch {
+    return '';
+  }
+}
+
+export function resolveSearchApiKey(config:Config) {
+  const selected=configuredSearchKey(config);
+  if (selected.key) return selected;
+  const fromDsh = readDshCredential(selected.name);
   if (fromDsh) return { key: fromDsh, source: 'dsh-credentials' };
   return { key: '', source: 'none' };
 }
@@ -315,7 +335,7 @@ async function postJson(url:URL, addresses:string[], options:Post) {
 
 /** DeepSeek 原生联网搜索。失败时抛出带稳定 code 的错误，由调用方决定是否回退。 */
 export async function deepseekSearch(query:string, config:Config = defaultConfig) {
-  const { key } = resolveSearchApiKey(config);
+  const key = await onlineSearchKey(config);
   if (!key) {
     throw Object.assign(new Error('没有可用的 DeepSeek API key'), { code: 'NO_KEY' });
   }
@@ -632,9 +652,11 @@ export async function lookupMemeOnline(query:string, {
   const limit = Math.max(1, Math.min(8, Math.round(Number(maxResults) || 4)));
   const { searchQuery, coreTerm, isMemeQuery } = buildMemeSearchQuery(cleanTerm, { mode: normMode, selfNames });
   const memeLookupCache = activeMemeLookupCache;
-  const snapshot = searchFn ? undefined : await readSearchConfig(root);
-  const cacheHash = searchCacheKey(root, snapshot, [normMode, searchQuery, limit]);
+  let snapshot:QueryOptions['snapshot'];
+  let cacheHash = '';
   if (!searchFn) {
+    snapshot = await readSearchConfig(root);
+    cacheHash = searchCacheKey(root, snapshot, [normMode, searchQuery, limit]);
     const cached = memeLookupCache.get(cacheHash);
     if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
   }

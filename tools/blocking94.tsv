@@ -2911,7 +2911,6 @@
 1	edge	potential-main	src/core/wallpaper/scene-compositor.ts#compositeScenePkgEntries	call	src/core/wallpaper/scene-compositor.ts#planLayers
 1	edge	potential-main	src/core/wallpaper/scene-compositor.ts#planLayers	repeat	src/core/v5/wallpaper-textures.ts#createTextureLoader.loadTexRgba
 1	edge	potential-main	src/core/web-search.ts#bingHtmlDirectSearch	call	src/core/safe-fetch.ts#safeFetch
-1	edge	potential-main	src/core/web-search.ts#deepseekSearch	call	src/core/web-search.ts#resolveSearchApiKey
 1	edge	potential-main	src/core/web-search.ts#deepseekSearch	call	src/core/web-search.ts#validateSearchEndpoint
 1	edge	potential-main	src/core/web-search.ts#fetchZhWikiSearchSnippets	call	src/core/safe-fetch.ts#safeFetch
 1	edge	potential-main	src/core/web-search.ts#lookupMemeOnline	call	src/core/web-search.ts#bingHtmlDirectSearch
