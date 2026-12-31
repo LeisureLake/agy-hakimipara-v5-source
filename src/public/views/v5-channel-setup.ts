@@ -72,7 +72,7 @@ const firstChatSteps = [
   ['测试对话', '用已授权的 QQ 私聊机器人，发送「你好」，在 QQ 收到回复才算实收。未回复请查看实时观测，检查静默、白名单和引擎。', '查看实时观测', 'live', 'section-live', 'liveTimeline'],
 ] as const;
 
-function openFirstChatPage(page: string, target: string, field: string) {
+function openFirstChatPage(page: string, target: string, field: string, opener?: HTMLButtonElement) {
   setConsolePage(page, { focus: true, target });
   const section = document.getElementById(target);
   document.getElementById('firstChatReturn')?.remove();
@@ -84,10 +84,13 @@ function openFirstChatPage(page: string, target: string, field: string) {
   back.textContent = '返回首聊引导';
   back.onclick = () => {
     back.remove();
-    setConsolePage('onboarding', { focus: true, target: 'section-onboarding-status' });
+    setConsolePage('onboarding', { target: 'section-onboarding-status' });
     const guide = document.querySelector<HTMLDetailsElement>('#firstChatGuide');
     if (guide) guide.open = true;
-    document.getElementById('firstChatOpen')?.focus();
+    // Return to the invoking control, clear of the sticky header and jump tabs.
+    const anchor = opener ?? document.getElementById('firstChatOpen');
+    anchor?.focus({ preventScroll: true });
+    anchor?.scrollIntoView({ block: 'center', behavior: 'instant' });
   };
   const node = document.getElementById(field);
   const details = node?.closest('details');
@@ -100,13 +103,14 @@ function openFirstChatPage(page: string, target: string, field: string) {
   });
 }
 
-function prepareJourneyMode(mode: string, note: HTMLElement) {
+function prepareJourneyMode(opener: HTMLButtonElement, note: HTMLElement) {
+  const mode = opener.dataset.journeyMode;
   if (mode === 'standard') {
     note.textContent = '标准建议保留默认配置。已自定义的功能继续沿用，不会重置；若正在极简运行，选择完整即可恢复。';
     return;
   }
   if (mode === 'custom') {
-    openFirstChatPage('operations','section-sidebar-customizer','section-sidebar-customizer');
+    openFirstChatPage('operations','section-sidebar-customizer','section-sidebar-customizer',opener);
     return;
   }
   const toggle = document.querySelector<HTMLInputElement>('#liteRuntime');
@@ -114,7 +118,7 @@ function prepareJourneyMode(mode: string, note: HTMLElement) {
     note.textContent = '请关闭外观面板，等待运行状态读取完成后重试。';
     return;
   }
-  openFirstChatPage('operations','section-maintenance','liteRuntime');
+  openFirstChatPage('operations','section-maintenance','liteRuntime',opener);
   toggle.checked = mode === 'lite';
   toggle.dispatchEvent(new Event('change'));
 }
@@ -176,7 +180,7 @@ function bindFirstChatGuide() {
     finally { button('Retry').disabled = false; }
   };
   guide.querySelectorAll<HTMLButtonElement>('[data-journey-mode]').forEach(btn => {
-    btn.onclick = () => prepareJourneyMode(btn.dataset.journeyMode!, document.getElementById('firstChatModeNote')!);
+    btn.onclick = () => prepareJourneyMode(btn, document.getElementById('firstChatModeNote')!);
   });
   show();
 }
