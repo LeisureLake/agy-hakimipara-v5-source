@@ -1,14 +1,15 @@
 import path from 'node:path';
-import { videoPlugin } from '../v5/video-plugin.js';
+import { openPolicy } from '../v5/plugin-services.js';
+import { videoPlugin, videoDecision, videoDescription } from '../v5/video-plugin.js';
 import { detectIdiomTrigger, normalizeIdiomAnalyzerConfig, parseIdiomAdminCommand, stripLeadingAtMentions } from '../idiom-analyzer.js';
 import { planIdiom, reservesIdiomCommand } from '../v5/idiom-plugin.js';
 import { extractVideoFromSocialUrl } from '../v5/public-video.js';
 import { probeVideoDurationSecViaFfprobe } from '../v5/social-video-format.js';
-type DirectReplyPort = { prepareDirectReply: ReturnType<typeof import('./v5-incoming-reply.js').createDirectReply> };
+type DirectReplyPort = { extensionManager?:object|null|undefined; prepareDirectReply: ReturnType<typeof import('./v5-incoming-reply.js').createDirectReply> };
 import type { IncomingPorts } from './v5-incoming-contracts.js';
 
 type HandleIdiomAdminPorts = Pick<IncomingPorts, 'getSelfUserId' | 'sendToQQ' | 'readConfigObject' | 'atomicWriteJson' | 'ROOT'>;
-type TryVideoPorts = Pick<
+type TryVideoPorts = Pick<DirectReplyPort, "extensionManager"> & Pick<
   IncomingPorts & DirectReplyPort,
   | 'prepareDirectReply'
   | 'publicVideoResolver'
@@ -20,7 +21,7 @@ type TryVideoPorts = Pick<
   | 'sendExtractedVideoV2'
   | 'appendActivity'
 >;
-type TryIdiomPorts = Pick<
+type TryIdiomPorts = Pick<DirectReplyPort, "extensionManager"> & Pick<
   IncomingPorts & DirectReplyPort,
   'prepareDirectReply' | 'saveSocialV2State' | 'idiomHistoryStore' | 'appendActivity' | 'pendingIdiomByKey' | 'scheduleWakeV2'
 >;
@@ -114,6 +115,32 @@ type VideoExtractor = (
   ...args: Parameters<typeof extractVideoFromSocialUrl>
 ) => Promise<{ platform: string; title?: string | null | undefined; filePath: string }>;
 
+async function sendVideo(
+  {getWhaleWechatAdapter,sendExtractedVideoV2}:TryVideoPorts,
+  {key,incomingChannel,event}:TurnState,
+  videoPath:string,
+  description:ReturnType<typeof videoPlugin.describe>,
+){
+  const {captionLine}=description;
+  const whaleAdapter = typeof getWhaleWechatAdapter === 'function' ? getWhaleWechatAdapter() : null;
+  if (incomingChannel === 'wechat' && whaleAdapter?.isTransportReady?.()) {
+    await whaleAdapter.enqueueFileSend(key, videoPath, {
+      fileName: description.fileName,
+    });
+    const caption = captionLine;
+    return () => whaleAdapter.enqueueAsyncTextMessage(key, caption);
+  } else if (typeof sendExtractedVideoV2 === 'function') {
+    await sendExtractedVideoV2(key, videoPath, {
+      ai: false,
+      caption: captionLine,
+      replyToMessageId: event.message_id ?? event.msg_id ?? null,
+    });
+  } else {
+    throw new Error('当前通道未挂载视频发送器');
+  }
+  return undefined;
+}
+
 export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract: VideoExtractor = extractVideoFromSocialUrl) {
   const {
     prepareDirectReply,
@@ -122,8 +149,6 @@ export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract
     ROOT,
     socialVideoFetchFn,
     socialVideoLookupFn,
-    getWhaleWechatAdapter,
-    sendExtractedVideoV2,
     appendActivity,
   } = runtime;
   const {
@@ -136,8 +161,6 @@ export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract
     st,
     key,
     ticket,
-    incomingChannel,
-    event,
     sender,
   } = input;
   if (videoPlugin.enabled(cfg.socialV2?.tools)) {
@@ -145,8 +168,13 @@ export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract
     const directVideoCmd = videoPlugin.match(plainContent, quotedMetaList[0]?.text, earlyQuotedVid, textContent);
     if (directVideoCmd?.matched) {
       const reply = prepareDirectReply(key, st);
+      const policy=await openPolicy(runtime.extensionManager,'video-extractor');
+      const stale=()=>ticket.recalled || policy===null || (policy && !policy.current());
+      if(stale())return true;
+      const decision=policy?await videoDecision(policy,plainContent,directVideoCmd.url):videoPlugin.help;
+      if(stale()||decision===null)return true;
       if (!directVideoCmd.url) {
-        await reply.send(videoPlugin.help);
+        await reply.send(decision);
         return true;
       }
       let extracted, captionLine;
@@ -160,34 +188,20 @@ export async function tryVideo(runtime: TryVideoPorts, input: TurnState, extract
           fetchFn: socialVideoFetchFn || null,
           lookupFn: socialVideoLookupFn || undefined,
         });
-        if (ticket.recalled) return true;
-        const description = videoPlugin.describe(extracted);
+        if (stale()) return true;
+        const description = policy ? await videoDescription(policy,extracted) : videoPlugin.describe(extracted);
+        if(!description || stale())return true;
         captionLine = description.captionLine;
-        const whaleAdapter = typeof getWhaleWechatAdapter === 'function' ? getWhaleWechatAdapter() : null;
-        if (incomingChannel === 'wechat' && whaleAdapter?.isTransportReady?.()) {
-          await whaleAdapter.enqueueFileSend(key, extracted.filePath, {
-            fileName: description.fileName,
-          });
-          const caption = captionLine;
-          queueCaption = () => whaleAdapter.enqueueAsyncTextMessage(key, caption);
-        } else if (typeof sendExtractedVideoV2 === 'function') {
-          await sendExtractedVideoV2(key, extracted.filePath, {
-            ai: false,
-            caption: captionLine,
-            replyToMessageId: event.message_id ?? event.msg_id ?? null,
-          });
-        } else {
-          throw new Error('当前通道未挂载视频发送器');
-        }
+        queueCaption=await sendVideo(runtime,input,extracted.filePath,description);
       } catch (err) {
-        if (ticket.recalled) return true;
+        if (stale()) return true;
         await reply.send(videoPlugin.failure(err));
         return true;
       }
       // Delivery already succeeded. A local write failure must never trigger another reply.
       reply.commit(`[已提取并发送${extracted.platform}视频] ${captionLine}`);
       appendActivity(`${key} [video_extract] ${sender} 0-Token 提取 ${extracted.platform} 视频`);
-      if (!ticket.recalled) queueCaption?.();
+      if (!stale()) queueCaption?.();
       return true;
     }
   }
@@ -230,9 +244,11 @@ export async function tryIdiom(runtime: TryIdiomPorts, input: TurnState) {
     if (input.ticket.recalled) return true;
     // Capture the read watermark before dictionary I/O can admit later messages.
     const reply = idiomTrigger.useLlm ? null : prepareDirectReply(key, st);
-    const plan = await planIdiom(idiomTrigger, idiomCfg, sender);
-    if (input.ticket.recalled) return true;
-    if (plan.kind === 'none') return false;
+    const policy=await openPolicy(runtime.extensionManager,'idiom-analyzer');
+    if(policy===null||input.ticket.recalled)return true;
+    const plan = await planIdiom(idiomTrigger, idiomCfg, sender,policy);
+    if (input.ticket.recalled || (policy && !policy.current())) return true;
+    if (plan.kind === 'none') return !!policy;
     if (plan.kind === 'help') {
       await reply?.send(plan.text);
       return true;

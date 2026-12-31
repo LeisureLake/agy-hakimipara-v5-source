@@ -6242,6 +6242,8 @@
 1	edge	potential-main	src/core/v5/extension-execution.ts#createCommandDispatch.dispatchCommand.serviceReply	call	src/core/v5/plugin-services.ts#createPluginServices.execute
 1	edge	potential-main	src/core/v5/extension-management.ts#createReloadQueue.doReload	call	src/core/v5/plugin-services.ts#createPluginServices.refresh
 1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.execute	call	src/core/v5/plugin-services.ts#storage
+1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.refresh	call	src/core/v5/plugin-services.ts#createPluginServices.revokeAbsentPolicies
+1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.revokeAbsentPolicies	repeat	src/core/v5/plugin-services.ts#createPluginServices.revokeRemoved
 1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.refresh	repeat	src/core/v5/atomic-json-writer.ts#inOrder
 1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.refresh	repeat	src/core/v5/plugin-services.ts#createPluginServices.revokeRemoved
 1	edge	potential-main	src/core/v5/plugin-services.ts#createPluginServices.revokeRemoved	call	src/core/v5/atomic-json-writer.ts#inOrder

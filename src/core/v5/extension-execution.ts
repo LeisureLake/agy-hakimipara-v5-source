@@ -165,8 +165,7 @@ export function createExtensionActions(base: ExtensionBase) {
     }
   }
 
-  async function runAction(id: string, actionId: string, payload: Data = {}) {
-    await waitForPlugin(id);
+  function resolveAction(id:string, actionId:string) {
     const clean = String(id || '').trim();
     const actKey = String(actionId || '').trim();
     const rec = registry.get(clean);
@@ -178,12 +177,20 @@ export function createExtensionActions(base: ExtensionBase) {
     if (!action) {
       return { ok: false, status: 404, error: `未知调试动作: ${actKey}` };
     }
+    return {rec,action,clean,actKey};
+  }
+  async function runAction(id:string, actionId:string, payload:Data={}, current?:()=>boolean) {
+    await waitForPlugin(id);
+    if(current && !current())return {ok:false,status:409,error:'插件已换代'};
+    const resolved=resolveAction(id,actionId);
+    if(!resolved.rec)return {ok:false,status:resolved.status,error:resolved.error};
+    const {rec,action,clean,actKey}=resolved;
     if (clean === 'quota-sense') {
       await maybeSyncQuotaSense({ force: actKey === 'refreshNow', maxAgeMs: 30_000 });
     }
     const startedAt = Date.now();
     const cfg = getConfig(clean, { maskSecrets: false });
-    const actionBudget = Math.max(3000, Math.min(180_000, Number(action.timeoutMs) || ACTION_TIMEOUT_MS));
+    const actionBudget = Math.max(3000, Math.min(current?3000:180_000, Number(action.timeoutMs) || ACTION_TIMEOUT_MS));
 
     if (sandboxHost) {
       try {

@@ -1,7 +1,7 @@
 // ── 热插拔扩展插件 & 表情包批量运维面板（operations 页签 · 设置/调试统一收口至 ext:<id> 专属胶囊页）──
 
 function hostGrantControls(ext:ExtensionTableItem) {
-  const labels:Record<string,string>={storage:'会话存储',model:'辅助模型（消耗 Token）',media:'本会话 QQ 图片和表情'};
+  const labels:Record<string,string>={storage:'会话存储',model:'辅助模型（消耗 Token）',media:'本会话 QQ 图片和表情',policy:'接管对应功能（撤权或卸载后停用）'};
   return (ext.hostAccess||[]).map(key=>{
     const granted=ext.granted?.includes(key);
     return '<button type="button" class="small" data-host-right="'+esc(key)+'" data-plugin="'+esc(ext.id)+'">'+

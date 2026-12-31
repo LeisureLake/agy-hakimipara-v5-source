@@ -72,6 +72,7 @@ export function checkPlugins(root) {
   for (const rootDir of ['src', 'resources']) {
     for (const folder of ['mods', 'market-catalog/src', 'extensions']) walk(rootDir + '/' + folder);
   }
+  walk('plugins');
   const sdk = 'resources/docs/guides/plugin-development/sdk';
   walk(sdk, sdk);
   for (const file of ['src/core/v5/developer-check.ts','src/core/v5/developer-zip.ts','src/core/extension-scaffold-templates.ts']) {

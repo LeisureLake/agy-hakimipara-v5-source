@@ -12,7 +12,7 @@ export interface CommandContext extends Context {
 export interface Message extends Context { text:string }
 export interface Wake extends Context { recentUserText?:string; isOwnerSession?:boolean }
 export interface Tick { nowMs:number; minuteKey:string; config:Context['config']; signal?:AbortSignal }
-export type HostAccess = 'storage'|'model'|'media';
+export type HostAccess = 'storage'|'model'|'media'|'policy';
 export type HostRequest =
   | {kind:'get'|'increment'|'remove';key:string;previousKey?:string}
   | {kind:'set';key:string;value:string}
@@ -29,6 +29,7 @@ export interface Plugin {
   settings?:Array<{key:string;label:string;type:'text'|'number'|'boolean'|'password'|'textarea'|'select';default?:string|number|boolean}>;
   menuCommands?:Array<{command:string;description:string}>;
   commands?:Record<string,Callback<CommandContext,Result>>;
+  actions?:Record<string,{label:string;run:Callback<{config:Record<string,unknown>;payload:Record<string,unknown>},unknown>}>;
   hooks?:{
     onMessage?:Callback<Message,{block?:boolean; reply?:string}>;
     onBeforeWake?:Callback<Wake,{skip?:boolean;extraPrompt?:string}>;

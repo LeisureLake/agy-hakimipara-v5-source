@@ -1,3 +1,4 @@
+import type { CommandPolicy } from './plugin-services.js';
 import {
   buildIdiomLlmDirective,
   type detectIdiomTrigger,
@@ -23,10 +24,38 @@ type IdiomPlan =
       activity: string;
     };
 
+function responseText(value:unknown){
+  return typeof value==='string' && value.trim() && value.length<=6000 ? value : null;
+}
+function legacyText(word:string,entry:ReturnType<typeof lookupIdiomLocal>,config:Config){
+  return entry
+    ? formatLocalIdiomReply(entry, { showDerivation: config.showDerivation, prefix: config.replyPrefix })
+    : formatIdiomNotFoundReply(word, { prefix: config.replyPrefix });
+}
+async function renderLocal(policy:CommandPolicy,word:string,entry:ReturnType<typeof lookupIdiomLocal>,config:Config){
+  const selected=entry?{word,pinyin:entry.pinyin,explanation:entry.explanation,derivation:entry.derivation,example:entry.example}:null;
+  const result=await policy.call('format',{word,entry:selected,showDerivation:config.showDerivation,prefix:config.replyPrefix});
+  return responseText(result?.text);
+}
+async function choose(policy:CommandPolicy,trigger:Trigger,config:Config){
+  const {word,mode,useLlm}=trigger;
+  const plan=await policy.call('plan',{word,mode,useLlm,enableOnlineLookup:config.enableOnlineLookup,
+    packAsForward:config.packAsForward,triggerKeywords:config.triggerKeywords});
+  if(!word)return plan?.kind==='help'?responseText(plan.text):null;
+  if(useLlm)return plan?.kind==='llm'?'llm':null;
+  return plan?.kind==='local' && plan.online===(config.enableOnlineLookup!==false) &&
+    plan.forward===(config.packAsForward?'force':'never')?'local':null;
+}
+
 // The host owns session routing, delivery receipts, history writes and model scheduling.
-export async function planIdiom(trigger: Trigger, config: Config, sender: string): Promise<IdiomPlan> {
+export async function planIdiom(trigger: Trigger, config: Config, sender: string, policy?:CommandPolicy): Promise<IdiomPlan> {
   if (!trigger.triggered) return { kind: 'none' };
   const { word, mode } = trigger;
+  if(policy){
+    const decision=await choose(policy,trigger,config);
+    if(!decision)return {kind:'none'};
+    if(!word)return {kind:'help',text:decision};
+  }
   if (!word) return mode === 'slash' ? { kind: 'help', text: formatIdiomHelpText(config) } : { kind: 'none' };
 
   if (trigger.useLlm) {
@@ -45,9 +74,8 @@ export async function planIdiom(trigger: Trigger, config: Config, sender: string
   }
 
   const entry = await resolveIdiomEntry(word, { enableOnline: config.enableOnlineLookup !== false });
-  const text = entry
-    ? formatLocalIdiomReply(entry, { showDerivation: config.showDerivation, prefix: config.replyPrefix })
-    : formatIdiomNotFoundReply(word, { prefix: config.replyPrefix });
+  const text = policy ? await renderLocal(policy, word, entry, config) : legacyText(word,entry,config);
+  if(!text)return {kind:'none'};
   const source = entry?.source || 'not_found';
   return {
     kind: 'local',

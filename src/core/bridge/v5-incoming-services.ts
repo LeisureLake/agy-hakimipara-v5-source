@@ -293,6 +293,7 @@ function wireSocial(sources: InboundSources, isClear: ReturnType<typeof createIn
       log: inboundRuntime.log,
     },
     video: {
+      extensionManager: inboundKnowledge.extensionManager,
       STATE_DIR: inboundRuntime.STATE_DIR ?? '',
       ROOT: inboundRuntime.ROOT,
       appendActivity: inboundRuntime.appendActivity,
@@ -304,6 +305,7 @@ function wireSocial(sources: InboundSources, isClear: ReturnType<typeof createIn
       prepareDirectReply,
     },
     idiom: {
+      extensionManager: inboundKnowledge.extensionManager,
       saveSocialV2State: inboundWake.saveSocialV2State,
       pendingIdiomByKey: inboundKnowledge.pendingIdiomByKey,
       appendActivity: inboundRuntime.appendActivity,

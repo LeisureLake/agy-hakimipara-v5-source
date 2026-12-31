@@ -1,3 +1,4 @@
+import type { CommandPolicy } from './plugin-services.js';
 import { stripLeadingAtMentions } from '../idiom-analyzer.js';
 import { truncateText } from '../md-to-plain.js';
 import { parseDirectVideoExtractCommand } from './social-video-format.js';
@@ -30,3 +31,19 @@ export const videoPlugin = {
     return `⚠️ 视频提取失败：${truncateText(String(error instanceof Error ? error.message : error), 120)}`;
   },
 };
+
+export async function videoDecision(policy:CommandPolicy, plain:string, url:string) {
+  const command=stripLeadingAtMentions(plain).trim().match(/^[/.。#!！]\s*\S+/u)?.[0];
+  // Never give a package the signed URL, quoted message, cookies or local path.
+  const plan=await policy.call('plan',{command,urls:url?['candidate']:[]});
+  if(url)return plan?.kind==='extract' && plan.index===0 ? '' : null;
+  if(plan?.kind!=='help'||typeof plan.text!=='string'||plan.text.length>1500||!plan.text.trim())return null;
+  return plan.text;
+}
+export async function videoDescription(policy:CommandPolicy,{platform,title}:Video) {
+  const result=await policy.call('describe',{platform,title});
+  const captionLine=result?.captionLine,fileName=result?.fileName;
+  if(typeof captionLine!=='string'||!captionLine.trim()||captionLine.length>240)return null;
+  if(typeof fileName!=='string'||!/^([^\\/:*?"<>|\x00-\x1f]{1,96})\.mp4$/iu.test(fileName))return null;
+  return {captionLine,fileName};
+}

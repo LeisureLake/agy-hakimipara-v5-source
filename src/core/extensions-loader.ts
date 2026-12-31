@@ -162,6 +162,7 @@ export function createExtensionManager(options: ManagerOptions = {}) {
     },
     getStats,
   };
+  base.services.bindPolicies(manager,runAction);
   controls.set(manager,{
     setHostAccess:base.services.setHostAccess,
     bindPluginAccounting(...args) { base.services.bindModel(createPluginModel(...args)); },

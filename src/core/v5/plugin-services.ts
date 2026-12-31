@@ -7,7 +7,7 @@ import { inOrder, publishAtomicText } from './atomic-json-writer.js';
 type Plugin = { id:string;version:string;fileName:string;filePath?:string|undefined;
   loadFailed:boolean;hostAccess?:string[]|undefined;lastError:string };
 
-const rights = ['storage', 'model', 'media'];
+const rights = ['storage', 'model', 'media', 'policy'];
 const deny = '插件未获授权或当前会话不可用';
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 type Row = Record<string, unknown>;
@@ -58,7 +58,56 @@ async function storage(file: string, req: Row, current: () => boolean) {
   });
 }
 
+type PolicyAction = (id:string, method:string, payload:Row, current:()=>boolean) => Promise<{ok:boolean;result?:unknown}>;
+export type CommandPolicy = {current():boolean; call(action:string, payload:Row):Promise<Row|null>};
+type Open = (id:string)=>Promise<CommandPolicy|null|undefined>;
+const policies = new WeakMap<object, Open>();
+// undefined means the installation has never opted into delegation. null is a revoked lease.
+export function openPolicy(manager: object | null | undefined, id:string) {
+  return manager ? policies.get(manager)?.(id) : undefined;
+}
+const policyIds = new Set(['idiom-analyzer','video-extractor']);
+function image(value:unknown) {
+  if(typeof value!=='string'||value.length>262144||!/^[a-zA-Z0-9+/]+={0,2}$/.test(value))return;
+  const bytes=Buffer.from(value,'base64');
+  if(bytes.toString('base64')!==value)return;
+  const info=sniffImage(bytes);
+  if(!info || !['png','jpeg'].includes(info.format) || info.animated ||
+     info.width<1 || info.height<1 || info.width>2048 || info.height>2048)return;
+  return 'base64://'+value;
+}
+function mediaReply(raw:Row,platform:string,current:()=>boolean) {
+  if (platform==='wechat') return {reply:deny};
+  if (raw.kind==='image') {
+    const file=image(raw.base64);
+    if (!file) return {reply:deny};
+    return {reply:'',image:file,checkCurrentTarget:current};
+  }
+  if (typeof raw.id!=='number'||!Number.isInteger(raw.id)||raw.id<0||raw.id>399)
+    return {reply:deny};
+  return {reply:'',face:raw.id,checkCurrentTarget:current};
+}
+
 type Entry = { fingerprint: string; granted: string[]; generation: AbortController; plugin: Plugin };
+function bindCommandPolicies(
+  manager:object, run:PolicyAction, adoptedPolicy:(id:string)=>Promise<boolean>,
+  entries:ReadonlyMap<string,Entry>, active:(plugin:Plugin)=>boolean,
+) {
+  policies.set(manager,async id=>{
+    if(!await adoptedPolicy(id))return undefined;
+    const entry=entries.get(id);
+    if(!entry)return null;
+    const signal=entry.generation.signal;
+    const current=()=>!signal.aborted && entries.get(id)===entry && active(entry.plugin) && entry.granted.includes('policy');
+    if(!current())return null;
+    return {current,async call(action,payload){
+      if(!current())return null;
+      const res=await run(id,action,payload,current);
+      return current() && res.ok && record(res.result) ? res.result : null;
+    }};
+  });
+}
+
 export function createPluginServices(stateDir: string, active: (plugin: Plugin) => boolean) {
   const entries = new Map<string,Entry>();
   const busy = new Set<string>();
@@ -66,6 +115,17 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
   let model: PluginModel | undefined;
   const folder = (id:string) => path.join(stateDir,'plugin-services',hash(id));
   const permissionFile = (id:string) => path.join(folder(id),'access.json');
+  const adopted=new Map<string,boolean>();
+  async function adoptedPolicy(id:string){
+    if(!stateDir || !policyIds.has(id))return false;
+    if(!adopted.has(id)){
+      try {
+        const state=await read(permissionFile(id));
+        if(!adopted.has(id)) adopted.set(id,state.adopted===true);
+      } catch {return true;}
+    }
+    return adopted.get(id)===true;
+  }
   function invalidate(id:string) {
     const entry = entries.get(id);
     if (!entry) return;
@@ -77,11 +137,23 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
     entries.delete(id);
     cooldown.delete(id);
   }
+  const absent=new Set<string>();
+  async function revokeAbsentPolicies(registry: ReadonlyMap<string,Plugin>) {
+    // Disabled packages may have no live entry after a cold start. Revoke by registry presence.
+    for(const id of policyIds) {
+      if(registry.has(id)) absent.delete(id);
+      else if(!absent.has(id)){
+        if(await adoptedPolicy(id) && adopted.has(id))await revokeRemoved(id);
+        absent.add(id);
+      }
+    }
+  }
   async function refresh(registry: ReadonlyMap<string,Plugin>) {
+    await revokeAbsentPolicies(registry);
     for (const [id,entry] of entries) {
       if (registry.get(id) === entry.plugin) continue;
       forget(id);
-      if (!registry.has(id)) await revokeRemoved(id);
+      if (!registry.has(id) && !policyIds.has(id)) await revokeRemoved(id);
     }
     for (const plugin of registry.values()) {
       const {id,filePath} = plugin;
@@ -100,11 +172,18 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
   }
   async function revokeRemoved(id:string) {
     const file=permissionFile(id);
-    await inOrder(file,()=>fs.rm(file,{force:true}));
+    await inOrder(file,async()=>{
+      if(await adoptedPolicy(id)){
+        const stored=await read(file);
+        if(stored.fingerprint)await publishAtomicText(file,'{"adopted":true}',()=>true);
+      }
+      else await fs.rm(file,{force:true});
+    });
   }
   async function setHostAccess(id:string, raw:unknown, expected?:string) {
     const entry = entries.get(id);
     const granted = requestedAccess(raw);
+    if(granted.includes('policy') && !policyIds.has(id))return {ok:false,error:'此插件没有可接管的功能'};
     if (!entry || !Array.isArray(raw) || raw.length !== granted.length ||
         (expected !== undefined && expected !== entry.fingerprint) ||
         granted.some(key=>!entry.plugin.hostAccess?.includes(key))) return {ok:false,error:'无效授权或插件版本已变化'};
@@ -113,10 +192,12 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
       return await inOrder(file,async()=>{
         const current = () => entries.get(id) === entry;
         if (!current()) throw Error('stale');
+        const delegated=granted.includes('policy') || await adoptedPolicy(id);
         invalidate(id);
         entry.granted = [];
-        await publishAtomicText(file,JSON.stringify({fingerprint:entry.fingerprint,granted}),current);
+        await publishAtomicText(file,JSON.stringify({fingerprint:entry.fingerprint,granted,...(delegated?{adopted:true}:{})}),current);
         if (!current()) throw Error('stale');
+        if(delegated)adopted.set(id,true);
         entry.granted = granted;
         return {ok:true};
       });
@@ -125,15 +206,6 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
   function describe(id:string) {
     const entry=entries.get(id);
     return entry ? {hostAccess:entry.plugin.hostAccess?.slice(),granted:entry.granted.slice(),fingerprint:entry.fingerprint} : {};
-  }
-  function image(value:unknown) {
-    if(typeof value!=='string'||value.length>262144||!/^[a-zA-Z0-9+/]+={0,2}$/.test(value))return;
-    const bytes=Buffer.from(value,'base64');
-    if(bytes.toString('base64')!==value)return;
-    const info=sniffImage(bytes);
-    if(!info || !['png','jpeg'].includes(info.format) || info.animated ||
-       info.width<1 || info.height<1 || info.width>2048 || info.height>2048)return;
-    return 'base64://'+value;
   }
   async function generate(id:string,prompt:unknown,signal:AbortSignal) {
     if (!model || typeof prompt!=='string' || !prompt.trim() || prompt.length>1000)
@@ -147,17 +219,6 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
       bound.throwIfAborted();
       return result;
     } finally { busy.delete(id); }
-  }
-  function mediaReply(raw:Row,platform:string,current:()=>boolean) {
-    if (platform==='wechat') return {reply:deny};
-    if (raw.kind==='image') {
-      const file=image(raw.base64);
-      if (!file) return {reply:deny};
-      return {reply:'',image:file,checkCurrentTarget:current};
-    }
-    if (typeof raw.id!=='number'||!Number.isInteger(raw.id)||raw.id<0||raw.id>399)
-      return {reply:deny};
-    return {reply:'',face:raw.id,checkCurrentTarget:current};
   }
   function capture() {
     return new Map([...entries].map(([id,e])=>[id,e.generation.signal]));
@@ -182,5 +243,5 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
     } catch { return {reply:current()?'插件服务暂不可用':''}; }
   }
   function close(){ for(const id of entries.keys()) forget(id); }
-  return {describe,refresh,invalidate,close,execute,capture,setHostAccess,bindModel(fn:PluginModel){model=fn;}};
+  return {bindPolicies:(manager:object,run:PolicyAction)=>bindCommandPolicies(manager,run,adoptedPolicy,entries,active),describe,refresh,invalidate,close,execute,capture,setHostAccess,bindModel(fn:PluginModel){model=fn;}};
 }
