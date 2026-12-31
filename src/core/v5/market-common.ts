@@ -106,6 +106,7 @@ export interface Options {
   log?: (message: string) => void;
 }
 export interface InstallOptions {
+  bundled?: boolean;
   confirmCapabilities?: boolean;
   approvalId?: string;
   overwrite?: boolean;

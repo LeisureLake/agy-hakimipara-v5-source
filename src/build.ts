@@ -405,7 +405,8 @@ for (const file of [...outputFiles, ...additions.keys(), ...generatedAssets]) {
     writeFileSync(out, includeViewModules(groups.replace(glass, helpers + '\n' + glass)));
   } else if (['public/views/market-developer.js','public/views/v5-developer-worker.js'].includes(file)) {
     await writeDeveloperView(input, out, version);
-  } else if (file.startsWith('public/views/v5-') && file.endsWith('.js') && !file.startsWith('public/views/v5-glass-')) {
+  } else if (/^public\/views\/market(?:-operations|-install)?\.js$/.test(file) ||
+    (file.startsWith('public/views/v5-') && file.endsWith('.js') && !file.startsWith('public/views/v5-glass-'))) {
     // Classic scripts share top-level names across views. Only shorten local bindings.
     // Preserve property names, global functions and layout text for both Web and MCP.
     const view = await transform(await readFile(input, 'utf8'), {

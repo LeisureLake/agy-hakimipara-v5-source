@@ -133,6 +133,7 @@ async function installExtension(request: MarketRequest) {
   const id = String(body?.id ?? '').trim();
   const confirmCapabilities = body?.confirmCapabilities === true;
   const res: MarketResult = await extensionMarket.install(id, {
+    ...(body?.bundled === true ? {bundled:true} : {}),
     confirmCapabilities,
     approvalId: body?.approvalId ?? '',
   });

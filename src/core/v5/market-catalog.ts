@@ -225,8 +225,14 @@ function createIndexLoader(ctx: MarketContext) {
     return state.pending;
   }
 
-  async function loadIndex({ force = false } = {}): Promise<Loaded> {
+  async function loadIndex({ force = false, bundled = false } = {}): Promise<Loaded> {
     const state = currentIndexState();
+    if (bundled) {
+      const data = await readIndex({ ...state.config, sourceMode: 'local' });
+      const loaded = { ...data, config: state.config };
+      assertCurrentSource(loaded);
+      return loaded;
+    }
     const { cached } = state;
     // 强刷、安装、升级只能共用实际在途的读取，绝不使用已完成的缓存授权。
     if (force || !cached) return refreshIndex(state);

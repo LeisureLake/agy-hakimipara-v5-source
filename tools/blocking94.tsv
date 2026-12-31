@@ -2185,6 +2185,7 @@
 1	edge	potential-main	src/core/v5/market-catalog.ts#createEntryFormatter.formatEntry	call	src/core/v5/market-catalog.ts#createMarketIndex.readSource
 1	edge	potential-main	src/core/v5/market-catalog.ts#createIndexLoader.assertCurrentSource	call	src/core/v5/market-catalog.ts#createSourceSettings.currentIndexState
 1	edge	potential-main	src/core/v5/market-catalog.ts#createIndexLoader.loadIndex	call	src/core/v5/market-catalog.ts#createSourceSettings.currentIndexState
+1	edge	potential-main	src/core/v5/market-catalog.ts#createIndexLoader.loadIndex	call	src/core/v5/market-catalog.ts#createIndexLoader.assertCurrentSource
 1	edge	potential-main	src/core/v5/market-catalog.ts#createIndexLoader.refreshIndex	callback	src/core/v5/market-catalog.ts#createIndexLoader.refreshIndex.@then[0]
 1	edge	potential-main	src/core/v5/market-catalog.ts#createIndexLoader.refreshIndex.@then[0]	call	src/core/v5/market-catalog.ts#createIndexLoader.assertCurrentSource
 1	edge	potential-main	src/core/v5/market-catalog.ts#createMarketCatalog.list	call	src/core/v5/market-catalog.ts#createIndexLoader.loadIndex

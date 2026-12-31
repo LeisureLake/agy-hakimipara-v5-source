@@ -174,6 +174,35 @@ function setMarketInstallSpinning(id: string, spinning: boolean) {
   }
 }
 
+async function installMarketBundle(mode:string) {
+  if (marketBusy) return;
+  if (mode === 'lite') return uiAlert('轻量组合无需加装插件。现有插件保持不变。');
+  if (mode !== 'standard' && mode !== 'full') return;
+  const packages = [['idiom-analyzer','成语解析'], ['repeat-chain','群聊复读']] as [string,string][];
+  if (mode === 'full') packages.push(['video-extractor','外链视频'], ['search-ranking','搜索排序']);
+  if (!await uiConfirm('从本地随包目录补装以下插件？\n'+packages.map(p=>p[1]).join('、')+'\n已有插件原样保留，不会自动授权。')) return;
+  await runMarketOperation(async()=>{
+    const installed:string[]=[], report:string[]=[];
+    let last:MarketResponse|undefined;
+    for (const [id,name] of packages) {
+      try {
+        const result = await postMarketWithProgress('/api/extensions/market/install',{id,bundled:true}) as MarketResponse;
+        if (result?.ok) {
+          last=result;
+          installed.push(id);
+          report.push(name+'：已安装');
+        } else {
+          report.push(name+'：'+(result?.error || result?.message || '未安装，请单独检查权限'));
+        }
+      } catch(error) {
+        report.push(name+'：'+String(error));
+      }
+    }
+    if (last) await refreshAfterMarketChange(last,installed);
+    await uiAlert(report.join('\n'));
+  });
+}
+
 async function installMarketExtension(id: string) {
   if (!id || marketBusy) return;
   setMarketInstallSpinning(id, true);
