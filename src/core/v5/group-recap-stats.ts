@@ -10,6 +10,12 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import {
+  extractGroupInsights,
+  type GoldenQuoteItem,
+  type HotTopicItem,
+  type TopPairItem,
+} from './group-recap-insights.js';
 
 export interface GroupRecapQuery {
   startMs?: number;
@@ -50,6 +56,9 @@ export interface GroupRecapStats {
   monthlyDist: Array<{ label: string; count: number }>;
   awards: GroupRecapAwards;
   topWords: Array<{ word: string; count: number }>;
+  hotTopics: HotTopicItem[];
+  goldenQuotes: GoldenQuoteItem[];
+  topPairs: TopPairItem[];
   highlights: string[];
   slangs: string[];
   fallbackProfileMode: boolean;
@@ -211,9 +220,10 @@ function queryAwardsAndWords(db: DatabaseSync, s1: string, s2: string, startMs: 
   const longAvg = Number(longRow?.avgLen ?? 0);
   const longWriter = longAvg > 0 ? { name: cleanText(longRow?.name, 20), avgChars: longAvg, count: Number(longRow?.cnt ?? 0) } : undefined;
   const sampleRows = db.prepare(
-    `SELECT text FROM raw_events WHERE ${BASE_WHERE} ORDER BY created_at DESC LIMIT 2500`,
+    `SELECT ${NAME_EXPR} AS name, text, created_at FROM raw_events WHERE ${BASE_WHERE} ORDER BY created_at DESC LIMIT 3500`,
   ).all(s1, s2, startMs, endMs) as Array<Record<string, unknown>>;
   const { topWords, repeater } = extractTopWordsAndRepeater(sampleRows);
+  const insights = extractGroupInsights(sampleRows);
   const awards: GroupRecapAwards = {
     ...(nightOwl ? { nightOwl } : {}),
     ...(earlyBird ? { earlyBird } : {}),
@@ -221,7 +231,7 @@ function queryAwardsAndWords(db: DatabaseSync, s1: string, s2: string, startMs: 
     ...(longWriter ? { longWriter } : {}),
     ...(repeater ? { repeater } : {}),
   };
-  return { awards, topWords };
+  return { awards, topWords, ...insights };
 }
 
 function toRankedMember(r: Record<string, unknown>, i: number): GroupRecapMember {
