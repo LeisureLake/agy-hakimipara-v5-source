@@ -101,6 +101,8 @@ jobs:
       - run: npm run check:quality
       - run: node tools/check-evolution92.mjs
       - run: node --test --test-concurrency=1 "tools/audit-*9[5-9].test.mjs" "tools/audit-*100.test.mjs"
+      # This suite measures a 10 ms interval during injected EBUSY retries.
+      - run: node --import ./tools/windows-clock107/timer.mjs --test --test-concurrency=1 tools/audit-delivery-lifecycle.test.mjs
       - run: node tools/run-remaining-audits.mjs
       - run: node --test --test-concurrency=1 "tools/audit-*101.test.mjs"
       - run: node --test --test-concurrency=1 "tools/audit-*102.test.mjs"
@@ -250,8 +252,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-studio115.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-picker136.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-nav108.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-nav-glass.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-nav128.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-preview110.py

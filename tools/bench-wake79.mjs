@@ -10,9 +10,11 @@ async function wakeFunction(text) {
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const fn = tree.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'buildWakeText');
   assert.ok(fn);
-  // Include the production selection helpers when present. The historical revision inlines them.
-  const helpers = tree.statements.filter(n => ts.isFunctionDeclaration(n) &&
-    ['visibleHumans', 'selectQuestion'].includes(n.name?.text)).map(n => n.getText(tree));
+  // Keep file-local declarations together when a wake step is extracted.
+  // Do not execute module initializers or load the live bridge for this microbenchmark.
+  const helpers = tree.statements
+    .filter(n => ts.isFunctionDeclaration(n) && n !== fn && n.body)
+    .map(n => n.getText(tree));
   const code = ts.transpileModule([...helpers, 'export ' + fn.getText(tree)].join('\n'), {
     compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
   }).outputText;
