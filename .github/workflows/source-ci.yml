@@ -258,6 +258,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-nav-glass.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-low-power136.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-nav128.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-preview110.py

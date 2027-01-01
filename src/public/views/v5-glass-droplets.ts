@@ -34,13 +34,14 @@ function bindNavHover(env: GlassEnvironment, desktop: MediaQueryList | undefined
     write('--lg-hover-y', (y - box.top) / box.height, 1.25);
   }
   nav.addEventListener('pointermove', event => {
-    if (event.buttons || event.pointerType !== 'mouse' || !desktop.matches || env.isLowPowerHardware ||
-        document.documentElement.dataset.lgPowerMode === 'low-power' ||
+    if (event.buttons || event.pointerType !== 'mouse' || !desktop.matches ||
         env.isMagneticDisabled() || !glassLensEnabled(env) ||
         document.documentElement.classList.contains('spring-reduced-motion') ||
         nav.classList.contains('is-nav-live')) return clear();
     const target = event.target instanceof Element && event.target.closest<HTMLElement>('.nav-item:not(:disabled)');
     if (!target) return clear();
+    // Low power: update only on entry. No continuous tracking or layout reads.
+    if (item === target && document.documentElement.dataset.lgPowerMode === 'low-power') return;
     if (item !== target) {
       clear();
       item = target;
@@ -90,8 +91,7 @@ function bindNavLight(env: GlassEnvironment, desktop: MediaQueryList | undefined
     window.removeEventListener('pointermove', move);
   }
   nav.addEventListener('pointerdown', event => {
-    if (event.button || !event.isPrimary || !desktop.matches || !glassLensEnabled(env) ||
-        env.isLowPowerHardware || document.documentElement.dataset.lgPowerMode === 'low-power') return;
+    if (event.button || !event.isPrimary || !desktop.matches || !glassLensEnabled(env)) return;
     const target = event.target instanceof Element && event.target.closest('.nav-item:not(:disabled)');
     const thumb = nav.querySelector('.lg-nav-thumb');
     if (!target || !thumb) return;
@@ -102,7 +102,9 @@ function bindNavLight(env: GlassEnvironment, desktop: MediaQueryList | undefined
     if (!light.isConnected) thumb.appendChild(light);
     move(event);
     light.classList.add('lit');
-    window.addEventListener('pointermove', move, {passive:true});
+    if (document.documentElement.dataset.lgPowerMode !== 'low-power') {
+      window.addEventListener('pointermove', move, {passive:true});
+    }
   }, {passive:true});
   const release = (event: PointerEvent) => {
     if (event.pointerId === pointer) stop();
