@@ -533,6 +533,13 @@ export function resolveWhaleMentionsToWxids({
   return { wxids, atName: names[0] || '' };
 }
 
+function contactIdentity(item: Fields) {
+  return {
+    wxid: String(item.wxid ?? item.username ?? item.id ?? '').trim(),
+    alias: String(item.wechatId ?? item.alias ?? '').trim().slice(0, 64),
+  };
+}
+
 export function syncWhaleContactsBatch({
   body = {},
   runtimeState,
@@ -545,6 +552,11 @@ export function syncWhaleContactsBatch({
   const account = String(body?.account || runtimeState.account || '')
     .trim()
     .slice(0, 80);
+  // A delayed sync can arrive after the heartbeat has switched accounts.
+  const active = String(runtimeState.account || '').trim();
+  if (active && account && account !== active) {
+    return { ok: false, error: 'wechat_account_changed' };
+  }
   const items = Array.isArray(body?.items) ? body.items : [];
   let syncedGroups = 0;
   let syncedFriends = 0;
@@ -554,14 +566,11 @@ export function syncWhaleContactsBatch({
   for (let i = 0, count = Math.min(items.length, 5000); i < count; i++) {
     const item = items[i];
     if (!item || typeof item !== 'object') continue;
-    const wxid = String(item.wxid ?? item.username ?? item.id ?? '').trim();
+    const { wxid, alias: wechatId } = contactIdentity(item);
     if (!wxid || wxid === 'filehelper' || wxid.startsWith('gh_')) continue;
     const isGroup = item.isGroup === true || /@chatroom$/i.test(wxid);
     const name = sanitizeDisplayName(item.name ?? item.nickname ?? '', isGroup ? 60 : 48);
     const remark = sanitizeDisplayName(item.remark ?? '', 48);
-    const wechatId = String(item.wechatId ?? item.alias ?? '')
-      .trim()
-      .slice(0, 64);
     const resUp = idStore.upsert({
       wxKey: wxid,
       displayName: name || '',
@@ -576,16 +585,14 @@ export function syncWhaleContactsBatch({
     if (isGroup) {
       syncedGroups += 1;
       if (Array.isArray(item.members) && typeof noteObservedGroupMember === 'function') {
-        for (let j = 0, size = Math.min(item.members.length, 500); j < size; j++) {
-          const mem = item.members[j];
+        const members = item.members;
+        for (let j = 0, size = Math.min(members.length, 500); j < size; j++) {
+          const mem = members[j];
           if (!mem || typeof mem !== 'object') continue;
-          const mWxid = String(mem.wxid ?? mem.username ?? mem.id ?? '').trim();
+          const { wxid: mWxid, alias: mAlias } = contactIdentity(mem);
           if (!mWxid) continue;
           const mNick = sanitizeDisplayName(mem.nickname ?? mem.name ?? '', 48);
           const mCard = sanitizeDisplayName(mem.card ?? mem.displayName ?? mem.roomNick ?? '', 48);
-          const mAlias = String(mem.wechatId ?? mem.alias ?? '')
-            .trim()
-            .slice(0, 64);
           const displayName = mNick || mCard || mWxid;
           const memUp = idStore.upsert({
             wxKey: mWxid,
