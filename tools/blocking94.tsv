@@ -3924,13 +3924,13 @@
 1	site	potential-main	src/core/extensions/manifest-utils.ts#prepareDirectoryEntrySnapshot	fs.rmSync	loop	if	191baf4643f03953a632b2fe
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	fs.existsSync	once	plain	af5a3ce43328ed174500e45a
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.DatabaseSync	once	plain	6a06e9433d2d387b8fee07d8
-1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.all	once	else→else	13247fa8d2f3ca82a5f3983a
+1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.all	once	else→else	93ade9d74bd96d40de15d807
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.all	once	else→if	58f23d9b564c13ba337882d5
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.all	once	if	af95dd62f99f73993516e637
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.all	once	plain	df4d7b57aa902bc6e9256796
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.close	once	finally	dcc752bc36c52706ab1a18fe
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.exec	once	plain	9b0f9273077ab18aec7f4fc2
-1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.prepare	once	else→else	063a4a6e4d990bc900f88c63
+1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.prepare	once	else→else	cd60bad2111a00dc4f7db02c
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.prepare	once	else→if	d97ec8ada72d54d6c07382c0
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.prepare	once	if	39b89335a398c65c8de56051
 1	site	potential-main	src/core/external-chat-tools.ts#queryLocalCatMemoryReadOnly	sqlite.prepare	once	plain	7881d63d1e5b87b61e218dc4
@@ -4148,7 +4148,7 @@
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#ensureColumns	sqlite.exec	loop	if	9808b7c49b85a1902c56d6ac
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#ensureColumns	sqlite.prepare	once	plain	c95efb3e2e0d25f7553c0f5f
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#initSqliteMemorySchema	sqlite.exec	once	plain	4184ffcf7b007d1c20de4e83
-1	site	potential-main	src/core/memory/schema-and-migrations.ts#installHistoryAndSearchSchema	sqlite.exec	once	plain	0d01ccd30bdbd865847c38d3
+1	site	potential-main	src/core/memory/schema-and-migrations.ts#installHistoryAndSearchSchema	sqlite.exec	once	plain	c8fbed97a0eb07cb3d9a634b
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#migrateEventAndFactColumns	sqlite.exec	once	plain	dec9a24bcc67e093fc12efa1
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#migrateFactSearchTrigger	sqlite.exec	once	if	d145f98a0633ba08d941421a
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#migrateFactSearchTrigger	sqlite.exec	once	if	eca395cef6693d7e5e3e04fa

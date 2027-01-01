@@ -108,7 +108,7 @@ jobs:
       - run: node --test --test-concurrency=1 tools/audit-timeout107.test.mjs tools/audit-handoff107.test.mjs tools/audit-issues375-376.test.mjs tools/audit-silence108.test.mjs tools/audit-first-event108.test.mjs tools/audit-market108.test.mjs
       - run: node --test --test-concurrency=1 tools/audit-queue109.test.mjs tools/audit-billing109.test.mjs "tools/audit-*110.test.mjs" "tools/audit-*111.test.mjs" "tools/audit-*112.test.mjs" "tools/audit-*113.test.mjs" "tools/audit-*115.test.mjs" tools/audit-chat-pacing.test.mjs
       - name: Check plugin lifecycle, channel isolation and media handling
-        run: node --test --test-concurrency=1 "tools/audit-*11[6-9].test.mjs" "tools/audit-*12[0-6].test.mjs"
+        run: node --test --test-concurrency=1 "tools/audit-*11[6-9].test.mjs" "tools/audit-*12[0-7].test.mjs"
       - run: node tools/check-blocking94.mjs
       - run: node --test "tools/audit-*92.test.mjs"
       - run: node tools/verify-browser78.mjs
