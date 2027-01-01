@@ -29,33 +29,79 @@ function scheduleLiveReconnect() {
   }, wait);
 }
 
-async function connectLiveStream() {
-  // 客户端内嵌模式（MCP App / Sidecar 面板）统一采用零长连接的轻量轮询，彻底规避 Chromium 同源 6 连接池耗尽风险！
-  if (window.__CAT_MCP_APP__ || (window.__CAT_SIDECAR__ && window.__CAT_SIDECAR__.embedded)) {
-    setLiveConnState('online', window.__CAT_MCP_APP__ ? '已连接 · MCP 实时流' : '已连接 · 内嵌实时流');
-    await refreshLiveStatus();
-    if (!mcpLivePollTimer) {
-      let __catMcpLivePollBusy = false;
-      mcpLivePollTimer = window.HakimiPollScheduler
-        ? window.HakimiPollScheduler.register('mcp-live-status', () => refreshLiveStatus(), {
-            intervalMs: 1500,
-            pages: ['live'],
-            activePredicate: () => currentActiveTurns > 0,
-          })
-        : setInterval(() => {
-            if (document.hidden || __catMcpLivePollBusy) return;
-            if (currentConsolePage === 'live' || currentActiveTurns > 0) {
-              __catMcpLivePollBusy = true;
-              Promise.resolve(refreshLiveStatus())
-                .catch(error => { if (error?.name !== 'AbortError') globalThis.noteFallback?.('v5-live-stream:poll:liveStatus'); })
-                .finally(() => {
-                  __catMcpLivePollBusy = false;
-                });
-            }
-          }, 1500);
-    }
-    return;
+function dispatchLiveFrame(frame: string) {
+  let eventName = 'message';
+  const dataLines = [];
+  for (const rawLine of frame.split(/\r?\n/)) {
+    if (!rawLine || rawLine.startsWith(':')) continue;
+    const idx = rawLine.indexOf(':');
+    const field = idx >= 0 ? rawLine.slice(0, idx) : rawLine;
+    let val = idx >= 0 ? rawLine.slice(idx + 1) : '';
+    if (val.startsWith(' ')) val = val.slice(1);
+    if (field === 'event') eventName = val;
+    else if (field === 'data') dataLines.push(val);
   }
+  if (dataLines.length) dispatchLiveSseFrame(eventName, dataLines.join('\n'));
+}
+
+async function readLiveFrames(reader: ReadableStreamDefaultReader<Uint8Array>, signal: AbortSignal) {
+  const cancel = () => {
+    void reader.cancel().catch(() => globalThis.noteFallback?.('live:cleanup:reader.cancel'));
+  };
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (signal.aborted || done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() ?? '';
+      for (const frame of frames) {
+        if (signal.aborted) return;
+        dispatchLiveFrame(frame);
+      }
+    }
+  } catch (error) {
+    if (!signal.aborted) cancel();
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    reader.releaseLock();
+  }
+}
+
+async function startEmbeddedLivePolling() {
+  // Embedded hosts poll without fetch streaming and may not expose AbortController.
+  let cancelled = false;
+  liveStreamAbort = { abort() { cancelled = true; } };
+  setLiveConnState('online', window.__CAT_MCP_APP__ ? '已连接 · MCP 实时流' : '已连接 · 内嵌实时流');
+  await refreshLiveStatus();
+  if (cancelled || !liveStreamStarted) return;
+  if (!mcpLivePollTimer) {
+    let pollBusy = false;
+    mcpLivePollTimer = window.HakimiPollScheduler
+      ? window.HakimiPollScheduler.register('mcp-live-status', () => refreshLiveStatus(), {
+          intervalMs: 1500,
+          pages: ['live'],
+          activePredicate: () => currentActiveTurns > 0,
+        })
+      : setInterval(() => {
+          if (document.hidden || pollBusy) return;
+          if (currentConsolePage === 'live' || currentActiveTurns > 0) {
+            pollBusy = true;
+            Promise.resolve(refreshLiveStatus())
+              .catch(error => { if (error?.name !== 'AbortError') globalThis.noteFallback?.('v5-live-stream:poll:liveStatus'); })
+              .finally(() => {
+                pollBusy = false;
+              });
+          }
+        }, 1500);
+  }
+}
+
+async function connectLiveStream() {
   if (liveStreamAbort) {
     try {
       liveStreamAbort.abort();
@@ -65,6 +111,10 @@ async function connectLiveStream() {
     liveStreamAbort = null;
   }
   clearTimeout(liveReconnectTimer ?? undefined);
+  // 客户端内嵌模式（MCP App / Sidecar 面板）统一采用零长连接的轻量轮询，彻底规避 Chromium 同源 6 连接池耗尽风险！
+  if (window.__CAT_MCP_APP__ || (window.__CAT_SIDECAR__ && window.__CAT_SIDECAR__.embedded)) {
+    return startEmbeddedLivePolling();
+  }
   const controller = new AbortController();
   liveStreamAbort = controller;
   setLiveConnState('connecting', '连接中…');
@@ -87,6 +137,10 @@ async function connectLiveStream() {
       signal: controller.signal,
       cache: 'no-store',
     });
+    if (controller.signal.aborted) {
+      await res.body?.cancel();
+      return;
+    }
     if (res.status === 401) {
       setLiveConnState('offline', '未授权（请检查令牌）');
       return;
@@ -96,30 +150,7 @@ async function connectLiveStream() {
     }
     liveReconnectDelay = 1500;
     setLiveConnState('online', '已连接 · 实时流');
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const frames = buffer.split(/\r?\n\r?\n/);
-      buffer = frames.pop() ?? '';
-      for (const frame of frames) {
-        let eventName = 'message';
-        const dataLines = [];
-        for (const rawLine of frame.split(/\r?\n/)) {
-          if (!rawLine || rawLine.startsWith(':')) continue;
-          const idx = rawLine.indexOf(':');
-          const field = idx >= 0 ? rawLine.slice(0, idx) : rawLine;
-          let val = idx >= 0 ? rawLine.slice(idx + 1) : '';
-          if (val.startsWith(' ')) val = val.slice(1);
-          if (field === 'event') eventName = val;
-          else if (field === 'data') dataLines.push(val);
-        }
-        if (dataLines.length) dispatchLiveSseFrame(eventName, dataLines.join('\n'));
-      }
-    }
+    await readLiveFrames(res.body.getReader(), controller.signal);
   } catch {
     if (controller.signal.aborted) return;
   }

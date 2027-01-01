@@ -273,6 +273,24 @@ function createTurnReader(
   { isSendToolName }: Pick<ReturnType<typeof setupDelivery>, 'isSendToolName'>,
   { eventSeq }: Pick<ReturnType<typeof createCursorState>, 'eventSeq'>,
 ) {
+  function recordToolCall(calls: Map<string, string>, data: Frame['data']) {
+    if (data?.callId == null) return;
+    const args = data.arguments ?? data.input ?? data;
+    calls.set(String(data.callId), isSuppressedSendToolArgs(args) ? '' : String(data.name ?? ''));
+  }
+
+  function consumeSendReceipt(calls: Map<string, string>, data: Frame['data']) {
+    const message = data?.message;
+    const callId = message?.source?.callId;
+    if (callId == null) return false;
+    const id = String(callId);
+    const name = calls.get(id) ?? '';
+    calls.delete(id);
+    const block = message?.content?.[0];
+    return message?.isError !== true && block?.isError !== true &&
+      isSendToolName(name) && !isSuppressedSendToolResult(block?.text, name);
+  }
+
   function completedTurnsFromRecords(records: Frame[] | undefined) {
     if (!Array.isArray(records) || records.length === 0) return [];
     const turns: Turn[] = [];
@@ -297,23 +315,9 @@ function createTurnReader(
           if (block?.type === 'text' && typeof block.text === 'string') current.text += block.text;
         }
       } else if (event.type === 'tool/call') {
-        const callId = event.data?.callId;
-        const rawArgs = event.data?.arguments ?? event.data?.input ?? event.data;
-        if (callId != null) {
-          callNames.set(String(callId), isSuppressedSendToolArgs(rawArgs) ? '' : String(event.data?.name ?? ''));
-        }
+        recordToolCall(callNames, event.data);
       } else if (event.type === 'tool/result') {
-        const message = event.data?.message;
-        const callId = message?.source?.callId;
-        if (callId == null) continue;
-        const toolId = String(callId);
-        const toolName = callNames.get(toolId) ?? '';
-        callNames.delete(toolId);
-        const resultBlock = message?.content?.[0];
-        const isError = message?.isError === true || resultBlock?.isError === true;
-        if (!isError && isSendToolName(toolName) && !isSuppressedSendToolResult(resultBlock?.text, toolName)) {
-          current.sendToolSucceeded = true;
-        }
+        if (consumeSendReceipt(callNames, event.data)) current.sendToolSucceeded = true;
       } else if (event.type === 'turn/end') {
         if (String(event.data?.turn ?? '') !== current.turn) continue;
         current.reasonKind = String(event.data?.reason?.kind ?? '');
@@ -378,6 +382,31 @@ function createReplay(
   { markTurnDelivered, flushSession }: Pick<ReturnType<typeof createCursorState>, 'markTurnDelivered' | 'flushSession'>,
   { completedTurnsFromRecords }: ReturnType<typeof createTurnReader>,
 ) {
+  function replayText(key: string, turn: Turn) {
+    if (turn.reasonKind !== 'completed' || !turn.text.trim()) {
+      return null;
+    }
+    const plain = mdToPlain(turn.text);
+    if (!plain.trim() || isSilentMarker(plain)) {
+      if (isSilentMarker(plain)) log(`重连补发跳过 ${key} turn ${turn.turn}：模型选择了静默标记`);
+      return null;
+    }
+    if (turn.sendToolSucceeded) {
+      log(`重连补发跳过 ${key} turn ${turn.turn}：该回合已通过 MCP 发送工具发出`);
+      return null;
+    }
+    if (shouldBlockSilentReply(key)) {
+      log(`静默模式，重连补发跳过在途回复 (${key})`);
+      return null;
+    }
+    if (shouldAuditKey(key) && (sensitiveRe.test(plain) || hasKnownTokenFragment(plain))) {
+      log(`⚠️ 断线期间的回复被安全策略拦截 (${key})，未补发`);
+      appendActivity(`${key} 断线期间 agent 回复被拦截（疑似敏感信息/会话令牌）`);
+      return null;
+    }
+    return plain;
+  }
+
   async function replayCompletedTurns(sessionId: string, records: Frame[] | undefined) {
     const currentMode = getCurrentMode();
     if (currentMode !== 'chat' && currentMode !== 'closed-agent') return;
@@ -402,40 +431,17 @@ function createReplay(
 
     for (const turn of missed) {
       if (!current()) return;
-      if (turn.reasonKind !== 'completed' || !turn.text.trim()) {
-        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
-        continue;
+      const plain = replayText(key, turn);
+      if (plain !== null) {
+        log(`重连补发断线期间完成的回复 (${key}, turn ${turn.turn}, seq ${turn.endSeq}, ${plain.length} 字)`);
+        const receipt = await sendToQQ(key, plain, { ai: true });
+        const delivered = typeof receipt === 'boolean' ? receipt : lastSendSucceeded(key);
+        if (!delivered) {
+          log(`重连补发发送失败，保留游标以便下次重连重试 (${key}, turn ${turn.turn})`);
+          return;
+        }
+        appendActivity(`${key} 重连补发 agent 回复：${plain.slice(0, 80)}${plain.length > 80 ? '…' : ''}`);
       }
-      const plain = mdToPlain(turn.text);
-      if (!plain.trim() || isSilentMarker(plain)) {
-        if (isSilentMarker(plain)) log(`重连补发跳过 ${key} turn ${turn.turn}：模型选择了静默标记`);
-        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
-        continue;
-      }
-      if (turn.sendToolSucceeded) {
-        log(`重连补发跳过 ${key} turn ${turn.turn}：该回合已通过 MCP 发送工具发出`);
-        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
-        continue;
-      }
-      if (shouldBlockSilentReply(key)) {
-        log(`静默模式，重连补发跳过在途回复 (${key})`);
-        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
-        continue;
-      }
-      if (shouldAuditKey(key) && (sensitiveRe.test(plain) || hasKnownTokenFragment(plain))) {
-        log(`⚠️ 断线期间的回复被安全策略拦截 (${key})，未补发`);
-        appendActivity(`${key} 断线期间 agent 回复被拦截（疑似敏感信息/会话令牌）`);
-        await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
-        continue;
-      }
-      log(`重连补发断线期间完成的回复 (${key}, turn ${turn.turn}, seq ${turn.endSeq}, ${plain.length} 字)`);
-      const receipt = await sendToQQ(key, plain, { ai: true });
-      const delivered = typeof receipt === 'boolean' ? receipt : lastSendSucceeded(key);
-      if (!delivered) {
-        log(`重连补发发送失败，保留游标以便下次重连重试 (${key}, turn ${turn.turn})`);
-        return;
-      }
-      appendActivity(`${key} 重连补发 agent 回复：${plain.slice(0, 80)}${plain.length > 80 ? '…' : ''}`);
       await markTurnDelivered(sessionId, turn.turn, turn.endSeq);
     }
   }

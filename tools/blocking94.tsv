@@ -335,6 +335,7 @@
 1	edge	potential-main	src/core/bridge/delivery-cursors.ts#createCursorState.markTurnStarted	call	src/core/bridge/delivery-cursors.ts#createCursorState.advance
 1	edge	potential-main	src/core/bridge/delivery-cursors.ts#createReplay.replayCompletedTurns	call	src/core/bridge/delivery-cursors.ts#createCursorState.flushSession
 1	edge	potential-main	src/core/bridge/delivery-cursors.ts#createReplay.replayCompletedTurns	call	src/core/bridge/delivery-cursors.ts#createCursorState.markTurnDelivered
+1	edge	potential-main	src/core/bridge/delivery-cursors.ts#createReplay.replayCompletedTurns	repeat	src/core/bridge/delivery-cursors.ts#createCursorState.markTurnDelivered
 1	edge	potential-main	src/core/bridge/delivery-cursors.ts#createSnapshotHandler.handleSessionSnapshot.@runWithDeliveryLock[1]	call	src/core/bridge/delivery-cursors.ts#createReplay.replayCompletedTurns
 1	edge	potential-main	src/core/bridge/delivery-cursors.ts#createSnapshotHandler.replayDeferredDeliveries.@runWithDeliveryLock[1]	call	src/core/bridge/delivery-cursors.ts#createReplay.replayCompletedTurns
 1	edge	potential-main	src/core/bridge/incoming-builtin-commands.ts#handleBuiltinCommands	call	src/core/memory/hakimi-heart-core.ts#createHeartCommand.handleCommand
@@ -505,6 +506,15 @@
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat.@setInterval[0]	call	src/core/runtime-db.ts#createTaskCompletion.heartbeatTask
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat	injection	src/core/bridge/v5-companion-jobs.ts#runQueuedMember.@withTaskHeartbeat[2]
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember.@withTaskHeartbeat[2]	call	src/core/bridge/v5-companion-jobs.ts#finishNightlyMember
+1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#getOnebotLauncherWechatInfo	call	src/core/v5/admin-wechat.ts#probeWechatEnvironment
+1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#handleLauncherAndRoles	call	src/core/routes/console-admin-transports-and-roles.ts#postMode
+1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#postMode	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/v5/admin-wechat.ts#configureWechat	call	src/core/v5/admin-wechat.ts#updateWechatLauncher
+1	edge	potential-main	src/core/v5/admin-wechat.ts#probeWechatEnvironment	call	src/core/runtime-paths.ts#resolveNodeRuntimeExecutable
+1	edge	potential-main	src/core/v5/admin-wechat.ts#updateWechatLauncher	call	src/core/onebot-launcher.ts#createLaunchStatus.getStatus
+1	edge	potential-main	src/core/v5/admin-wechat.ts#updateWechatLauncher	call	src/core/onebot-launcher.ts#createOneBotLauncher.restart
+1	edge	potential-main	src/core/v5/admin-wechat.ts#updateWechatLauncher	call	src/core/onebot-launcher.ts#createOneBotLauncher.stop
+1	edge	potential-main	src/core/v5/admin-wechat.ts#wechatStatus	call	src/core/v5/admin-wechat.ts#probeWechatEnvironment
 2	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue	repeat	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers	call	src/core/bridge/v5-resource-scope.ts#createResourceScope.register
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers	timer	src/core/bridge/v5-companion-jobs.ts#startMaintenanceTimers.@setTimeout[0]
@@ -1300,7 +1310,6 @@
 1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#createConsoleAdminTransportsAndRolesRoutes.handleConsoleAdminTransportsAndRoles	call	src/core/v5/admin-wechat.ts#handleWechat
 1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#createConsoleAdminTransportsAndRolesRoutes.handleConsoleAdminTransportsAndRoles	call	src/core/v5/onebot-contacts.ts#getOnebotContacts
 1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#getOnebotConfig	call	src/core/routes/console-admin-transports-and-roles.ts#getOnebotConfig.@ArrowFunction
-1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#getOnebotLauncherWechatInfo	call	src/core/runtime-paths.ts#resolveNodeRuntimeExecutable
 1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#getOnebotLauncherWechatInfo	call	src/core/v5/wechat-config.ts#resolveBundledWechatBridge
 1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#handleLauncherAndRoles	call	src/core/v5/agy-settings.ts#postAgyBotHomeSync
 1	edge	potential-main	src/core/routes/console-admin-transports-and-roles.ts#handleLauncherAndRoles	call	src/core/v5/agy-settings.ts#postAgyConfig
@@ -1882,8 +1891,6 @@
 1	edge	potential-main	src/core/v5/admin-restart.ts#postRestart	call	src/core/bridge-lifecycle.ts#readLiveSidecarGuardian
 1	edge	potential-main	src/core/v5/admin-restart.ts#postRestart	timer	src/core/v5/admin-restart.ts#postRestart.@setTimeout[0]
 1	edge	potential-main	src/core/v5/admin-restart.ts#postRestart.@setTimeout[0]	call	src/core/runtime-paths.ts#resolveNodeRuntimeExecutable
-1	edge	potential-main	src/core/v5/admin-wechat.ts#configureWechat	call	src/core/onebot-launcher.ts#createOneBotLauncher.restart
-1	edge	potential-main	src/core/v5/admin-wechat.ts#configureWechat	call	src/core/onebot-launcher.ts#createOneBotLauncher.stop
 1	edge	potential-main	src/core/v5/admin-wechat.ts#configureWechat	call	src/core/v5/wechat-config.ts#resolveBundledWechatBridge
 1	edge	potential-main	src/core/v5/admin-wechat.ts#configureWechat	call	src/core/v5/whale-webhook.ts#createWhaleServer.getStatus
 1	edge	potential-main	src/core/v5/admin-wechat.ts#controlWechat	call	src/core/onebot-launcher.ts#createLaunchStatus.getStatus
@@ -1896,7 +1903,6 @@
 1	edge	potential-main	src/core/v5/admin-wechat.ts#handleWechat	call	src/core/v5/admin-wechat.ts#controlWechat
 1	edge	potential-main	src/core/v5/admin-wechat.ts#handleWechat	call	src/core/v5/admin-wechat.ts#wechatStatus
 1	edge	potential-main	src/core/v5/admin-wechat.ts#wechatStatus	call	src/core/onebot-launcher.ts#createLaunchStatus.getStatus
-1	edge	potential-main	src/core/v5/admin-wechat.ts#wechatStatus	call	src/core/runtime-paths.ts#resolveNodeRuntimeExecutable
 1	edge	potential-main	src/core/v5/admin-wechat.ts#wechatStatus	call	src/core/v5/wechat-config.ts#resolveBundledWechatBridge
 1	edge	potential-main	src/core/v5/admin-wechat.ts#wechatStatus	call	src/core/v5/whale-webhook.ts#createWhaleServer.getStatus
 1	edge	potential-main	src/core/v5/agy-cli-print.ts#executeAgyCliPrintTurn	call	src/core/v5/agy-cli-print.ts#resolvePrintBinary
@@ -4275,7 +4281,6 @@
 1	site	potential-main	src/core/role-card.ts#saveRoleSnapshot	fs.rmSync	loop	plain	8ef2f7e146bfd5750166a922
 1	site	potential-main	src/core/role-card.ts#saveRoleSnapshot	fs.writeFileSync	once	plain	901a1d1061cb6d51724de5e3
 1	site	potential-main	src/core/routes/bilibili.ts#postBiliAdminConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
-1	site	potential-main	src/core/routes/console-admin-transports-and-roles.ts#postMode	json.port	structural	c14c46f5b708fb55deea3196
 1	site	potential-main	src/core/routes/console-admin-transports-and-roles.ts#postOnebotConfig	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/routes/console-admin.ts#proactiveGroups	json.port	structural	0bb113ce508c4e1f5d9b4601
 1	site	potential-main	src/core/routes/console-admin.ts#updateAccess	json.port	structural	0bb113ce508c4e1f5d9b4601
@@ -5966,7 +5971,7 @@
 2	edge	potential-main	src/core/trpg-dice.ts#handleTrpgCommand	call	src/core/v5/trpg-sessions.ts#createRoomSettings.setSessionBotMuted
 2	edge	potential-main	src/core/trpg/store-and-sheets.ts#createDisplayNames.setSnMode	call	src/core/v5/trpg-store-and-sheets-services.ts#openStorage.save
 2	edge	potential-main	src/core/v5/admin-restart.ts#postRestart.@setTimeout[0]	call	src/core/onebot-launcher.ts#createOneBotLauncher.stop
-2	edge	potential-main	src/core/v5/admin-wechat.ts#configureWechat	call	src/core/onebot-launcher.ts#createLaunchStatus.getStatus
+1	edge	potential-main	src/core/v5/admin-wechat.ts#configureWechat	call	src/core/onebot-launcher.ts#createLaunchStatus.getStatus
 2	edge	potential-main	src/core/v5/agy-settings.ts#postAgyBotHomeSync	call	src/core/agy/bot-home-isolation.ts#inspectBotAgyHomeCredentials
 2	edge	potential-main	src/core/v5/bili-activity.ts#createCommentQuota.incrementCommentQuota	injection	src/core/bili-client.ts#createOptions.quotaFile
 2	edge	potential-main	src/core/v5/bili-activity.ts#createCommentQuota.markCommentedVideo	injection	src/core/bili-client.ts#createOptions.roamFile
@@ -6214,7 +6219,6 @@
 5	edge	potential-main	src/core/v5/remote-runner-lifecycle.ts#runTaskLifecycle	call	src/core/v5/remote-runner-store.ts#createWriter.schedulePersist
 5	edge	potential-main	src/core/v5/workspace-settings.ts#postCompanionMood	call	src/core/companion-state.ts#createCompanionActivities.setMood
 6	edge	potential-main	src/core/bridge/companion-and-slow-runtime.ts#browseReplies	repeat	src/core/bridge/companion-and-slow-runtime.ts#createBrowseRound.summary
-6	edge	potential-main	src/core/bridge/delivery-cursors.ts#createReplay.replayCompletedTurns	repeat	src/core/bridge/delivery-cursors.ts#createCursorState.markTurnDelivered
 6	edge	potential-main	src/core/bridge/v5-contacts-display.ts#createSessionDisplay.getBiliShareCandidates	repeat	src/core/bridge/v5-contacts-display.ts#createSessionDisplay.getBiliShareCandidates.pushKey
 6	edge	potential-main	src/core/routes/reminders.ts#writeReminder	injection	src/core/routes/reminders.ts#createReminderRoutes.handleReminderRoutes.@writeReminder[1]
 6	edge	potential-main	src/core/v5/qzone-content.ts#isAllowedQzoneImagePath	call	src/core/v5/qzone-content.ts#isAllowedQzoneImagePath.pushRoot

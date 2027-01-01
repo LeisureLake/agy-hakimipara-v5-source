@@ -156,6 +156,16 @@ def check_video(page):
         count = after - before
         assert 0 < count <= (end - start) / 65 + 2, (count, end - start)
         print(f'Low power: {count} background draws in {end - start:.0f}ms')
+        stopped = page.evaluate("""() => {
+            window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
+            window.dispatchEvent(new Event('resize'));
+            document.documentElement.style.setProperty('--lg-vibrancy', '1.31');
+            return dockDraws;
+        }""")
+        page.wait_for_timeout(350)
+        assert page.evaluate("dockDraws") == stopped, 'Hidden page restarted video rendering'
+        page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")
+        wait(page, f'dockDraws > {stopped + 1}')
         page.evaluate("customBgVideo.pause()")
         page.wait_for_timeout(300)
         draws = page.evaluate("dockDraws")

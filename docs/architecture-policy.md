@@ -10,7 +10,7 @@
 | 存储与兼容 | 输入验证、旧字段映射、事务及回滚 | 在每次业务调用中重复历史判断 |
 | 公共基础模块 | 会话键、时钟、诊断及无副作用的工具 | 反向依赖组装入口 |
 
-存量适配特例为 routes/social-v2-media.ts 引用 bridge/media-pipeline.js。新消费者应依赖独立能力，禁止扩散。原有独立安装的心情扩展和工作区钩子有单独打包边界，不能为了消重让其依赖不存在的宿主文件。
+为兼容 v4.9.10，保留 routes/social-v2-media.ts 对 bridge/media-pipeline.js 的具名导入，仅限 v5/media-formats 原样导出的 getImageDimensions、mimeFromBuffer、mimeFromUrl。其他路由直接依赖独立模块，禁止新增跨适配层依赖。原有独立安装的心情扩展和工作区钩子有单独打包边界，不能为了消重让其依赖不存在的宿主文件。
 
 ## 正确性约束
 

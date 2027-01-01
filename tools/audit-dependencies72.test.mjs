@@ -6,6 +6,18 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 
 const root = '.runtime-ts/src';
+// v4.9.10 checks the literal bridge path. Keep the exception limited to format helpers.
+const mediaHelpers = new Set(['getImageDimensions', 'mimeFromBuffer', 'mimeFromUrl']);
+
+test('the shared media API preserves the original format helpers', async () => {
+  const pipeline = await import('../.runtime-ts/src/bridge/media-pipeline.js');
+  const formats = await import('../.runtime-ts/src/v5/media-formats.js');
+  for (const name of mediaHelpers) {
+    assert.equal(typeof formats[name], 'function');
+    assert.equal(pipeline[name], formats[name], name);
+  }
+});
+
 test('installed ESM graph has no cycles or reverse adapter imports, including literal import()', () => {
   const files = readdirSync(root, { recursive: true })
     .map(name => name.replaceAll('\\', '/')).filter(name => /\.m?js$/.test(name));
@@ -25,9 +37,18 @@ test('installed ESM graph has no cycles or reverse adapter imports, including li
         const layer = target.split('/')[0];
         if (['bridge', 'routes'].includes(layer) && file !== 'bridge.js') {
           assert.notEqual(file, 'bridge/media-pipeline.js', 'shared media implementation depends on an adapter');
-          if (file === 'routes/social-v2-media.js' && layer === 'bridge')
+          if (file === 'routes/social-v2-media.js' && layer === 'bridge') {
             assert.equal(target, 'bridge/media-pipeline.js');
-          else assert.equal(file.split('/')[0], layer, file + ' imports ' + target);
+            assert.ok(ts.isImportDeclaration(node), 'media route must use static imports');
+            const clause = node.importClause;
+            const bindings = clause?.namedBindings;
+            assert.ok(!clause?.name && bindings && ts.isNamedImports(bindings) && bindings.elements.length,
+              'media route must import named helpers only');
+            for (const item of bindings.elements) {
+              const name = (item.propertyName ?? item.name).text;
+              assert.ok(mediaHelpers.has(name), 'unexpected media bridge dependency: ' + name);
+            }
+          } else assert.equal(file.split('/')[0], layer, file + ' imports ' + target);
         }
         assert.doesNotMatch(target, /^\.\.\/(?:public|desktop|tests|scripts)\//);
       }

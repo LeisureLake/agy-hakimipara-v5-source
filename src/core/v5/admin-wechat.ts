@@ -34,6 +34,12 @@ const WX_SYSTEM_CHAT_NAMES = new Set([
   '微信游戏',
 ]);
 
+function matchesWechatQuery(item: Fields, id: string, name: string, query: string) {
+  if (!query) return true;
+  return [id, name, String(item.wxid || item.key || '').trim(), String(item.wechatId || '').trim(),
+    String(item.remark || '')].some(value => value.toLowerCase().includes(query));
+}
+
 function createChatDiscovery({ ctx, ROOT, contactsCacheControls, cfg }: Inputs) {
   const readWechatDiscoveredChats = async ({ query = '', page = 1, paged = false } = {}) => {
     const mapFile = path.join(String(ctx.STATE_DIR || path.join(ROOT, 'state')), 'wechat-id-map.json');
@@ -59,17 +65,7 @@ function createChatDiscovery({ ctx, ROOT, contactsCacheControls, cfg }: Inputs) 
         if (seen.has(sessionKey)) continue;
         seen.add(sessionKey);
         const idStr = String(id);
-        const itemWxid = String(item.wxid || item.key || '')
-          .trim()
-          .toLowerCase();
-        const itemWechatId = String(item.wechatId || '')
-          .trim()
-          .toLowerCase();
-        if (
-          query &&
-          ![idStr, name.toLowerCase(), itemWxid, itemWechatId, String(item.remark || '').toLowerCase()].some((v) => v.includes(query))
-        )
-          continue;
+        if (!matchesWechatQuery(item, idStr, name, query)) continue;
         out.push({ id: idStr, sessionKey, name, isGroup });
       }
       out.sort((a, b) => Number(b.isGroup) - Number(a.isGroup) || a.name.localeCompare(b.name, 'zh-CN'));
@@ -126,6 +122,36 @@ async function listChats(input: Inputs) {
   sendJson({ ok: true, ...(await readWechatDiscoveredChats({ query, page, paged: true })) });
   return true;
 }
+export async function probeWechatEnvironment(bridgeScript: string) {
+  const nodeRuntime = resolveNodeRuntimeExecutable();
+  const envInfo = await new Promise((resolve) => {
+    execFile(
+      nodeRuntime.command,
+      [bridgeScript, '--check-env'],
+      {
+        timeout: 7000,
+        windowsHide: true,
+        env: { ...process.env, ...nodeRuntime.env },
+      },
+      (err, stdout) => {
+        if (err || !stdout) {
+          resolve(null);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(String(stdout).trim());
+          resolve(parsed && typeof parsed === 'object' ? parsed : null);
+        } catch {
+          resolve(null);
+        }
+      },
+    );
+  });
+
+  const executablePath = nodeRuntime.command;
+  return { executablePath, envInfo };
+}
+
 async function wechatStatus(input: Inputs) {
   const { req, sendJson, cfg, url, ctx } = input;
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
@@ -133,34 +159,8 @@ async function wechatStatus(input: Inputs) {
     return true;
   }
   const bundled = resolveBundledWechatBridge(BUNDLED_ROOT, cfg.wechat?.desktopBridge);
-  let envInfo = null;
-  if (url.searchParams.get('probeEnv') === '1') {
-    const bridgeScript = bundled.script;
-    const nodeRuntime = resolveNodeRuntimeExecutable();
-    envInfo = await new Promise((resolve) => {
-      execFile(
-        nodeRuntime.command,
-        [bridgeScript, '--check-env'],
-        {
-          timeout: 7000,
-          windowsHide: true,
-          env: { ...process.env, ...nodeRuntime.env },
-        },
-        (err, stdout) => {
-          if (err || !stdout) {
-            resolve(null);
-            return;
-          }
-          try {
-            const parsed = JSON.parse(String(stdout).trim());
-            resolve(parsed && typeof parsed === 'object' ? parsed : null);
-          } catch {
-            resolve(null);
-          }
-        },
-      );
-    });
-  }
+  const envInfo = url.searchParams.get('probeEnv') === '1'
+    ? (await probeWechatEnvironment(bundled.script)).envInfo : null;
   const snap = ctx.wechatHealthSnapshot ? ctx.wechatHealthSnapshot() : { connected: false };
   const rawWxCfg = ctx.normalizeWechatConfig ? ctx.normalizeWechatConfig(cfg.wechat ?? {}) : cfg.wechat || {};
   const safeWxCfg = { ...rawWxCfg, whaleWebhook: maskWhaleWebhookConfig(rawWxCfg.whaleWebhook) };
@@ -183,6 +183,33 @@ async function wechatStatus(input: Inputs) {
   });
   return true;
 }
+async function updateWechatLauncher(
+  ctx: Inputs['ctx'], next: NonNullable<Inputs['cfg']['wechat']>,
+  prevSelfName: string, prevWatch: string, previousBridge: NonNullable<Inputs['cfg']['wechat']>['desktopBridge'],
+) {
+  let restarted = false;
+  const wasRunning = Boolean(ctx.wechatLauncher?.getStatus?.()?.running);
+  if (wasRunning && next.enabled === false) {
+    try {
+      await ctx.wechatLauncher!.stop();
+    } catch (cause) {
+      fallbackChannel.publish('routes.console-admin-transports-and-roles:cleanup:handleConsoleAdminTransportsAndRoles.stop', cause);
+    }
+  } else if (
+    wasRunning &&
+    next.enabled !== false &&
+    (String(next.selfName || '') !== prevSelfName || String(next.watch || '') !== prevWatch || next.desktopBridge !== previousBridge)
+  ) {
+    try {
+      await ctx.wechatLauncher!.restart();
+      restarted = true;
+    } catch (cause) {
+      fallbackChannel.publish('routes.console-admin-transports-and-roles:fallback:handleConsoleAdminTransportsAndRoles.restart', cause);
+    }
+  }
+  return restarted;
+}
+
 async function configureWechat(input: Inputs) {
   const { req, sendJson, readBody, cfg, ctx, ROOT, readConfigObject, atomicWriteJson, log, url } = input;
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
@@ -214,26 +241,7 @@ async function configureWechat(input: Inputs) {
       fallbackChannel.publish('routes.console-admin-transports-and-roles:fallback:handleConsoleAdminTransportsAndRoles.reconfigure', cause);
     }
   }
-  let restarted = false;
-  const wasRunning = Boolean(ctx.wechatLauncher?.getStatus?.()?.running);
-  if (wasRunning && next.enabled === false) {
-    try {
-      await ctx.wechatLauncher!.stop();
-    } catch (cause) {
-      fallbackChannel.publish('routes.console-admin-transports-and-roles:cleanup:handleConsoleAdminTransportsAndRoles.stop', cause);
-    }
-  } else if (
-    wasRunning &&
-    next.enabled !== false &&
-    (String(next.selfName || '') !== prevSelfName || String(next.watch || '') !== prevWatch || next.desktopBridge !== previousBridge)
-  ) {
-    try {
-      await ctx.wechatLauncher!.restart();
-      restarted = true;
-    } catch (cause) {
-      fallbackChannel.publish('routes.console-admin-transports-and-roles:fallback:handleConsoleAdminTransportsAndRoles.restart', cause);
-    }
-  }
+  const restarted = await updateWechatLauncher(ctx, next, prevSelfName, prevWatch, previousBridge);
   log(
     `控制台：已更新微信双端通道配置 (enabled=${next.enabled}, autoStart=${next.autoStart}, selfName=${next.selfName}, restarted=${restarted})`,
   );

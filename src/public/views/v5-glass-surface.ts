@@ -808,6 +808,7 @@ function observeNavWallpaper(
       stage?.querySelector<HTMLImageElement>('#customBgImg:not([hidden])');
   }
   let painter: ReturnType<typeof createNavWallpaperPainter> | undefined;
+  let suspended = false;
   let mediaDirty = true;
   let pending = 0, videoFrame = 0, lastUpload = -Infinity;
   let playback: HTMLVideoElement | null = null;
@@ -869,9 +870,12 @@ function observeNavWallpaper(
     };
     if (typeof src.requestVideoFrameCallback === 'function') videoFrame = src.requestVideoFrameCallback(tick);
   }
+  function scheduleRefresh() {
+    if (!pending && !suspended && !document.hidden) pending = requestAnimationFrame(refresh);
+  }
   function queue() {
     cancel();
-    if (!document.hidden) pending = requestAnimationFrame(refresh);
+    scheduleRefresh();
   }
   function invalidateMedia() {
     mediaDirty = true;
@@ -890,12 +894,16 @@ function observeNavWallpaper(
   });
   nav.addEventListener('scroll',anchor,{passive:true});
   new ResizeObserver(queue).observe(nav);
-  observeNavWallpaper(root, stage, queue, invalidateMedia, () => {
-    if (!pending && !document.hidden) pending = requestAnimationFrame(refresh);
-  });
+  observeNavWallpaper(root, stage, queue, invalidateMedia, scheduleRefresh);
   window.addEventListener('resize',queue);
-  window.addEventListener('pagehide',cancel);
-  window.addEventListener('pageshow',invalidateMedia);
+  window.addEventListener('pagehide', () => {
+    suspended = true;
+    cancel();
+  });
+  window.addEventListener('pageshow', () => {
+    suspended = false;
+    invalidateMedia();
+  });
   document.addEventListener('visibilitychange',invalidateMedia);
   queue();
 })();
