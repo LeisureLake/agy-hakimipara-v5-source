@@ -100,13 +100,11 @@ const MCP_SLIM_SECTIONS = [
   'section-onboarding-step2',
   'section-onboarding-launcher',
   'affConfigDetails',
-  'roleCoCreateDetails',
   'v2SmartChimeRhythmDetails',
   'v2OpDebugDetails',
   'section-sessions',
   'v2TtsRoleBindingDetails',
   'roleLorebookDetails',
-  'roleMetaQuickDetails',
   'v2RemindersDetails',
 ];
 
