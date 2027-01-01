@@ -1,12 +1,4 @@
-function triggerPageCardCascade(page: string, { dirY = 1, span = 1 } = {}) {
-  if (__reducedMotionQuery && __reducedMotionQuery.matches) return;
-  const streamlined = isStreamlinedMotionTheme();
-  const sign = dirY < 0 ? -1 : 1;
-  const shiftY = Math.round(sign * Math.min(26, 18 + Math.max(0, (Number(span) || 1) - 1) * 1.3));
-  const heading = document.querySelector<MotionPanel>('.page-heading');
-  const dockHost = document.getElementById('lgBottomDockHost');
-  const showDockPop = Boolean(dockHost && !dockHost.hidden && !streamlined);
-
+function collectPageCards(page: string) {
   const topCards: HTMLElement[] = [];
   const jumpNav = document.querySelector<MotionPanel>(`.page-jump-nav[data-page="${page}"]:not([hidden])`);
   if (jumpNav && !jumpNav.classList?.contains('lg-bottom-dock')) topCards.push(jumpNav);
@@ -26,36 +18,49 @@ function triggerPageCardCascade(page: string, { dirY = 1, span = 1 } = {}) {
       topCards.push(sec);
     }
   });
+  return topCards;
+}
 
-  // FastDOM 读写分离：先一次性批量读取所有主卡与子卡的几何位置（仅 1 次布局计算），再统一写入样式与动画重置
-  const measuredTop = topCards
-    .filter((el) => el.offsetParent !== null)
-    .map((el) => {
-      const r = el.getBoundingClientRect();
-      return { el, row: Math.round(r.top / 24), left: r.left };
-    })
-    .sort((a, b) => (a.row !== b.row ? a.row - b.row : a.left - b.left));
+let lastPageReveal = -Infinity;
+function triggerPageCardCascade(page: string, { dirY = 1, span = 1 } = {}) {
+  if (navMotionReduced()) return;
+  const now = performance.now();
+  const rapid = now - lastPageReveal < 280;
+  lastPageReveal = now;
+  const streamlined = isStreamlinedMotionTheme();
+  const sign = dirY < 0 ? -1 : 1;
+  const shiftY = Math.round(sign * (rapid ? 6 : Math.min(20, 14 + Math.max(0, span - 1))));
+  const heading = rapid ? null : document.querySelector<MotionPanel>('.page-heading');
+  const dockHost = document.getElementById('lgBottomDockHost');
+  const showDockPop = Boolean(!rapid && dockHost && !dockHost.hidden && !streamlined);
 
-  // 批量清理上一轮残留类名后再做单次重排刷新
+  const topCards = collectPageCards(page);
+  // Reset heading and dock before measuring cards, sharing the same layout pass.
   if (heading) {
-    heading.style.setProperty('--lg-page-shift-y', `${Math.round(sign * 12)}px`);
+    heading.style.setProperty('--lg-page-shift-y', `${Math.round(sign * 9)}px`);
     heading.style.animation = 'none';
   }
   if (showDockPop) {
     if (__dockPopTimer) clearTimeout(__dockPopTimer);
     dockHost!.classList.remove('is-dock-page-pop');
   }
-  if (heading || showDockPop) {
-    void (heading || dockHost)!.offsetWidth;
-  }
+  const measuredTop = topCards
+    .filter((el) => el.offsetParent !== null)
+    .map((el) => {
+      const r = el.getBoundingClientRect();
+      return { el, offscreen: r.bottom < -32 || r.top >= (window.innerHeight || Infinity) + 48, row: Math.round(r.top / 24), left: r.left };
+    })
+    .sort((a, b) => (a.row !== b.row ? a.row - b.row : a.left - b.left));
+
+  if (!topCards.length && (heading || showDockPop)) void (heading || dockHost)!.offsetWidth;
   if (heading) {
     heading.style.animation = '';
   }
 
   // 已完成预排序，显式禁用 staggerRevealCards 内部二次 getBoundingClientRect，并免除内部碎块套娃级联以保切页首帧满帧
   staggerRevealCards(
-    measuredTop.map((x) => x.el),
-    { ...pageCascadeTiming(streamlined, shiftY), sortVisual: false },
+    measuredTop.filter((x, i) => !x.offscreen || i < 2).map((x) => x.el),
+    rapid ? { shiftY, stepMs: 0, sortVisual: false } : pageCascadeTiming(streamlined, shiftY),
   );
 
   if (showDockPop) {

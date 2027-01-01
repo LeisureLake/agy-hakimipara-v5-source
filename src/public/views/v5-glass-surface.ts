@@ -706,7 +706,8 @@ function createNavWallpaperPainter(surface: HTMLCanvasElement, strip: HTMLCanvas
     const scrim = value('--custom-bg-scrim-alpha',.28), curve = Math.min(1.4,value('--lg-curvature',1));
     const saturation = Math.min(1.6,value('--lg-vibrancy',1.2)), split = value('--lg-disp',.32)*5;
     const opticsKey = [box.width,box.height,dark,scrim,curve,saturation,split].join('/');
-    if (shaderKey !== opticsKey) {
+    const redraw = shaderKey !== opticsKey;
+    if (redraw) {
       gl.uniform2f(extent,box.width,box.height);
       gl.uniform4f(material,+dark,scrim,4.5,curve);
       gl.uniform2f(finish,saturation,split);
@@ -715,9 +716,9 @@ function createNavWallpaperPainter(surface: HTMLCanvasElement, strip: HTMLCanvas
     crop.fillStyle = dark ? '#0c142a' : '#f7faff';
     crop.filter = blur > 0 ? 'blur('+blur*density+'px)' : 'none';
     const key = [dark,blur,density,sw,sh,...rect].join('/');
-    const changed = captureKey !== key;
+    const recrop = captureKey !== key;
     captureKey = key;
-    return changed;
+    return {recrop,redraw};
   }
   const upload = (src: HTMLVideoElement | HTMLImageElement, rect: readonly [number, number, number, number]) => {
     const filter = crop.filter;
@@ -784,6 +785,23 @@ function observeNavWallpaper(
   },true);
 }
 
+// Track document suspension and viewport intersection independently for bfcache restores.
+function observeNavVisibility(nav: HTMLElement, update: (visible: boolean) => void) {
+  let intersecting = true, suspended = false;
+  const sync = () => update(intersecting && !suspended && !document.hidden);
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver(entries => {
+      const visible = entries[entries.length-1]?.isIntersecting ?? intersecting;
+      if (visible === intersecting) return;
+      intersecting = visible;
+      sync();
+    }).observe(nav);
+  }
+  window.addEventListener('pagehide', () => { suspended = true; sync(); });
+  window.addEventListener('pageshow', () => { suspended = false; sync(); });
+  document.addEventListener('visibilitychange', sync);
+}
+
 // The dock only needs the strip under its viewport. Crop before upload so a 4K
 // wallpaper never requires a second full-size GL texture or a framebuffer read.
 (function mountNavWallpaper() {
@@ -808,7 +826,7 @@ function observeNavWallpaper(
       stage?.querySelector<HTMLImageElement>('#customBgImg:not([hidden])');
   }
   let painter: ReturnType<typeof createNavWallpaperPainter> | undefined;
-  let suspended = false;
+  let inView = true;
   let mediaDirty = true;
   let pending = 0, videoFrame = 0, lastUpload = -Infinity;
   let playback: HTMLVideoElement | null = null;
@@ -836,7 +854,7 @@ function observeNavWallpaper(
     if (!painter) return;
     if (!surface.isConnected) nav.prepend(surface);
     anchor();
-    const recrop = painter.layout(box,low,src instanceof HTMLVideoElement,rect);
+    const {recrop,redraw} = painter.layout(box,low,src instanceof HTMLVideoElement,rect);
     function paint(now: number, upload = true) {
       if (!src || !rect || !painter) return;
       try {
@@ -845,7 +863,7 @@ function observeNavWallpaper(
           lastUpload = now;
         }
         mediaDirty = false;
-        painter.draw();
+        if (upload || redraw) painter.draw();
       } catch {
         // A cross-origin resource must never taint the next wallpaper.
         strip.width = strip.width;
@@ -865,13 +883,17 @@ function observeNavWallpaper(
     playback = src;
     const tick = (now: number) => {
       if (playback !== src || document.hidden || src.paused) return;
-      if (now-lastUpload >= (low ? 65 : 32)) paint(now);
+      if (now-lastUpload >= (low ? 65 : 32)) {
+        // A pending optical edit can consume this frame in the same draw.
+        if (pending) mediaDirty = true;
+        else paint(now);
+      }
       if (playback) videoFrame = src.requestVideoFrameCallback(tick);
     };
     if (typeof src.requestVideoFrameCallback === 'function') videoFrame = src.requestVideoFrameCallback(tick);
   }
   function scheduleRefresh() {
-    if (!pending && !suspended && !document.hidden) pending = requestAnimationFrame(refresh);
+    if (!pending && inView && !document.hidden) pending = requestAnimationFrame(refresh);
   }
   function queue() {
     cancel();
@@ -893,17 +915,13 @@ function observeNavWallpaper(
     queue();
   });
   nav.addEventListener('scroll',anchor,{passive:true});
+  // A width-only resize changes the wallpaper crop even when the dock stays fixed.
+  window.addEventListener('resize', queue);
   new ResizeObserver(queue).observe(nav);
   observeNavWallpaper(root, stage, queue, invalidateMedia, scheduleRefresh);
-  window.addEventListener('resize',queue);
-  window.addEventListener('pagehide', () => {
-    suspended = true;
-    cancel();
-  });
-  window.addEventListener('pageshow', () => {
-    suspended = false;
+  observeNavVisibility(nav, visible => {
+    inView = visible;
     invalidateMedia();
   });
-  document.addEventListener('visibilitychange',invalidateMedia);
   queue();
 })();

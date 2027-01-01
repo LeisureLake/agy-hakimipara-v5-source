@@ -36,6 +36,19 @@ def drag(page):
 
 
 def check_navigation(page):
+    for theme in ('dark', 'light'):
+        borders = page.evaluate("""theme => {
+            const root = document.documentElement;
+            const prior = root.getAttribute('data-theme');
+            root.dataset.theme = theme;
+            const colors = [getComputedStyle(document.querySelector('.sidebar > .brand')).borderBottomColor,
+                            getComputedStyle(sidebarServiceMonitor).borderTopColor];
+            if (prior === null) root.removeAttribute('data-theme');
+            else root.dataset.theme = prior;
+            return colors;
+        }""", theme)
+        assert borders == ['rgba(0, 0, 0, 0)'] * 2, (theme, borders)
+    print('PASS sidebar separators hidden in dark and light modes')
     page.evaluate("""() => {
         window.lensAlpha = () => {
             const lens = mainNav.querySelector('.nav-glass-lens');
@@ -156,6 +169,13 @@ def check_video(page):
         count = after - before
         assert 0 < count <= (end - start) / 65 + 2, (count, end - start)
         print(f'Low power: {count} background draws in {end - start:.0f}ms')
+        page.evaluate("mainNav.style.translate = '-200vw'")
+        page.wait_for_timeout(350)
+        away = page.evaluate("dockDraws")
+        page.wait_for_timeout(320)
+        assert page.evaluate("dockDraws") == away, 'Offscreen navigation rendered video'
+        page.evaluate("mainNav.style.removeProperty('translate')")
+        wait(page, f'dockDraws > {away + 1}')
         stopped = page.evaluate("""() => {
             window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
             window.dispatchEvent(new Event('resize'));
@@ -171,6 +191,21 @@ def check_video(page):
         draws = page.evaluate("dockDraws")
         page.wait_for_timeout(450)
         assert page.evaluate("dockDraws") == draws, 'Paused video keeps uploading frames'
+        page.evaluate("window.dispatchEvent(new Event('resize'))")
+        page.wait_for_timeout(180)
+        assert page.evaluate("dockDraws") == draws, 'Unchanged geometry redrew paused wallpaper'
+        print('PASS offscreen suspension, re-entry and unchanged geometry')
+        viewport = page.viewport_size
+        before = page.evaluate('([mainNav.clientWidth,mainNav.clientHeight,dockUploads,customBgVideo.clientWidth])')
+        page.set_viewport_size(dict(width=viewport['width'] + 160, height=viewport['height']))
+        page.wait_for_timeout(450)
+        after = page.evaluate('([mainNav.clientWidth,mainNav.clientHeight,dockUploads,customBgVideo.clientWidth])')
+        print('Width-only resize', before, after)
+        assert after[3] != before[3] and after[2] > before[2], 'Stale wallpaper crop after width-only resize'
+        page.set_viewport_size(viewport)
+        wait(page, f'dockUploads > {after[2]}')
+        page.wait_for_timeout(250)
+        draws = page.evaluate("dockDraws")
         uploads, tex, width = page.evaluate("[dockUploads, dockTexture, mainNav.querySelector('.nav-glass-base').width]")
         page.evaluate("document.documentElement.style.setProperty('--lg-vibrancy','1.47')")
         wait(page, f'dockDraws > {draws}')
@@ -302,6 +337,16 @@ def main():
             page.goto(origin + '/#onboarding', wait_until='domcontentloaded')
             wait(page, 'window.__allViewsBootstrapped && !!mainNav.__lgNav?._state.ready')
             check_navigation(page)
+            # Same-frame reversal keeps the destination visible without a delay queue.
+            rapid = page.evaluate('''() => {
+                setConsolePage('overview');
+                setConsolePage('telegram');
+                return [...document.querySelectorAll('section.card[data-page="telegram"].is-stagger-pop')]
+                    .map(el => [el.style.getPropertyValue('--stagger-delay'), el.style.getPropertyValue('--lg-page-shift-y')]);
+            }''')
+            assert rapid and all(delay == '0ms' and abs(float(y[:-2])) == 6 for delay, y in rapid), rapid
+            wait(page, "settled() && currentView() === 'telegram'")
+            print('PASS interrupted route, short travel and no stagger delay')
             check_video(page)
             check_controls(page, origin)
             browser.close()

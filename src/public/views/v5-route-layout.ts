@@ -218,6 +218,17 @@ function scheduleIndicatorFrame(page: string) {
   });
 }
 
+// Exact critical damping keeps the lift continuous when a second selection
+// interrupts the landing. No frame-rate-dependent kick or extra timer.
+function advanceNavLift(st: NavThumbState, target: number, dt: number) {
+  const rate = target ? 35 : 13.5;
+  const delta = st.liftP - target;
+  const impulse = (st.vLift + rate * delta) * dt;
+  const decay = Math.exp(-rate * dt);
+  st.liftP = target + (delta + impulse) * decay;
+  st.vLift = (st.vLift - rate * impulse) * decay;
+}
+
 function projectNavRelease(
   st: NavThumbState, items: HTMLElement[], getNavOffset: NavOffsetFn, dragVy: number, releaseAge: number,
 ) {
@@ -276,7 +287,7 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
     startY = ev.clientY;
     baseThumbY = st.y;
     lastMoveY = ev.clientY;
-    lastMoveT = Date.now();
+    lastMoveT = ev.timeStamp;
     dragVy = 0;
     const visItems = Array.from(nav.querySelectorAll<SegmentTrack>('.nav-item')).filter(
       (b) => !b.hidden && b.offsetHeight > 0 && b.style.display !== 'none',
@@ -310,13 +321,17 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
     const dy = ev.clientY - startY;
     if (!st.dragging && Math.abs(dy) < 5) return;
     st.dragging = true;
-    const now = Date.now();
+    const now = ev.timeStamp;
     const dt = Math.max(4, now - lastMoveT) / 1000;
-    const instVy = (ev.clientY - lastMoveY) / dt;
-    // A reversal must not fling the selection toward the previous target.
-    const retain = dragVy * instVy < 0 ? 0 : 0.35;
+    const instVy = Math.max(-2400, Math.min(2400, (ev.clientY - lastMoveY) / dt));
+    // Filter by elapsed time rather than event count. During a reversal
+    // brake the old momentum without ever projecting toward the old row.
+    const retain = Math.exp(-dt / .014);
     const speed = Math.abs(dragVy);
-    dragVy = dragVy * retain + instVy * (1 - retain);
+    const sample = instVy * (1 - retain);
+    dragVy = sample + (instVy * dragVy < 0
+      ? Math.sign(dragVy) * Math.min(speed * retain, Math.abs(sample) * .5)
+      : dragVy * retain);
     // Input-driven deformation only. No extra spring or redraw while held.
     updateNavStrain(st, speed, Math.abs(dragVy), dt);
     lastMoveY = ev.clientY;
@@ -361,13 +376,13 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
       return;
     }
     const { best, handoffVy } = projectNavRelease(
-      st, items, getNavOffset, dragVy, Math.max(0, Date.now() - lastMoveT),
+      st, items, getNavOffset, dragVy, Math.max(0, ev.timeStamp - lastMoveT),
     );
     // Preserve the mean handoff velocity as the release stretches the edges
     // and a stationary hold needs no extra frames.
-    const stretch = Math.min(72, Math.abs(handoffVy) * .16);
-    st.vy += handoffVy - stretch;
-    st.vy2 += handoffVy + stretch;
+    const stretch = (st.vy2 - st.vy) / 2 + Math.min(72, Math.abs(handoffVy) * .16);
+    st.vy = handoffVy - stretch;
+    st.vy2 = handoffVy + stretch;
     if (best?.dataset?.view) {
       nav.__suppressNextClick = true;
       setTimeout(() => {

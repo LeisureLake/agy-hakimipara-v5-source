@@ -25,13 +25,17 @@ function bindNavHover(env: GlassEnvironment, desktop: MediaQueryList | undefined
     frame = 0;
     if (!item || !item.isConnected || !box.width || !box.height) return clear();
     // Quantize the content shift, not the pointer or the selection spring.
+    // Ease toward the pointer but taper at row boundaries, where the next
+    // icon takes over. The existing CSS transition handles the return.
+    const dy = Math.max(-1, Math.min(1, (y - box.top) / box.height * 2 - 1));
+    const weight = 1 - dy * dy;
     const write = (key: string, ratio: number, limit: number) => {
-      const shift = Math.max(-1, Math.min(1, ratio * 2 - 1)) * limit;
+      const shift = Math.max(-1, Math.min(1, ratio)) * limit * weight;
       const value = Math.round(shift * 8) / 8 + 'px';
       if (item && item.style.getPropertyValue(key) !== value) item.style.setProperty(key, value);
     };
-    write('--lg-hover-x', (x - box.left) / box.width, 1.5);
-    write('--lg-hover-y', (y - box.top) / box.height, 1.25);
+    write('--lg-hover-x', (x - box.left) / box.width * 2 - 1, 1.5);
+    write('--lg-hover-y', dy, 3);
   }
   nav.addEventListener('pointermove', event => {
     if (event.buttons || event.pointerType !== 'mouse' || !desktop.matches ||
