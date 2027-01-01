@@ -4,6 +4,7 @@ import { parseV2FastEnvelope } from './fast-envelope.js';
 export type Control = {
   mode: 'tags'|'quiet'|'tools';
   key: string;
+  actions?:string[];
   current(): boolean;
 };
 type Scope = { control:Control; sessionId:string; signal:AbortSignal|null; consumed:boolean };
@@ -21,7 +22,7 @@ export function runControl(sessionId:string, job:{consoleControl?:ControlFactory
   const table=controlTable(control);
   if(!control.current()||scope.signal?.aborted)return Promise.resolve();
   table?.set(control.key,scope);
-  return jobs.run(scope,run).finally(()=>{
+  return jobs.run(scope,async()=>run()).finally(()=>{
     if(table?.get(control.key)===scope)table.delete(control.key);
   });
 }
@@ -38,12 +39,12 @@ export function bindControl(owner:object,control:Control):ControlFactory{
   return ()=>control;
 }
 export function consolePolicy<T>(owner:object,key:string,lease:T){
-  return restrictConsole(owner,key)?{enforceTextReadOnly:true,enforceActionGate:true,allowedCategories:[]}:lease;
-}
-function restrictConsole(owner:object,key:string){
   const scope=running.get(owner)?.get(key);
-  if(!scope)return false;
-  return scope.control.mode!=='tools'||scope.signal?.aborted||!scope.control.current();
+  if(!scope)return lease;
+  const {control}=scope;
+  const live=!scope.signal?.aborted && !scope.consumed && control.current();
+  if(live && control.mode==='tools')return lease;
+  return {enforceTextReadOnly:true,enforceActionGate:true,allowedCategories:live && control.mode==='tags' ? control.actions ?? [] : []};
 }
 export function markControlEvent(sessionId:string,event:object){
   const scope=jobs.getStore();

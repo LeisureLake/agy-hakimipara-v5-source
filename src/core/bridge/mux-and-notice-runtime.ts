@@ -13,7 +13,7 @@ import type { Guard, StreamState, Sent, Ports, MuxAssembly } from './v5-envelope
 import { handleControl, reasonIsValid, describeError } from './v5-envelope-context.js';
 
 import { envelopeServices, startCompletion, newProgress, type Turn, type Completed, type Reply } from './v5-envelope-context.js';
-import { makePlan, nudge, rejectUnsafe, chooseBubbles, completeTurn, type Plan, type Batch } from './v5-envelope-plan.js';
+import { skipUnreadAck, makePlan, nudge, rejectUnsafe, chooseBubbles, completeTurn, type Plan, type Batch } from './v5-envelope-plan.js';
 import { planSticker, suppressEcho, sealReceipt, recordAffection, handleDeliveryFailure, type Delivery } from './v5-envelope-extras.js';
 export type { Ports, StreamState };
 export function createMuxAndNoticeRuntime(ports: Ports) {
@@ -267,7 +267,7 @@ async function handleFast(input: Turn) {
   const fastEnv = parseV2FastEnvelope(ended.text);
   if (!fastEnv && streamSt && streamSt.sentCount > 0) {
     const stPartial = getSocialV2State(key);
-    acknowledgeMessagesV2(stPartial, readThroughSeqV2(stPartial));
+    if (!skipUnreadAck(input,streamSt.throughSeq)) acknowledgeMessagesV2(stPartial, readThroughSeqV2(stPartial));
     ensureWakeableV2(stPartial, { key });
     markReadCalledKeys.add(key);
     sendToolSucceededSessions.add(frame.sessionId);
@@ -676,8 +676,8 @@ function acknowledgeDelivery(input: Pick<Delivery,
     log,
     appendActivity,
   } = input.services;
-  const { fastEnv, activeRoamTurn, stFast, key, alreadyStreamedCnt, streamSt, bubbles, frame, shouldSendFastSticker, progress } = input;
-  const skipUnreadAckReply = fastEnv.throughSeq === 0 || (Boolean(activeRoamTurn) && fastEnv.throughSeq === null);
+  const { fastEnv, stFast, key, alreadyStreamedCnt, streamSt, bubbles, frame, shouldSendFastSticker, progress } = input;
+  const skipUnreadAckReply = skipUnreadAck(input,fastEnv.throughSeq);
   let markedCnt = 0;
   if (!skipUnreadAckReply) {
     let effSeq = readThroughSeqV2(stFast);

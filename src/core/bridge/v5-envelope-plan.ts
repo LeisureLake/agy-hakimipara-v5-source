@@ -79,10 +79,12 @@ export async function completeTurn(input: Turn) {
   toolCallNames.delete(frame.sessionId);
   const isFarewell = social.exitingSessions.delete(frame.sessionId);
   const silentQueue = social.silentTurns.get(frame.sessionId) ?? [];
-  const silentNow = Date.now();
-  while (silentQueue.length && silentNow - silentQueue[0]!.ts > SILENT_TURN_TIMEOUT_MS) silentQueue.shift();
-  if (silentQueue.length > 0) {
+  // The current delivery owns the head even if it timed out in flight. Expiring
+  // it first would consume the next reminder or fall through to ordinary settlement.
+  if (progress.isSilentTurn) {
     silentQueue.shift();
+    const silentNow = Date.now();
+    while (silentQueue.length && silentNow - silentQueue[0]!.ts > SILENT_TURN_TIMEOUT_MS) silentQueue.shift();
     if (silentQueue.length > 0) social.silentTurns.set(frame.sessionId, silentQueue);
     else social.silentTurns.delete(frame.sessionId);
     log(`摘要投喂 turn 结束，静默 (${key})`);
@@ -116,11 +118,17 @@ export async function completeTurn(input: Turn) {
     activeRoamTurn,
   });
 }
+export function skipUnreadAck(turn:Pick<Turn,'streamSt'|'activeRoamTurn'>, throughSeq:number|null|undefined) {
+  return throughSeq === 0 || turn.streamSt?.throughSeq === 0 || (Boolean(turn.activeRoamTurn) && throughSeq == null);
+}
+function acknowledgeBlocked(input:Reply) {
+  if (skipUnreadAck(input,input.fastEnv.throughSeq)) return;
+  const {services,stFast}=input;
+  services.acknowledgeMessagesV2(stFast,services.readThroughSeqV2(stFast));
+}
 export function makePlan(input: Reply) {
   const {
     sendToolSucceededSessions,
-    acknowledgeMessagesV2,
-    readThroughSeqV2,
     markReadCalledKeys,
     saveSocialV2State,
     botPermissions,
@@ -132,7 +140,7 @@ export function makePlan(input: Reply) {
   if (streamSt?.poisoned) {
     progress.fastEnvelopeHandled = true;
     if (alreadyStreamedCnt > 0) sendToolSucceededSessions.add(frame.sessionId);
-    acknowledgeMessagesV2(stFast, readThroughSeqV2(stFast));
+    acknowledgeBlocked(input);
     markReadCalledKeys.add(key);
     saveSocialV2State({ key });
 
@@ -237,12 +245,10 @@ export function rejectUnsafe(input: Filtered) {
     appendActivity,
     sendToQQ,
     interceptOwnerCooldowns,
-    acknowledgeMessagesV2,
-    readThroughSeqV2,
     markReadCalledKeys,
     saveSocialV2State,
   } = input.services;
-  const { allSanitized, key, alreadyStreamedCnt, frame, cfg, stFast, progress } = input;
+  const { allSanitized, key, alreadyStreamedCnt, frame, cfg, progress } = input;
   const fastGuard: { failure?: ReturnType<typeof evaluateReplyGuard> } = {};
   const guardFailed = allSanitized.find((m) => {
     const g = evaluateReplyGuard(m, {
@@ -279,7 +285,7 @@ export function rejectUnsafe(input: Filtered) {
       sendSessionNotice: false,
       log,
     });
-    acknowledgeMessagesV2(stFast, readThroughSeqV2(stFast));
+    acknowledgeBlocked(input);
     markReadCalledKeys.add(key);
     saveSocialV2State({ key });
   })();

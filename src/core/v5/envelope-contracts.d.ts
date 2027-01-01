@@ -21,6 +21,7 @@ export type StreamState = {
   turnId: string;
   stepIndex: number;
   stepText: string;
+  throughSeq?: number|null|undefined;
   queuedRawCount: number;
   streamedRawCount: number;
   sentCount: number;
