@@ -112,6 +112,11 @@ function readJsonSafely(filePath: string): Fields | null {
   }
 }
 
+// Legacy non-platform labels are display-only. Never use this fallback for permissions.
+function displaySessionKind(key: string, parsed = parsePlatformKey(key)) {
+  return parsed?.kind ?? (key.includes('group') ? 'group' : 'private');
+}
+
 function collectActiveTurns(ctx: Context) {
   const now = Date.now();
   const byKey = new Map<string, Fields & { elapsedSec: number }>();
@@ -126,7 +131,7 @@ function collectActiveTurns(ctx: Context) {
     byKey.set(s.key, {
       key: String(s.key),
       label: String(s.label || s.displayName || s.key),
-      kind: s.key.includes('group') ? 'group' : 'private',
+      kind: displaySessionKind(s.key),
       taskType: ctx?.pendingFactCheckByKey?.has?.(s.key) ? 'fact_check' : 'chat',
       elapsedSec: Math.max(0, Math.round((now - startedAt) / 1000)),
       sessionId: String(s.sessionId || ''),
@@ -144,7 +149,7 @@ function collectActiveTurns(ctx: Context) {
       byKey.set(matchedKey, {
         key: matchedKey,
         label: matchedKey,
-        kind: matchedKey.includes('group') ? 'group' : 'private',
+        kind: displaySessionKind(matchedKey),
         taskType: ctx?.pendingFactCheckByKey?.has?.(matchedKey) ? 'fact_check' : 'chat',
         elapsedSec,
         sessionId: String(sid || ''),
@@ -425,7 +430,7 @@ async function handleSessionWorkspace({ req, p, url, sendJson, ctx }: OpsRequest
     }
     const parsed = parsePlatformKey(rawKey);
     const platform = parsed?.platform || (rawKey.startsWith('wechat:') ? 'wechat' : 'qq');
-    const kind = parsed?.kind || (rawKey.includes('group') ? 'group' : 'private');
+    const kind = displaySessionKind(rawKey, parsed);
     const cfg = ctx?.cfg || {};
     const modelOv =
       cfg.agy?.sessionModelOverrides?.[rawKey] ||

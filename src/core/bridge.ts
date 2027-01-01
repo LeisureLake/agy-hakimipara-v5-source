@@ -96,7 +96,7 @@ let lateGetOwnerRoleFallbackContext: NonNullable<Bootstrap['getOwnerRoleFallback
 const {
   getConsoleAssetVer, createQueuedLogger: createCappedLogger, log, appendActivity, readActivityTailAsync: readActivityTail,
   flushLogs, loadOrCreateConsoleToken,
-  loadOrCreateDesktopOwnerToken, hardenStateDirAcl, safeResolveAgyBinary, readRoleState, writeRoleState,
+  loadOrCreateDesktopOwnerToken, hardenStateDirAcl, safeResolveAgyBinary, recoverRoleChange, readRoleState, writeRoleState,
   resolveSessionRole, setSessionRoleOverride, loadState, saveState, getStateWritable, acquireLock,
   releaseLock,
 } = createBootstrapFsAndLockManager({
@@ -881,6 +881,7 @@ async function main() {
   ctx.files = wireFiles();
   ctx.stores = wireStores(ctx);
   storesReady = true;
+  await recoverRoleChange();
   ctx.backend = await wireBackend(ctx);
   ctx.identity = wireIdentity(ctx);
   ctx.memory = wireMemory(ctx);

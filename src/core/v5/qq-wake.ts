@@ -8,7 +8,18 @@ import { sanitizeUntrustedText } from '../qq-model-view.js';
 
 import { wakeInputTrigger, type DeliveryServices } from './qq-inputs.js';
 import { type Turn, type WakeOptions } from './qq-turn.js';
-import type { Audit, Conversation, Fact, Image, Row, Timing } from './qq-types.js';
+import type { Audit, Cursor, Conversation, Fact, Image, Row, Timing } from './qq-types.js';
+
+// Bind a previously delivered full prompt once its provider conversation ID is known.
+// Only confirmDelivery may advance lastDeliveredSeq.
+function bindDeliveredCursor(cursor: Cursor | null | undefined, convId: string, sessionId: string, rotation: number) {
+  if (!cursor || cursor.sessionId !== sessionId || cursor.rotationCount !== rotation) return false;
+  if (convId && !cursor.convId && cursor.awaitingBind) {
+    cursor.convId = convId;
+    cursor.awaitingBind = false;
+  }
+  return true;
+}
 
 function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' | 'wakeReasonSeq' | 'buildWakeSnapshotV2'>, turn: Turn, opts: WakeOptions) {
   const { getSocialV2State, cfg, wakeReasonSeq, buildWakeSnapshotV2 } = base;
@@ -23,17 +34,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
       : '';
   const curRotCount = Number(activeSessionStats?.rotationCount) || 0;
   const dietCursor = wakeState && typeof wakeState === 'object' ? wakeState._promptDietCursor : null;
-  if (
-    dietCursor &&
-    activeConvId &&
-    dietCursor.sessionId === sessionId &&
-    dietCursor.rotationCount === curRotCount &&
-    !dietCursor.convId &&
-    dietCursor.awaitingBind
-  ) {
-    dietCursor.convId = activeConvId;
-    dietCursor.awaitingBind = false;
-  }
+  const sameGeneration = bindDeliveredCursor(dietCursor, activeConvId, sessionId, curRotCount);
   const sameDietSession = Boolean(
     cfg.socialV2?.fastPath?.promptDiet !== false &&
     activeConvId &&
@@ -41,8 +42,7 @@ function selectSnapshot(base: Pick<DeliveryServices, 'getSocialV2State' | 'cfg' 
     !rotatedReason &&
     dietCursor &&
     dietCursor.convId === activeConvId &&
-    dietCursor.sessionId === sessionId &&
-    dietCursor.rotationCount === curRotCount,
+    sameGeneration,
   );
   const dietEligible = sameDietSession && (Number(dietCursor?.turnsSinceFull) || 0) < 8;
   const useDeltaSeenFilter = Boolean(

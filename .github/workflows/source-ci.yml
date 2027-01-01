@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: source
+          fetch-depth: 0
           persist-credentials: false
       - name: Isolate Windows temporary files outside the user profile
         if: runner.os == 'Windows'
@@ -92,6 +93,7 @@ jobs:
           python-version: '3.12'
       - run: npm run check:boundaries
       - run: node tools/check-complexity74.mjs
+      - run: node tools/maintenance-report.mjs
       - run: node tools/check-focus79.mjs
       - run: node tools/audit-io-inventory76.mjs --check
       - run: node tools/audit-io86.mjs --check
@@ -178,6 +180,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: source
+          fetch-depth: 0
           persist-credentials: false
       - name: Isolate Windows temporary files outside the user profile
         if: runner.os == 'Windows'

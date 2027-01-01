@@ -108,7 +108,7 @@ export interface Context extends Resolver {
   setupSleepTimerV2(k: string): void;
   syncProactiveTimersV2?(): void;
   readRoleState(): RoleState;
-  writeRoleState(role: string | null, mode: string, overrides?: Record<string, string>): void;
+  writeRoleState(role: string | null, mode: string, overrides?: Record<string, string>, pendingRoleChange?: { from: string; to: string | null; active: boolean; keys: string[] }): void;
   sanitizeRoleName(n: unknown): string;
   roleFilePath(n: string): string;
   roleSummaries: { (): { name: string }[]; forConsole?(): Promise<{ name: string }[]> };

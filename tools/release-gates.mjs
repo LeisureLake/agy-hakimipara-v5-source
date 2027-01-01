@@ -66,7 +66,7 @@ function sourceSteps(source) {
     ['node','tools/audit-io-inventory76.mjs','--check'],['node','tools/check-deltas77.mjs'],['npm','run','check:quality'],
     ['node','tools/check-maintenance80.mjs'],['node','tools/check-runtime81.mjs'],
     ['node','--import','./dist/test-environment.js','--test','dist/tests/*.test.js'],
-    ['node','--test','--test-concurrency=1','tools/audit-*.test.mjs','tools/audit-storage.mjs','tools/audit-wechat-map.mjs','tools/review-*.test.mjs'],
+    ['node','tools/run-source-audits.mjs'],
     ['node','tools/verify-migration-v4910.mjs'],['node','dist/standalone-check.js'],
     ['node','tools/verify-browser78.mjs'],['node','tools/verify-browser79.mjs'],
     ['node','tools/bench-manifest80.mjs'],['node','tools/bench-poll81.mjs'],['node','tools/bench-pack83.mjs'],
@@ -76,6 +76,7 @@ function sourceSteps(source) {
   // Keep new standalone checks in sync with source CI. The full glob above already includes the historical audit groups.
   const workflow=fs.readFileSync(path.join(source,'.github/workflows/source-ci.yml'),'utf8');
   for(const match of workflow.matchAll(/^\s*- run: (node tools\/[\w.-]+\.mjs(?: --[\w-]+)*)\s*$/gm)){
+    if(match[1]==='node tools/run-remaining-audits.mjs') continue; // Full discovery already ran.
     if(!steps.some(s=>s.join(' ')===match[1]))steps.push(match[1].split(' '));
   }
   if(process.platform==='win32'){

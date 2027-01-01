@@ -6,6 +6,10 @@ import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const targets=new Set([
+  'v5/role-management.js#prepareRoleChange',
+  'bridge/bootstrap-fs-and-lock.js#recoverRoleChange',
+  'routes/console-ops-hub.js#displaySessionKind',
+  'v5/qq-wake.js#bindDeliveredCursor',
   'v5/qq-turn.js#prepareProvider',
   'bridge/v5-owner-state.js#mergeSiblingOwnerProactiveInto',
   'bridge/bili-and-reminder-scheduler.js#dispatchBiliWakePrompt',
@@ -19,6 +23,7 @@ const targets=new Set([
 ]);
 const tests=fs.readdirSync('tools').filter(f=>/^audit-.*(?:77|78)\.test\.mjs$/.test(f)).sort().map(f=>join('tools',f));
 assert.ok(tests.length>=9);
+tests.push(join('tools','audit-maintenance107.test.mjs'));
 fs.mkdirSync('.data',{recursive:true});
 const dir=fs.mkdtempSync(resolve('.data','critical-coverage-'));
 const result=spawnSync(process.execPath,['--test','--test-reporter=tap',...tests],{
@@ -29,7 +34,7 @@ if(result.status!==0)console.error(result.stdout,result.stderr);
 assert.equal(result.status,0);
 for(const metric of ['cancelled','skipped','todo','fail'])assert.ok(result.stdout.replaceAll('\r','').includes('# '+metric+' 0\n'),metric);
 const count=Number(result.stdout.match(/^# pass (\d+)$/m)?.[1]);
-assert.ok(count>=46,'missing expected 77/78 cases');
+assert.ok(count>=57,'missing expected 77/78/107 cases');
 const root=resolve('.runtime-ts','src');
 const hits=new Map();
 for(const file of fs.readdirSync(dir).filter(n=>n.endsWith('.json'))){
