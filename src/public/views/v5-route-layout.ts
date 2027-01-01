@@ -382,8 +382,11 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
     const { best, handoffVy } = projectNavRelease(
       st, items, getNavOffset, dragVy, Math.max(0, Date.now() - lastMoveT),
     );
-    st.vy += handoffVy;
-    st.vy2 += handoffVy;
+    // Stretch only on release. The mean handoff velocity stays unchanged
+    // and a stationary hold needs no extra frames.
+    const stretch = Math.min(72, Math.abs(handoffVy) * .16);
+    st.vy += handoffVy - stretch;
+    st.vy2 += handoffVy + stretch;
     if (best?.dataset?.view) {
       nav.__suppressNextClick = true;
       setTimeout(() => {

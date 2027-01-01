@@ -639,7 +639,7 @@ html:is([data-sidebar-dragging="1"], [data-theme-variant^="google-"], [data-redu
       --dock-edge: #d1e7ff30;
       --dock-plate: #030b1b99;
       --dock-shadow: #0009;
-      --dock-glint: #eefaffbc;
+      --dock-glint: #eefaffb0;
     }
     /* Overlap already drives the ink on every spring step. Avoid restarting
        a second color tween across the previous items as the lens passes. */
@@ -667,6 +667,7 @@ html:is([data-sidebar-dragging="1"], [data-theme-variant^="google-"], [data-redu
         inset 0 0 8px #27427140, 0 5px 10px -3px var(--dock-shadow);
     }
     & .lg-nav-thumb::after {
+      transition: none;
       inset: calc(-2px * var(--nav-lift, 0)) 0;
       padding: 1px;
       background: conic-gradient(from 118deg, #fff2, var(--dock-glint) 13%, #8ddfff70 28%, #fff1 40%, var(--dock-glint) 61%, #e1ccff77 79%, #fff2);
@@ -3029,7 +3030,8 @@ html:not([data-theme-variant^="google-"]):not([data-reduced-transparency="1"]):n
   &:not(.spring-reduced-motion) :is(.ms-effort-track, .has-lg-thumb).is-droplet-live > :is(.ms-lg-thumb, .lg-seg-thumb) {
     --lift: clamp(0, var(--seg-press-p, 0), 1);
     --split: calc(var(--seg-dir, 1) * var(--lift) * min(1.6, var(--lg-disp-gain, 1)) * 1.8px);
-    background: linear-gradient(170deg, rgb(var(--glass-key) / calc(.22 * var(--lift))), transparent 62%) !important;
+    background: radial-gradient(ellipse 52% 32% at 27% 0%, rgb(var(--glass-key) / calc(.56 * var(--lift))), transparent),
+      linear-gradient(165deg, rgb(var(--glass-key) / calc(.18 * var(--lift))), transparent 58%, #7bb9ff24) !important;
     box-shadow:
       inset 0 1px 1px rgb(var(--glass-key) / calc(var(--glass-key-alpha) * var(--lift))),
       inset var(--split) 0 3px rgb(255 133 163 / calc(.28 * var(--lift))),
@@ -3041,7 +3043,8 @@ html:not([data-theme-variant^="google-"]):not([data-reduced-transparency="1"]):n
   &:not(.spring-reduced-motion) label.v2-switch.lg-toggle-live > input + span::after {
     --lift: clamp(0, var(--tg-press, 0), 1);
     transition: none !important;
-    background: radial-gradient(ellipse at 37% 8%, #fffb, #fff1 54%, #9ad6ff33),
+    background: radial-gradient(ellipse 60% 38% at 32% 7%, #fffe, transparent),
+      radial-gradient(ellipse 42% 28% at 68% 97%, #cdf5ff9e, transparent),
       rgb(248 251 255 / calc(.98 - .95 * var(--lift))) !important;
     border-color: rgb(var(--glass-key) / calc(.96 - .4 * var(--lift))) !important;
     box-shadow: inset 0 1px 1px #fffe, inset 0 -1px 2px #6084b94d,
@@ -3049,12 +3052,36 @@ html:not([data-theme-variant^="google-"]):not([data-reduced-transparency="1"]):n
   }
 
   &:not([data-pet-overlay="1"]) :is(.modal-overlay > .modal, #bgSettingsPopover, .lg-tuner-pop, .aq-select-menu, .mem-more-menu) {
-    background: linear-gradient(160deg, rgb(var(--glass-key) / calc(.21 * var(--glass-key-alpha))), transparent 42%),
+    background: linear-gradient(150deg, rgb(var(--glass-key) / calc(.22 * var(--glass-key-alpha))), transparent 38%, transparent 76%, #93bdff0d),
       rgb(var(--glass-panel) / var(--glass-panel-alpha)) !important;
     backdrop-filter: blur(var(--glass-panel-blur)) saturate(155%) !important;
     border-color: rgb(var(--glass-key) / calc(.64 * var(--glass-key-alpha))) !important;
     box-shadow: inset 0 1px 1px rgb(var(--glass-key) / var(--glass-key-alpha)),
+      inset 1px 0 1px #bceaff40, inset -1px 0 1px #f2cfff24,
       inset 0 -1px 2px #7996bc30, 0 18px 48px -12px rgb(var(--glass-cast) / var(--glass-depth)),
       0 3px 10px -4px rgb(var(--glass-cast) / var(--glass-depth)) !important;
+  }
+}
+
+/* Dialogs settle in place. Menus unfold from their existing trigger origin. */
+@keyframes glassDialogSettle {
+  from { opacity: 0; transform: scale(1.064); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes glassMenuReveal {
+  from { opacity: 0; transform: scale(.94,.87); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) {
+  html:not(.spring-reduced-motion, .lg-reduced-transparency, [data-theme-variant^="google-"], [data-reduced-transparency="1"], [data-lg-power-mode="low-power"], [data-pet-overlay="1"]) {
+    & .modal-overlay.open:not(.is-closing) > .modal {
+      animation: glassDialogSettle .32s cubic-bezier(.17,.84,.25,1) backwards;
+    }
+    & .modal-overlay.is-closing > .modal {
+      animation-name: lgModalBackdropOut;
+    }
+    & :is(.lg-tuner-pop, #bgSettingsPopover, .aq-select-menu):not([hidden], .is-pop-closing) {
+      animation: glassMenuReveal .21s cubic-bezier(.15,.89,.27,1) backwards;
+    }
   }
 }

@@ -621,14 +621,16 @@ const NAV_WALLPAPER_SHADER = `
     vec2 edge = q - clamp(q, radius-center, center-radius);
     float edgeLength = length(edge);
     float depth = max(0.0, radius-edgeLength);
-    float bend = 1.0-smoothstep(0.0, 13.0, depth);
+    float bevel = max(0.,1.-depth/13.);
+    float bend = bevel*bevel*(3.-2.*bevel);
     vec2 normal = edge/max(1.0,edgeLength);
-    vec2 sampleAt = p - normal*(bend*bend*10.0*material.w);
+    float travel = bevel*bevel*(.72+.28*bevel);
+    vec2 sampleAt = p - normal*(travel*10.0*material.w);
     vec2 axis = vec2(material.z,0.0);
     vec3 haze = readAt(sampleAt-axis) + readAt(sampleAt+axis)
               + readAt(sampleAt-axis.yx) + readAt(sampleAt+axis.yx);
     vec3 sharp = readAt(sampleAt);
-    if (bend > 0.0) {
+    if (bend > 0.0 && finish.y != 0.) {
       vec2 split = normal*(finish.y*bend);
       sharp.r = readAt(sampleAt-split).r;
       sharp.b = readAt(sampleAt+split).b;
@@ -640,7 +642,11 @@ const NAV_WALLPAPER_SHADER = `
     // darken the rim slightly on white backgrounds, without GPU readback.
     float light = smoothstep(.60,.98,dot(color,vec3(.22,.70,.08)));
     color = mix(color,tint,min(1.,.43+.51*material.y+.14*material.x*light));
-    float gleam = (1.0-smoothstep(.0,1.5,depth)) * (.09-.07*normal.y);
+    float key = max(0.,dot(normal,vec2(-.48,-.877)));
+    float lip = 1.-smoothstep(.0,1.55,depth);
+    float shoulder = 1.-smoothstep(.0,4.8,depth);
+    float gleam = lip*(.045+.12*key*key+.04*abs(normal.y))+.026*key*shoulder;
+    color *= 1.-.055*(shoulder-lip)*(1.-.55*key);
     gl_FragColor = vec4(mix(color,vec3(1.),gleam*(1.-.42*light)),1.);
   }`;
 

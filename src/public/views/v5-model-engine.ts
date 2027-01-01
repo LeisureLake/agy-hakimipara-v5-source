@@ -324,6 +324,49 @@ function wakeLiquidEffortThumb() {
   }
 }
 
+function resetEffortThumb(track: ModelTrack, thumb: HTMLElement) {
+  __lgSlider.x = __lgSlider.tx;
+  __lgSlider.y = __lgSlider.ty;
+  __lgSlider.w = __lgSlider.tw;
+  __lgSlider.h = __lgSlider.th;
+  __lgSlider.vx = 0;
+  __lgSlider.vy = 0;
+  __lgSlider.vw = 0;
+  __lgSlider.vh = 0;
+  __lgSlider.pressP = 0;
+  __lgSlider.vPress = 0;
+  __lgSlider.gelX = 0;
+  __lgSlider.vGelX = 0;
+  __lgSlider.gelY = 0;
+  __lgSlider.vGelY = 0;
+  __lgSlider.skew = 0;
+  __lgSlider.vSkew = 0;
+  __lgSlider.overRatio = 0;
+  const width = Math.max(20, __lgSlider.tw);
+  const height = Math.max(20, __lgSlider.th);
+  __lgSlider.liveBaseW = width;
+  __lgSlider.liveBaseH = height;
+  __lgSlider.lastPaintW = width;
+  __lgSlider.lastPaintH = height;
+  if (__lgSlider.lastBorderRadius !== '') {
+    thumb.style.borderRadius = '';
+    __lgSlider.lastBorderRadius = '';
+  }
+  __lgSlider.lastLiveClass = false;
+  __lgSlider.textLensOn = false;
+  track.classList?.remove?.('is-droplet-live');
+  setEffortTrackVar(track, '--seg-press-p', '0');
+  setEffortTrackVar(track, '--seg-gel', '0');
+  setEffortTrackVar(track, '--seg-skew', '0deg');
+  setEffortTrackVar(track, '--seg-chroma', '0');
+  thumb.style.width = `${width}px`;
+  thumb.style.height = `${height}px`;
+  const snapTf = `translate3d(${__lgSlider.tx}px, ${__lgSlider.ty}px, 0) scale(1, 1)`;
+  __lgSlider.lastTransform = snapTf;
+  thumb.style.transform = snapTf;
+  if (typeof window.__lgSyncDropletLens === 'function') window.__lgSyncDropletLens(track, { active: false });
+}
+
 function syncLiquidEffortThumb({ immediate = false } = {}) {
   const track = modelNode('msEffortTrack');
   const thumb = getEffortThumbEl(track);
@@ -344,44 +387,7 @@ function syncLiquidEffortThumb({ immediate = false } = {}) {
 
   if (immediate || !track.__lgThumbReady || __lgSlider.isBypassed()) {
     track.__lgThumbReady = true;
-    __lgSlider.x = nx;
-    __lgSlider.y = ny;
-    __lgSlider.w = nw;
-    __lgSlider.h = nh;
-    __lgSlider.vx = 0;
-    __lgSlider.vy = 0;
-    __lgSlider.vw = 0;
-    __lgSlider.vh = 0;
-    __lgSlider.pressP = 0;
-    __lgSlider.vPress = 0;
-    __lgSlider.gelX = 0;
-    __lgSlider.vGelX = 0;
-    __lgSlider.gelY = 0;
-    __lgSlider.vGelY = 0;
-    __lgSlider.skew = 0;
-    __lgSlider.vSkew = 0;
-    __lgSlider.overRatio = 0;
-    __lgSlider.liveBaseW = nw;
-    __lgSlider.liveBaseH = nh;
-    __lgSlider.lastPaintW = nw;
-    __lgSlider.lastPaintH = nh;
-    if (__lgSlider.lastBorderRadius !== '') {
-      thumb.style.borderRadius = '';
-      __lgSlider.lastBorderRadius = '';
-    }
-    __lgSlider.lastLiveClass = false;
-    __lgSlider.textLensOn = false;
-    track.classList?.remove?.('is-droplet-live');
-    setEffortTrackVar(track, '--seg-press-p', '0');
-    setEffortTrackVar(track, '--seg-gel', '0');
-    setEffortTrackVar(track, '--seg-skew', '0deg');
-    setEffortTrackVar(track, '--seg-chroma', '0');
-    thumb.style.width = `${nw}px`;
-    thumb.style.height = `${nh}px`;
-    const snapTf = `translate3d(${nx}px, ${ny}px, 0) scale(1, 1)`;
-    __lgSlider.lastTransform = snapTf;
-    thumb.style.transform = snapTf;
-    if (typeof window.__lgSyncDropletLens === 'function') window.__lgSyncDropletLens(track, { active: false });
+    resetEffortThumb(track, thumb);
     return;
   }
   if (!__lgSlider.dragging && Math.hypot(nx - __lgSlider.x, ny - __lgSlider.y) > 8) {

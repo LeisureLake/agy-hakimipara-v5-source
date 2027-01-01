@@ -213,6 +213,29 @@ def check_controls(page, origin):
     page.mouse.up()
     wait(page, "!switchTest.classList.contains('lg-toggle-live') && switchTest.querySelector('input').checked")
     assert 'blur(' in page.locator('#glassControls .aq-select-menu').evaluate('e=>getComputedStyle(e).backdropFilter')
+    panel = page.evaluate("""() => {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay open';
+        overlay.innerHTML = '<div class="modal">Test</div>';
+        glassControls.append(overlay);
+        const names = () => [getComputedStyle(overlay.firstChild).animationName,
+            getComputedStyle(glassControls.querySelector('.aq-select-menu')).animationName];
+        const opened = names();
+        overlay.classList.add('is-closing');
+        const closing = names()[0];
+        const root = document.documentElement;
+        const wasReduced = root.classList.contains('spring-reduced-motion');
+        root.classList.add('spring-reduced-motion');
+        overlay.classList.remove('is-closing');
+        const reduced = names();
+        root.classList.toggle('spring-reduced-motion', wasReduced);
+        overlay.remove();
+        return [opened, closing, reduced];
+    }""")
+    if page.evaluate("matchMedia('(prefers-reduced-transparency: no-preference)').matches && document.documentElement.dataset.lgPowerMode !== 'low-power'"):
+        assert panel[0] == ['glassDialogSettle', 'glassMenuReveal'], panel
+        assert panel[1] == 'lgModalBackdropOut', panel
+    assert not set(panel[2]).intersection(['glassDialogSettle', 'glassMenuReveal']), panel
     print('PASS effort save, segmented selection, switch lift and release, and menu surface')
 
 

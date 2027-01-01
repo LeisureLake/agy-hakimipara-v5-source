@@ -323,11 +323,13 @@ function createSegmentStep(
   { snap, paint, setTrackVar, qSegPress, qSegGel, qSegSkew, qSegChroma }: SegmentGraphics,
 ) {
   const step = (now: number) => {
-    if (typeof pending.pendingFollowFn === 'function') {
-      const fn = pending.pendingFollowFn;
-      pending.pendingFollowFn = null;
-      fn();
+    if (now > st.lastT && now - st.lastT < 3.8) {
+      st.raf = requestAnimationFrame(step);
+      return;
     }
+    const follow = pending.pendingFollowFn;
+    pending.pendingFollowFn = null;
+    follow?.();
     if (track.offsetParent === null) {
       st.raf = 0;
       return;
@@ -340,9 +342,7 @@ function createSegmentStep(
     }
     if (pending.hasPendingTug) {
       pending.hasPendingTug = false;
-      if (st.dragging && typeof window.applySubTabDragTug === 'function') {
-        window.applySubTabDragTug(track, pending.pendingTugDelta, true, false);
-      }
+      if (st.dragging) window.applySubTabDragTug?.(track, pending.pendingTugDelta, true, false);
     }
     const noMag = isNoMag();
     const tPress = advanceSegmentSpring(st, now, noMag);

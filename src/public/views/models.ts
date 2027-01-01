@@ -825,6 +825,11 @@ const __lgSlider = {
 };
 
 function stepLiquidEffortThumb(now: number) {
+  // Coalesce sub-4ms refreshes. Keep the timestamp and latest drag target until the next integration.
+  if (now > __lgSlider.lastT && now - __lgSlider.lastT < 3.8) {
+    __lgSlider.raf = requestAnimationFrame(stepLiquidEffortThumb);
+    return;
+  }
   if (typeof __lgSlider.pendingDragFn === 'function') {
     const fn = __lgSlider.pendingDragFn;
     __lgSlider.pendingDragFn = null;
@@ -837,48 +842,7 @@ function stepLiquidEffortThumb(now: number) {
     return;
   }
   if (__lgSlider.isBypassed()) {
-    __lgSlider.x = __lgSlider.tx;
-    __lgSlider.y = __lgSlider.ty;
-    __lgSlider.w = __lgSlider.tw;
-    __lgSlider.h = __lgSlider.th;
-    __lgSlider.vx = 0;
-    __lgSlider.vy = 0;
-    __lgSlider.vw = 0;
-    __lgSlider.vh = 0;
-    __lgSlider.pressP = 0;
-    __lgSlider.vPress = 0;
-    __lgSlider.gelX = 0;
-    __lgSlider.vGelX = 0;
-    __lgSlider.gelY = 0;
-    __lgSlider.vGelY = 0;
-    __lgSlider.skew = 0;
-    __lgSlider.vSkew = 0;
-    __lgSlider.overRatio = 0;
-    __lgSlider.lastLiveClass = false;
-    __lgSlider.textLensOn = false;
-    track.classList?.remove?.('is-droplet-live');
-    setEffortTrackVar(track, '--seg-press-p', '0');
-    setEffortTrackVar(track, '--seg-gel', '0');
-    setEffortTrackVar(track, '--seg-skew', '0deg');
-    setEffortTrackVar(track, '--seg-chroma', '0');
-    const restW = Math.max(20, __lgSlider.w);
-    const restH = Math.max(20, __lgSlider.h);
-    __lgSlider.liveBaseW = restW;
-    __lgSlider.liveBaseH = restH;
-    __lgSlider.lastPaintW = restW;
-    __lgSlider.lastPaintH = restH;
-    if (__lgSlider.lastBorderRadius !== '') {
-      thumb.style.borderRadius = '';
-      __lgSlider.lastBorderRadius = '';
-    }
-    thumb.style.width = `${restW.toFixed(2)}px`;
-    thumb.style.height = `${restH.toFixed(2)}px`;
-    const restTf = `translate3d(${__lgSlider.x.toFixed(2)}px, ${__lgSlider.y.toFixed(2)}px, 0) scale(1, 1)`;
-    if (__lgSlider.lastTransform !== restTf) {
-      thumb.style.transform = restTf;
-      __lgSlider.lastTransform = restTf;
-    }
-    if (typeof window.__lgSyncDropletLens === 'function') window.__lgSyncDropletLens(track, { active: false });
+    resetEffortThumb(track, thumb);
     __lgSlider.raf = 0;
     return;
   }

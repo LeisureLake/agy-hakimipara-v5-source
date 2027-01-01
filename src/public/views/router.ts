@@ -595,7 +595,8 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
     if (!cachedNavBtns || !cachedNavBtns.length) refreshCachedNavBtns();
     for (const item of cachedNavBtns || []) {
       const ov = Math.max(0, Math.min(curBottom, item.bottom) - Math.max(curTop, item.top));
-      const ratio = item.h > 0 ? Math.min(1, ov / item.h) : 0;
+      if (!ov && (!item.el._lgLastCov || item.el._lgLastCov === '0')) continue;
+      const ratio = Math.min(1, ov / item.h);
       const q = ratio <= 0.02 ? '0' : ratio >= 0.98 ? '1' : (Math.round(ratio * 50) / 50).toFixed(2);
       if (item.el._lgLastCov !== q) {
         item.el._lgLastCov = q;
@@ -644,12 +645,8 @@ function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbStat
     const rawBottom = Math.max(st.y2, rawTop + baseH * 0.92);
     const rawSpan = rawBottom - rawTop;
     const maxSpan = baseH * 1.45;
-    let curTop = rawTop;
-    let curH = rawSpan;
-    if (curH > maxSpan) {
-      if (st.travelDir >= 0) curTop = rawBottom - maxSpan;
-      curH = maxSpan;
-    }
+    const curH = Math.min(rawSpan, maxSpan);
+    const curTop = st.travelDir >= 0 ? rawBottom - curH : rawTop;
     const stretchRatio = Math.max(1, curH / baseH);
     const squeezePx = Math.min(3.5, Math.max(0, st.w - st.w / Math.sqrt(stretchRatio)));
     const curW = Math.max(0, st.w - squeezePx);
@@ -660,15 +657,23 @@ function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbStat
     const flight = liftClamped * liftClamped * (3 - 2 * liftClamped);
     const bubbleScale = 1 + 0.036 * liftClamped;
     const isLive = st.pressing || st.dragging || flight > 0.001;
-    if (Math.abs(curW - lastNavW) >= 0.25) {
-      thumb.style.width = `${curW.toFixed(1)}px`;
-      lastNavW = curW;
+    // Keep a stable layout box. Stretch its compositor transform around
+    // the same midpoint as the optical surface, including rapid reversals.
+    const boxW = Math.max(1, st.tw || curW);
+    if (boxW !== lastNavW) {
+      thumb.style.width = boxW + 'px';
+      lastNavW = boxW;
     }
-    if (Math.abs(curH - lastNavH) >= 0.25) {
-      thumb.style.height = `${curH.toFixed(1)}px`;
-      lastNavH = curH;
+    if (baseH !== lastNavH) {
+      thumb.style.height = baseH + 'px';
+      lastNavH = baseH;
     }
-    thumb.style.transform = `translate3d(${curX.toFixed(2)}px, ${curTop.toFixed(2)}px, 0) scale(${bubbleScale.toFixed(4)})`;
+    const left = curX + (curW - boxW) / 2;
+    const top = curTop + (curH - baseH) / 2;
+    const sx = bubbleScale * curW / boxW;
+    const sy = bubbleScale * curH / baseH;
+    thumb.style.transform = 'translate3d(' + left.toFixed(2) + 'px, ' + top.toFixed(2) +
+      'px, 0) scale(' + sx.toFixed(4) + ', ' + sy.toFixed(4) + ')';
     setNavVar('--nav-flight', qNavVal(flight, 100));
     setNavVar('--nav-lift', qNavVal(liftClamped, 100));
     window.__paintNavLens?.(nav, curX, curTop, curW, curH, bubbleScale, isLive ? flight : 0);
@@ -703,7 +708,6 @@ function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
     const sub = dt * 0.25;
     const reduced = navMotionReduced();
     const noMag = Boolean(document.documentElement?.dataset?.noMagnetic === '1');
-    // 按触发方式选阻尼：保留水滴液态弹性拉伸，同时由物理牵引避免远距离终点滞后
     // Keep the midpoint under the pointer. Preserve the spring's relative edge
     // velocity so a grab during a stretched transition settles without snapping.
     if (st.dragging) {
@@ -731,7 +735,9 @@ function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
     const maxPhysSpan = baseH * 1.45;
     const dist = Math.max(Math.abs(st.ty - st.y), Math.abs(st.ty2 - st.y2));
     const held = st.pressing || st.dragging;
-    const tLift = held ? 1 : Math.min(0.9, dist / baseH);
+    // Hold the lift through the approach. Let the vertical spring land
+    // independently as the lens enters the destination row.
+    const tLift = held ? 1 : Math.min(1, dist / (baseH * .28));
     for (let s = 0; s < 4; s += 1) {
       st.vy += ((st.ty - st.y) * kTop - st.vy * cTop) * sub;
       st.y += st.vy * sub;

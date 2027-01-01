@@ -77,21 +77,21 @@ interface Window {
   let activeDrag: ToggleDrag | null = null;
   let suppressedClickInput: HTMLInputElement | null = null;
   let suppressedClickUntil = 0;
-  const K_POS = 430;
-  const D_POS = 23.5;
+  const K_POS = 465;
+  const D_POS = 37.5;
   const K_DRAG = 820;
   const D_DRAG = 44.0;
-  // shayann07/liquidglass: 按下 ~110ms 快速成形为 HeldLens (c=2*sqrt(k) 临界阻尼零缩放过冲)，松手 ~330ms 从容消融回停驻态
+  // Match the effort and segmented controls while retaining the switch’s own scale response.
   const K_PRESS_FORM = 1850;
   const D_PRESS_FORM = 86.0;
-  const K_PRESS_SUB = 210;
-  const D_PRESS_SUB = 29.0;
-  const K_GEL = 240;
-  const D_GEL = 31.0;
+  const K_PRESS_SUB = 320;
+  const D_PRESS_SUB = 33.0;
+  const K_GEL = 465;
+  const D_GEL = 37.5;
   const K_SCALE = 560;
   const D_SCALE = 47.3;
-  const K_SKEW = 330;
-  const D_SKEW = 20.5;
+  const K_SKEW = 465;
+  const D_SKEW = 37.5;
   const MAX_OVER_P = 0.2;
   const OVER_TAU_PX = 22.0;
 
@@ -253,6 +253,10 @@ interface Window {
 
   const { kickToggle } = (function createToggleAnimation() {
     function stepToggles(now: number) {
+      if (now > toggleLastT && now - toggleLastT < 3.8) {
+        toggleRaf = requestAnimationFrame(stepToggles);
+        return;
+      }
       if (isToggleBypassed()) {
         activeToggles.forEach(function (st) {
           st.pressed = false;
@@ -282,14 +286,16 @@ interface Window {
       var sub = dt * 0.25;
       var noMag = isNoMag();
       activeToggles.forEach(function (st) {
-        if (!st.wrap || !st.wrap.isConnected) {
+        if (!st.wrap?.isConnected) {
           clearToggleVars(st);
           activeToggles.delete(st);
           return;
         }
         var kPos = st.dragging ? K_DRAG : K_POS;
         var dPos = st.dragging ? D_DRAG : D_POS;
-        st.tPress = st.pressed || st.dragging ? 1 : 0;
+        // Let a tap ride the raised lens through mid-travel without a hold timer.
+        const glide = noMag ? 0 : Math.min(0.68, Math.max(0, (Math.abs(st.tp - st.p) - 0.1) * 1.7));
+        st.tPress = st.pressed || st.dragging ? 1 : glide;
         for (var i = 0; i < 4; i++) {
           st.vp += ((st.tp - st.p) * kPos - st.vp * dPos) * sub;
           st.p += st.vp * sub;
@@ -314,7 +320,6 @@ interface Window {
           st.vSkew += ((tSkew - st.skew) * K_SKEW - st.vSkew * D_SKEW) * sub;
           st.skew += st.vSkew * sub;
         }
-        writeToggleVars(st);
         var targetSx = 1 + 0.68 * st.tPress + Math.min(1, Math.abs(st.overRatio)) * 0.14;
         var targetSy = 1 + 0.52 * st.tPress - Math.min(1, Math.abs(st.overRatio)) * 0.11;
         var targetSkew = noMag ? 0 : Math.max(-10, Math.min(10, -st.overRatio * 4.5));
@@ -344,13 +349,13 @@ interface Window {
           st.vsy = 0;
           st.skew = targetSkew;
           st.vSkew = 0;
+          activeToggles.delete(st);
           if (!st.pressed && !st.dragging && (st.tp === 0 || st.tp === 1)) {
             clearToggleVars(st);
-          } else {
-            writeToggleVars(st);
+            return;
           }
-          activeToggles.delete(st);
         }
+        writeToggleVars(st);
       });
       toggleRaf = activeToggles.size > 0 ? requestAnimationFrame(stepToggles) : 0;
     }
