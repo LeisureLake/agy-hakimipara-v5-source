@@ -256,10 +256,21 @@ export async function wireBackend(ctx: BackendDependencies) {
   } = {
     name: async () => '', list: async () => [], identityLinks: async () => [], publicContacts: async () => [],
   };
+  const sendGroupImage = async (sKey: string, b64: string) => {
+    const m = /^(?:qq:)?group:([1-9]\d{4,18})$/.exec(String(sKey || '').trim());
+    if (!m) return false;
+    const activeBot = ctx.stores.bot as { call?: (a: string, p: Record<string, unknown>) => Promise<unknown> } | null;
+    if (!activeBot || typeof activeBot.call !== 'function') return false;
+    await activeBot.call('send_group_msg', {
+      group_id: Number(m[1]),
+      message: [{ type: 'image', data: { file: `base64://${b64}` } }],
+    });
+    return true;
+  };
   const extensionManager = createExtensionManager({
     extensionsDir: path.join(ROOT, 'extensions'), stateDir: STATE_DIR, sandboxHomeDir: path.join(STATE_DIR, 'plugin-sandbox-home'),
     getCfg: () => cfg, log, getGroupMemberName: (sKey, uid) => extGroupReaders.name(sKey, uid),
-    getGroupMembers: (sKey) => extGroupReaders.list(sKey), getIdentityLinks: () => extGroupReaders.identityLinks(),
+    getGroupMembers: (sKey) => extGroupReaders.list(sKey), sendGroupImage, getIdentityLinks: () => extGroupReaders.identityLinks(),
     getPublicContacts: (plat) => extGroupReaders.publicContacts(plat),
   }) as ReturnType<typeof createExtensionManager> & Resource<'extensionManager'>;
   if (allowsBackground()) await extensionManager.init();

@@ -49,6 +49,7 @@ export interface ManagerOptions extends GroupReaders {
         port?: number;
       })
     | null;
+  sendGroupImage?: ((session: string, base64: string) => Promise<boolean> | boolean) | null;
   log?: (text: string) => void;
 }
 

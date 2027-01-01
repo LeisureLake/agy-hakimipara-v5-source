@@ -346,24 +346,59 @@ export async function queryGroupRecapStats(stateDir: string, sessionKey: string,
 }
 
 type RecapRpc = { leasedGroupKey: string; recapLease: string };
+type SendGroupImageFn = (session: string, base64: string) => Promise<boolean> | boolean;
+const lastGroupImageAt = new Map<string, number>();
+
+function verifyRecapLease(
+  msg: { params?: Record<string, unknown> },
+  pending: ReadonlyMap<number, RecapRpc>,
+) {
+  const lease = msg.params?.recapLease as { id?: unknown; key?: unknown } | undefined;
+  const id = typeof lease?.id === 'number' ? lease.id : -1;
+  const rpc = pending.get(id);
+  const ok = Boolean(rpc?.recapLease) && lease?.key === rpc?.recapLease && msg.params?.sessionKey === rpc?.leasedGroupKey;
+  return ok && rpc ? { id, rpc } : null;
+}
+
+function dispatchHostImage(
+  msg: { params?: Record<string, unknown> },
+  pending: ReadonlyMap<number, RecapRpc>,
+  connected: () => boolean,
+  sendGroupImage: SendGroupImageFn | null | undefined,
+  reply: (ok: boolean) => void,
+) {
+  const verified = verifyRecapLease(msg, pending);
+  const b64 = typeof msg.params?.base64 === 'string' ? msg.params.base64.trim() : '';
+  const now = Date.now();
+  const okImg = b64.length > 32 && b64.length <= 5_600_000 && /^[A-Za-z0-9+/=]+$/.test(b64);
+  if (!verified || !okImg || typeof sendGroupImage !== 'function' || !connected()) return reply(false);
+  const key = verified.rpc.leasedGroupKey;
+  if (now - (lastGroupImageAt.get(key) ?? 0) < 8000) return reply(false);
+  lastGroupImageAt.set(key, now);
+  void Promise.resolve(sendGroupImage(key, b64)).then((ok) => reply(connected() && Boolean(ok)), () => reply(false));
+}
+
 export function handleHostRecapCall(
   msg: { hostCallId?: unknown; hostMethod?: unknown; params?: Record<string, unknown> } | null | undefined,
   sandboxHomeDir: string | undefined,
   pending: ReadonlyMap<number, RecapRpc>,
   connected: () => boolean,
-  reply: (stats: GroupRecapStats | null) => void,
+  reply: (stats: GroupRecapStats | boolean | null) => void,
+  sendGroupImage?: SendGroupImageFn | null,
 ) {
-  if (!msg || msg.hostCallId == null || msg.hostMethod !== 'getGroupRecapStats') return false;
-  const lease = msg.params?.recapLease as { id?: unknown; key?: unknown } | undefined;
-  const id = typeof lease?.id === 'number' ? lease.id : -1;
-  const rpc = pending.get(id);
-  if (!rpc?.recapLease || lease?.key !== rpc.recapLease || msg.params?.sessionKey !== rpc.leasedGroupKey ||
-      !sandboxHomeDir || path.basename(sandboxHomeDir) !== 'plugin-sandbox-home' || !connected()) {
+  if (!msg || msg.hostCallId == null) return false;
+  if (msg.hostMethod === 'sendGroupImage') {
+    dispatchHostImage(msg, pending, connected, sendGroupImage, reply);
+    return true;
+  }
+  if (msg.hostMethod !== 'getGroupRecapStats') return false;
+  const verified = verifyRecapLease(msg, pending);
+  if (!verified || !sandboxHomeDir || path.basename(sandboxHomeDir) !== 'plugin-sandbox-home' || !connected()) {
     reply(null);
     return true;
   }
   const stateDir = path.dirname(path.resolve(sandboxHomeDir));
-  void queryGroupRecapStats(stateDir, rpc.leasedGroupKey, msg.params)
-    .then((result) => reply(connected() && pending.get(id) === rpc ? result : null), () => reply(null));
+  void queryGroupRecapStats(stateDir, verified.rpc.leasedGroupKey, msg.params)
+    .then((result) => reply(connected() && pending.get(verified.id) === verified.rpc ? result : null), () => reply(null));
   return true;
 }

@@ -21,6 +21,7 @@ export interface HostOptions extends SandboxOptions {
   downloadChunkIdleTimeoutMs?: number;
   getGroupMemberName?: ((session: string, uid: string) => unknown) | null;
   getGroupMembers?: ((session: string) => unknown) | null;
+  sendGroupImage?: ((session: string, base64: string) => Promise<boolean> | boolean) | null;
   log?: (message: string) => void;
 }
 export interface PluginManifest {

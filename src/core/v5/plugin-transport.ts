@@ -50,6 +50,7 @@ type RuntimeOptions = Required<
     | 'downloadChunkIdleTimeoutMs'
     | 'getGroupMemberName'
     | 'getGroupMembers'
+    | 'sendGroupImage'
     | 'callTimeoutMs'
     | 'log'
   >
@@ -373,7 +374,7 @@ function createWorker(host: HostState, options: RuntimeOptions, services: Servic
           continue;
         }
         if (handleHostRecapCall(msg, options.sandboxHomeDir, pending, () => !host.closed && host.child === proc,
-          result => writeChildStdin(proc, { hostReplyId: msg.hostCallId, ok: true, result }))) continue;
+          result => writeChildStdin(proc, { hostReplyId: msg.hostCallId, ok: true, result }), options.sendGroupImage)) continue;
         if (msg && msg.hostCallId != null && (msg.hostMethod === 'getGroupMemberName' || msg.hostMethod === 'getGroupMembers')) {
           const callId = msg.hostCallId;
           const reqLeaseKey = canonicalGroupLeaseKey(msg.params?.sessionKey);

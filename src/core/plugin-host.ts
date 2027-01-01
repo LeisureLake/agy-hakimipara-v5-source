@@ -467,6 +467,7 @@ export function createSandboxedPluginHost({
   downloadChunkIdleTimeoutMs = 30_000,
   getGroupMemberName = null,
   getGroupMembers = null,
+  sendGroupImage = null,
   log = () => {},
 }: HostOptions = {}) {
   const targetDir = extensionsDir ? path.resolve(String(extensionsDir)) : '';
@@ -504,6 +505,7 @@ export function createSandboxedPluginHost({
     downloadChunkIdleTimeoutMs,
     getGroupMemberName,
     getGroupMembers,
+    sendGroupImage,
     callTimeoutMs,
     log,
   });

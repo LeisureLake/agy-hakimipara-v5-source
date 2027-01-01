@@ -183,6 +183,7 @@ function createExtensionBase({
   getCfg = null,
   getGroupMemberName = null,
   getGroupMembers = null,
+  sendGroupImage = null,
   getIdentityLinks = null,
   getPublicContacts = null,
   log = () => {},
@@ -206,6 +207,7 @@ function createExtensionBase({
         baseEnv,
         getGroupMemberName,
         getGroupMembers,
+        sendGroupImage,
         log,
       })
     : null;
