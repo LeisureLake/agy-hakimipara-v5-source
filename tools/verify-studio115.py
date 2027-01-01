@@ -22,6 +22,9 @@ def run(page):
     # The picker intentionally closes on scroll. Let the scroll event finish before opening it.
     page.evaluate('() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))')
     trigger.click()
+    # A delayed scroll notification must not dismiss a stationary anchor.
+    page.evaluate("document.dispatchEvent(new Event('scroll'))")
+    expect(trigger).to_have_attribute('aria-expanded','true')
     page.locator('.aq-select-option').filter(has_text='Vertex AI · Gemini').click()
     expect(page.locator('#studioVertexModel')).to_be_visible()
     page.fill('#studioVertexModel','gemini-test-image')

@@ -34,7 +34,8 @@ export async function writeDeveloperView(input:string,out:string,version:string)
     const rules=data.sdk['developer-check.mjs']!.replace(/^export /gm,'');
     await writeFile(out,await compact([codec,rules,ui].join('\n')));
   }else{
-    const guide=(await source('dist/developer-guide.js')).replace(/^export /gm,'');
+    const guide=(await source('dist/developer-guide.js')).replace(/^export /gm,'')
+      .replace(/<(?=\/?script\b)/gi,'\\u003c');
     const json=JSON.stringify(data).replaceAll('<','\\u003c');
     // Keep only the ZIP writer in the view. TextEncoder and CRC tables are needed
     // for downloads, never during MCP bootstrap or a console reload.

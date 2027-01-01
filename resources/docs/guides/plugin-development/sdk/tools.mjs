@@ -21,6 +21,11 @@ async function prepare() {
   const mf=JSON.parse(files.get('extension.json').toString('utf8'));
   const icon=typeof mf.icon==='string'?mf.icon.trim().replaceAll('\\','/'):'';
   if(icon && !/^(?:https?:|data:|\/|\.\.)/i.test(icon) && !icon.includes('..') && /\.(?:png|svg|webp|jpg|jpeg)$/i.test(icon)){
+    const parts=icon.split('/');
+    if(icon.includes(':')||parts.some(part=>!part||part==='.'))throw Error('要求相对图标路径');
+    for(let i=1;i<parts.length;i++){
+      if(!(await lstat(parts.slice(0,i).join('/'))).isDirectory())throw Error('图标目录不能使用链接');
+    }
     files.set(icon,await local(icon,128*1024));
   }
   files.set('index.mjs',Buffer.from(await source()));

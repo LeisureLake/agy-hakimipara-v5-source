@@ -29,6 +29,8 @@ test('single-file console preserves public developer guide, script order and siz
   assert.ok(Buffer.byteLength(html)<3445*1024);
   const scripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/gi),m=>m[1]);
   assert.equal(scripts.length,4);
+  assert.equal(html.match(/<script\b/gi)?.length,4);
+  assert.equal(html.match(/<\/script\s*>/gi)?.length,4);
   for(const source of scripts)new Script(source);
   assert.ok(html.includes('https://raw.githubusercontent.com/LeisureLake/agy-hakimipara/refs/heads/beta/public/views/hakimipara-ai.md'));
   assert.ok(html.includes('window.showDeveloper='));
