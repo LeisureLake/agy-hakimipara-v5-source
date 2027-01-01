@@ -291,17 +291,11 @@ function setConsolePage(page: string, { updateHash = true, focus = false, target
   }
   if (currentConsolePage === 'social-v2' && page !== currentConsolePage) {
     const gpPage = document.getElementById('v2GroupProactivePage') as RouteControl;
-    if (gpPage && !gpPage.hidden) {
-      if (typeof closeProactiveGroups === 'function') closeProactiveGroups(false);
-    }
+    if (gpPage && !gpPage.hidden && typeof closeProactiveGroups === 'function') closeProactiveGroups(false);
     const opPage = document.getElementById('v2OwnerProactivePage') as RouteControl;
-    if (opPage && !opPage.hidden) {
-      if (typeof closeOwnerProactivePage === 'function') closeOwnerProactivePage(false);
-    }
+    if (opPage && !opPage.hidden && typeof closeOwnerProactivePage === 'function') closeOwnerProactivePage(false);
     const mcPage = document.getElementById('v2MusicConfigPage') as RouteControl;
-    if (mcPage && !mcPage.hidden) {
-      if (typeof closeMusicConfigPage === 'function') closeMusicConfigPage(false);
-    }
+    if (mcPage && !mcPage.hidden && typeof closeMusicConfigPage === 'function') closeMusicConfigPage(false);
   }
   if (isInteractiveSwitch) {
     // 清理可能残留的旧页克隆层，保持与切入第一页一致的清透无重影级联弹簧入场
