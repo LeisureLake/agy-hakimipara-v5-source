@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import fs from 'node:fs/promises';
+import { lstat, readFile, unlink } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import path from 'node:path';
 import { serializeSearchState } from '../serpapi-quota.js';
@@ -41,9 +41,9 @@ function valid(row:Row, settings:Settings, now:number) {
 }
 
 async function load(file:string, policy:string, settings:Settings, now:number) {
-  const stat = await fs.lstat(file);
+  const stat = await lstat(file);
   if (!stat.isFile() || stat.nlink !== 1 || stat.size > MAX_BYTES || (process.platform !== 'win32' && (stat.mode & 0o077))) throw Error();
-  const data = JSON.parse(await fs.readFile(file,'utf8'));
+  const data = JSON.parse(await readFile(file,'utf8'));
   if (data?.version !== 1 || data.policy !== policy || !Array.isArray(data.rows) || data.rows.length > 128) throw Error();
   return (data.rows as Row[]).filter(row => valid(row,settings,now));
 }
@@ -59,7 +59,7 @@ export function createImagePersistence(dir:string, now:()=>number) {
   async function discard() {
     rows.clear();
     clearTimeout(timer);
-    await fs.unlink(file).catch(() => undefined);
+    await unlink(file).catch(() => undefined);
   }
   async function save() {
     clearTimeout(timer);

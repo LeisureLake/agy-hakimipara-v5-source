@@ -1,4 +1,4 @@
-import fs from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { publishAtomicText } from './v5/atomic-json-writer.js';
 
@@ -46,9 +46,9 @@ function parseCounter(raw: string, today: string): Counter {
 async function counters(file: string, now: number) {
   const date = localDay(now);
   try {
-    const info = await fs.lstat(file);
+    const info = await lstat(file);
     if (!info.isFile() || info.nlink !== 1 || info.size > 1024) throw Error('Invalid usage file');
-    return parseCounter(await fs.readFile(file, 'utf8'), date);
+    return parseCounter(await readFile(file, 'utf8'), date);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {date, daily:0, monthly:0};
     throw error;
@@ -83,10 +83,10 @@ export async function reserveSerpUpload(dir: string, settings: Permission, now =
   try {
     const file = ledger(dir);
     return await serializeSearchState(file, async () => {
-      await fs.mkdir(path.dirname(file), {recursive:true});
+      await mkdir(path.dirname(file), {recursive:true});
       // Exclusive ownership also fails closed if a second process bypasses the bridge lock.
       const lock = file + '.lock';
-      const handle = await fs.open(lock, 'wx', 0o600);
+      const handle = await open(lock, 'wx', 0o600);
       try {
         const row = await counters(file, now);
         if (!current() || row.daily >= settings.serpDailyLimit || row.monthly >= settings.serpMonthlyLimit) return false;
@@ -95,7 +95,7 @@ export async function reserveSerpUpload(dir: string, settings: Permission, now =
         return current();
       } finally {
         await handle.close();
-        await fs.unlink(lock);
+        await unlink(lock);
       }
     });
   } catch {

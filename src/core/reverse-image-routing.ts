@@ -156,7 +156,10 @@ export function createSearchScheduler({
       const hit = await lookupLens(req);
       if (hit || !(visionFallback || useSerp(req))) return hit;
       if (!(await authorized(req))) return null;
-      if (useSerp(req)) return serp({buffer, current, maxResults, fetchImpl, signal, reserve, ffmpegPath, apiKey:settings.serpApiKey});
+      if (useSerp(req)) {
+        const { serpApiKey: apiKey } = settings;
+        return serp({ buffer, current, maxResults, fetchImpl, signal, reserve, ffmpegPath, apiKey });
+      }
     }
     if (!apiKey || !current()) return null;
     return search({
