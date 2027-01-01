@@ -1,3 +1,4 @@
+import { resolveMessageImages } from './inspect-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { createHash } from 'node:crypto';
 import { saveLocalVideoWatchNote } from '../native-media.js';
@@ -37,7 +38,7 @@ export async function postAuthorizeRead({ ctx, readBody, sendJson }: InspectCall
   return true;
 }
 
-function validateImages({ ctx, req, url, sendJson }: InspectCall) {
+async function validateImages({ ctx, req, url, sendJson }: InspectCall) {
   const key = String(url.searchParams.get('key') ?? '').trim();
   const messageId = String(url.searchParams.get('messageId') ?? '').trim();
   const agentToken = String(req.headers['x-agent-token'] ?? '').trim();
@@ -81,7 +82,7 @@ function validateImages({ ctx, req, url, sendJson }: InspectCall) {
     sendJson({ ok: false, error: '工具未启用：qq_get_message_images' }, 403);
     return true;
   }
-  const rawMedia = ctx.findMessageMedia(key, messageId);
+  const rawMedia=await resolveMessageImages(ctx,target.key,kind,id,messageId);
   const visualMedia = (Array.isArray(rawMedia) ? rawMedia : [])
     .filter((m) => m && typeof m === 'object' && m.kind !== 'video' && m.kind !== 'audio')
     .map((m, idx) => ({ ...m, _displayIndex: idx + 1 }));
@@ -110,7 +111,7 @@ function validateImages({ ctx, req, url, sendJson }: InspectCall) {
 }
 export async function getImagesMessage(call: InspectCall) {
   const { ctx, sendJson } = call;
-  const prepared = validateImages(call);
+  const prepared = await validateImages(call);
   if (prepared === true) return true;
   const { key, visualMedia, messageId, selectedIndex, target, selectedSliceIndex } = prepared;
   let unreadSummary = null;

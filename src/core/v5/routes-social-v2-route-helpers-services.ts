@@ -221,6 +221,7 @@ function presetKeys() {
     'wait',
     'proactive',
     'sticker',
+    'media',
     'kaomoji',
     'qqFace',
     'feedback',
@@ -238,6 +239,7 @@ function presetKeys() {
     'wait',
     'proactive',
     'sticker',
+    'media',
     'kaomoji',
     'qqFace',
     'feedback',
@@ -289,6 +291,15 @@ export function createPresetTools(ctx: HelperContext) {
 
 export type PresetTools = ReturnType<typeof createPresetTools>;
 
+function mergeArchive(runtime: Social, disk: Social, out: Social) {
+  const prior=runtime.media?.generatedImageArchive;
+  const saved=disk.media?.generatedImageArchive;
+  if (isPlainObj(prior)||isPlainObj(saved)) {
+    out.media = {...out.media,generatedImageArchive:{
+      ...(isPlainObj(prior)?prior:{}),...(isPlainObj(saved)?saved:{})
+    }};
+  }
+}
 function createMerge(SOCIAL_V2_SUB_OBJECTS: string[]) {
   function mergeBaseSocialV2(runtimeV2?: Social, fileV2?: Social) {
     const rt = isPlainObj(runtimeV2) ? runtimeV2 : {};
@@ -299,6 +310,7 @@ function createMerge(SOCIAL_V2_SUB_OBJECTS: string[]) {
         out[sub] = { ...(isPlainObj(rt[sub]) ? rt[sub] : {}), ...(isPlainObj(fv[sub]) ? fv[sub] : {}) };
       }
     }
+    mergeArchive(rt,fv,out);
     if (isPlainObj(rt.sticker?.collect) || isPlainObj(fv.sticker?.collect)) {
       out.sticker = {
         ...(isPlainObj(out.sticker) ? out.sticker : {}),

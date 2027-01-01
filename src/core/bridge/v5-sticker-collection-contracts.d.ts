@@ -42,7 +42,7 @@ type Imported = { imported?: { id: string }[]; skipped?: { reason: string; dupli
 type Config = {
   socialV2?: {
     sticker?: {
-      collect?: { maxRemarkChars?: number; shareAcrossGroups?: boolean; dedupMaxDistance?: number };
+      collect?: { maxBytes?:number; gifMaxBytes?:number; maxEdge?:number; gifMaxEdge?:number; maxRemarkChars?: number; shareAcrossGroups?: boolean; dedupMaxDistance?: number };
     };
     voice?: { ffmpegPath?: string };
   };
@@ -99,6 +99,7 @@ export interface Services {
       maxBytes: number;
       maxEdge: number;
       gifMaxEdge: number;
+      gifMaxBytes?:number;
       force: boolean;
       ffmpegPath: string | null;
     },

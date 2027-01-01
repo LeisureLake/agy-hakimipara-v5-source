@@ -250,6 +250,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-knowledge126.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-media138.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-studio115.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-picker136.py

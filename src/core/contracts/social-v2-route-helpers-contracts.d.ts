@@ -14,6 +14,7 @@ export interface Preset extends PresetOptions {
 export interface Social extends Fields {
   wake?: Fields;
   proactive?: Fields;
+  media?: Fields & { generatedImageArchive?: Fields };
   sticker?: Fields & { collect?: Fields };
   context?: Fields & { longMessageFold?: Fields };
   voice?: Fields & { tts?: Fields };

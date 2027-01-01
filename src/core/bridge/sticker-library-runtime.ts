@@ -21,6 +21,7 @@ type SyncResult = { entries: Sticker[]; syncedAt: number; fromCache: boolean; vi
 type Config = {
   onebot?: { httpUrl?: string };
   socialV2?: {
+    media?: {maxBytes?:number};
     sticker?: {
       includeBuiltinStickers?: boolean;
       enabled?: boolean;
@@ -249,11 +250,12 @@ function createLocalCatalog({
   return { scanLocalStickerEntries, mergeLocalStickersIntoLibrary };
 }
 function createImageReader({
+  cfg,
   builtinStickersDir,
   userStickersDir,
   maxMediaBytes,
   mediaFetchAllowPorts,
-}: Pick<Options, 'builtinStickersDir' | 'userStickersDir' | 'maxMediaBytes' | 'mediaFetchAllowPorts'>) {
+}: Pick<Options, 'cfg' | 'builtinStickersDir' | 'userStickersDir' | 'maxMediaBytes' | 'mediaFetchAllowPorts'>) {
   const MAX_LOCAL_STICKER_CACHE_ENTRIES = 24;
   const MAX_LOCAL_STICKER_CACHE_BYTES = 16 * 1024 * 1024;
   const MAX_LOCAL_STICKER_CACHE_ITEM_BYTES = 4 * 1024 * 1024;
@@ -298,8 +300,10 @@ function createImageReader({
       });
       if (!stat) continue;
       if (!stat.isFile()) throw new Error(`无效的本地表情文件：${rel}`);
-      if (stat.size > maxMediaBytes)
-        throw new Error(`本地表情过大（超过 ${Math.round(maxMediaBytes / 1024 / 1024)}MB）`);
+      const configured = Number(cfg.socialV2?.media?.maxBytes);
+      const localLimit = configured > 0 ? Math.min(maxMediaBytes, configured) : maxMediaBytes;
+      if (stat.size > localLimit)
+        throw new Error(`本地表情过大（超过 ${Math.round(localLimit / 1024 / 1024)}MB）`);
       const cached = localStickerBufferCache.get(rel);
       const { size, mtimeMs, ctimeMs, ino } = stat;
       if (cached?.resolved === resolved && cached.size === size && cached.mtimeMs === mtimeMs &&
@@ -309,8 +313,8 @@ function createImageReader({
         return { buffer: cached.buffer, fromCache: true };
       }
       const buffer = await fs.promises.readFile(resolved);
-      if (buffer.length > maxMediaBytes)
-        throw new Error(`本地表情过大（超过 ${Math.round(maxMediaBytes / 1024 / 1024)}MB）`);
+      if (buffer.length > localLimit)
+        throw new Error(`本地表情过大（超过 ${Math.round(localLimit / 1024 / 1024)}MB）`);
       putLocalStickerCache(rel, { resolved, size, mtimeMs, ctimeMs, ino, buffer });
       return { buffer };
     }
@@ -455,6 +459,7 @@ export function createStickerLibraryRuntime({
     userStickersDir,
   });
   const readStickerImageBuffer = createImageReader({
+    cfg,
     builtinStickersDir,
     userStickersDir,
     maxMediaBytes,

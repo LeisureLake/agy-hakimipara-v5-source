@@ -639,7 +639,7 @@ type NoticesDependencies =
     stores: Pick<BridgeAssembly['stores'], 'cfg' | 'currentMode' | 'getBotForKey' | 'memContactsCache' |
       'messageMediaStore' | 'promptQueues' | 'qqEntityIds' | 'randInt' | 'seenForwardIds' | 'selfNickname' |
       'selfUserId' | 'sessionTransportMap' | 'social' | 'socialV2' | 'wechatEntityIds'>;
-    files: Pick<BridgeAssembly['files'], 'INITIAL_PROMPTS_FILE' | 'SOCIAL_V2_FILE' | 'canonicalV2Key' |
+    files: Pick<BridgeAssembly['files'], 'STATE_DIR' | 'INITIAL_PROMPTS_FILE' | 'SOCIAL_V2_FILE' | 'canonicalV2Key' |
       'extractMediaFromSegments' | 'log' | 'lookupGroupName' | 'rememberAgentToken' | 'state'>;
     companion: Pick<BridgeAssembly['companion'], 'runtimeDb' | 'slowWorkerPool'>;
     social: Pick<BridgeAssembly['social'], 'currentRoleHint' | 'defaultWakeConfigV2' | 'ensureWakeableV2' |
@@ -696,6 +696,7 @@ export function wireNotices(ctx: NoticesDependencies) {
     rememberGroupMemberCard, listGroupMembersPublic, resolveGroupMemberNamePublic, resolveReplyInfo,
     resolveReplyTargetV2, isQuoteTargetSelf,
   } = createGroupMemberAndReplyResolver({
+    archiveOptions: {cfg,stateDir:ctx.files.STATE_DIR,store:messageMediaStore,account:()=>String(ctx.stores.selfUserId||'')},
     getBotForKey: (k) => getBotForKey(k), segmentsToText, extractMediaFromSegments, rememberSeenForwardIds, log,
   }) as Provider<typeof createGroupMemberAndReplyResolver, 'resolveReplyInfo' | 'isQuoteTargetSelf'>;
   ctx.memory.getCachedGroupMemberNameRef = getCachedGroupMemberName;

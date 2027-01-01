@@ -1,3 +1,4 @@
+import { GeneratedImageArchive } from '../generated-image-archive.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { LocalMessage } from './outbound-reply-pipeline.js';
 type Id = string | number;
@@ -7,6 +8,8 @@ type List = Member[] | { data?: Member[] };
 type Item = { userId: string; card: string; nickname: string; displayName: string };
 type Segment = { type: string; data?: { id?: Id } };
 type Raw = {
+  target_id?: Id;
+  targetId?: Id;
   message_id?: Id;
   messageId?: Id;
   recalled?: boolean;
@@ -41,6 +44,8 @@ interface Bot {
   getMessage(id: number, opts?: Options): Promise<Raw | null>;
 }
 interface Services {
+  archive?: GeneratedImageArchive;
+  archiveOptions?: {cfg:object;store:object;stateDir:string;account():string};
   getBotForKey(key: string): Bot;
   segmentsToText(
     segments: Segment[] | string,
@@ -458,11 +463,24 @@ function ownerControlReceipt(message:Raw['message']) {
 }
 
 function staleReply(raw: Raw|null, id:Id, scope:Scope|null) {
-  if(!scope)return false;
-  if(!scope.active() || raw?.recalled || String(raw?.message_id ?? raw?.messageId ?? id)!==String(id))return true;
+  if(scope && !scope.active() || raw?.recalled || String(raw?.message_id ?? raw?.messageId ?? id)!==String(id))return true;
   return raw?.sender?.user_id!=null && raw.user_id!=null && String(raw.sender.user_id)!==String(raw.user_id);
 }
 
+function trustedReply(hit:Cache,kind:string,conv:Id,self:string|null,peer:symbol|null) {
+  if(peer && (peer!==hit.peer || hit.selfId!==self))return false;
+  if(kind==='group')return true;
+  if(hit.selfId!==self)return false;
+  return !hit.info || hit.info.userId===String(conv) || (self!==null && hit.info.userId===self);
+}
+function replyBelongs(raw:Raw,kind:string,conv:Id,self:string|null) {
+  const group=raw.group_id??raw.groupId;
+  if(kind==='group')return group!=null && String(group)===String(conv);
+  const user=raw.user_id??raw.userId??raw.sender?.user_id;
+  if(group!=null||user==null)return false;
+  if(String(user)===String(conv))return true;
+  return String(user)===self && String(raw.target_id??raw.targetId)===String(conv);
+}
 function createReplyReader(
   {
     replyInfoCache,
@@ -478,6 +496,7 @@ function createReplyReader(
   >,
   { incomingPeer, incomingRead }: Pick<ReturnType<typeof createReadPool>, 'incomingPeer' | 'incomingRead'>,
   { resolveGroupMemberName }: ReturnType<typeof createNameResolver>,
+  archive?: GeneratedImageArchive,
 ) {
   function pruneReplyInfoCache() {
     if (replyInfoCache.size <= 1000) return;
@@ -496,17 +515,23 @@ function createReplyReader(
     const sKey = platform ? makePlatformKey(platform, kind, convId) : `${kind}:${String(convId)}`;
     const cacheKey = `${sKey}:${String(messageId)}`;
     if (scope && !/^-?[1-9]\d*$/.test(String(messageId))) return null;
+    if (archive?.isRevoked(sKey,String(messageId))) return null;
+    const archived = await archive?.lookup(sKey,String(messageId));
+    if (scope && !scope.active()) return null;
+    if (archived?.length && archive && (selfId == null || String(selfId)===archive.account()))
+      return {sender:'我',text:'[图片]',userId:archive.account(),media:archived,forwardIds:[]};
+    const normalized = selfId==null?null:String(selfId);
     const hit = replyInfoCache.get(cacheKey);
     const peer = scope ? incomingPeer(getBotForKey(sKey)).tag : null;
     if (
       hit &&
-      (!scope || (hit.peer === peer && hit.selfId === selfId)) &&
+      trustedReply(hit,kind,convId,normalized,peer) &&
       Date.now() - hit.ts < (hit.info ? REPLY_INFO_TTL_MS : REPLY_NEGATIVE_TTL_MS)
     )
       return hit.info;
     const remember = (info: Reply | null) => {
       const ts = Date.now();
-      const save = () => replyInfoCache.set(cacheKey, scope ? { info, ts, peer, selfId } : { info, ts });
+      const save = () => replyInfoCache.set(cacheKey, { info, ts, peer, selfId:normalized });
       if (scope) scope.effects.push(save);
       else save();
       return info;
@@ -536,25 +561,11 @@ function createReplyReader(
               }),
             ]).finally(() => clearTimeout(timer));
           })();
-      if (staleReply(raw,messageId,scope)) return null;
+      if (archive?.isRevoked(sKey,String(messageId)) || staleReply(raw,messageId,scope)) return null;
       if (!raw) return scope ? null : remember(null);
       if (ownerControlReceipt(raw.message)) return remember(null);
       const resolveReplyTarget = async () => {
-        if (kind === 'group') {
-          const rawGroup = raw.group_id ?? raw.groupId;
-          if (rawGroup == null || String(rawGroup) !== String(convId)) {
-            return remember(null);
-          }
-        } else {
-          const rawUser = raw.user_id ?? raw.userId ?? raw.sender?.user_id;
-          const rawGroup = raw.group_id ?? raw.groupId;
-          if (rawGroup != null || rawUser == null) {
-            return remember(null);
-          }
-          if (String(rawUser) !== String(convId) && !(selfId != null && String(rawUser) === String(selfId))) {
-            return remember(null);
-          }
-        }
+        if(!replyBelongs(raw,kind,convId,normalized))return remember(null);
         const sender = sanitizeDisplayName(raw.sender?.card || raw.sender?.nickname) || String(raw.sender?.user_id ?? raw.user_id ?? '未知');
         const text = await segmentsToText(raw.message ?? [], {
           resolveAtName: kind === 'group' ? (scope?.resolveAtName ?? ((qq) => resolveGroupMemberName(convId, qq, platform))) : null,
@@ -711,7 +722,13 @@ export function createGroupMemberAndReplyResolver(options: Parameters<typeof set
   const nameFetcher = createNameFetcher(input, readPool, memberIndex);
   const nameResolver = createNameResolver(input, nameFetcher);
   const publicDirectory = createPublicDirectory(input, readPool, memberIndex, nameResolver);
-  const replyReader = createReplyReader(input, readPool, nameResolver);
+  let archive=options.archive;
+  if (options.archiveOptions) {
+    const {cfg,store,stateDir,account}=options.archiveOptions;
+    archive=new GeneratedImageArchive(cfg,stateDir,account,()=>input.log('生成图归档操作失败，请检查本地存储权限'));
+    archive.start(store);
+  }
+  const replyReader = createReplyReader(input, readPool, nameResolver,archive);
   const replyChecks = createReplyChecks(input, replyReader);
   return {
     groupMemberNameCache: input.groupMemberNameCache,

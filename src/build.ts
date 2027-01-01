@@ -135,6 +135,7 @@ for (const name of bundledChecks)
 const generatedAssets = [guideFile,...[...bundled.keys()].filter(name=>!files.includes(name))];
 import { developerAssets, writeDeveloperView } from './developer-kit.js';
 const standaloneModules = new Set([
+  'src/generated-image-archive.js',
   'public/views/market-developer.js', 'src/memory/mentioned-members.js', 'sidecars/pet/lib/host-client.mjs',
   'src/reverse-image-routing.js', 'src/reverse-image-specialists.js', 'src/bridge/image-search-cache.js',
   'src/serpapi-lens.js', 'src/serpapi-quota.js', 'src/bridge/image-search-persistence.js',
@@ -313,7 +314,7 @@ function includeViewModules(page: string): string {
   'slang-security': ['slang-security','v5-slang-catalog','v5-access-requests'],
   'douyin': ['v5-douyin-playback','douyin','v5-douyin-controls'],
   'onboarding-wechat': ['onboarding-wechat','v5-whale-launcher'],
-  'studio-and-shared-ops': ['studio-and-shared-ops','v5-extension-table','v5-studio-editor'],
+  'studio-and-shared-ops': ['studio-and-shared-ops','v5-extension-table','v5-studio-editor','v5-media-archive'],
   'liquid-glass-enhancers': ['v5-glass-selects','v5-glass-popovers','liquid-glass-enhancers'],
   'bilibili': ['v5-bili-accounts','v5-wallpaper-storage','v5-appearance','bilibili'],
   'updater-shared': ['v5-range-motion','v5-update-dialog','v5-wake-settings','updater-shared'],

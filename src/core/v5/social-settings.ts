@@ -1,3 +1,4 @@
+import { imageArchive,mediaSettings,stickerQuality } from '../generated-image-archive.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { normalizeOwnerSendLimits } from '../send-limits.js';
 import { imageLimitDefaults, validImageLimit } from '../image-send-limits.js';
@@ -30,42 +31,61 @@ import { normalizeFriendProactiveConfigs } from '../friend-proactive.js';
 import { DEFAULT_MUSIC_CONFIG, normalizeMusicConfig } from '../music-client.js';
 import { normalizeIdentityLinks } from '../identity-links.js';
 import { normalizeLinkedGroupsConfigList } from '../memory/linked-groups.js';
-import type { Request, Tools } from '../contracts/http.js';
 import type { Social } from './session-presets.js';
-import type { WakeContext, Body, Settings } from '../contracts/social-v2-wake-and-wait-contracts.js';
+import type { WakeContext, Body, Settings, SocialV2WakeAndWaitRoutesInputs as Inputs } from '../contracts/social-v2-wake-and-wait-contracts.js';
+function hourlyWakeUsage(ctx: WakeContext) {
+  const nowMs = Date.now();
+  let usedMax = 0;
+  let usedTotal = 0;
+  let activeSessions = 0;
+  const convs = ctx.socialV2?.conversations;
+  if (convs && typeof convs.values === 'function') {
+    for (const st of convs.values()) {
+      if (!st || !Array.isArray(st.wakeTimes)) continue;
+      const cnt = st.wakeTimes.filter((t) => nowMs - Number(t) < 3_600_000).length;
+      if (cnt > 0) {
+        activeSessions += 1;
+        usedTotal += cnt;
+        if (cnt > usedMax) usedMax = cnt;
+      }
+    }
+  }
+  return {
+    usedMax,
+    usedTotal,
+    activeSessions,
+    limit: Number(ctx.cfg.socialV2?.wake?.maxWakePerHour) || 0,
+  };
+}
+async function archiveAdmin(ctx:WakeContext,req:Inputs['req'],url:URL,sendJson:Inputs['sendJson']){
+  const status=req.method==='GET' && url.pathname==='/api/socialV2/generated-image-archive/status';
+  const prune=req.method==='POST' && url.pathname==='/api/socialV2/generated-image-archive/prune';
+  if(status||prune){
+    const archive=imageArchive(ctx.cfg);
+    if(req.headers['x-agent-token']!==undefined || req.headers['x-agent-call']!==undefined)
+      sendJson({ok:false,error:'仅限控制台管理员'},403);
+    else if(!archive)sendJson({ok:false,error:'归档未启动'},503);
+    else try{
+      const result=await (prune?archive.prune():archive.scan());
+      sendJson({ok:true,...(prune?result:result.stats)});
+    }catch{sendJson({ok:false,error:'归档访问失败'},500)}
+    return true;
+  }
+  return false;
+}
 export async function handleSocialSettings(
   ctx: WakeContext,
-  req: Request,
+  req: Inputs['req'],
   url: URL,
-  { readBody, sendJson }: Tools<Body>,
+  { readBody, sendJson }: Pick<Inputs,'readBody'|'sendJson'>,
 ) {
+  if (await archiveAdmin(ctx,req,url,sendJson))return true;
   const helpers = createSocialV2RouteHelpers(ctx);
   const { resolveNormalizedCustomPresets, mergeBaseSocialV2 } = helpers;
   if (req.method === 'GET' && url.pathname === '/api/socialV2/config') {
     syncLiveFfmpegPathFromDisk(ctx.cfg, ctx.ROOT);
     const maxConcurrentTurns = normalizeMaxConcurrentTurns(ctx.cfg.agy?.maxConcurrentTurns, 2);
-    const nowMs = Date.now();
-    let usedMax = 0;
-    let usedTotal = 0;
-    let activeSessions = 0;
-    const convs = ctx.socialV2?.conversations;
-    if (convs && typeof convs.values === 'function') {
-      for (const st of convs.values()) {
-        if (!st || !Array.isArray(st.wakeTimes)) continue;
-        const cnt = st.wakeTimes.filter((t) => nowMs - Number(t) < 3_600_000).length;
-        if (cnt > 0) {
-          activeSessions += 1;
-          usedTotal += cnt;
-          if (cnt > usedMax) usedMax = cnt;
-        }
-      }
-    }
-    const wakeHourly = {
-      usedMax,
-      usedTotal,
-      activeSessions,
-      limit: Number(ctx.cfg.socialV2?.wake?.maxWakePerHour) || 0,
-    };
+    const wakeHourly = hourlyWakeUsage(ctx);
     const slang = {
       enabled: ctx.cfg.slang?.enabled === true,
       autoExtract: ctx.cfg.slang?.autoExtract === true,
@@ -112,6 +132,7 @@ export async function handleSocialSettings(
     normalizeWakeSettings(patch);
     if (rejectInvalidDeliverySettings(patch)) return true;
     normalizeExpressionSettings(patch);
+    if (body.media!==undefined) merged.media=mediaSettings(current.media,body.media);
     normalizeChatSettings(patch);
     normalizePresetAndMemory(patch);
     return saveSocialPatch(patch, file, configFile);
@@ -122,7 +143,7 @@ export async function handleSocialSettings(
 
 type SocialPatch = {
   ctx: WakeContext;
-  sendJson: Tools<Body>['sendJson'];
+  sendJson: Inputs['sendJson'];
   body: Body;
   current: Settings;
   merged: Settings;
@@ -449,7 +470,7 @@ function normalizeExpressionSettings({ body, current, merged }: SocialPatch) {
       );
     }
     if (isPlainObj(body.sticker.collect)) {
-      merged.sticker.collect = { ...(current.sticker?.collect ?? {}), ...body.sticker.collect };
+      merged.sticker.collect = { ...(current.sticker?.collect ?? {}), ...body.sticker.collect, ...stickerQuality(current.sticker?.collect,body.sticker.collect) };
       if (merged.sticker.collect.enabled !== undefined)
         merged.sticker.collect.enabled = merged.sticker.collect.enabled === true;
       if (merged.sticker.collect.shareAcrossGroups !== undefined)

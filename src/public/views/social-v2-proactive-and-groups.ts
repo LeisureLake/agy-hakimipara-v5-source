@@ -709,7 +709,7 @@ var PAGE_SUBTAB_GROUPS: Record<string, SubtabGroup> = {
     tabs: {
       'section-doctor': ['section-doctor'],
       'section-test-send': ['section-test-send'],
-      'section-maintenance': ['section-maintenance'],
+      'section-maintenance': ['section-maintenance', 'section-media-limits'],
       'section-extensions': ['section-extensions'],
       'section-sidebar-customizer': ['section-sidebar-customizer'],
     },

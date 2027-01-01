@@ -100,7 +100,7 @@ export interface MediaOperations extends StickerOperations, VoiceOperations {
   sendSelfImageV2(key: string): Promise<MessageReceipt>;
   sendGeneratedImageV2(key: string, imagePath: string, options: GeneratedImage): Promise<MessageReceipt | { previewOnly: boolean; mimeType: string; data: string }>;
   sendWebImageV2(key: string, options: WebImage): Promise<MessageReceipt & { usedUrl: string; usedFallback: boolean; bytes: number }>;
-  fetchMediaData(items: Media[]): Promise<{ mimeType?: string; data?: string }[]>;
+  fetchMediaData(items: Media[], opts?: {sessionKey:string}): Promise<{ mimeType?: string; data?: string }[]>;
   toModelMedia(buffer: Buffer, mimeType: string, label: string): Promise<
     { ok: false; error: string } | { ok: true; mimeType: string; buffer: Buffer; note?: string }
   >;

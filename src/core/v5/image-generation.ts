@@ -1,3 +1,4 @@
+import { resolveMessageImages } from './inspect-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { ImageRateLimitError } from '../image-send-limits.js';
 import {
@@ -137,7 +138,7 @@ type ImageRequest = Pick<SocialV2MediaRoutesInputs, 'ctx' | 'sendJson'> & {
   igGuardRes: ReturnType<typeof reserveImagegenGuardOrReject>;
   codexReserve: ReturnType<typeof reserveGroupImageQuotaSync>;
 };
-async function messageReferences({ctx,key,body}:ImageRequest) {
+async function messageReferences({ctx,key,body,kind,id}:ImageRequest) {
     const refIds = Array.isArray(body.referenceMessageIds)
       ? body.referenceMessageIds
           .map((x) => String(x ?? '').trim())
@@ -146,9 +147,9 @@ async function messageReferences({ctx,key,body}:ImageRequest) {
       : [];
     const refBuffers: StudioReference[] = [];
     for (const refId of refIds) {
-      const mediaItems = ctx.findMessageMedia(key, refId);
+      const mediaItems=await resolveMessageImages(ctx,key,kind,id,refId);
       if (mediaItems.length > 0) {
-        const fetchedList = await ctx.fetchMediaData(mediaItems.slice(0, 2));
+        const fetchedList = await ctx.fetchMediaData(mediaItems.slice(0, 2),{sessionKey:key});
         for (const img of fetchedList) {
           if (img?.data) {
             refBuffers.push({
@@ -161,6 +162,7 @@ async function messageReferences({ctx,key,body}:ImageRequest) {
       }
       if (refBuffers.length >= 3) break;
     }
+    if (refIds.length && !refBuffers.length) throw Error('未找到可用的引用图片，请重新发送原图后再编辑');
     return refBuffers;
 }
 
