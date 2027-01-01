@@ -267,7 +267,7 @@ async function handleFast(input: Turn) {
   const fastEnv = parseV2FastEnvelope(ended.text);
   if (!fastEnv && streamSt && streamSt.sentCount > 0) {
     const stPartial = getSocialV2State(key);
-    if (!skipUnreadAck(input,streamSt.throughSeq)) acknowledgeMessagesV2(stPartial, readThroughSeqV2(stPartial));
+    if (!skipUnreadAck(input, { zero: streamSt.throughSeq === 0, implicit: streamSt.throughSeq == null })) acknowledgeMessagesV2(stPartial, readThroughSeqV2(stPartial));
     ensureWakeableV2(stPartial, { key });
     markReadCalledKeys.add(key);
     sendToolSucceededSessions.add(frame.sessionId);
@@ -677,7 +677,7 @@ function acknowledgeDelivery(input: Pick<Delivery,
     appendActivity,
   } = input.services;
   const { fastEnv, stFast, key, alreadyStreamedCnt, streamSt, bubbles, frame, shouldSendFastSticker, progress } = input;
-  const skipUnreadAckReply = skipUnreadAck(input,fastEnv.throughSeq);
+  const skipUnreadAckReply = skipUnreadAck(input, { zero: fastEnv.throughSeq === 0, implicit: fastEnv.throughSeq == null });
   let markedCnt = 0;
   if (!skipUnreadAckReply) {
     let effSeq = readThroughSeqV2(stFast);

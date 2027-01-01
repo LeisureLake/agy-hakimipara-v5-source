@@ -118,11 +118,11 @@ export async function completeTurn(input: Turn) {
     activeRoamTurn,
   });
 }
-export function skipUnreadAck(turn:Pick<Turn,'streamSt'|'activeRoamTurn'>, throughSeq:number|null|undefined) {
-  return throughSeq === 0 || turn.streamSt?.throughSeq === 0 || (Boolean(turn.activeRoamTurn) && throughSeq == null);
+export function skipUnreadAck(turn:Pick<Turn,'streamSt'|'activeRoamTurn'>, cursor: {zero:boolean; implicit:boolean}) {
+  return cursor.zero || turn.streamSt?.throughSeq === 0 || (Boolean(turn.activeRoamTurn) && cursor.implicit);
 }
 function acknowledgeBlocked(input:Reply) {
-  if (skipUnreadAck(input,input.fastEnv.throughSeq)) return;
+  if (skipUnreadAck(input, { zero: input.fastEnv.throughSeq === 0, implicit: input.fastEnv.throughSeq == null })) return;
   const {services,stFast}=input;
   services.acknowledgeMessagesV2(stFast,services.readThroughSeqV2(stFast));
 }
