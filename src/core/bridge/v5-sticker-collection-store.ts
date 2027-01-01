@@ -1,6 +1,31 @@
 import crypto from 'node:crypto';
 import type { Services, Result, HashedCollection } from './v5-sticker-collection-contracts.js';
 type Stamp = (targetId: string) => void;
+// The platform or local importer has committed. Preserve the scope, never retry the write.
+function canContinueLearning(job: HashedCollection) {
+  try {
+    job.opts.checkLearning?.();
+    job.assertSendAllowed();
+    return true;
+  } catch {
+    return false;
+  }
+}
+function finishCollection(
+  job: HashedCollection, emojiId: string, via: string,
+  { findSticker, getStickerEntries, stickerForScope }: Pick<Services, 'findSticker' | 'getStickerEntries' | 'stickerForScope'>,
+  allowed = true,
+): Result {
+  const receipt = {
+    emojiId, via, compressed: Boolean(job.comp.compressed), compressNote: job.comp.note || '',
+  };
+  if (!allowed || !canContinueLearning(job)) {
+    return { ...receipt, learningSkipped: true, remark: '', entry: null };
+  }
+  job.recordCollectionNotes(emojiId);
+  const entry = findSticker(getStickerEntries(), emojiId);
+  return { ...receipt, entry: stickerForScope(entry, job.key), remark: job.cleanRemark };
+}
 function createOfficialWriter(services: Pick<Services,
   | 'getStickerEntries' | 'findSticker' | 'normalizeStickerEntry' | 'setStickerEntries'
   | 'saveStickerStoreSafe' | 'syncStickerLibrary' | 'stickerForScope'
@@ -12,7 +37,6 @@ function createOfficialWriter(services: Pick<Services,
     setStickerEntries,
     saveStickerStoreSafe,
     syncStickerLibrary,
-    stickerForScope,
   } = services;
   return async function commitOfficial(
     job: HashedCollection,
@@ -20,17 +44,11 @@ function createOfficialWriter(services: Pick<Services,
     stampCollectedScope: Stamp,
   ): Promise<Result> {
     const {
-      assertSendAllowed,
       imgMd5,
       imgDhash,
       imgHashInfo,
       collectionScope,
-      recordCollectionNotes,
-      key,
-      cleanRemark,
-      comp,
     } = job;
-    assertSendAllowed();
     const currentEntries = getStickerEntries();
     const existingEntry = findSticker(currentEntries, emojiId);
     if (!existingEntry) {
@@ -74,18 +92,12 @@ function createOfficialWriter(services: Pick<Services,
       saveStickerStoreSafe();
     }
     stampCollectedScope(emojiId);
-    await syncStickerLibrary(true, { afterMutation: true });
-    stampCollectedScope(emojiId);
-    recordCollectionNotes(emojiId);
-    const entry = findSticker(getStickerEntries(), emojiId);
-    return {
-      emojiId,
-      entry: stickerForScope(entry, key),
-      remark: cleanRemark,
-      compressed: Boolean(comp.compressed),
-      compressNote: comp.note || '',
-      via: 'qq_official',
-    };
+    const allowed = canContinueLearning(job);
+    if (allowed) {
+      await syncStickerLibrary(true, { afterMutation: true });
+      stampCollectedScope(emojiId);
+    }
+    return finishCollection(job, emojiId, 'qq_official', services, allowed);
   };
 }
 function createLocalWriter(services: Pick<Services,
@@ -104,14 +116,13 @@ function createLocalWriter(services: Pick<Services,
     setStickerEntries,
     mergeLocalStickersIntoLibrary,
     saveStickerStoreSafe,
-    stickerForScope,
   } = services;
   return async function commitLocal(
     job: HashedCollection,
     officialErrMsg: string,
     stampCollectedScope: Stamp,
   ): Promise<Result> {
-    const { comp, collectionScope, ffmpegPath, recordCollectionNotes, key, cleanRemark } = job;
+    const { comp, collectionScope, ffmpegPath } = job;
     if (officialErrMsg) {
       log(`[sticker] add_custom_face 未入库（${officialErrMsg}），自动降级保存到本地 collected 表情包`);
     }
@@ -151,16 +162,7 @@ function createLocalWriter(services: Pick<Services,
     setStickerEntries(mergeLocalStickersIntoLibrary(getStickerEntries()));
     stampCollectedScope(localId);
     saveStickerStoreSafe();
-    recordCollectionNotes(localId);
-    const localEntry = findSticker(getStickerEntries(), localId);
-    return {
-      emojiId: localId,
-      entry: stickerForScope(localEntry, key),
-      remark: cleanRemark,
-      compressed: Boolean(comp.compressed),
-      compressNote: comp.note || '',
-      via: 'local_pack',
-    };
+    return finishCollection(job, localId, 'local_pack', services);
   };
 }
 export function createCollectionStore(services: Pick<Services,

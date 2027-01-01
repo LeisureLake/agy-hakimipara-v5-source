@@ -69,7 +69,8 @@ export type Config = {
   slang?: { learnerPreset?: string };
   role?: { injectEveryNWakes?: number };
   socialV2?: {
-    memoryV2?: { enabled?: boolean; sleepHour?: number; sleepMinute?: number };
+    memoryV2?: { enabled?: boolean; sleepHour?: number; sleepMinute?: number; sleepMaxScopes?: number; sleepBatchSize?: number;
+      sleepMaxBatchesPerScope?: number; sleepMaxTotalBatches?: number };
     voice?: { tts?: { enabled?: boolean } };
     smartChime?: object;
   };

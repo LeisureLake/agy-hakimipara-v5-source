@@ -152,7 +152,11 @@ export function createPluginServices(stateDir: string, active: (plugin: Plugin) 
         if ((id==='repeat-chain'||id==='sticker-learning') && await adoptedPolicy(id)) adopted.set(id,true);
       }
       else if(!absent.has(id)){
-        if(await adoptedPolicy(id) && adopted.has(id))await revokeRemoved(id);
+        if(await adoptedPolicy(id)) {
+          // An unreadable grant must neither restore automatic learning nor be overwritten.
+          if(adopted.has(id))await revokeRemoved(id);
+          else adopted.set(id,true);
+        }
         absent.add(id);
       }
     }

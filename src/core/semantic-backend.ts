@@ -259,6 +259,7 @@ export function maskSemanticAuxConfig(cfg: Settings = DEFAULT_SEMANTIC_AUX_CONFI
     historyEmbedTimeoutMs: c.historyEmbedTimeoutMs,
     llmSilenceJudgeEnabled: c.llmSilenceJudgeEnabled,
     ...(Object.prototype.propertyIsEnumerable.call(c,'memoryModelBackend') ? {
+    autoPromoteGlobalKnowledge:c.autoPromoteGlobalKnowledge===true,
     memoryModelBackend:c.memoryModelBackend, memoryOpenaiModel:c.memoryOpenaiModel,
     memoryOpenaiBaseUrl:c.memoryOpenaiBaseUrl, memoryAntigravityModel:c.memoryAntigravityModel,
     hasMemoryOpenaiApiKey:Boolean(c.memoryOpenaiApiKey),memoryModelFallbackToDefault:c.memoryModelFallbackToDefault,
@@ -398,7 +399,7 @@ export function createSemanticAuxClient(options: ClientOptions = {}) {
   const embedText = createEmbedding(context);
   const testConnectivity = createConnectivity(context, api, embedText);
   const memoryChat=createMemoryChat(readCfg,chatJson,context.log,options.onTrace);
-  const { judgeSilenceWithLlm, consolidateEventsWithLlm } = createDialogueTasks({...api,chatJson:memoryChat});
+  const { judgeSilenceWithLlm, consolidateEventsWithLlm } = createDialogueTasks({...api,chatJson:memoryChat}, readCfg);
   const consolidateMemberProfileWithLlm = createProfileTask(readCfg, memoryChat, profileReference);
   const evaluateAffectionWithLlm = createAffectionTask(chatJson);
   return {

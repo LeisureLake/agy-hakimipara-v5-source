@@ -30,6 +30,7 @@ type CollectionInput = {
   usage?: string;
 };
 type CollectionReceipt = {
+  learningSkipped?: boolean;
   emojiId: string;
   entry: Sticker | null;
   remark: string;

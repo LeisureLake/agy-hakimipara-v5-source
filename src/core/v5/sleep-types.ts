@@ -112,6 +112,7 @@ export interface Sleep {
   maxScopes?: number;
   batchSize?: number;
   maxBatchesPerScope?: number;
+  maxTotalBatches?: number;
   offThreadSanitizeFn?: Sanitize | null;
 }
 export interface Member {

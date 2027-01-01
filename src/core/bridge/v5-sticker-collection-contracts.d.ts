@@ -19,6 +19,7 @@ export type Request = {
   maxDistance?: number;
 };
 export type Result = {
+  learningSkipped?: boolean;
   emojiId: string;
   entry: Sticker | null;
   remark: string;

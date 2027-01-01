@@ -27,6 +27,7 @@ type HubSemantic = {
   openaiFallbacksRevision?: string | undefined;
   openaiFallbacks?: HubFallback[];
   sleepLlmEnabled?: boolean;
+  autoPromoteGlobalKnowledge?: boolean;
   openaiBaseUrl?: string;
   openaiChatModel?: string;
   disableThinking?: boolean;
@@ -412,6 +413,7 @@ interface Window {
       setChk('smhCleanupSemantic', hubState.semanticAux.deleteCompletedSemanticTurn === true);
       renderMemorySettings(hubState.semanticAux);
       setChk('smhTaskSleepChk', hubState.tasks.sleepLlmEnabled);
+      setChk('smhPublicKnowledge', hubState.semanticAux.autoPromoteGlobalKnowledge === true);
       setChk('smhTaskRolloverChk', hubState.tasks.rolloverAutoSummary);
       setChk('smhTaskAffectionChk', hubState.tasks.affectionAutoBg);
 
@@ -552,6 +554,7 @@ interface Window {
       llmSilenceJudgeEnabled: llmSilenceJudgeEnabled,
       deleteCompletedSemanticTurn: byId('smhCleanupSemantic')?.checked === true,
       sleepLlmEnabled: sleepChk,
+      autoPromoteGlobalKnowledge: byId('smhPublicKnowledge')?.checked === true,
     };
     if (backend === 'openai-compatible') {
       const channel = primary.read();
@@ -644,6 +647,15 @@ interface Window {
     var panel = byId('smallModelHubPanel');
     if (!panel || panel.dataset.smhBound === '1') return;
     panel.dataset.smhBound = '1';
+    const share = byId('smhPublicKnowledge');
+    share?.addEventListener('change', async () => {
+      share.disabled = true;
+      try {
+        if (!await saveSmallModelHub('已更新公共知识卡片设置')) {
+          share.checked = hubState.semanticAux?.autoPromoteGlobalKnowledge === true;
+        }
+      } finally { share.disabled = false; }
+    });
     addFallback?.addEventListener('click', function () {
       if (fallbackList.children.length >= 5) return;
       appendFallback({});

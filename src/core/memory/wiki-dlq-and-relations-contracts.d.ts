@@ -25,7 +25,7 @@ export interface Group extends Row {
 
 export type Events = Parameters<typeof filterEventsWithAntiFeedbackFirewall>[0];
 
-interface ModelFact {
+export interface ModelFact {
   ownerUid?: string;
   category?: string;
   factKey?: string;

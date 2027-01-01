@@ -265,6 +265,7 @@ function createCollector(
         const latestShared = findSticker(getStickerEntries(), sharedRes.emojiId) || sharedRes.entry;
         return {
           ...sharedRes,
+          learningSkipped: false,
           entry: stickerForScope(latestShared, key),
           remark: cleanRemark,
           via: 'dedup_inflight',

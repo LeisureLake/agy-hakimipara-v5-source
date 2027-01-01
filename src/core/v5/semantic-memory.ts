@@ -1,3 +1,4 @@
+import { knowledgeRequest } from './sleep-knowledge.js';
 import type { SemanticContext, ChatApi } from '../semantic-backend-operations.js';
 import { asMap, readRows, sanitizeCanonicalFactKey, type JsonMap } from './semantic-json.js';
 interface Dialogue {
@@ -48,7 +49,7 @@ const SILENCE_STRICTNESS_PROMPTS: Record<string, string> = {
     '判断机器人此刻是否应该接话（极严·高冷潜水档）：仅对明确公开提问/求助或与机器人上一句直接强承接的消息返回 speak=true，其余一切普通闲聊、晒日常、他人互聊与水词一律返回 speak=false。',
 };
 
-export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
+export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi, readCfg?: () => {timeoutMs?:number;autoPromoteGlobalKnowledge?:boolean}) {
   async function judgeSilenceWithLlm({
     key = '',
     text = '',
@@ -100,7 +101,8 @@ export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
     scope = '',
     events = [],
     roleName = '',
-  }: { scope?: string; events?: Dialogue[]; roleName?: string } = {}) {
+    timeoutMs = 0,
+  }: { scope?: string; events?: Dialogue[]; roleName?: string; timeoutMs?: number } = {}) {
     // The caller advances its watermark over the whole batch (up to 120 rows).
     // Use the same bounded batch here, including the oldest human messages.
     const list = Array.isArray(events) ? events.slice(0, 120) : [];
@@ -118,7 +120,9 @@ export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
         return `[${tag}] ${String(e?.text || '').slice(0, 120)}`;
       })
       .join('\n');
+    const knowledge=knowledgeRequest(scope,cleanRole,()=>readCfg?.().autoPromoteGlobalKnowledge===true);
     const systemPrompt = [
+      ...(knowledge ? [knowledge.prompt] : []),
       '你是群聊/私聊长期记忆夜间增量归纳器（无状态、仅输出严格 JSON）。',
       '从近期消息切片中提炼最多 4 条稳定客观事实、状态变更或重要约定，不要编造，忽略带 [Bot提问参考-严禁作为群友既定事实提炼] 的内容，严禁包含密码/Token/密钥。',
       '反破壁与反元调试红线：严禁写入非本角色设定的默认宠物/机器人/AI/主人等破壁称呼，严禁提炼「换模型/测延迟/调试插件/看日志/改配置/系统报错」等技术调试元对话。',
@@ -128,7 +132,10 @@ export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
       '返回 JSON：{"summary":"本批对话近况纪要(<=110字)","facts":[{"content":"客观第三人称事实(禁止编造原文未出现的具体数字)","category":"喜好|生活|事件|技术|身份|关系|共识|其他","importance":1到5整数,"factKey":"分类.属性 或 空串","ownerUid":"数字UID 或 空串","hooks":["可选触发词"]}]}',
     ].join('\n');
     const userPrompt = `会话范围: ${scope}\n近期聊天切片:\n${lines}`;
-    const parsed = await chatJson({ systemPrompt, userPrompt,taskKind:'sleep_consolidation' });
+    const parsed = await chatJson({
+      systemPrompt, userPrompt, taskKind:'sleep_consolidation',
+      timeoutMs: Math.max(45_000, Number(timeoutMs) || 0, Number(readCfg?.().timeoutMs) || 0),
+    });
     const facts = readRows(parsed.facts)
       .slice(0, 4)
       .map((row) => {
@@ -144,7 +151,7 @@ export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
               .filter((h) => h.length >= 2)
               .slice(0, 5)
           : [];
-        return {
+        const normalized = {
           content: String(f?.content || '')
             .trim()
             .slice(0, 200),
@@ -157,6 +164,7 @@ export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi) {
           ownerUid: rawOwner && (validUids.size === 0 || validUids.has(rawOwner)) ? rawOwner : '',
           hooks: rawHooks,
         };
+        return knowledge ? knowledge.mark(normalized,f) : normalized;
       })
       .filter((f) => f.content.length >= 4);
     const summary = String(parsed.summary || '')

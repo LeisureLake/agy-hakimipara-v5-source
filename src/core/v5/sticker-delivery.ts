@@ -345,6 +345,16 @@ async function deliverSticker(
   return true;
 }
 
+function collectionNotice(result: Awaited<ReturnType<SocialV2MediaRoutesInputs['ctx']['collectStickerV2']>>) {
+  if (result.learningSkipped) {
+    return { learningSkipped: true, note: '表情已收藏，授权或设置已变更，未写入备注，请勿重复提交' };
+  }
+  if (result.deduplicated) {
+    return { note: `库存中已存在同款或高度相似表情（id=${result.emojiId}），已自动跳过重复上传并复用已有收藏` };
+  }
+  return {};
+}
+
 export async function postSocialV2CollectSticker({
   ctx,
   sendJson,
@@ -421,7 +431,12 @@ export async function postSocialV2CollectSticker({
     if (st.stickerCollectTimes.length > 500) st.stickerCollectTimes = st.stickerCollectTimes.slice(-500);
     try {
       const result = await ctx.collectStickerV2(key, {
-        checkLearning,
+        checkLearning() {
+          checkLearning();
+          if (!ctx.stickerEnabled() || ctx.cfg.socialV2?.sticker?.collect?.enabled === false) {
+            throw Error('AI 收藏表情功能已关闭');
+          }
+        },
         messageId: messageRef,
         imageIndex,
         imageUrl,
@@ -453,11 +468,7 @@ export async function postSocialV2CollectSticker({
         compressNote: result.compressNote || '',
         via: result.via || 'qq_official',
         deduplicated: Boolean(result.deduplicated),
-        ...(result.deduplicated
-          ? {
-              note: `库存中已存在同款或高度相似表情（id=${result.emojiId}），已自动跳过重复上传并复用已有收藏`,
-            }
-          : {}),
+        ...collectionNotice(result),
         ...(result.duplicateOf ? { duplicateOf: result.duplicateOf } : {}),
         ...(result.matchReason ? { matchReason: result.matchReason } : {}),
         ...(result.matchDistance !== undefined ? { matchDistance: result.matchDistance } : {}),
