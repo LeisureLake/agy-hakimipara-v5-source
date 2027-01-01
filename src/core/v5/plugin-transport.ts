@@ -8,6 +8,7 @@ import path from 'node:path';
 import { parsePlatformKey } from '../platform-key.js';
 import type { RecordMap, HostOptions, PluginManifest, Plan, Timing, WorkerMsg, MethodMap, Pending, RpcInput } from './plugin-host-types.js';
 import { downloadOfficialAssetOnHost } from './plugin-assets.js';
+import { handleHostRecapCall } from './group-recap-stats.js';
 interface SharedDownload {
   promise: ReturnType<typeof downloadOfficialAssetOnHost>;
   waiters: number;
@@ -367,10 +368,11 @@ function createWorker(host: HostState, options: RuntimeOptions, services: Servic
         } catch {
           continue;
         }
-        if (msg && msg.hostCallId != null && msg.hostMethod === 'downloadOfficialAsset') {
+        if (msg?.hostCallId != null && msg.hostMethod === 'downloadOfficialAsset') {
           handleDownload(proc, msg, options, services, lifecycle);
           continue;
         }
+        if (handleHostRecapCall(proc, msg, options.sandboxHomeDir, canonicalGroupLeaseKey, activeGroupSessions, writeChildStdin)) continue;
         if (msg && msg.hostCallId != null && (msg.hostMethod === 'getGroupMemberName' || msg.hostMethod === 'getGroupMembers')) {
           const callId = msg.hostCallId;
           const reqLeaseKey = canonicalGroupLeaseKey(msg.params?.sessionKey);
