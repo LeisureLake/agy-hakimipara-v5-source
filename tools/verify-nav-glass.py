@@ -48,7 +48,15 @@ def check_navigation(page):
         window.currentView = () => mainNav.querySelector('.nav-item.active').dataset.view;
     }""")
     wait(page, 'settled() && currentView() === "onboarding"')
+    rect = page.locator('#mainNav .nav-item.active').first.bounding_box()
+    page.mouse.move(rect['x'] + 35, rect['y'] + rect['height'] / 2)
+    wait(page, "mainNav.querySelector('.nav-item.active').style.getPropertyValue('--lg-hover-x') !== ''")
     drag(page)
+    assert page.evaluate("""() => {
+        const active = mainNav.querySelector('.nav-item.active');
+        return !active.style.getPropertyValue('--lg-hover-x') &&
+            !!mainNav.querySelector('.nav-touch-light.lit') && mainNav.__lgNav._state.lifting;
+    }""")
     # A CSS color tween chasing the spring keeps the entire backdrop repainting.
     assert page.evaluate("""() => {
         const style = getComputedStyle(mainNav.querySelector('.nav-item.active'));
@@ -70,6 +78,7 @@ def check_navigation(page):
     }""")
     page.mouse.up()
     wait(page, "settled() && currentView() === 'telegram' && release.at(-1) === 0")
+    assert page.evaluate("!mainNav.querySelector('.nav-touch-light.lit') && !mainNav.__lgNav._state.lifting")
     samples = page.evaluate("release")
     largest = max(abs(a - b) for a, b in zip(samples, samples[1:]))
     assert largest < .5 and any(.15 < a < .75 for a in samples), samples
@@ -99,8 +108,18 @@ def check_video(page):
     available = page.evaluate("""async () => {
         const probe = document.createElement('canvas').getContext('webgl');
         window.dockDraws = 0;
+        window.dockUploads = 0;
+        window.dockTexture = 0;
         for (const gl of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
             if (!gl) continue;
+            const upload = gl.prototype.texSubImage2D;
+            gl.prototype.texSubImage2D = function(...args) {
+                if (this.canvas.classList?.contains('nav-glass-base')) {
+                    dockUploads++;
+                    dockTexture = args.at(-1).width;
+                }
+                return upload.apply(this, args);
+            };
             const draw = gl.prototype.drawArrays;
             gl.prototype.drawArrays = function(...args) {
                 if (this.canvas.classList?.contains('nav-glass-base')) dockDraws++;
@@ -142,6 +161,20 @@ def check_video(page):
         draws = page.evaluate("dockDraws")
         page.wait_for_timeout(450)
         assert page.evaluate("dockDraws") == draws, 'Paused video keeps uploading frames'
+        uploads, tex, width = page.evaluate("[dockUploads, dockTexture, mainNav.querySelector('.nav-glass-base').width]")
+        page.evaluate("document.documentElement.style.setProperty('--lg-vibrancy','1.47')")
+        wait(page, f'dockDraws > {draws}')
+        assert page.evaluate("dockUploads") == uploads, 'Uniform change uploaded a paused video again'
+        page.evaluate("document.documentElement.style.setProperty('--custom-bg-blur','12px')")
+        wait(page, f'dockUploads > {uploads}')
+        small, output = page.evaluate("[dockTexture,mainNav.querySelector('.nav-glass-base').width]")
+        assert small <= tex / 2 + 1 and width == output, (small, tex, width, output)
+        print(f'PASS optical redraw without upload, video texture {tex} -> {small}, output {width}px')
+        page.evaluate("""() => {
+            for (const key of ['--lg-vibrancy','--custom-bg-blur']) document.documentElement.style.removeProperty(key);
+        }""")
+        page.wait_for_timeout(150)
+        draws = page.evaluate("dockDraws")
         page.evaluate("customBgVideo.play()")
         wait(page, f'dockDraws > {draws}')
     else:

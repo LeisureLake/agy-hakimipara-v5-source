@@ -8,12 +8,119 @@ function glassLensEnabled(env: GlassEnvironment) {
   return !env.reducedMotion && !env.isGoogleDarkTheme() && !env.isReducedTransparencyActive();
 }
 
+function bindNavHover(env: GlassEnvironment, desktop: MediaQueryList | undefined) {
+  const nav = document.getElementById('mainNav');
+  if (!nav || !desktop) return;
+  let item: HTMLElement | null = null;
+  let box: DOMRect;
+  let frame = 0, x = 0, y = 0;
+  function clear() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    item?.style.removeProperty('--lg-hover-x');
+    item?.style.removeProperty('--lg-hover-y');
+    item = null;
+  }
+  function lean() {
+    frame = 0;
+    if (!item || !item.isConnected || !box.width || !box.height) return clear();
+    // Quantize the content shift, not the pointer or the selection spring.
+    const write = (key: string, ratio: number, limit: number) => {
+      const shift = Math.max(-1, Math.min(1, ratio * 2 - 1)) * limit;
+      const value = Math.round(shift * 8) / 8 + 'px';
+      if (item && item.style.getPropertyValue(key) !== value) item.style.setProperty(key, value);
+    };
+    write('--lg-hover-x', (x - box.left) / box.width, 1.5);
+    write('--lg-hover-y', (y - box.top) / box.height, 1.25);
+  }
+  nav.addEventListener('pointermove', event => {
+    if (event.buttons || event.pointerType !== 'mouse' || !desktop.matches || env.isLowPowerHardware ||
+        document.documentElement.dataset.lgPowerMode === 'low-power' ||
+        env.isMagneticDisabled() || !glassLensEnabled(env) ||
+        document.documentElement.classList.contains('spring-reduced-motion') ||
+        nav.classList.contains('is-nav-live')) return clear();
+    const target = event.target instanceof Element && event.target.closest<HTMLElement>('.nav-item:not(:disabled)');
+    if (!target) return clear();
+    if (item !== target) {
+      clear();
+      item = target;
+      box = target.getBoundingClientRect();
+    }
+    x = event.clientX;
+    y = event.clientY;
+    if (!frame) frame = requestAnimationFrame(lean);
+  }, { passive: true });
+  nav.addEventListener('pointerout', event => {
+    if (item && (!(event.relatedTarget instanceof Node) || !item.contains(event.relatedTarget))) clear();
+  });
+  nav.addEventListener('pointerdown', clear, { capture: true, passive: true });
+  for (const type of ['pointercancel', 'pointerleave', 'scroll']) {
+    nav.addEventListener(type, clear, { passive: true });
+  }
+  window.addEventListener('blur', clear);
+  window.addEventListener('resize', clear);
+  document.addEventListener('visibilitychange', clear);
+  env.reducedMotionMql?.addEventListener?.('change', clear);
+  new MutationObserver(clear).observe(document.documentElement, {
+    attributeFilter: ['class', 'data-lg-power-mode', 'data-no-magnetic', 'data-reduced-transparency', 'data-theme-variant'],
+  });
+}
+
+
+// The thumb supplies vertical tracking. Move only the small highlight inside
+// it, so a long vertical gesture doesn't invalidate the entire sidebar.
+function bindNavLight(env: GlassEnvironment, desktop: MediaQueryList | undefined) {
+  const nav = document.getElementById('mainNav');
+  if (!nav || !desktop) return;
+  const light = document.createElement('span');
+  light.className = 'nav-touch-light';
+  let pointer: number | undefined;
+  let left = 0, width = 0, last = -1;
+  function move(event: PointerEvent) {
+    if (pointer !== event.pointerId) return;
+    const next = Math.round(Math.max(0, Math.min(width, event.clientX - left)) / 2) * 2;
+    if (last === next) return;
+    last = next;
+    light.style.transform = 'translateX(' + next + 'px)';
+  }
+  function stop() {
+    if (pointer === undefined) return;
+    pointer = undefined;
+    light.classList.remove('lit');
+    window.removeEventListener('pointermove', move);
+  }
+  nav.addEventListener('pointerdown', event => {
+    if (event.button || !event.isPrimary || !desktop.matches || !glassLensEnabled(env) ||
+        env.isLowPowerHardware || document.documentElement.dataset.lgPowerMode === 'low-power') return;
+    const target = event.target instanceof Element && event.target.closest('.nav-item:not(:disabled)');
+    const thumb = nav.querySelector('.lg-nav-thumb');
+    if (!target || !thumb) return;
+    const rect = target.getBoundingClientRect();
+    left = rect.left;
+    width = rect.width;
+    pointer = event.pointerId;
+    if (!light.isConnected) thumb.appendChild(light);
+    move(event);
+    light.classList.add('lit');
+    window.addEventListener('pointermove', move, {passive:true});
+  }, {passive:true});
+  const release = (event: PointerEvent) => {
+    if (event.pointerId === pointer) stop();
+  };
+  window.addEventListener('pointerup', release, true);
+  window.addEventListener('pointercancel', release, true);
+  window.addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', stop);
+}
+
 function bindNavigationLens(
   env: GlassEnvironment,
   opts: GlassOptions,
   mapFor: ReturnType<typeof createDropletFilters>['ensureDropletRimMap'],
 ) {
   const desktop = window.matchMedia?.('(min-width: 861px)');
+  bindNavHover(env, desktop);
+  bindNavLight(env, desktop);
   const canRefract = typeof CSS !== 'undefined' && CSS.supports?.('backdrop-filter', 'url(#lg-lens-thumb-filter)');
   let lens: HTMLElement | undefined;
   let filter: SVGFilterElement | undefined;

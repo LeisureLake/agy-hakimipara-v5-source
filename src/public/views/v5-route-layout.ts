@@ -315,7 +315,7 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
         }
       : null;
     window.__lgNavDragging = true;
-    st.pressing = true;
+    st.lifting = st.pressing = true;
     st.dragging = false;
     nav.classList?.add?.('is-nav-pressing');
     if (!st.raf && typeof requestAnimationFrame === 'function') {
@@ -337,7 +337,10 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
     const instVy = (ev.clientY - lastMoveY) / dt;
     // A reversal must not fling the selection toward the previous target.
     const retain = dragVy * instVy < 0 ? 0 : 0.35;
+    const speed = Math.abs(dragVy);
     dragVy = dragVy * retain + instVy * (1 - retain);
+    // Input-driven deformation only. No extra spring or redraw while held.
+    updateNavStrain(st, speed, Math.abs(dragVy), dt);
     lastMoveY = ev.clientY;
     lastMoveT = now;
     if (!dragNavSnapshot) return;
@@ -382,7 +385,7 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
     const { best, handoffVy } = projectNavRelease(
       st, items, getNavOffset, dragVy, Math.max(0, Date.now() - lastMoveT),
     );
-    // Stretch only on release. The mean handoff velocity stays unchanged
+    // Preserve the mean handoff velocity as the release stretches the edges
     // and a stationary hold needs no extra frames.
     const stretch = Math.min(72, Math.abs(handoffVy) * .16);
     st.vy += handoffVy - stretch;

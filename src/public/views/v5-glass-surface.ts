@@ -650,6 +650,11 @@ const NAV_WALLPAPER_SHADER = `
     gl_FragColor = vec4(mix(color,vec3(1.),gleam*(1.-.42*light)),1.);
   }`;
 
+function navCaptureDivisor(video: boolean, blur: number) {
+  if (!video || blur < 6) return 2;
+  return blur >= 10 ? 4 : 3;
+}
+
 function createNavWallpaperPainter(surface: HTMLCanvasElement, strip: HTMLCanvasElement) {
   const optics = window.__lgOpticsMath;
   const root = document.documentElement;
@@ -674,40 +679,59 @@ function createNavWallpaperPainter(surface: HTMLCanvasElement, strip: HTMLCanvas
   const extent = gl.getUniformLocation(program, 'extent');
   const material = gl.getUniformLocation(program, 'material');
   const finish = gl.getUniformLocation(program, 'finish');
-  const layout = (box: DOMRect, low: boolean) => {
-    const scale = low ? .75 : 1;
-    const width = Math.round(box.width*scale), height = Math.round(box.height*scale);
-    if (surface.width !== width || surface.height !== height || !strip.width) {
-      surface.width = width;
-      surface.height = height;
-      strip.width = Math.ceil((box.width+margin*2)*scale*.5);
-      strip.height = Math.ceil((box.height+margin*2)*scale*.5);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,strip.width,strip.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-    }
-    surface.style.width = box.width+'px';
-    surface.style.height = box.height+'px';
-    gl.viewport(0,0,width,height);
-    gl.uniform2f(extent,box.width,box.height);
+  let captureKey = '', shaderKey = '';
+  const layout = (box: DOMRect, low: boolean, video: boolean, rect: readonly number[]) => {
     const style = getComputedStyle(root);
     const value = (key: string, fallback: number) => parseFloat(style.getPropertyValue(key) || String(fallback));
     const dark = root.dataset.theme === 'dark';
     const blur = value('--custom-bg-blur',0);
-    gl.uniform4f(material,+dark,value('--custom-bg-scrim-alpha',.28),4.5,Math.min(1.4,value('--lg-curvature',1)));
-    gl.uniform2f(finish,Math.min(1.6,value('--lg-vibrancy',1.2)),value('--lg-disp',.32)*5);
+    const scale = low ? .75 : 1;
+    // Decimate only the soft video input. Keep the bevel at full output resolution.
+    const density = scale / navCaptureDivisor(video, blur);
+    const sw = Math.ceil((box.width+margin*2)*density);
+    const sh = Math.ceil((box.height+margin*2)*density);
+    const width = Math.round(box.width*scale), height = Math.round(box.height*scale);
+    if (surface.width !== width || surface.height !== height) {
+      surface.width = width;
+      surface.height = height;
+      gl.viewport(0,0,width,height);
+    }
+    if (strip.width !== sw || strip.height !== sh || !captureKey) {
+      strip.width = sw;
+      strip.height = sh;
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,sw,sh,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    }
+    surface.style.width = box.width+'px';
+    surface.style.height = box.height+'px';
+    const scrim = value('--custom-bg-scrim-alpha',.28), curve = Math.min(1.4,value('--lg-curvature',1));
+    const saturation = Math.min(1.6,value('--lg-vibrancy',1.2)), split = value('--lg-disp',.32)*5;
+    const opticsKey = [box.width,box.height,dark,scrim,curve,saturation,split].join('/');
+    if (shaderKey !== opticsKey) {
+      gl.uniform2f(extent,box.width,box.height);
+      gl.uniform4f(material,+dark,scrim,4.5,curve);
+      gl.uniform2f(finish,saturation,split);
+      shaderKey = opticsKey;
+    }
     crop.fillStyle = dark ? '#0c142a' : '#f7faff';
-    crop.filter = blur > 0 ? 'blur('+blur*scale*.5+'px)' : 'none';
+    crop.filter = blur > 0 ? 'blur('+blur*density+'px)' : 'none';
+    const key = [dark,blur,density,sw,sh,...rect].join('/');
+    const changed = captureKey !== key;
+    captureKey = key;
+    return changed;
   }
-  const draw = (src: HTMLVideoElement | HTMLImageElement, rect: readonly [number, number, number, number]) => {
+  const upload = (src: HTMLVideoElement | HTMLImageElement, rect: readonly [number, number, number, number]) => {
     const filter = crop.filter;
     if (filter !== 'none') crop.filter = 'none';
     crop.fillRect(0,0,strip.width,strip.height);
     if (filter !== 'none') crop.filter = filter;
     crop.drawImage(src,...rect,0,0,strip.width,strip.height);
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,strip);
+  }
+  const draw = () => {
     gl.drawArrays(gl.TRIANGLES,0,3);
     if (surface.hidden) surface.hidden = false;
   }
-  return {layout,draw};
+  return {layout,upload,draw};
 }
 
 
@@ -724,6 +748,40 @@ function navWallpaperCrop(src: HTMLVideoElement | HTMLImageElement, box: DOMRect
     (box.top-margin-bounds.top-bounds.height/2)/scale+h/2,
     (box.width+margin*2)/scale,(box.height+margin*2)/scale,
   ] as const;
+}
+
+// Geometry and media changes invalidate the captured strip; an optical edit
+// can reuse it. Keep the invalidation rules independent of the frame pump.
+function observeNavWallpaper(
+  root: HTMLElement, stage: HTMLElement, queue: () => void,
+  invalidateMedia: () => void, refreshMaterial: () => void,
+) {
+  // Optical settings can change without a preset or a new wallpaper.
+  const materialKey = () => ['--custom-bg-blur','--custom-bg-scrim-alpha','--lg-disp','--lg-vibrancy','--lg-curvature']
+    .map(key => root.style.getPropertyValue(key)).join('/');
+  let previousMaterial = materialKey();
+  new MutationObserver(() => {
+    if (root.dataset.hasCustomBg !== '1') return;
+    const next = materialKey();
+    if (next !== previousMaterial) {
+      previousMaterial = next;
+      // Uniform edits must not restart the decoder callback while a slider moves.
+      refreshMaterial();
+    }
+  }).observe(root, {attributes: true, attributeFilter: ['style']});
+  new MutationObserver(invalidateMedia).observe(stage, {
+    subtree:true,childList:true,attributes:true,attributeFilter:['src','hidden'],
+  });
+  new MutationObserver(queue).observe(root, {attributes:true,attributeFilter:[
+    'data-has-custom-bg','data-theme','data-theme-variant','data-custom-bg-fit',
+    'data-reduced-transparency','data-lg-power-mode','data-optics-preset','class',
+  ]});
+  for (const event of ['load','loadeddata','playing','pause','seeked','emptied','resize']) {
+    stage.addEventListener(event,invalidateMedia,true);
+  }
+  stage.addEventListener('timeupdate', event => {
+    if (event.target instanceof HTMLVideoElement && !('requestVideoFrameCallback' in event.target)) invalidateMedia();
+  },true);
 }
 
 // The dock only needs the strip under its viewport. Crop before upload so a 4K
@@ -750,7 +808,8 @@ function navWallpaperCrop(src: HTMLVideoElement | HTMLImageElement, box: DOMRect
       stage?.querySelector<HTMLImageElement>('#customBgImg:not([hidden])');
   }
   let painter: ReturnType<typeof createNavWallpaperPainter> | undefined;
-  let pending = 0, videoFrame = 0;
+  let mediaDirty = true;
+  let pending = 0, videoFrame = 0, lastUpload = -Infinity;
   let playback: HTMLVideoElement | null = null;
   function cancel() {
     if (pending) cancelAnimationFrame(pending);
@@ -776,13 +835,16 @@ function navWallpaperCrop(src: HTMLVideoElement | HTMLImageElement, box: DOMRect
     if (!painter) return;
     if (!surface.isConnected) nav.prepend(surface);
     anchor();
-    painter.layout(box,low);
-    let last = -Infinity;
-    function paint(now: number) {
+    const recrop = painter.layout(box,low,src instanceof HTMLVideoElement,rect);
+    function paint(now: number, upload = true) {
       if (!src || !rect || !painter) return;
       try {
-        painter.draw(src,rect);
-        last = now;
+        if (upload) {
+          painter.upload(src,rect);
+          lastUpload = now;
+        }
+        mediaDirty = false;
+        painter.draw();
       } catch {
         // A cross-origin resource must never taint the next wallpaper.
         strip.width = strip.width;
@@ -791,12 +853,18 @@ function navWallpaperCrop(src: HTMLVideoElement | HTMLImageElement, box: DOMRect
         globalThis.noteFallback?.('liquid-glass:nav-wallpaper:unreadable');
       }
     }
-    paint(performance.now());
+    paint(performance.now(),recrop || mediaDirty || surface.hidden);
+    streamFrames(src, recrop, low, paint);
+  }
+  function streamFrames(src: HTMLImageElement | HTMLVideoElement, recrop: boolean,
+                        low: boolean, paint: (now: number) => void) {
     if (surface.hidden || !(src instanceof HTMLVideoElement) || src.paused) return;
+    if (playback === src && !recrop) return;
+    cancel();
     playback = src;
     const tick = (now: number) => {
       if (playback !== src || document.hidden || src.paused) return;
-      if (now-last >= (low ? 65 : 32)) paint(now);
+      if (now-lastUpload >= (low ? 65 : 32)) paint(now);
       if (playback) videoFrame = src.requestVideoFrameCallback(tick);
     };
     if (typeof src.requestVideoFrameCallback === 'function') videoFrame = src.requestVideoFrameCallback(tick);
@@ -804,6 +872,10 @@ function navWallpaperCrop(src: HTMLVideoElement | HTMLImageElement, box: DOMRect
   function queue() {
     cancel();
     if (!document.hidden) pending = requestAnimationFrame(refresh);
+  }
+  function invalidateMedia() {
+    mediaDirty = true;
+    queue();
   }
   surface.addEventListener('webglcontextlost', event => {
     event.preventDefault();
@@ -818,34 +890,12 @@ function navWallpaperCrop(src: HTMLVideoElement | HTMLImageElement, box: DOMRect
   });
   nav.addEventListener('scroll',anchor,{passive:true});
   new ResizeObserver(queue).observe(nav);
-  // Optical settings can change without a preset or a new wallpaper.
-  const materialKey = () => ['--custom-bg-blur','--custom-bg-scrim-alpha','--lg-disp','--lg-vibrancy','--lg-curvature']
-    .map(key => root.style.getPropertyValue(key)).join('/');
-  let previousMaterial = materialKey();
-  new MutationObserver(() => {
-    if (root.dataset.hasCustomBg !== '1') return;
-    const next = materialKey();
-    if (next !== previousMaterial) {
-      previousMaterial = next;
-      queue();
-    }
-  }).observe(root, {attributes: true, attributeFilter: ['style']});
-  new MutationObserver(queue).observe(stage, {
-    subtree:true,childList:true,attributes:true,attributeFilter:['src','hidden'],
+  observeNavWallpaper(root, stage, queue, invalidateMedia, () => {
+    if (!pending && !document.hidden) pending = requestAnimationFrame(refresh);
   });
-  new MutationObserver(queue).observe(root, {attributes:true,attributeFilter:[
-    'data-has-custom-bg','data-theme','data-theme-variant','data-custom-bg-fit',
-    'data-reduced-transparency','data-lg-power-mode','data-optics-preset','class',
-  ]});
-  for (const event of ['load','loadeddata','playing','pause','seeked','emptied','resize']) {
-    stage.addEventListener(event,queue,true);
-  }
-  stage.addEventListener('timeupdate', event => {
-    if (event.target instanceof HTMLVideoElement && !('requestVideoFrameCallback' in event.target)) queue();
-  },true);
   window.addEventListener('resize',queue);
   window.addEventListener('pagehide',cancel);
-  window.addEventListener('pageshow',queue);
-  document.addEventListener('visibilitychange',queue);
+  window.addEventListener('pageshow',invalidateMedia);
+  document.addEventListener('visibilitychange',invalidateMedia);
   queue();
 })();
