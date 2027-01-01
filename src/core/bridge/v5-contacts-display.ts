@@ -5,14 +5,18 @@ import type { Id, Platform, Overview, SessionRow, RunnerOptions } from './v5-con
 import type { ContactCache } from './v5-contacts-cache.js';
 import type { createTransportHealth } from './v5-contacts-transport.js';
 type PlatformResolver = ReturnType<typeof createTransportHealth>['resolveSessionPlatform'];
+// A bare group fallback may belong to WeChat even on an explicit QQ request.
+function needsWechatDirectory(key: NonNullable<ReturnType<typeof parsePlatformKey>>, contacts: RunnerOptions['memContactsCache']) {
+  return !key.explicit || key.platform === 'wechat' || (key.kind === 'group' && contacts.groupMap?.has(key.id));
+}
 function createDisplayResolver(input: Pick<RunnerOptions, 'memContactsCache' | 'wechatEntityIds' | 'qqEntityIds' | 'getSocialV2' | 'sqliteMemory'>, cache: ContactCache) {
   const { memContactsCache, wechatEntityIds, qqEntityIds, getSocialV2, sqliteMemory } = input;
   const { seedWechatEntityIdsFromIdMap, wechatIdMapNames } = cache;
   function resolveSessionDisplayMetaImpl(key: string, contacts = memContactsCache, overviewCacheRef: Overview | null = null) {
-    if (!key || typeof key !== 'string') return {};
+    if (typeof key !== 'string') return {};
     const parsed = parsePlatformKey(key);
     if (!parsed) return {};
-    seedWechatEntityIdsFromIdMap();
+    if (needsWechatDirectory(parsed, contacts)) seedWechatEntityIdsFromIdMap();
     const isWechatContact = (kind: 'groups' | 'friends') =>
       parsed.platform === 'wechat' ||
       (!parsed.explicit && wechatEntityIds[kind].has(parsed.id) && !qqEntityIds[kind].has(parsed.id));

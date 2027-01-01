@@ -46,7 +46,8 @@ export function createContactRefresh(input: Pick<RunnerOptions, 'memContactsCach
   const { memContactsCache, getCfg, getBot, getWechatBot, getWhaleWechatAdapter } = input;
   const { seedContactsCacheFromDiskImpl, getContactsCacheControls, applyContactsSnapshotImpl } = cache;
   async function getMemContactsCached(force = false) {
-    seedContactsCacheFromDiskImpl();
+    // Reading controls also hydrates disk contacts and the WeChat directory.
+    const { paused, epoch } = getContactsCacheControls();
     const now = Date.now();
     if (!force && memContactsCache.at > 0 && now - memContactsCache.at < 180_000) {
       return memContactsCache;
@@ -55,7 +56,6 @@ export function createContactRefresh(input: Pick<RunnerOptions, 'memContactsCach
     const bot = getBot();
     const wechatBot = getWechatBot();
     const whaleAdapter = typeof getWhaleWechatAdapter === 'function' ? getWhaleWechatAdapter() : null;
-    const { paused, epoch } = getContactsCacheControls();
     const qqOnline = Boolean(bot?.isConnected || cfg.onebot?.httpUrl);
     const wxOnline = Boolean(wechatBot?.isConnected);
     const whaleHasContacts = Boolean(
@@ -90,6 +90,7 @@ export function createContactRefresh(input: Pick<RunnerOptions, 'memContactsCach
 
   const missingGroupProbeCooldown = new Map<string, number>();
   async function ensureMissingGroupNames(groupIds: Id[] = []) {
+    if (!groupIds.length) return;
     seedContactsCacheFromDiskImpl();
     if (cache.contactPauses.qq.groups) return;
     const epoch = cache.contactsCacheEpoch;
@@ -100,7 +101,7 @@ export function createContactRefresh(input: Pick<RunnerOptions, 'memContactsCach
     const targets = [];
     for (const rawGid of groupIds) {
       const parsed = parsePlatformKey(rawGid);
-      if (parsed && parsed.explicit && parsed.platform !== 'qq') continue;
+      if (parsed?.explicit && parsed.platform !== 'qq') continue;
       const gid = parsed ? parsed.id : String(rawGid ?? '').trim();
       if (!/^\d+$/.test(gid)) continue;
       if (memContactsCache.groupPlatformMap.get(contactCompositeKey('qq', gid))) continue;

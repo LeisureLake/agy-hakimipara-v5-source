@@ -2,12 +2,13 @@ import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { ChildProcessWithoutNullStreams as Worker } from 'node:child_process';
 import { createPluginWorkQuota } from '../extensions/work-quota.js';
 import fs from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { parsePlatformKey } from '../platform-key.js';
 import type { RecordMap, HostOptions, PluginManifest, Plan, Timing, WorkerMsg, MethodMap, Pending, RpcInput } from './plugin-host-types.js';
 import { downloadOfficialAssetOnHost } from './plugin-assets.js';
+import { handleHostRecapCall } from './group-recap-stats.js';
 interface SharedDownload {
   promise: ReturnType<typeof downloadOfficialAssetOnHost>;
   waiters: number;
@@ -54,7 +55,7 @@ type RuntimeOptions = Required<
   >
 > & { targetDir: string; spawnWorker: () => Worker };
 function createServices(host: HostState) {
-  const pending = new Map<number, Pending & { method: keyof MethodMap }>();
+  const pending = new Map<number, Pending & { method: keyof MethodMap; recapLease: string }>();
   const workQuota = createPluginWorkQuota();
   const activeHostDownloads = new Set<AbortController>();
   const activeGroupSessions = new Map<string, number>();
@@ -367,10 +368,12 @@ function createWorker(host: HostState, options: RuntimeOptions, services: Servic
         } catch {
           continue;
         }
-        if (msg && msg.hostCallId != null && msg.hostMethod === 'downloadOfficialAsset') {
+        if (msg?.hostCallId != null && msg.hostMethod === 'downloadOfficialAsset') {
           handleDownload(proc, msg, options, services, lifecycle);
           continue;
         }
+        if (handleHostRecapCall(msg, options.sandboxHomeDir, pending, () => !host.closed && host.child === proc,
+          result => writeChildStdin(proc, { hostReplyId: msg.hostCallId, ok: true, result }))) continue;
         if (msg && msg.hostCallId != null && (msg.hostMethod === 'getGroupMemberName' || msg.hostMethod === 'getGroupMembers')) {
           const callId = msg.hostCallId;
           const reqLeaseKey = canonicalGroupLeaseKey(msg.params?.sessionKey);
@@ -531,6 +534,8 @@ export function createPluginRuntime(options: RuntimeOptions) {
         reject(selfErr);
       }, budget);
       timer.unref?.();
+      const recapLease = leasedGroupKey ? randomUUID() : '';
+      if (recapLease) params = { ...params, ctx: { ...params.ctx, recapLease: { id, key: recapLease } } };
       acquireGroupSessionLease(leasedGroupKey);
       pending.set(id, {
         method,
@@ -538,6 +543,7 @@ export function createPluginRuntime(options: RuntimeOptions) {
         reject,
         timer,
         leasedGroupKey,
+        recapLease,
       });
       syncChildRefState(proc);
       if (!writeChildStdin(proc, { id, method, params })) {

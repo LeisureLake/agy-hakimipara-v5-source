@@ -1630,7 +1630,7 @@
 1	edge	potential-main	src/core/routes/usage-and-system.ts#createPostApply.schedulePostApply.@setTimeout[0].@ArrowFunction	call	src/core/runtime-paths.ts#resolveNodeRuntimeExecutable
 1	edge	potential-main	src/core/routes/usage-and-system.ts#createUsageAndSystemRoutes	call	src/core/v5/routes-usage-and-system-services.ts#resolveSystemPorts
 1	edge	potential-main	src/core/routes/usage-and-system.ts#createUsageAndSystemRoutes.handleUsageAndSystemRoutes	call	src/core/routes/usage-and-system.ts#handleUpdate
-1	edge	potential-main	src/core/routes/usage-and-system.ts#createUsageAndSystemRoutes.handleUsageAndSystemRoutes	call	src/core/routes/usage-and-system.ts#handleVersion
+1	edge	potential-main	src/core/routes/usage-and-system.ts#createUsageAndSystemRoutes	call	src/core/bridge-lifecycle.ts#computeBridgeCodeFingerprint
 1	edge	potential-main	src/core/routes/usage-and-system.ts#createUsageAndSystemRoutes.handleUsageAndSystemRoutes	call	src/core/v5/usage-diagnostics.ts#handleDiagnostics
 1	edge	potential-main	src/core/routes/usage-and-system.ts#createUsageAndSystemRoutes.handleUsageAndSystemRoutes	call	src/core/v5/usage-diagnostics.ts#handleUsage
 1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate	call	src/core/routes/usage-and-system.ts#createPostApply.schedulePostApply
@@ -1638,7 +1638,7 @@
 1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate	timer	src/core/routes/usage-and-system.ts#handleUpdate.@setImmediate[0]
 1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate.@setImmediate[0]	callback	src/core/routes/usage-and-system.ts#handleUpdate.@setImmediate[0].@then[0]
 1	edge	potential-main	src/core/routes/usage-and-system.ts#handleUpdate.@setImmediate[0].@then[0]	call	src/core/routes/usage-and-system.ts#createPostApply.schedulePostApply
-1	edge	potential-main	src/core/routes/usage-and-system.ts#handleVersion	call	src/core/bridge-lifecycle.ts#computeBridgeCodeFingerprint
+1	edge	potential-main	src/core/v5/qzone-cli.ts#qzoneCliTurn.@ArrowFunction	call	src/core/v5/agy-cli-print.ts#executeAgyCliPrintTurn
 1	edge	potential-main	src/core/routes/usage-and-system.ts#prepareUpdate	call	src/core/v5/update-base.ts#requireUpdateChannel
 1	edge	potential-main	src/core/routes/wallpaper-routes.ts#applyWallpaper	call	src/core/v5/routes-wallpaper-routes-services.ts#createWallpaperStore.buildStatusPayload
 1	edge	potential-main	src/core/routes/wallpaper-routes.ts#applyWallpaper	call	src/core/v5/routes-wallpaper-routes-services.ts#createWallpaperStore.readWallpaperState
@@ -3545,7 +3545,7 @@
 1	site	potential-main	src/build.ts#bundleWakeScheduler	fs.readFileSync	once	plain	001aa73bcb9f51808a6d7cee
 1	site	potential-main	src/build.ts#lineCount.@reduce[0]	fs.readFileSync	once	plain	553a20314deddb3796c4ed84
 1	site	potential-main	src/build.ts#packageClient	fs.readFileSync	once	plain	fe8d3d45f9dbf4158a4b1e19
-1	site	potential-main	src/build.ts#packageClient.@replace[1]	fs.readFileSync	once	plain	80ede70cd397cd12cad134e5
+1	site	potential-main	src/build.ts#packageClient.@replace[1]	fs.readFileSync	once	plain	6172cf5ea9ea5c200f517b5f
 1	site	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#@ArrowFunction	fs.realpathSync	once	plain	248ab626c8ac94c6de1ea3f3
 1	site	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#@ArrowFunction	fs.realpathSync	once	plain	45ea808b1c75a64187dff2bd
 1	site	potential-main	src/cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mts#discoverCodeRootAssetsFromMcpConfig	fs.existsSync	once	plain	92b10b98ad7493375db5e2f4

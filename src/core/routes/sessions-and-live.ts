@@ -404,7 +404,6 @@ async function runLiveStatus(request: SessionRequest) {
   const history = isAgyBackend ? api.getLiveHistory({ key, limit, resolveKey: k => liveKey(ctx, k) }) : [];
   let contacts = ctx.memContactsCache;
   try {
-    ctx.seedContactsCacheFromDisk();
     contacts = await Promise.race([
       ctx.getMemContactsCached(),
       new Promise<Contacts>((resolve) => setTimeout(() => resolve(ctx.memContactsCache), 600)),
@@ -416,7 +415,7 @@ async function runLiveStatus(request: SessionRequest) {
     ]);
   } catch (cause) {
     fallbackChannel.publish(
-      'routes.sessions-and-live:fallback:handleSessionsAndLiveRoutes.seedContactsCacheFromDisk', cause,
+      'routes.sessions-and-live:fallback:handleSessionsAndLiveRoutes.getMemContactsCached', cause,
     );
   }
   const { status, sessionNames } = ctx.buildLiveSessionDisplayPayload(rawStatus, history, contacts);
@@ -487,14 +486,13 @@ async function runLiveStream(request: SessionRequest) {
   const initHistory = isAgyBackend ? api.getLiveHistory({ key, limit, resolveKey: k => liveKey(ctx, k) }) : [];
   let initContacts = ctx.memContactsCache;
   try {
-    ctx.seedContactsCacheFromDisk();
     initContacts = await Promise.race([
       ctx.getMemContactsCached(),
       new Promise<Contacts>((resolve) => setTimeout(() => resolve(ctx.memContactsCache), 600)),
     ]);
   } catch (cause) {
     fallbackChannel.publish(
-      'routes.sessions-and-live:fallback:handleSessionsAndLiveRoutes.seedContactsCacheFromDisk', cause,
+      'routes.sessions-and-live:fallback:handleSessionsAndLiveRoutes.getMemContactsCached', cause,
     );
   }
   if (closed || res.writableEnded || res.destroyed) {

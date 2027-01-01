@@ -772,8 +772,10 @@ const IS_MAIN = (() => {
     return false;
   }
 })();
+import { closeOnStdioEnd } from './v5/mcp-stdio.js';
 if (IS_MAIN) {
   await sdk.connect(new StdioServerTransport());
+  closeOnStdioEnd(sdk);
 }
 
 import { fallbackChannel } from './runtime-paths.js';

@@ -59,6 +59,7 @@ type ContactPage = AddonReply & {
   wechatSelf?: { user_id: string };
 };
 type BuildVersion = Partial<{
+  installedAt: string;
   displayVersion: string;
   version: string;
   channel: string;
@@ -71,6 +72,8 @@ type BuildVersion = Partial<{
 type UpdateChannel = Partial<{ betaEnabled: boolean; channel: string; branch: string; betaBranch: string }>;
 type UpdateResult = AddonReply &
   Partial<{
+    bootAt: number;
+    ownerState: { attachedMcpClients?: { attachedAt?: number }[] };
     updaterConfig: UpdateChannel;
     channel: string;
     local: BuildVersion;

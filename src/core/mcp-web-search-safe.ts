@@ -184,6 +184,8 @@ server.registerTool(
 
 export { OPTIONAL_SESSION_META, server };
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+import { closeOnStdioEnd } from './v5/mcp-stdio.js';
 if (isMain) {
   await server.connect(new StdioServerTransport());
+  closeOnStdioEnd(server);
 }

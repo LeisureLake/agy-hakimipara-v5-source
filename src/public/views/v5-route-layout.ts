@@ -88,21 +88,16 @@ function revealConsoleSections(page: string, prevPage: string, target: string, i
       pageCascadeCleanup.get(el)?.();
       el.querySelectorAll?.<HTMLElement>('.is-stagger-pop').forEach((child) => pageCascadeCleanup.get(child)?.());
     }
-    el.hidden = isExtPage ? el.id !== 'extCapsulePage' : el.dataset.page !== page;
+    const hidden = isExtPage ? el.id !== 'extCapsulePage' : el.dataset.page !== page;
+    if (el.hidden !== hidden) el.hidden = hidden;
   });
   delete document.documentElement.dataset.routePending;
   // 紧跟在全局 [data-page] 切换后同步二级单焦点分栏与已连接自动收起状态，杜绝跨页泄漏与整页长墙堆叠
-  if (typeof window.syncOnboardingSectionVisibility === 'function') {
+  if ((target || !window.syncActivePageSubTabs) && typeof window.syncOnboardingSectionVisibility === 'function') {
     window.syncOnboardingSectionVisibility();
   }
   if (page === 'social-v2' && typeof setV2MainTab === 'function') {
-    if (
-      target === 'section-v2-factcheck' ||
-      target === 'section-v2-trpg' ||
-      target === 'section-v2-tabletop' ||
-      target === 'section-v2-qzone' ||
-      target === 'section-v2-idiom'
-    ) {
+    if (['section-v2-factcheck', 'section-v2-trpg', 'section-v2-tabletop', 'section-v2-qzone', 'section-v2-idiom'].includes(target)) {
       if (typeof setV2AddonTab === 'function') setV2AddonTab(target, { animate: false });
       setV2MainTab('addons', { animate: false });
     } else if (['v2OwnerProactivePage', 'v2FriendProactivePage', 'v2GroupProactivePage', 'v2FeatureHub'].includes(target)) {
@@ -162,7 +157,6 @@ function revealConsoleSections(page: string, prevPage: string, target: string, i
 
 function markActiveNavigation(page: string) {
   syncLiquidBottomDock(page);
-  const activeNav: { button: HTMLElement | null } = { button: null };
   const primaryNavRoot = document.getElementById('mainNav') as RouteNav;
   (primaryNavRoot && typeof primaryNavRoot.querySelectorAll === 'function'
     ? primaryNavRoot.querySelectorAll<SegmentTrack>('[data-view]')
@@ -172,44 +166,28 @@ function markActiveNavigation(page: string) {
     button.classList.toggle('active', selected);
     if (selected) {
       button.setAttribute('aria-current', 'page');
-      activeNav.button = button;
     } else {
       button.removeAttribute('aria-current');
     }
   });
-  const activePrimaryNavBtn = activeNav.button;
-  if (
-    activePrimaryNavBtn &&
-    typeof window !== 'undefined' &&
-    Number(window.innerWidth) > 0 &&
-    window.innerWidth <= 860
-  ) {
-    const navEl = document.getElementById('mainNav') as RouteNav;
-    if (navEl && (Number(navEl.scrollWidth) || 0) > (Number(navEl.clientWidth) || 0) + 4) {
-      const targetLeft = Math.max(
-        0,
-        Math.round(
-          (Number(activePrimaryNavBtn.offsetLeft) || 0) +
-            (Number(activePrimaryNavBtn.offsetWidth) || 0) * 0.5 -
-            (Number(navEl.clientWidth) || 0) * 0.5,
-        ),
-      );
-      const reduced = Boolean(
-        (__reducedMotionQuery && __reducedMotionQuery.matches) ||
-        document.documentElement?.classList?.contains('spring-reduced-motion'),
-      );
-      if (typeof navEl.scrollTo === 'function' && window.__allViewsBootstrapped && !reduced) {
-        navEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
-      } else {
-        navEl.scrollLeft = targetLeft;
-      }
-      if (window.__lgHorizontalScrollMask?.syncElement) {
-        window.__lgHorizontalScrollMask.syncElement(navEl);
-      }
-    }
-  }
   if (typeof window.onConsolePageChangedForSidebar === 'function') {
     window.onConsolePageChangedForSidebar(page);
+  }
+}
+
+// Keep the selected item visible across portrait/desktop layout changes.
+function revealActiveNavItem(nav: RouteNav, button: HTMLElement, pos: {x: number; y: number}, immediate: boolean) {
+  const horizontal = window.innerWidth <= 860;
+  if (horizontal && nav.scrollWidth > nav.clientWidth + 4) {
+    const left = Math.max(0, Math.round(pos.x + (button.offsetWidth - nav.clientWidth) / 2));
+    if (!immediate && typeof nav.scrollTo === 'function' && window.__allViewsBootstrapped && !navMotionReduced()) {
+      nav.scrollTo({ left, behavior: 'smooth' });
+    } else nav.scrollLeft = left;
+    window.__lgHorizontalScrollMask?.syncElement?.(nav);
+  } else if (!horizontal && nav.clientHeight) {
+    const bottom = pos.y + button.offsetHeight;
+    if (pos.y < nav.scrollTop) nav.scrollTop = Math.max(0, pos.y - 4);
+    else if (bottom > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom + 4 - nav.clientHeight;
   }
 }
 

@@ -189,6 +189,7 @@ type QzonePreferences = Partial<{
 }>;
 type QzoneStatus = {
   cliOnly?: boolean;
+  cliMedia?: boolean;
   config?: QzonePreferences;
   credential?: { ready?: boolean; uin?: string; mode?: string };
   ledger?: Partial<{
@@ -305,14 +306,14 @@ function renderQzoneBadges(data: QzoneStatus) {
     authBadge.className = cred.ready ? 'pill g' : 'pill';
   }
 }
-function renderQzoneEngineLimits(cliOnly = false) {
+function renderQzoneEngineLimits(cliOnly = false, cliMedia = false) {
   const notice = document.getElementById('qzCliOnlyNotice');
   if (notice) notice.hidden = !cliOnly;
   for (const id of ['qzPostAgent', 'qzPostNativeImage', 'qzBrowseMain']) {
     const field = document.getElementById(id) as HTMLInputElement | null;
     if (!field) continue;
     // Existing opt-ins must stay visible and revocable on a CLI-only server.
-    field.disabled = cliOnly && !field.checked;
+    field.disabled = cliOnly && !cliMedia && !field.checked;
     if (cliOnly) field.setAttribute('aria-describedby', 'qzCliOnlyNotice');
     else field.removeAttribute('aria-describedby');
     window.__lgToggleEngine?.syncInput?.(field);
@@ -388,7 +389,7 @@ function renderQzoneSnapshot(data: QzoneStatus = {}, { fillForm = false } = {}) 
       if (typeof window !== 'undefined') window.__qzHydratingForm = false;
     }
   }
-  renderQzoneEngineLimits(data.cliOnly);
+  renderQzoneEngineLimits(data.cliOnly,data.cliMedia);
 }
 
 async function refreshQzoneBrowseHistory(selectedId?: string, requestId?: string | null) {

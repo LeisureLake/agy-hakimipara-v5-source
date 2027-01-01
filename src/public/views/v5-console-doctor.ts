@@ -61,12 +61,23 @@ async function doctorSupplement(report: V2DoctorReply, manual: boolean): Promise
     : installed.some(ext => ext.enabled) ? '正常' : '未启用';
   const value = String(version?.local?.version || '');
   const valid = /^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/.test(value);
+  function activationAdvice(status: UpdateResult | null) {
+    const installed = Date.parse(status?.local?.installedAt || '');
+    const before = (at?: number) => Number(at) > 0 && Number(at) < installed;
+    if (before(status?.bootAt)) return '桥接启动早于安装。空闲时重启桥接并重开相关宿主窗口。';
+    const clients = status?.ownerState?.attachedMcpClients;
+    if (Array.isArray(clients) && clients.some(c => before(c?.attachedAt))) {
+      return 'MCP 控制台接入早于安装。请保存工作并重开相关宿主窗口。';
+    }
+    return '';
+  }
+  const advice = activationAdvice(version);
   const storage = report.storageStatus === 'low' ? '故障' : report.storageStatus === 'ok' ? '正常' : '未检测';
   return [
     {label:'桥接响应',result:'正常',hint:'本地体检接口可用，不代表 QQ 已登录。',page:'operations',target:'section-maintenance'},
     {label:'存档磁盘',result:storage,hint:'检查数据盘可用空间，至少预留 150 MB。升级备份可能需要更多。',page:'operations',target:'section-maintenance'},
     {label:'插件加载',result:pluginState,hint:'检查已启用扩展和加载错误。',page:'operations',target:'section-extensions'},
-    {label:'本地版本',result:valid ? '正常' : '未检测',hint:valid ? value + ' · 未查询远端。' : '点击全面体检重读本地版本。',page:'operations',target:'section-maintenance'},
+    {label:'本地版本',result:advice ? '待重启' : valid ? '正常' : '未检测',hint:advice || (valid ? value + ' · 未查询远端。' : '点击全面体检重读本地版本。'),page:'operations',target:'section-maintenance'},
   ];
 }
 

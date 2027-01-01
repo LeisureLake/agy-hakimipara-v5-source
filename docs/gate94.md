@@ -140,3 +140,11 @@ inOrder 是多个模块复用的任务队列。本轮这四个队列调用点只
 人工核对 blocking94.tsv 的三条旧边和六条新边。原 runQueuedMember 的计时器和 heartbeatTask 调用移至 withTaskHeartbeat，原 finishNightlyMember 调用移至其回调。runQueuedMember 与慢队列的睡眠归纳、死信重放共用同一处理函数。慢队列串行取任务，不并发开启多个心跳。原 SQLite 语句仍是按任务 ID、running 状态和 attempts 限定的一次更新时间写入。新增的两种任务运行超过 30 秒时会产生额外写入，不在每条消息上执行，不跨模型等待持有事务。
 
 测试 tools/audit-issues126.test.mjs 用模拟时钟验证抛错后清理，不能推断磁盘锁等待为零。仍有 SQLite 同步写的风险。若提高频率、改为并行、增加语句或变更 SQLite 等待策略应撤销该核定并实测。安装清单仅加入 sleep-knowledge.js，第 284 点路径校验逻辑未变，按实际编译产物重新采样。
+
+## 第 128 轮 · 进程指纹与空间命令行
+
+手工复核两条消失与两条新增的间接边。版本请求过去经 handleUsageAndSystemRoutes → handleVersion → computeBridgeCodeFingerprint 读取安装目录。现在由 createUsageAndSystemRoutes 装配时捕获一次，避免同版本替换磁盘后旧进程报告为新版本。需在重启后重新捕获。audit-process128 在临时目录模拟替换并校验。
+
+另一条边是 qzoneCliTurn 回调 → executeAgyCliPrintTurn。仅在选用 CLI 且发起空间任务时复用现有命令行执行器，涉及可执行文件解析与运行目录初始化。策略文件和媒体访问走异步路径。没有给普通 QQ 收发增加 CLI 探测。audit-qzone128 验证隔离与取消，不代表外部 CLI 的启动延迟已实测。若将来用于每条消息或改变二进制解析路径，需重新取证。回滚任一改动时同步恢复其调用链记录，预算、检查器和排除规则保持不变。
+
+原版七文件 OneBot 安装不会复制单独的 v5/mcp-stdio.js。packageClient 将该构建期依赖与现有两个内部模块一起内联，文件读取的根目录从 dist/core/onebot-mcp 调整为 dist/core，匹配集合从两个明确文件变为三个。已人工核对此处构建期 readFileSync 的签名替换，运行中不新增读取。原测第 14、42 组及 audit-process128 核验单独分发。

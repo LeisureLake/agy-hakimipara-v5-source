@@ -191,7 +191,7 @@ export function createQzoneRoutes(ctx: Context) {
     if (req.method === 'GET' && url.pathname === '/api/qzone/status') {
       const verify = url.searchParams.get('verify') === '1';
       const snap = await qzoneClient.getStatusSnapshot({ verifyCookie: verify });
-      sendJson({ ok: true, ...snap, cliOnly: qzoneCliOnly(liveCfg.agy) });
+      sendJson({ ok: true, ...snap, cliMedia: true, cliOnly: qzoneCliOnly(liveCfg.agy) });
       return true;
     }
 
@@ -372,7 +372,7 @@ async function postQzoneConfig({ readBody, ctx, qzoneClient, sendJson }: RouteIn
   sendJson({
     ok: true,
     ...snap,
-    cliOnly: qzoneCliOnly((ctx.getCfg?.() ?? ctx.cfg)?.agy),
+    cliMedia: true, cliOnly: qzoneCliOnly((ctx.getCfg?.() ?? ctx.cfg)?.agy),
     config: maskQzoneConfig(next),
     mcpRefreshed: Boolean(mcpRefresh?.ok),
   });

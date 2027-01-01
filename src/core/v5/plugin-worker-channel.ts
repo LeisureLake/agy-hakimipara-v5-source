@@ -39,7 +39,7 @@ function groupHelpers(callHostReadOnly: (method: string, params: Data, fallback:
   }
 
   function attachWorkerGroupHelpers(rawCtx?: Data) {
-    const base = isPlainObject(rawCtx) ? rawCtx : {};
+    const { recapLease, ...base } = isPlainObject(rawCtx) ? rawCtx : {};
     const groupSessionKey = parseWorkerGroupSessionKey(base.sessionKey);
     return {
       ...base,
@@ -54,6 +54,13 @@ function groupHelpers(callHostReadOnly: (method: string, params: Data, fallback:
         if (!groupSessionKey) return [];
         const res = await callHostReadOnly('getGroupMembers', { sessionKey: groupSessionKey }, []);
         return Array.isArray(res) ? res : [];
+      },
+      getGroupRecapStats: async (opts?: Data) => {
+        if (!groupSessionKey || !recapLease) return null;
+        const {startMs,endMs,topMembers,maxFacts} = opts ?? {};
+        return callHostReadOnly('getGroupRecapStats', {
+          sessionKey: groupSessionKey, recapLease, startMs, endMs, topMembers, maxFacts,
+        }, null);
       },
     };
   }

@@ -22,7 +22,7 @@ import {
   describeBrowseError,
 } from './v5-companion-contracts.js';
 
-import { qzoneAgent, qzoneCliOnly, qzonePhotos, judgeQzone, type QzoneModel } from '../v5/qzone-media.js';
+import { qzoneMain, qzoneCliOnly, qzonePhotos, judgeQzone, type QzoneModel } from '../v5/qzone-media.js';
 import { createChannelRuntime } from './v5-companion-generic.js';
 import {
   createMemoryTasks,
@@ -94,7 +94,7 @@ export function assembleCompanionAndSlowRuntime(services: CompanionInputs) {
     agyDailySchedule,
   );
   const runAutonomousQzoneBrowse = createQzoneBrowseRunner({
-    qzoneClient,
+    ROOT, qzoneClient,
     getCfg,
     getSocialV2,
     getSemanticAux,
@@ -188,11 +188,11 @@ function recordBrowseAction(
 const BROWSE_REASONS = ['值得捧场', '有趣日常', '晒图', '广告', '抽奖', '刷屏', '不适合点赞', '其他'];
 
 type BrowseDependencies = Required<BrowsePorts>;
-function createBrowseModel({ getCfg, getSemanticAux, qzoneClient, log }: BrowseDependencies) {
+function createBrowseModel({ ROOT, getCfg, getSemanticAux, qzoneClient, log }: BrowseDependencies) {
   const feedRetryCounts = new Map<string, number>();
   async function browseAux(force = false) {
     if(getCfg().liteRuntime) return null;
-    if(normalizeQzoneConfig(getCfg().qzone).browseMain) return qzoneAgent(getCfg().agy?.model || '');
+    if(normalizeQzoneConfig(getCfg().qzone).browseMain) return qzoneMain(getCfg().agy,ROOT);
     const sc = getCfg().semanticAux || {};
     const base = String(sc.openaiBaseUrl || '').trim();
     const auxReady =
@@ -304,7 +304,6 @@ function createBrowseRound(
   function livePolicy(uin?: string, selfUin = feedRes.selfUin) {
     if (!isCurrent()) return null;
     const current = normalizeQzoneConfig(getCfg().qzone);
-    if (current.browseMain && qzoneCliOnly(getCfg().agy)) return null;
     if (getCfg().liteRuntime || current.browseMain!==qCfg.browseMain || current.browseVision!==qCfg.browseVision) return null;
     if (!current.enabled || (!force && (!current.autoBrowseEnabled || getSocialV2().paused))) return null;
     if (uin && !isQzoneFriendAllowed(uin, current, selfUin)) return null;
@@ -726,8 +725,10 @@ function createBrowser(engine: BrowseEngine) {
     if (!force && (!qCfg.autoBrowseEnabled || getSocialV2().paused)) {
       return { ok: false, skipped: true, error: '未开启自主刷空间互动或全局暂停中' };
     }
-    if (qCfg.browseMain && qzoneCliOnly(getCfg().agy))
-      return {ok:false, skipped:true, error:'agy-cli 模式不支持桌面主模型巡检，请取消主模型巡检或切换桌面引擎'};
+    const cli = qCfg.browseMain && qzoneCliOnly(getCfg().agy);
+    if (cli && !engine.ROOT) return {ok:false,skipped:true,error:'agy-cli 缺少隔离任务目录'};
+    const active = isCurrent;
+    isCurrent = () => active() && (!qCfg.browseMain || cli===qzoneCliOnly(getCfg().agy));
     const ledger = qzoneClient.getLedgerSummary(nowMs);
     if (ledger.pausedReason) {
       return {
@@ -753,7 +754,7 @@ function createBrowser(engine: BrowseEngine) {
     }
 
     const fallbackLike =
-      qCfg.fallbackLikeOnAuxError && ['like_only', 'like_and_comment'].includes(qCfg.interactStrategy);
+      !cli && qCfg.fallbackLikeOnAuxError && ['like_only', 'like_and_comment'].includes(qCfg.interactStrategy);
     const aux = await browseAux();
     run.configuredModel = browseModelLabel(getCfg(),qCfg);
     if (!isCurrent()) return { ok: false, skipped: true, error: '本轮巡检已取消' };
@@ -804,7 +805,7 @@ function createBrowser(engine: BrowseEngine) {
 }
 // 定时巡检与控制台试刷共用同一个执行器，状态仅属于当前 Bridge 实例。
 export function createQzoneBrowseRunner({
-  qzoneClient,
+  ROOT, qzoneClient,
   getCfg,
   getSocialV2,
   getSemanticAux,
@@ -817,7 +818,7 @@ export function createQzoneBrowseRunner({
   log = () => {},
 }: BrowsePorts) {
   const ports = {
-    qzoneClient,
+    ROOT, qzoneClient,
     getCfg,
     getSocialV2,
     getSemanticAux,

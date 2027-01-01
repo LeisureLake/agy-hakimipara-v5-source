@@ -249,6 +249,7 @@ export type Qzone = ReturnType<typeof createQzoneClient> & {
 };
 export type BrowsePorts = Pick<
   Ports,
+  | 'ROOT'
   | 'getCfg'
   | 'getSocialV2'
   | 'getSemanticAux'

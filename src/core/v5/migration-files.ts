@@ -407,12 +407,16 @@ function samePermissions(a: fs.Stats, b: fs.Stats) {
 }
 
 const retainedLimit = 16;
+const smallDeckLimit = 64;
 
 function retainedNames(actual: string[], names: string[]) {
   const expected = new Set(names);
   const other = actual.filter(name => !expected.has(name));
   if (other.length === 0) return other;
-  if (other.length > retainedLimit || other.length * 2 > names.length) return;
+  // For a small collection the entire directory has a fixed recheck bound.
+  // Keep the stricter spare-file limit for large or mainly unrelated collections.
+  if (names.length + other.length > smallDeckLimit &&
+      (other.length > retainedLimit || other.length * 2 > names.length)) return;
   const keys = new Set(names.map(name => name.normalize('NFC').toLowerCase()));
   for (const name of other) {
     const key = name.normalize('NFC').toLowerCase();

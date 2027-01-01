@@ -240,13 +240,13 @@ function syncLiquidBottomDock(page?: string) {
       if (bar.parentNode !== host) {
         host.appendChild(bar);
       }
-      bar.classList?.add('lg-bottom-dock');
+      if (!bar.classList?.contains('lg-bottom-dock')) bar.classList?.add('lg-bottom-dock');
       const show = spec.page === activePage && (typeof spec.isVisible === 'function' ? spec.isVisible() : true);
-      bar.hidden = !show;
+      if (bar.hidden !== !show) bar.hidden = !show;
       bar.classList?.toggle('is-dock-active', show);
       if (show) activeDockBar = bar;
     }
-    host.hidden = !activeDockBar;
+    if (host.hidden !== !activeDockBar) host.hidden = !activeDockBar;
     if (document.documentElement?.dataset) {
       document.documentElement.dataset.lgHasBottomDock = activeDockBar ? '1' : '0';
     }
@@ -698,8 +698,21 @@ function navMotionReduced() {
   return Boolean(__reducedMotionQuery?.matches || document.documentElement?.classList?.contains('spring-reduced-motion'));
 }
 
+function navSpringCoefficients(st: Pick<NavThumbState, 'dragging' | 'fromDrag' | 'travelDir'>, noMag: boolean) {
+  const kLead = st.dragging ? 920 : st.fromDrag ? 520 : 560;
+  const cLead = st.dragging ? 60.66 : st.fromDrag ? 36.49 : 47.33;
+  const lead: [number, number] = [kLead, cLead];
+  const trail: [number, number] = noMag || st.dragging ? lead : st.fromDrag ? [330, 29.5] : [320, 35.78];
+  const movingDown = st.travelDir >= 0;
+  return { movingDown, top: movingDown ? trail : lead, bottom: movingDown ? lead : trail };
+}
+
 function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
   function stepSpring(ts: number) {
+    if (ts > st.lastTs && ts - st.lastTs < 3.8) {
+      st.raf = requestAnimationFrame(stepSpring);
+      return;
+    }
     st.raf = 0;
     const dt = st.lastTs ? Math.min(0.032, Math.max(0.001, (ts - st.lastTs) / 1000)) : 0.016;
     st.lastTs = ts;
@@ -717,15 +730,7 @@ function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
       st.vy = -stretchSpeed;
       st.vy2 = stretchSpeed;
     }
-    const kLead = st.dragging ? 920 : st.fromDrag ? 520 : 560;
-    const cLead = st.dragging ? 60.66 : st.fromDrag ? 36.49 : 47.33;
-    const kTrail = noMag || st.dragging ? kLead : st.fromDrag ? 330 : 320;
-    const cTrail = noMag || st.dragging ? cLead : st.fromDrag ? 29.5 : 35.78;
-    const movingDown = st.travelDir >= 0;
-    const kTop = movingDown ? kTrail : kLead;
-    const cTop = movingDown ? cTrail : cLead;
-    const kBot = movingDown ? kLead : kTrail;
-    const cBot = movingDown ? cLead : cTrail;
+    const { movingDown, top: [kTop, cTop], bottom: [kBot, cBot] } = navSpringCoefficients(st, noMag);
     const kBox = 520;
     const cBox = 45.6;
 
@@ -828,6 +833,7 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
     st.hiddenWhileInactive = false;
     if (thumb.style.opacity === '0') thumb.style.opacity = '';
     const pos = getNavOffset(btn);
+    if (typeof revealActiveNavItem === 'function') revealActiveNavItem(nav, btn, pos, immediate);
     if (collapsedLabel) {
       // 吸附到折叠后的分组标题栏时，保持与标准 .nav-item 一致的舒展尺寸并垂直居中包裹，避免滑块变扁切字
       const refItem = nav.querySelector?.<HTMLElement>('.nav-item:not([hidden])');
@@ -892,9 +898,7 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
   bindNavDrag(nav, st, sync, getNavOffset, stepSpring);
   // A page switch can change the scrollbar and sidebar width in the first frame.
   // Re-measure the target without cancelling an in-flight spring.
-  const syncNavLayout = () => {
-    if (!st.pressing && !st.dragging) sync({ immediate: !st.raf });
-  };
+  const syncNavLayout = () => sync({ immediate: !st.raf });
   window.addEventListener?.('resize', syncNavLayout);
   if (typeof ResizeObserver === 'function') {
     try {

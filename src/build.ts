@@ -108,14 +108,14 @@ function packageClient(file: string, input: string) {
   const source = readFileSync(input, 'utf8');
   if (file !== 'src/mcp-onebot-safe.js') return source;
   const linked = new Set<string>();
-  const code = source.replace(/^import .* from '\.\/onebot-mcp\/(tool-contract|tool-registry)\.js';$/gm, (_, name: string) => {
+  const code = source.replace(/^import .* from '\.\/(onebot-mcp\/(?:tool-contract|tool-registry)|v5\/mcp-stdio)\.js';$/gm, (_, name: string) => {
     linked.add(name);
-    return readFileSync(resolve('dist/core/onebot-mcp', name + '.js'), 'utf8')
+    return readFileSync(resolve('dist/core', name + '.js'), 'utf8')
       .replace("import { z } from 'zod';", '')
       .replace("from './runtime-config-and-http.js'", "from './onebot-mcp/runtime-config-and-http.js'")
       .replace(/^export function /gm, 'function ');
   });
-  if (linked.size !== 2) throw Error('OneBot 内部模块打包不完整');
+  if (linked.size !== 3) throw Error('OneBot 内部模块打包不完整');
   return code;
 }
 
@@ -128,6 +128,8 @@ import { developerMarkdownKit } from './developer-guide.js';
 const guideFile='public/views/hakimipara-ai.md';
 import { officialPackages } from './official-packages.js';
 const bundled = await officialPackages();
+for (const name of ['scripts/qzone-cli.test.mjs','scripts/qzone-cli-live.mjs'])
+  bundled.set(name,await readFile('resources/'+name));
 const generatedAssets = [guideFile,...[...bundled.keys()].filter(name=>!files.includes(name))];
 import { developerAssets, writeDeveloperView } from './developer-kit.js';
 const internalModule = (file: string) => file === 'public/views/market-developer.js' || file === 'src/memory/mentioned-members.js' ||
@@ -374,7 +376,7 @@ for (const file of [...outputFiles, ...additions.keys(), ...generatedAssets]) {
   const input =
     additions.get(file) ?? replacements.get(file) ?? resolve(standalone ? 'resources' : 'compat', file);
   const archive = bundled.get(file);
-  if (archive && (standalone || file.endsWith('.zip'))) {
+  if (archive && (standalone || file.endsWith('.zip') || file.startsWith('scripts/qzone-cli'))) {
     await writeFile(out,archive);
     continue;
   }
