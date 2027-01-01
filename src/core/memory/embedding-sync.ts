@@ -1,4 +1,4 @@
-import {publicKnowledgeFilter} from '../v5/sleep-knowledge.js';
+import {publicKnowledgeFilter,supportsKnowledgeChecks} from '../v5/sleep-knowledge.js';
 type SqlArg = number | string | Uint8Array;
 type Fact = { content: string; id: number; prev_model?: string };
 type StatsRow = { model: string; dim: number; count: number };
@@ -153,6 +153,7 @@ export function createEmbeddingSyncMethods({
   invalidateVector = () => {},
 }: Options) {
   const { upsertFactEmbedding, getEmbeddingStats } = createEmbeddingStore({ db, isClosed, invalidateVector });
+  const eligible = supportsKnowledgeChecks(db) ? publicKnowledgeFilter('f') : "f.kind <> 'llm_sleep'";
   async function syncMissingEmbeddings({
     embedFn = null,
     modelName = '',
@@ -173,7 +174,7 @@ export function createEmbeddingSyncMethods({
           `
         SELECT f.id, f.content, e.model AS prev_model FROM memory_facts f
         LEFT JOIN memory_embeddings e ON f.id = e.fact_id
-        WHERE ${publicKnowledgeFilter("f")} AND f.archived = 0 AND NOT (f.kind = 'habit' AND f.category = '候选习惯')
+        WHERE ${eligible} AND f.archived = 0 AND NOT (f.kind = 'habit' AND f.category = '候选习惯')
         ORDER BY f.importance DESC, f.updated_at DESC
         LIMIT ?
       `,
@@ -185,7 +186,7 @@ export function createEmbeddingSyncMethods({
           `
         SELECT f.id, f.content, e.model AS prev_model FROM memory_facts f
         LEFT JOIN memory_embeddings e ON f.id = e.fact_id
-        WHERE ${publicKnowledgeFilter("f")} AND f.archived = 0 AND NOT (f.kind = 'habit' AND f.category = '候选习惯') AND (e.fact_id IS NULL OR COALESCE(e.model, '') <> ?)
+        WHERE ${eligible} AND f.archived = 0 AND NOT (f.kind = 'habit' AND f.category = '候选习惯') AND (e.fact_id IS NULL OR COALESCE(e.model, '') <> ?)
         ORDER BY CASE WHEN e.fact_id IS NULL THEN 0 ELSE 1 END, f.importance DESC, f.updated_at DESC
         LIMIT ?
       `,
@@ -197,7 +198,7 @@ export function createEmbeddingSyncMethods({
           `
         SELECT f.id, f.content, e.model AS prev_model FROM memory_facts f
         LEFT JOIN memory_embeddings e ON f.id = e.fact_id
-        WHERE ${publicKnowledgeFilter("f")} AND f.archived = 0 AND NOT (f.kind = 'habit' AND f.category = '候选习惯') AND e.fact_id IS NULL
+        WHERE ${eligible} AND f.archived = 0 AND NOT (f.kind = 'habit' AND f.category = '候选习惯') AND e.fact_id IS NULL
         ORDER BY f.importance DESC, f.updated_at DESC
         LIMIT ?
       `,

@@ -1,4 +1,4 @@
-import { publicKnowledgeFilter, sleepFactWriter } from '../v5/sleep-knowledge.js';
+import { publicKnowledgeFilter, supportsKnowledgeChecks, sleepFactWriter } from '../v5/sleep-knowledge.js';
 import type { Id, Row, Fact, Group, Events, Consolidate, Ports } from './wiki-dlq-and-relations-contracts.js';
 export type { Row, Fact, Group, Ports } from './wiki-dlq-and-relations-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
@@ -275,7 +275,7 @@ function createGroups({ isClosed, expandQqCompatibleScopes, db, writeAudit }: Se
     const facts = db
       .prepareCached<Fact>(
         `
-      SELECT * FROM memory_facts WHERE ${publicKnowledgeFilter()} AND scope IN (${scopePlaceholders}) AND archived = 0 AND COALESCE(visibility, 'public') <> 'dm'
+      SELECT * FROM memory_facts WHERE ${publicKnowledgeFilter('',supportsKnowledgeChecks(db))} AND scope IN (${scopePlaceholders}) AND archived = 0 AND COALESCE(visibility, 'public') <> 'dm'
       ORDER BY importance DESC, updated_at DESC LIMIT 120
     `,
       )
@@ -283,7 +283,7 @@ function createGroups({ isClosed, expandQqCompatibleScopes, db, writeAudit }: Se
     const archivedFacts = db
       .prepareCached<Fact>(
         `
-      SELECT * FROM memory_facts WHERE ${publicKnowledgeFilter()} AND scope IN (${scopePlaceholders}) AND archived = 1 AND COALESCE(visibility, 'public') <> 'dm'
+      SELECT * FROM memory_facts WHERE ${publicKnowledgeFilter('',supportsKnowledgeChecks(db))} AND scope IN (${scopePlaceholders}) AND archived = 1 AND COALESCE(visibility, 'public') <> 'dm'
       ORDER BY updated_at DESC LIMIT 80
     `,
       )
@@ -399,7 +399,7 @@ function createConflicts({ isClosed, db, archiveFact, writeAudit, markHasSuperse
     const st = String(status || 'pending').trim();
     const visible = `SELECT c.* FROM memory_conflicts c
       JOIN memory_facts l ON l.id=c.left_fact_id JOIN memory_facts r ON r.id=c.right_fact_id
-      WHERE ${publicKnowledgeFilter('l')} AND ${publicKnowledgeFilter('r')}`;
+      WHERE ${publicKnowledgeFilter('l',supportsKnowledgeChecks(db))} AND ${publicKnowledgeFilter('r',supportsKnowledgeChecks(db))}`;
     const rows =
       st === 'all'
         ? db

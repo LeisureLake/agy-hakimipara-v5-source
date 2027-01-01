@@ -1,8 +1,9 @@
-import {publicKnowledgeFilter} from '../v5/sleep-knowledge.js';
+import {publicKnowledgeFilter,supportsKnowledgeChecks} from '../v5/sleep-knowledge.js';
 const groupKnowledge = Object.freeze({plain:publicKnowledgeFilter(),fts:publicKnowledgeFilter('f')});
 const privateKnowledge = Object.freeze({plain:publicKnowledgeFilter('',false),fts:publicKnowledgeFilter('f',false)});
 import type { buildClusterWhereSql } from './sqlite-identity-and-epochs.js';
 interface ScopePorts {
+  db?:object;
   expandQqCompatibleScopes(scope: string): string[];
   findIdentityLink(uid: string, wechat: boolean): { wechat: string; qq: string; isOwner: boolean } | null;
   buildClusterWhereSql: typeof buildClusterWhereSql;
@@ -12,12 +13,14 @@ interface ScopePorts {
 type Interop = { ownerQq?: string; ownerQQ?: string; ownerWechatId?: string };
 // Shared by lexical search, hybrid search and the final visibility check.
 export function createRecallScope({
+  db,
   expandQqCompatibleScopes,
   findIdentityLink,
   buildClusterWhereSql,
   resolveOwnerQq,
   resolveOwnerWechatId,
 }: ScopePorts) {
+  const allowed = db && supportsKnowledgeChecks(db) ? groupKnowledge : privateKnowledge;
   function isPrivateMemoryScope(rawScope = '') {
     const s = String(rawScope || '').trim();
     return /^desktop:pet$/i.test(s) || /^(?:(?:qq|wechat):)?private:/i.test(s);
@@ -30,7 +33,7 @@ export function createRecallScope({
     ownerInterop: Interop | null = null,
   ) {
     const sc = String(rawScope || '').trim();
-    const knowledge = isPrivate ? privateKnowledge : groupKnowledge;
+    const knowledge = isPrivate ? privateKnowledge : allowed;
     const baseScopes =
       sc && sc !== 'global'
         ? [...expandQqCompatibleScopes(/^desktop:pet$/i.test(sc) ? 'desktop:pet' : sc), 'global']

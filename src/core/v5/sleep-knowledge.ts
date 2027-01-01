@@ -120,9 +120,15 @@ export function isPublicDefinition(key:unknown,content:unknown) {
   return typeof key==='string' && key.startsWith('知识.') && key.length>=5 && key.length<=17 &&
     typeof content==='string' && definition(key.slice(3),content);
 }
+// A bare 4.9 adapter may expose neither SQLite UDFs nor the full facts schema.
+const checkedConnections=new WeakSet<object>();
+export function supportsKnowledgeChecks(db:object) {
+  return checkedConnections.has(db);
+}
 export function bindKnowledgeChecks(db:DatabaseSync) {
   db.function('public_definition',{deterministic:true},(key,content)=>
     Number(isPublicDefinition(key,content)));
+  checkedConnections.add(db);
 }
 export function publicKnowledgeFilter(alias='',includeAuto=true) {
   const p=alias ? alias+'.' : '';
