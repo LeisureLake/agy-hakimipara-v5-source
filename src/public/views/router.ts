@@ -795,6 +795,7 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
 ) {
   const {renderThumb, resetOverlap, hideLive, refreshCachedNavBtns} = paint;
   function sync({ immediate = false, fromDrag = false } = {}) {
+    if (st.pressing || st.dragging) return;
     const rawBtn = getActiveBtn();
     const collapsedGroup = rawBtn?.closest?.<HTMLElement>('.nav-module-group.is-collapsed');
     const collapsedLabel = collapsedGroup && collapsedGroup.querySelector?.<HTMLElement>(':scope > .nav-label');

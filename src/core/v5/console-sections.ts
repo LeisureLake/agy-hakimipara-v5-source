@@ -96,6 +96,7 @@ const MCP_SLIM_SECTIONS = [
   'section-config-migration',
   'section-bot-permissions',
   'section-onboarding-checklist',
+  'section-sqlite-memory',
 ];
 
 /**
