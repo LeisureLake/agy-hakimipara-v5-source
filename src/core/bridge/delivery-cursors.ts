@@ -216,8 +216,9 @@ function createCursorState({
 
   function advance(id: string, turn: string | number, seq: unknown, delivered: boolean) {
     if (!id || !turn) return;
+    const originalKey = reverse.get(id);
     return inOrder(DELIVERY_CURSOR_FILE, async () => {
-      if (!reverse.has(id)) return;
+      if (!originalKey || reverse.get(id) !== originalKey) return;
       const old = uncommitted.get(id) ?? deliveryCursors.get(id);
       const current = old ? { ...old } : { deliveredTurn: '', deliveredSeq: -1, inflightTurn: '', inflightSeq: -1 };
       const value = String(turn);
@@ -330,6 +331,10 @@ function createTurnReader(
   }
   return { completedTurnsFromRecords };
 }
+function hasDelivery(cursor: Cursor | undefined) {
+  return cursor && (cursor.deliveredTurn || cursor.deliveredSeq >= 0);
+}
+
 function selectMissedTurns(completed: Turn[], cursor: Cursor | undefined) {
   if (!cursor) return null;
   const sequenced = completed.every(turn => turn.endSeq >= 0);
@@ -416,12 +421,13 @@ function createReplay(
     if (completed.length === 0) return;
 
     await flushSession(sessionId);
-    const current = () => reverse.get(sessionId) === key && isCurrentSession(key, sessionId) && getCurrentMode() === currentMode;
+    const bound = () => reverse.get(sessionId) === key && isCurrentSession(key, sessionId);
+    const current = () => bound() && getCurrentMode() === currentMode;
     if (!current()) return;
     const cursor = deliveryCursors.get(sessionId);
     const missed = selectMissedTurns(completed, cursor);
     if (missed == null) {
-      if (!cursor?.deliveredTurn && !(cursor && cursor.deliveredSeq >= 0)) {
+      if (!hasDelivery(cursor)) {
         const last = completed[completed.length - 1]!;
         await markTurnDelivered(sessionId, last.turn, last.endSeq);
         log(`重连快照：初始化 ${key} 的交付游标（跳过窗口内 ${completed.length} 个历史回合）`);
@@ -435,6 +441,8 @@ function createReplay(
       if (plain !== null) {
         log(`重连补发断线期间完成的回复 (${key}, turn ${turn.turn}, seq ${turn.endSeq}, ${plain.length} 字)`);
         const receipt = await sendToQQ(key, plain, { ai: true });
+        // A receipt belongs to the original conversation, even if the host reused its id.
+        if (!bound()) return;
         const delivered = typeof receipt === 'boolean' ? receipt : lastSendSucceeded(key);
         if (!delivered) {
           log(`重连补发发送失败，保留游标以便下次重连重试 (${key}, turn ${turn.turn})`);
