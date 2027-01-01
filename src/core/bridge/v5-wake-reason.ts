@@ -165,6 +165,7 @@ export function renderWakeReason(services: Pick<WakeServices,
   return Object.assign(turn, { resultPrompt });
 }
 export type RenderWakeReasonResult = ReturnType<typeof renderWakeReason>;
+const NON_CHAT_REASONS = new Set(['poke', 'group_increase', 'fact_check', 'fact_check_auto', 'idiom_analyze']);
 export function applyChatStyle(services: Pick<WakeServices, 'cfg' | 'sqliteMemory' | 'roleForWake'>, turn: RenderWakeReasonResult) {
   const { cfg, sqliteMemory, roleForWake } = services;
   const {
@@ -180,13 +181,7 @@ export function applyChatStyle(services: Pick<WakeServices, 'cfg' | 'sqliteMemor
     st,
   } = turn;
   let { resultPrompt } = turn;
-  const isOrdinaryChatWake =
-    !isTimerWakeReason(reason) &&
-    reason !== 'poke' &&
-    reason !== 'group_increase' &&
-    reason !== 'fact_check' &&
-    reason !== 'fact_check_auto' &&
-    reason !== 'idiom_analyze';
+  const isOrdinaryChatWake = !isTimerWakeReason(reason) && !NON_CHAT_REASONS.has(reason);
   if (isOrdinaryChatWake) {
     let speakerAffection = 20;
     if (
@@ -198,7 +193,7 @@ export function applyChatStyle(services: Pick<WakeServices, 'cfg' | 'sqliteMemor
       try {
         const parsedAffKey = parsePlatformKey(key);
         const gid = parsedAffKey?.kind === 'group' ? parsedAffKey.id : 'private';
-        const uid = parsedAffKey?.kind === 'private' ? parsedAffKey.id : String(lastIncomingMsg.userId || '');
+        const uid = parsedAffKey?.kind === 'private' ? parsedAffKey.id : String(lastIncomingMsg.userId ?? lastIncomingMsg.senderId ?? '').trim();
         if (uid)
           speakerAffection = sqliteMemory.getMemberAffinity(
             key.startsWith('wechat:') ? 'wechat:' + gid : gid,

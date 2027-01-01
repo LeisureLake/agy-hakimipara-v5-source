@@ -6,7 +6,9 @@
 - [成品库](https://github.com/LeisureLake/agy-hakimipara) beta `14a46c30`，开放 Issue 40、PR 13。main `a44ebd52` 和 mods-registry `e4c89488` 独立核算。
 - 对照[第 130 轮](acceptance130.md)、现有 TypeScript 与测试。短名对应 `tools/audit-<短名>.test.mjs`，少数脚本直接列文件名。140 后缀指当前工作区新增的验收用例，结果以本轮最终报告为准。本表不能代替本轮回归、实机收件或商店发布证明。
 
-**建议处理顺序**　先处理 3 项去重，再由维护者在最终构建和 CI 通过后确认 33 项 Issue 候选、9 项已移植 PR。移植项按等效实现说明来源后关闭，保留原作者署名，无需重复合并旧 JS。另有 5 项待验、3 项待决。关闭前需重新核对新增回复与提交。本清单未执行评论、关闭或合并。
+**建议处理顺序**　先处理 3 项去重，再由维护者在最终构建和 CI 通过后确认 31 项 Issue 候选、9 项已移植 PR。移植项按等效实现说明来源后关闭，保留原作者署名，无需重复合并旧 JS。另有 7 项待验、3 项待决。关闭前需重新核对新增回复与提交。本清单未执行评论、关闭或合并。
+
+2027-01-02 00:24（UTC+8）增量核对，双仓开放项数量不变，#367、#378 新增留言，已从候选移至待验。
 
 ## Issue（40）
 
@@ -33,12 +35,12 @@
 |[#358](https://github.com/LeisureLake/agy-hakimipara/issues/358)|待验|反馈在 325d98c 仍漏图。vision115、vision119、compat-media140 已覆盖冷图及引用优先级，需在外部 API 实测引用图加 @、同人补问、不同人干扰，记录下载及缩图次数|
 |[#359](https://github.com/LeisureLake/agy-hakimipara/issues/359)|候选|作用域统计、公开入口及评论追加的视觉标注与去重。stickers90|
 |[#360](https://github.com/LeisureLake/agy-hakimipara/issues/360)|候选|Telegram 图片暂存受限路径，模型请求后清理。telegram86、integration90|
-|[#367](https://github.com/LeisureLake/agy-hakimipara/issues/367)|候选|ff29502a 的追加反馈已由跨轮水位、情绪、预构建、撤回重试及口语测试覆盖。water112、tactics112、retry112、intents113，另有第 112 轮独立三群复验|
+|[#367](https://github.com/LeisureLake/agy-hakimipara/issues/367)|待验|[追加复测](https://github.com/LeisureLake/agy-hakimipara/issues/367#issuecomment-8285202534) 报告首次投递、说话人回退与意图识别边界，需复验。ff29502a 的追加反馈已由跨轮水位、情绪、预构建、撤回重试及口语测试覆盖。water112、tactics112、retry112、intents113，另有第 112 轮独立三群复验|
 |[#371](https://github.com/LeisureLake/agy-hakimipara/issues/371)|待验|verify-pet90.py 检查回读，需最新动画构建独立连续 30 小时资源曲线，旧版本时间不累计|
 |[#375](https://github.com/LeisureLake/agy-hakimipara/issues/375)|候选|Telegram 引用、话题根排除及动态贴纸缩略图。issues375-376|
 |[#376](https://github.com/LeisureLake/agy-hakimipara/issues/376)|候选|沉默判官档位及自定义标准兼容。issues375-376|
 |[#377](https://github.com/LeisureLake/agy-hakimipara/issues/377)|候选|动图输入与转码。animation111，路径限制见 #388|
-|[#378](https://github.com/LeisureLake/agy-hakimipara/issues/378)|候选|日程分钟变化、历史和跨群片段去重。prompts111、time393|
+|[#378](https://github.com/LeisureLake/agy-hakimipara/issues/378)|待验|[追加复测](https://github.com/LeisureLake/agy-hakimipara/issues/378#issuecomment-8285203175) 涉及连续追问、旧开关范围和按需读取，需复验。日程分钟变化、历史和跨群片段去重。prompts111、time393|
 |[#379](https://github.com/LeisureLake/agy-hakimipara/issues/379)|候选|关闭口吻注入时保留数值，阻止主动任务旁路。prompts111|
 |[#380](https://github.com/LeisureLake/agy-hakimipara/issues/380)|候选|黑话确认与研究阈值分离。slang111|
 |[#381](https://github.com/LeisureLake/agy-hakimipara/issues/381)|候选|定向制图与重发分流，保留冷却及文本锁。vision115|

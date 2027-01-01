@@ -128,7 +128,7 @@ function prepareHook(
   { key, retry, triggerSeqArg, reason }: WakeRequest,
 ) {
   const { cfg, sqliteMemory, companionState, isOwnerQqSessionKey, ownerContext = null } = deps;
-  const trigger = reason === 'poke' ? capturePokeTrigger(st, retry?.triggerSeq || triggerSeqArg) : null;
+  const trigger = reason === 'poke' ? capturePokeTrigger(st, triggerSeqArg) : null;
   const recentUserText = (Array.isArray(st.unread) ? st.unread : [])
     .filter((m) => m && !m.isSelf)
     .slice(-3)
@@ -228,7 +228,7 @@ async function finishWake(
     log,
   } = deps;
   const { key, reason, scheduledAt, retry, prepTicket, triggerSeqArg: effectiveTriggerSeq, promptText, wakeAt } = request;
-  if (retry && request.targetValid?.() === false) {
+  if (request.targetValid?.() === false) {
     rollbackFactCheckAutoCooldown(key, reason);
     return;
   }
@@ -412,6 +412,12 @@ export function createWakeDelivery(
         },
         { heartSnapshot, replySource },
       );
+      // Drop stale hook effects before installing extra prompts or dispatching a poke.
+      const stillCurrent = () => getSocialV2State(key) === st && targetValid?.() !== false;
+      if (targetValid && !stillCurrent()) {
+        rollbackFactCheckAutoCooldown(key, reason);
+        return;
+      }
       if (replySource && typeof wakeHook?.replyDelivery === 'function') {
         replyDelivery = { source: replySource, deliver: wakeHook.replyDelivery };
       }
@@ -422,7 +428,7 @@ export function createWakeDelivery(
           canWake() &&
           isSessionAllowedInCurrentMode(key) &&
           !isGroupMutedNow(key) &&
-          getSocialV2State(key) === st;
+          stillCurrent();
         const poked =
           requested &&
           (await executeControlledPokeBackV2({

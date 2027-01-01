@@ -15,7 +15,7 @@ type WakeInputServices = Pick<BackendBase,
 >;
 
 export function wakeInputTrigger(opts: Options, wakeReasonSeq: WakeInputServices['wakeReasonSeq']) {
-  return Number(opts.triggerSeq || opts.retry?.triggerSeq || wakeReasonSeq?.(opts.wakeReason!) || 0) || 0;
+  return Number(opts.retry?.triggerSeq || opts.triggerSeq || wakeReasonSeq?.(opts.wakeReason!) || 0) || 0;
 }
 
 function imageBudget(
