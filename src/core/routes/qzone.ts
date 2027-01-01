@@ -43,6 +43,8 @@ interface Context extends ConfigFiles<Fields> {
  * - GET /api/qzone/browse-history 与 /detail、POST /clear：控制台查看和清空独立巡检历史
  * - POST /api/qzone/clear-pause  : 解除风控熔断暂停
  */
+import { stat } from 'node:fs/promises';
+import { isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { updateConfigSection } from '../v5/atomic-json-writer.js';
 import { refreshClientLsOnebotMcp } from '../client-ls-runner.js';
@@ -84,6 +86,18 @@ async function historyPhoto(history: History, params: URLSearchParams, fetchImag
   )
     return null;
   return `data:${mimeFromBuffer(buffer)};base64,${buffer.toString('base64')}`;
+}
+
+// Use the bridge's resolved path only. No request-supplied path, CLI launch or credential probe.
+async function qzoneEngineStatus(ctx: Context) {
+  const agy = (ctx.getCfg?.() ?? ctx.cfg)?.agy;
+  if (!qzoneCliOnly(agy)) return { cliOnly: false, cliMedia: true };
+  const file = (agy as Fields).binaryPath;
+  const root = ctx.ROOT || '';
+  const cliMedia = isAbsolute(root) && typeof file === 'string' && isAbsolute(file)
+    && await stat(root).then(info => info.isDirectory(), () => false)
+    && await stat(file).then(info => info.isFile(), () => false);
+  return { cliOnly: true, cliMedia };
 }
 
 export function createQzoneRoutes(ctx: Context) {
@@ -191,7 +205,7 @@ export function createQzoneRoutes(ctx: Context) {
     if (req.method === 'GET' && url.pathname === '/api/qzone/status') {
       const verify = url.searchParams.get('verify') === '1';
       const snap = await qzoneClient.getStatusSnapshot({ verifyCookie: verify });
-      sendJson({ ok: true, ...snap, cliMedia: true, cliOnly: qzoneCliOnly(liveCfg.agy) });
+      sendJson({ ok: true, ...snap, ...await qzoneEngineStatus(ctx) });
       return true;
     }
 
@@ -372,7 +386,7 @@ async function postQzoneConfig({ readBody, ctx, qzoneClient, sendJson }: RouteIn
   sendJson({
     ok: true,
     ...snap,
-    cliMedia: true, cliOnly: qzoneCliOnly((ctx.getCfg?.() ?? ctx.cfg)?.agy),
+    ...await qzoneEngineStatus(ctx),
     config: maskQzoneConfig(next),
     mcpRefreshed: Boolean(mcpRefresh?.ok),
   });
