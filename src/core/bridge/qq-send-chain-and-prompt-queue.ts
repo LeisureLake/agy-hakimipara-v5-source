@@ -236,7 +236,7 @@ async function submitPrompt(
   | 'getSocialV2State' | 'resolveMediaList' | 'isCurrentSession' | 'social' | 'isOwnerQqSessionKey' | 'isSessionAllowedInCurrentMode'
   | 'socialV2' | 'canonicalV2Key' | 'api' | 'isAgyBackend' | 'checkOwnerChat'
   | 'ownerContext' | 'shouldAuditKey' | 'reportTurnFailure' | 'getCurrentMode' | 'currentMode'
-  | 'groupContext' | 'auditAndSend' | 'lastSendSucceeded' | 'sqliteMemory' | 'cfg' | 'noteModelMessagesV2'
+  | 'groupContext' | 'auditAndSend' | 'sqliteMemory' | 'cfg' | 'noteModelMessagesV2'
 >,
   turn: Turn,
   gate: { skipWake: () => Result; wakeBlocked: () => boolean | string | undefined },
@@ -262,7 +262,6 @@ async function submitPrompt(
     getCurrentMode,
     currentMode,
     auditAndSend,
-    lastSendSucceeded,
   } = base;
 
   const { key, opts, sessionId, providerActive, dietMeta } = turn;
@@ -356,7 +355,7 @@ async function submitPrompt(
       if (opts.farewell) social.exitingSessions.delete(sessionId);
       const plainCmd = mdToPlain(accepted.result.value.command.text);
       const sentCmd = await auditAndSend(key, plainCmd);
-      if (sentCmd && lastSendSucceeded(key)) {
+      if (sentCmd) {
         ownerContext?.recordDeliveredText?.(key, [plainCmd]);
         ownerContext?.markTurnCompleted?.(key);
       } else {
@@ -491,7 +490,7 @@ export function assembleSendChainAndPromptQueue(parts: QueueAssembly) {
       reportTurnFailure: transport.reportTurnFailure, social: base.social, ownerContext: base.ownerContext,
       sqliteMemory: base.sqliteMemory, resolveMediaList: base.resolveMediaList,
       isCurrentSession: base.isCurrentSession, shouldAuditKey: transport.shouldAuditKey,
-      auditAndSend: base.auditAndSend, lastSendSucceeded: transport.lastSendSucceeded,
+      auditAndSend: base.auditAndSend,
       groupContext: base.groupContext, noteModelMessagesV2: base.noteModelMessagesV2, getSocialV2State: base.getSocialV2State,
     },
   });

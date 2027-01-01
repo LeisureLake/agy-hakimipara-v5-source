@@ -277,7 +277,7 @@ export function normalizeReverseImageSearchConfig(raw: ReverseOptions = {}) {
             .trim()
             .toLowerCase(),
         )
-        .filter((e) => ['saucenao', 'trace_moe', 'ascii2d', 'lens'].includes(e))
+        .filter((e) => ['saucenao', 'trace_moe', 'ascii2d', 'lens', 'google_vision'].includes(e))
     : ['saucenao', 'trace_moe'];
   return {
     enabled: src.enabled === true,
@@ -309,7 +309,7 @@ export function evaluateReverseImageSearchAccess({
       : cfg.allowedEngines;
   const effectiveEngines = requested.filter((e) => {
     if (!cfg.allowedEngines.includes(e)) return false;
-    if (e === 'lens' && !cfg.allowPublicUpload) return false;
+    if (!cfg.allowPublicUpload) return false;
     return true;
   });
   if (effectiveEngines.length === 0) {

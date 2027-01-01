@@ -12,6 +12,7 @@ export function wakeDeliveryDecision(result: DeliveryResult) {
 
 type WakeOutcome = {
   privateChat: boolean;
+  deliveryUnknown?: boolean | undefined;
   fastSilentPreBlocked?: boolean;
   hadExplicitWakeConfig?: boolean;
   hadExplicitMarkRead?: boolean;
@@ -21,7 +22,7 @@ type WakeOutcome = {
 
 export function wakeSettlementDecision(outcome: WakeOutcome) {
   if (outcome.privateChat) return 'private';
-  if (outcome.fastSilentPreBlocked || outcome.hadExplicitWakeConfig || outcome.hadExplicitMarkRead) return 'explicit';
+  if (outcome.deliveryUnknown || outcome.fastSilentPreBlocked || outcome.hadExplicitWakeConfig || outcome.hadExplicitMarkRead) return 'explicit';
   if (outcome.sendToolSucceeded && !outcome.preSleepWaitEnabled) return 'acknowledge';
   return 'missing-config';
 }

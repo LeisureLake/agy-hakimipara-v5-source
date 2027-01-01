@@ -664,6 +664,7 @@ function wireConsole(ctx: Omit<BridgeServices, 'console'>) {
     } satisfies Partial<ConsoleParams>;
     const consoleProviders = {
       VoiceRateLimitError, WAKE_TRIGGER_KEYS, EDGE_TTS_VOICES, DOUBAO_TTS_VOICES, GOOGLECLOUD_TTS_VOICES, DEFAULT_TTS_CONFIG, SENSITIVE_RE,
+      onImageSearchSettingsChanged: ctx.inbound.imageSearch.refresh,
       remoteTaskRunner, joinRequestManager: ctx.stores.joinRequestManager, sessionRegistry, desktopPetRuntime, genericChannelLocks, learnerSessions, learnerCollectors,
       waitLearnerTurn: (...a) => waitLearnerTurn(...a), ensureChatModel: (...a) => ensureChatModel(...a),
     } satisfies Partial<ConsoleParams>;
@@ -893,6 +894,9 @@ async function main() {
   ctx.contacts = wireContacts(ctx);
   wireHistory(ctx);
   ctx.inbound = wireInbound(ctx);
+  globalThis.__qqCatStopImageSearch = ctx.inbound.imageSearch.close;
+  await ctx.inbound.imageSearch.ready;
+  ctx.inbound.imageSearch.refresh();
   ctx.mux = wireMux(ctx);
   ctx.console = wireConsole(ctx);
   await wireTransport(ctx);
@@ -947,6 +951,7 @@ declare global {
   var __agyApiInstance: AgyApiClient | undefined;
   var __qqCatBridgeOwnerState: typeof bridgeOwnerState | undefined;
   var __qqCatGracefulStopSubsystems: typeof gracefulStopAllSubsystems | undefined;
+  var __qqCatStopImageSearch: (() => Promise<void>) | undefined;
   var __qqCatStopExtensions: (() => void) | undefined;
   var __qqCatStopAgySchedule: (() => void) | undefined;
   var __qqCatStopDouyin: (() => void) | undefined;

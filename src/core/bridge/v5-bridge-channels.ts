@@ -340,21 +340,21 @@ function inboundMedia(ctx: {
   files: ChannelPart<'files', 'extractMediaFromSegments'>;
   stores: ChannelPart<'stores', 'messageMediaStore' | 'seenForwardIds'>;
   notices: ChannelPart<'notices', 'warmIncomingMediaForWake'>;
-  backend: ChannelPart<'backend', 'MAX_MEDIA_COUNT' | 'MAX_MEDIA_STORE_PER_KEY' | 'fetchOneBotAvBuffer' |
+  backend: ChannelPart<'backend', 'MAX_MEDIA_COUNT' | 'MAX_MEDIA_STORE_PER_KEY' | 'fetchOneBotImage' | 'fetchOneBotAvBuffer' |
     'mediaHintFor'>;
   media: ChannelPart<'media', 'sendExtractedVideoV2'>;
 }) {
   const { extractMediaFromSegments } = ctx.files;
   const { messageMediaStore, seenForwardIds } = ctx.stores;
   const { warmIncomingMediaForWake } = ctx.notices;
-  const { MAX_MEDIA_COUNT, MAX_MEDIA_STORE_PER_KEY, fetchOneBotAvBuffer, mediaHintFor } = ctx.backend;
+  const { MAX_MEDIA_COUNT, MAX_MEDIA_STORE_PER_KEY, fetchOneBotImage, fetchOneBotAvBuffer, mediaHintFor } = ctx.backend;
   const { sendExtractedVideoV2 } = ctx.media;
   return {
     MAX_MEDIA_COUNT, MAX_MEDIA_STORE_PER_KEY, messageMediaStore, seenForwardIds,
     extractMediaFromSegments,
     transcribeIncomingVoiceSegments: (options) =>
       transcribeIncomingVoiceSegments(options as Parameters<typeof transcribeIncomingVoiceSegments>[0]),
-    fetchOneBotAvBuffer, detectAudioFormat, sendExtractedVideoV2, mediaHintFor, warmIncomingMediaForWake
+    fetchOneBotImage, fetchOneBotAvBuffer, detectAudioFormat, sendExtractedVideoV2, mediaHintFor, warmIncomingMediaForWake
   } satisfies Partial<Inputs<typeof createIncomingCommandAndChatHandler>>;
 }
 
@@ -771,7 +771,7 @@ export function wireInbound(ctx: InboundDependencies) {
   const { remoteTaskRunner, handleAdminModelCommand, joinRequestManager } = createInboundCommands(ctx);
 
   // ── 入站消息处理、事件多路复用与 OneBot 双通道启动 ─────────────────────────
-  const { handleIncoming, handlePokeNotice, recallIncoming } = assembleIncomingCommandAndChatHandler({
+  const { handleIncoming, handlePokeNotice, recallIncoming, imageSearch } = assembleIncomingCommandAndChatHandler({
     inboundRuntime: inboundRuntime(ctx),
     inboundSessions: inboundSessions(ctx),
     inboundSocial: inboundSocial(ctx),
@@ -784,7 +784,7 @@ export function wireInbound(ctx: InboundDependencies) {
     bindings: { pending: ctx.stores.pending, remoteTaskRunner, joinRequestManager, handleAdminModelCommand },
   });
   return {
-    handleIncoming, remoteTaskRunner, handlePokeNotice, recallIncoming,
+    handleIncoming, remoteTaskRunner, handlePokeNotice, recallIncoming, imageSearch,
   };
 }
 

@@ -15,7 +15,9 @@ interface Stats {
   healedCounts: { mcpRefreshes: number; tasksRecovered: number; dlqReplayed: number };
   lastSummary: string;
 }
+export type ExhaustedTask = { id: number; taskType: string; payload: Record<string,unknown> };
 interface Watchdog<Endpoint> {
+  onExhausted?: (task: ExhaustedTask) => void;
   enabled?: boolean;
   intervalMs?: number;
   mcpRefreshCooldownMs?: number;
@@ -26,10 +28,10 @@ interface Watchdog<Endpoint> {
         method: string,
         params: { serverName?: string },
         timeoutMs: number,
-      ) => Awaitable<{ states?: ServerState[] } | null>)
+      ) => Awaitable<unknown>)
     | null;
   runtimeDb?: {
-    recoverStaleRunningTasks(options: { staleAfterMs: number; nowMs: number }): number;
+    recoverStaleRunningTasks(options: { staleAfterMs: number; nowMs: number; onExhausted: (task: ExhaustedTask) => void }): number;
     getQueueStats?(): { slow?: { pending?: number } };
   } | null;
   drainSlowQueueFn?: (() => Awaitable<unknown>) | null;
@@ -50,88 +52,96 @@ interface Watchdog<Endpoint> {
 
 const DEFAULT_INTERVAL_MS = 10 * 60 * 1000; // 默认 10 分钟
 const DEFAULT_MCP_REFRESH_COOLDOWN_MS = 5 * 60 * 1000; // MCP 刷新最小冷却 5 分钟防抖
-async function refreshUnavailableServers<Endpoint>(
-  { discoverLsFn, callLsRpcFn }: Watchdog<Endpoint>,
-  stats: Stats,
-  safeCooldownMs: number,
-  nowMs: number,
-  forceMcpCheck: boolean,
-  healed: string[],
-) {
-  // 1. 探测客户端 OneBot MCP 是否掉出 READY
-  if (typeof discoverLsFn === 'function' && typeof callLsRpcFn === 'function') {
-    const cooldownPassed = forceMcpCheck || nowMs - stats.lastMcpRefreshAt >= safeCooldownMs;
-    if (cooldownPassed) {
-      try {
-        const ep = await discoverLsFn({ force: false });
-        if (ep) {
-          const statesRes = await callLsRpcFn(
-            ep,
-            'exa.language_server_pb.LanguageServerService/GetMcpServerStates',
-            {},
-            3500,
-          );
-          const list = Array.isArray(statesRes?.states) ? statesRes.states : [];
-          const onebotMcp = list.find(
-            (s) =>
-              String(s?.spec?.originalServerName || '').toLowerCase() === 'onebot' ||
-              /(?:^|[_:/-])onebot$/i.test(String(s?.spec?.serverName || '')),
-          );
-          const toolCnt = Array.isArray(onebotMcp?.tools) ? onebotMcp.tools.length : 0;
-          const isReady = Boolean(onebotMcp && onebotMcp.status === 'MCP_SERVER_STATUS_READY' && toolCnt > 0);
-          const consoleMcp = list.find(
-            (s) =>
-              String(s?.spec?.originalServerName || '').toLowerCase() === 'console' ||
-              /(?:^|[_:/-])console$/i.test(String(s?.spec?.serverName || '')),
-          );
-          const consoleDead = Boolean(
-            consoleMcp && consoleMcp.status && consoleMcp.status !== 'MCP_SERVER_STATUS_READY',
-          );
-          if (!isReady || consoleDead) {
-            stats.lastMcpRefreshAt = nowMs;
-            const toRefresh: string[] = [];
-            if (!isReady) {
-              toRefresh.push(
-                'agy-hakimipara_onebot',
-                'agy-hakimipara_onebot-host',
-                'agy-hakimipara_web-search-safe',
-              );
-            }
-            if (consoleDead) {
-              toRefresh.push(String(consoleMcp?.spec?.serverName || 'agy-hakimipara_console'));
-            }
-            await Promise.allSettled(
-              toRefresh.map((serverName) =>
-                callLsRpcFn(
-                  ep,
-                  'exa.language_server_pb.LanguageServerService/RefreshMcpServers',
-                  { serverName },
-                  3500,
-                ),
-              ),
-            );
-            stats.healedCounts.mcpRefreshes += 1;
-            if (!isReady)
-              healed.push(`检测到 OneBot MCP 未就绪(${onebotMcp?.status || 'missing'})，已自动热刷新`);
-            if (consoleDead) healed.push(`检测到 Console MCP 掉线(${consoleMcp?.status})，已自动拉起`);
-          }
-        }
-      } catch (cause) {
-        fallbackChannel.publish('auto-heal-watchdog:fallback:runCheckOnce.discoverLsFn', cause);
-      }
+// A refresh acknowledgement does not establish that tools are usable.
+export function createMcpProbe<Endpoint>(ep: Endpoint, call: NonNullable<Watchdog<Endpoint>['callLsRpcFn']>) {
+  const rpc = async (method: string, params: {serverName?:string} = {}) =>
+    call(ep, 'exa.language_server_pb.LanguageServerService/' + method, params, 3500);
+  async function readMcp() {
+    const response = await rpc('GetMcpServerStates');
+    if (!response || typeof response !== 'object' || !('states' in response) || !Array.isArray(response.states))
+      throw Error('MCP 状态响应无效');
+    const servers: ServerState[] = response.states;
+    const onebot = servers.find(s => s?.spec?.originalServerName?.toLowerCase() === 'onebot' ||
+      /(?:^|[_:/-])onebot$/i.test(String(s?.spec?.serverName || '')));
+    const consoleMcp = servers.find(s => s?.spec?.originalServerName?.toLowerCase() === 'console' ||
+      /(?:^|[_:/-])console$/i.test(String(s?.spec?.serverName || '')));
+    return {
+      onebotReady: onebot?.status === 'MCP_SERVER_STATUS_READY' && Array.isArray(onebot.tools) && onebot.tools.length > 0,
+      unavailableConsole: consoleMcp && consoleMcp.status !== 'MCP_SERVER_STATUS_READY'
+        ? consoleMcp.spec?.serverName || 'agy-hakimipara_console' : '',
+      consoleMcp,
+      consoleReady: consoleMcp?.status === 'MCP_SERVER_STATUS_READY',
+    };
+  }
+  async function refresh({ onebot = true, consoleName = '' } = {}) {
+    const names = onebot ? ['agy-hakimipara_onebot','agy-hakimipara_onebot-host','agy-hakimipara_web-search-safe'] : [];
+    if (consoleName) names.push(consoleName);
+    const results = await Promise.allSettled(names.map(serverName => rpc('RefreshMcpServers', {serverName})));
+    const failed = results.filter(r => {
+      if (r.status === 'rejected' || !r.value || typeof r.value !== 'object') return true;
+      return ('error' in r.value && r.value.error) || ('ok' in r.value && r.value.ok === false);
+    }).length;
+    const issues: string[] = [], healed: string[] = [];
+    if (failed) issues.push(`MCP 刷新失败 ${failed}/${names.length}`);
+    if (failed < names.length) {
+      const after = await readMcp();
+      if (onebot && after.onebotReady) healed.push('已确认 OneBot MCP 就绪且工具可用');
+      else if (onebot) issues.push('刷新后 OneBot MCP 尚未就绪');
+      if (consoleName && after.consoleReady) healed.push('已确认 Console MCP 恢复');
+      else if (consoleName) issues.push('刷新后 Console MCP 尚未就绪');
     }
+    return {healed, issues, accepted: failed === 0};
+  }
+  return {readMcp, refresh};
+}
+async function refreshUnavailableServers<Endpoint>(
+  { discoverLsFn, callLsRpcFn }: Watchdog<Endpoint>, stats: Stats, safeCooldownMs: number,
+  nowMs: number, forceMcpCheck: boolean, healed: string[], issues: string[],
+) {
+  if (!discoverLsFn || !callLsRpcFn) return false;
+  try {
+    const ep = await discoverLsFn({force:false});
+    if (!ep) {
+      issues.push('未发现客户端，未检查 MCP');
+      return false;
+    }
+    const probe = createMcpProbe(ep, callLsRpcFn);
+    const before = await probe.readMcp();
+    const consoleName = before.unavailableConsole;
+    if (before.onebotReady && !consoleName) return false;
+    if (!forceMcpCheck && stats.lastMcpRefreshAt && nowMs - stats.lastMcpRefreshAt < safeCooldownMs) {
+      issues.push('MCP 尚未就绪，刷新冷却中');
+      return false;
+    }
+    stats.lastMcpRefreshAt = nowMs;
+    const result = await probe.refresh({onebot:!before.onebotReady, consoleName});
+    issues.push(...result.issues);
+    healed.push(...result.healed);
+    if (result.healed.length) stats.healedCounts.mcpRefreshes++;
+    return result.accepted && !result.healed.length;
+  } catch (cause) {
+    issues.push('MCP 状态查询失败，未能确认服务状态');
+    fallbackChannel.publish('auto-heal-watchdog:fallback:runCheckOnce.discoverLsFn', cause);
+    return false;
   }
 }
 async function recoverQueues<Endpoint>(
-  { runtimeDb, drainSlowQueueFn, sqliteMemory, replayDlqFn }: Watchdog<Endpoint>,
+  { runtimeDb, drainSlowQueueFn, sqliteMemory, replayDlqFn, onExhausted }: Watchdog<Endpoint>,
   stats: Stats,
   nowMs: number,
   healed: string[],
+  issues: string[],
 ) {
   // 2. 恢复卡死在 running 的慢通道任务并触发消费
   if (runtimeDb && typeof runtimeDb.recoverStaleRunningTasks === 'function') {
     try {
-      const recovered = runtimeDb.recoverStaleRunningTasks({ staleAfterMs: 180_000, nowMs });
+      const recovered = runtimeDb.recoverStaleRunningTasks({
+        staleAfterMs: 180_000, nowMs,
+        onExhausted(task) {
+          issues.push(`任务 #${task.id} 已达到最大尝试次数`);
+          onExhausted?.(task);
+        },
+      });
       if (recovered > 0) {
         stats.healedCounts.tasksRecovered += recovered;
         healed.push(`自动回收了 ${recovered} 个超时滞留慢任务`);
@@ -144,6 +154,7 @@ async function recoverQueues<Endpoint>(
         await drainSlowQueueFn();
       }
     } catch (cause) {
+      issues.push('慢任务巡检失败');
       fallbackChannel.publish('auto-heal-watchdog:fallback:runCheckOnce.recoverStaleRunningTasks', cause);
     }
   }
@@ -161,6 +172,7 @@ async function recoverQueues<Endpoint>(
         }
       }
     } catch (cause) {
+      issues.push('记忆死信巡检失败');
       fallbackChannel.publish('auto-heal-watchdog:fallback:runCheckOnce.getDlqStats', cause);
     }
   }
@@ -177,6 +189,7 @@ export function createAutoHealWatchdog<Endpoint = unknown>({
   sqliteMemory = null,
   replayDlqFn = null,
   onHealed = null,
+  onExhausted,
   log = () => {},
 }: Watchdog<Endpoint> = {}) {
   const safeIntervalMs = Math.max(30_000, Number(intervalMs) || DEFAULT_INTERVAL_MS);
@@ -209,22 +222,27 @@ export function createAutoHealWatchdog<Endpoint = unknown>({
     running = true;
     stats.totalRuns += 1;
     stats.lastRunAt = nowMs;
-    const healed: string[] = [];
-
+    const healed: string[] = [], issues: string[] = [];
+    let pendingLegacyRefresh = false;
     try {
-      await refreshUnavailableServers(
+      const pending = await refreshUnavailableServers(
         { discoverLsFn, callLsRpcFn },
         stats,
         safeCooldownMs,
         nowMs,
         forceMcpCheck,
-        healed,
+        healed, issues,
       );
-      await recoverQueues({ runtimeDb, drainSlowQueueFn, sqliteMemory, replayDlqFn }, stats, nowMs, healed);
+      // A legacy queue client counts accepted refresh batches, even while readiness is pending.
+      // Production wires task exhaustion and uses verified results exclusively.
+      pendingLegacyRefresh = pending && Boolean(runtimeDb && !onExhausted);
+      if (pendingLegacyRefresh) stats.healedCounts.mcpRefreshes++;
+      const queues = {runtimeDb, drainSlowQueueFn, sqliteMemory, replayDlqFn, ...(onExhausted && {onExhausted})};
+      await recoverQueues(queues, stats, nowMs, healed, issues);
+      stats.lastSummary = [...healed,...issues].join('；') || '本次已检查的服务正常';
+      if (healed.length || issues.length) log(`[auto-heal] ${stats.lastSummary}`);
       if (healed.length > 0) {
         stats.lastHealedAt = nowMs;
-        stats.lastSummary = healed.join('；');
-        log(`[auto-heal] 🛡️ 后台静默自愈完成：${stats.lastSummary}`);
         if (typeof onHealed === 'function') {
           try {
             onHealed(healed, { ...stats });
@@ -232,17 +250,17 @@ export function createAutoHealWatchdog<Endpoint = unknown>({
             fallbackChannel.publish('auto-heal-watchdog:fallback:runCheckOnce.onHealed', cause);
           }
         }
-      } else {
-        stats.lastSummary = '最近一次巡检全链路正常';
       }
     } finally {
       running = false;
     }
 
     return {
-      ok: true,
+      ok: issues.length === 0 || (pendingLegacyRefresh && issues.length === 1),
+      healthy: issues.length === 0,
+      issues,
       skipped: false,
-      healed,
+      healed: pendingLegacyRefresh ? [...healed,'MCP 刷新已受理，尚未就绪'] : healed,
       stats: getStatus(),
     };
   }
@@ -290,6 +308,7 @@ export function createAutoHealWatchdog<Endpoint = unknown>({
     start,
     stop,
     runCheckOnce,
+    onTaskExhausted: onExhausted,
     getStatus,
   };
 }

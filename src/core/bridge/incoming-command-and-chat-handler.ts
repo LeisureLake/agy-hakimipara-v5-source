@@ -1,3 +1,4 @@
+import { createReverseImageSearch } from './reverse-image-search.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { hasOnlyTextSegments, pickInbound } from './incoming-preprocess.js';
 import { liveReplyInput } from './reply-ticket.js';
@@ -12,7 +13,7 @@ import { routeFactCheck } from './v5-incoming-facts.js';
 import type { Config, DispatchTicket, Id, Message, InboundSources, Options, Poke, Prepared } from './v5-incoming-contracts.js';
 export type { Id, Wake, WakeDeps, Prepared, Media, Row, Conversation, Message, Config, DispatchTicket, Options } from './v5-incoming-contracts.js';
 
-type DispatchPorts = Runtime['dispatch'];
+type DispatchPorts = Runtime['dispatch'] & { imageSearch: ReturnType<typeof createReverseImageSearch> };
 type ConversationPorts = DispatchPorts['conversation'];
 type SocialPorts = ConversationPorts['social'];
 type RepeatPorts = SocialPorts['repeat'];
@@ -52,7 +53,7 @@ const inboundKeys = {
   ],
   inboundMedia: [
       'MAX_MEDIA_COUNT', 'MAX_MEDIA_STORE_PER_KEY', 'messageMediaStore', 'seenForwardIds',
-      'extractMediaFromSegments', 'transcribeIncomingVoiceSegments', 'fetchOneBotAvBuffer', 'detectAudioFormat',
+      'extractMediaFromSegments', 'transcribeIncomingVoiceSegments', 'fetchOneBotImage', 'fetchOneBotAvBuffer', 'detectAudioFormat',
       'sendExtractedVideoV2', 'mediaHintFor', 'warmIncomingMediaForWake', 'socialVideoFetchFn',
       'socialVideoLookupFn', 'publicVideoResolver'
   ],
@@ -96,7 +97,23 @@ export function createIncomingCommandAndChatHandler(options: Options) {
 }
 
 export function assembleIncomingCommandAndChatHandler(services: InboundSources) {
-  const { receiver, dispatch } = createRuntime(services);
+  const { receiver, dispatch: core } = createRuntime(services);
+  const { inboundRuntime, inboundSocial, inboundMessages, inboundMedia, inboundDelivery } = services;
+  const imageSearch = createReverseImageSearch({
+    stateDir: inboundRuntime.STATE_DIR ?? '',
+    getCfg: inboundRuntime.getCfg,
+    getBot: inboundRuntime.getBot,
+    getSelfUserId: inboundRuntime.getSelfUserId,
+    getSocialV2: inboundSocial.getSocialV2,
+    isSessionAllowedInCurrentMode: inboundMessages.isSessionAllowedInCurrentMode,
+    isGroupMutedNow: inboundMessages.isGroupMutedNow,
+    isOwnerUser: inboundMessages.isOwnerUser,
+    ignoredSender: inboundMessages.ignoredSender,
+    fetchOneBotImage: inboundMedia.fetchOneBotImage,
+    extractMediaFromSegments: inboundMedia.extractMediaFromSegments,
+    sendToQQ: inboundDelivery.sendToQQ,
+  });
+  const dispatch = { ...core, imageSearch };
   const { ownerControl } = receiver;
   const {
     getBot,
@@ -147,8 +164,13 @@ export function assembleIncomingCommandAndChatHandler(services: InboundSources) 
   }
 
   return {
-    preprocessIncomingMessage,
-    recallIncoming,
+    preprocessIncomingMessage, imageSearch,
+    recallIncoming(event: Parameters<typeof recallIncoming>[0]) {
+      recallIncoming(event);
+      if (event._channel === 'wechat') return;
+      const group = event.group_id ?? event.groupId;
+      imageSearch.recall(convKey(group != null ? 'group' : 'private', String(group ?? event.user_id), 'qq'), event.message_id ?? event.msg_id);
+    },
     handleAdminSlashCommand,
     routeNonV2IncomingMessage,
     handlePokeNoticeImpl,
@@ -200,6 +222,11 @@ async function dispatchIncoming(
   }
 
   if ((await handlePriorityCommands({ kind, id, event, cfg, prep })) || ticket.recalled) return;
+  const lookup = runtime.imageSearch.start({ kind, id, event, prep, ticket });
+  if (lookup) {
+    void lookup.catch(() => log("[搜图] 查询或发送失败"));
+    return;
+  }
 
   if (
     plainContent.trimStart().startsWith('/') &&

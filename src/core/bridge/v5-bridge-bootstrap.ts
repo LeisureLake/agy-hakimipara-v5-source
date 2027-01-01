@@ -258,7 +258,7 @@ export async function wireBackend(ctx: BackendDependencies) {
   };
   const sendGroupImage = async (sKey: string, b64: string) => {
     const m = /^(?:qq:)?group:([1-9]\d{4,18})$/.exec(String(sKey || '').trim());
-    if (!m) return false;
+    if (!m || !Number.isSafeInteger(Number(m[1]))) return false;
     const activeBot = ctx.stores.bot as { call?: (a: string, p: Record<string, unknown>) => Promise<unknown> } | null;
     if (!activeBot || typeof activeBot.call !== 'function') return false;
     await activeBot.call('send_group_msg', {

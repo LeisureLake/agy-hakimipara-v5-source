@@ -424,9 +424,10 @@ export function describeWakeStatus<T extends ComposeSleepGuidanceResult>(service
           : { compact: useCompactLife },
       );
   const companionLine = companionText ? `${companionText}\n\n` : '';
+  const scheduleMeta: { slotText?: string } = {};
   const scheduleText = providerActive
     ? ''
-    : agyDailySchedule.buildPromptInjection(key, undefined, { compact: useCompactLife, stableSlot: true });
+    : agyDailySchedule.buildPromptInjection(key, undefined, { compact: useCompactLife, scheduleMeta });
   const scheduleLine = scheduleText ? `${scheduleText}\n\n` : '';
   const groupStyleText = isGroupSessionKey(key) ? groupStyleManager.buildPromptInjection(key) : '';
   const describeGroupActivity = () => {
@@ -470,6 +471,7 @@ export function describeWakeStatus<T extends ComposeSleepGuidanceResult>(service
       wakeLine,
       companionLine,
       scheduleLine,
+      scheduleKey: scheduleMeta.slotText || scheduleLine,
       groupStyleLine,
       isLifeDetailQuery,
       initialPromptLine,

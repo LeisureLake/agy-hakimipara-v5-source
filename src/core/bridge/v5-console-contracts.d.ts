@@ -107,6 +107,7 @@ type ConsoleRuntimeParams = Getters &
     ROOT: string;
     CODE_ROOT: string;
     STATE_DIR: string;
+    onImageSearchSettingsChanged?: () => void;
     port: number;
     log(...args: unknown[]): void;
     isOwnerChatSessionKey: Predicate;
@@ -143,7 +144,7 @@ type ConsoleRuntimeParams = Getters &
       bots: { apply(key: string, config: unknown): void; close(): void };
     };
     whaleWechatAdapter?: { handleHttpRequest: RequestHandler<RequestContext> } | null;
-    createBridgeRouter(context: object): RequestHandler<RequestContext & { closedAgentMedia: boolean }>;
+    createBridgeRouter(context: object): RequestHandler<RequestContext & { closedAgentMedia: boolean; consoleAuthenticated?: boolean }>;
     handleConsoleDoctorRoutes(req: http.IncomingMessage, url: URL, opts: object): Promise<boolean>;
     guardResponseAlive(res: http.ServerResponse): boolean | undefined;
     probeExistingBridgePort(port: number, cb: (res: http.IncomingMessage) => void): http.ClientRequest;

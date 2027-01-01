@@ -77,8 +77,7 @@ export async function completeTurn(input: Turn) {
   sendToolSucceededSessions.delete(frame.sessionId);
   pendingSendToolCalls.delete(frame.sessionId);
   toolCallNames.delete(frame.sessionId);
-  const isFarewell = social.exitingSessions.has(frame.sessionId);
-  if (isFarewell) social.exitingSessions.delete(frame.sessionId);
+  const isFarewell = social.exitingSessions.delete(frame.sessionId);
   const silentQueue = social.silentTurns.get(frame.sessionId) ?? [];
   const silentNow = Date.now();
   while (silentQueue.length && silentNow - silentQueue[0]!.ts > SILENT_TURN_TIMEOUT_MS) silentQueue.shift();
@@ -92,6 +91,7 @@ export async function completeTurn(input: Turn) {
   const hadExplicitMarkRead = markReadCalledKeys.has(key);
   const hadExplicitWakeConfig = wakeConfigUpdatedKeys.has(key);
   const postWake = handleTurnPostWakeSettlement({
+    deliveryUnknown: Boolean(streamSt?.deliveryUnknown),
     key,
     ended,
     prevTurnStartAt,
@@ -103,7 +103,7 @@ export async function completeTurn(input: Turn) {
     hadExplicitMarkRead,
     hadExplicitWakeConfig,
   });
-  if (postWake?.nudgedFollowup) return;
+  if (postWake?.nudgedFollowup || streamSt?.deliveryUnknown) return;
   await handleLegacyOrFallbackTurnEnd({
     key,
     ended,

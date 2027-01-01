@@ -9,6 +9,7 @@ export abstract class SocketFrames extends EventEmitter {
   maxPayloadBytes: number;
   readyState: number;
   _buffer: Buffer;
+  _partialFrame: {buf: Buffer; expected: number} | null = null;
   _fragments: Buffer[];
   _fragmentOpcode: number;
   _fragmentBytes: number;
@@ -55,6 +56,7 @@ export abstract class SocketFrames extends EventEmitter {
     });
     socket.on('close', () => {
       this.readyState = 3;
+      this._partialFrame = null;
       this._buffer = Buffer.alloc(0);
       this._fragments = [];
       this._fragmentOpcode = 0;
@@ -166,8 +168,30 @@ export abstract class SocketFrames extends EventEmitter {
       this._buffer = Buffer.alloc(0);
       return;
     }
-    this._buffer = this._buffer.length === 0 ? chunk : Buffer.concat([this._buffer, chunk]);
+    // Grow a partial frame geometrically, without allocating a peer-advertised length up front.
+    const partial = this._partialFrame;
+    if (partial) {
+      const offset = this._buffer.length;
+      const consumed = Math.min(chunk.length, partial.expected - offset);
+      const total = offset + consumed;
+      if (partial.buf.length < total) {
+        const capacity = Math.min(partial.expected, Math.max(total, 1024, partial.buf.length * 2));
+        const next = Buffer.allocUnsafe(capacity);
+        this._buffer.copy(next);
+        partial.buf = next;
+      }
+      chunk.copy(partial.buf, offset, 0, consumed);
+      this._buffer = partial.buf.subarray(0, total);
+      if (total < partial.expected) return;
+      this._partialFrame = null;
+      if (consumed < chunk.length) this._buffer = Buffer.concat([this._buffer, chunk.subarray(consumed)]);
+    } else {
+      // Only a header can be pending without a partial body.
+      this._buffer = this._buffer.length === 0 ? chunk : Buffer.concat([this._buffer, chunk]);
+    }
     this._drainFrames();
+    // An empty slice would keep the last frame's backing allocation alive.
+    if (!this._buffer.length) this._buffer = Buffer.alloc(0);
   }
 
   _drainFrames() {
@@ -204,7 +228,10 @@ export abstract class SocketFrames extends EventEmitter {
 
       const maskBytes = masked ? 4 : 0;
       const totalFrameLen = offset + maskBytes + payloadLen;
-      if (this._buffer.length < totalFrameLen) return;
+      if (this._buffer.length < totalFrameLen) {
+        this._partialFrame = {buf: this._buffer, expected: totalFrameLen};
+        return;
+      }
 
       let payload = this._buffer.subarray(offset + maskBytes, totalFrameLen);
       if (masked) {

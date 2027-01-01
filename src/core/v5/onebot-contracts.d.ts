@@ -7,6 +7,7 @@ export type { Rfc6455Connection };
 export type { ApiOptions, Fields, Reply, RequestError, Timer };
 
 export type Peer = {
+  loginQuery?: {promise: Promise<Reply>; expiresAt: number};
   peerId: string;
   role: string;
   conn: Rfc6455Connection;
@@ -32,6 +33,7 @@ export interface ClientPort extends OneBotActions {
   };
   allowUnauthenticatedRemoteReverseWs?: boolean;
   selfId?: string;
+  _earlyGroupSends?: ReturnType<typeof createConfirmedGroupMessageRegistry>;
   _groupSendRegistry?: ReturnType<typeof createConfirmedGroupMessageRegistry>;
   groupSendRecovery?: Fields;
   preset: string;

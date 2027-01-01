@@ -42,6 +42,7 @@ export function bridgeShutdownHooks(host: HookHost) {
       host.__qqCatStopWhaleWechat,
       host.__qqCatStopDesktopPet,
       host.__qqCatStopExtensions,
+      host.__qqCatStopImageSearch,
     ],
     closeWarmProcesses: () => host.__agyApiInstance?.closeAllWarmProcesses?.(),
     flushSocialV2State: () => host.__qqCatFlushSocialV2State?.(),

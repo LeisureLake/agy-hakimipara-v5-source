@@ -107,8 +107,12 @@ jobs:
       - run: node --test --test-concurrency=1 "tools/audit-*106.test.mjs"
       - run: node --test --test-concurrency=1 tools/audit-timeout107.test.mjs tools/audit-handoff107.test.mjs tools/audit-issues375-376.test.mjs tools/audit-silence108.test.mjs tools/audit-first-event108.test.mjs tools/audit-market108.test.mjs
       - run: node --test --test-concurrency=1 tools/audit-queue109.test.mjs tools/audit-billing109.test.mjs "tools/audit-*110.test.mjs" "tools/audit-*111.test.mjs" "tools/audit-*112.test.mjs" "tools/audit-*113.test.mjs" "tools/audit-*115.test.mjs" tools/audit-chat-pacing.test.mjs
+      - name: Verify session durability, delivery receipts, task repair and opt-in image search
+        run: |
+          # Independent audit-*393.test.mjs cases also run in the existing *93.test.mjs step.
+          npm --prefix .runtime-ts run test:repairs && npm --prefix .runtime-ts run perf:repairs
       - name: Check plugin lifecycle, channel isolation and media handling
-        run: node --test --test-concurrency=1 "tools/audit-group-recap.test.mjs" "tools/audit-*11[6-9].test.mjs" "tools/audit-*12[0-8].test.mjs"
+        run: node --test --test-concurrency=1 "tools/audit-group-recap.test.mjs" "tools/audit-*11[6-9].test.mjs" "tools/audit-*12[0-9].test.mjs"
       - run: node tools/check-blocking94.mjs
       - run: node --test "tools/audit-*92.test.mjs"
       - run: node tools/verify-browser78.mjs
@@ -217,6 +221,10 @@ jobs:
           $shell = Get-ChildItem "$env:LOCALAPPDATA/ms-playwright" -Recurse -File -Filter chrome-headless-shell.exe | Select-Object -First 1
           if (-not $shell) { throw 'Missing Playwright Chromium headless shell' }
           $env:CHROMIUM_PATH = $shell.FullName
+          $env:HAKIMI_TEST_BROWSER = $shell.FullName
+          node --test .runtime-ts/scripts/repair-image.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item Env:HAKIMI_TEST_BROWSER
           # Capture browser action timings without logging payloads or user data.
           $env:PYTHONUNBUFFERED = '1'
           python -X utf8 tools/verify-presets123.py
@@ -244,6 +252,8 @@ jobs:
           python -X utf8 tools/verify-nav128.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-preview110.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 tools/verify-image129.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -X utf8 tools/verify-journey94.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

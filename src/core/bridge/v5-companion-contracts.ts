@@ -155,7 +155,7 @@ export type Ports = {
   isSessionAllowedInCurrentMode(key: string): boolean;
   ensureWakeableV2(st: Conversation, opts: object): void;
   getSocialV2State(key: string): Conversation;
-  saveSocialV2State(): void;
+  saveSocialV2State(options?: { key: string }): void;
   sendWakePromptV2(key: string, reason: string): Promise<unknown>;
   isSilentMarker(text: string): boolean;
   hasKnownTokenFragment(text: string): boolean;

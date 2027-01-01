@@ -130,7 +130,7 @@ interface Options {
   initialPromptsFile: string;
   runtimeDb?: {
     loadAllSessionStates?(): DbSnapshot | null;
-    upsertSessionStatesBatch?(conversations: Snapshot['conversations'], meta: Meta, now: number, options: { pruneMissing: boolean; noWait?: boolean }): number;
+    upsertSessionStatesBatch?(conversations: Snapshot['conversations'], meta: Meta, now: number, options: { pruneMissing: boolean; noWait?: boolean }): number | null;
   };
   slowWorkerPool?: { stringifyJsonOffThread(snap: object): Promise<string> };
   seenForwardIds: Map<string, Set<string>>;
@@ -157,6 +157,8 @@ export function setupPersistence(options: Options) {
   const tracked = {
     baseline: null as Map<string, Live> | null,
     dirtyAllScan: false,
+    fullPending: false,
+    deferred: new Set<NodeJS.Immediate>(),
     batchTimer: null as Timer,
     exportTimer: null as Timer,
     retryTimer: null as Timer,
@@ -283,6 +285,8 @@ function createFingerprints(
   { snapshot, commitSnapshot }: ReturnType<typeof createSnapshotCodec>,
 ) {
   function clearBatch() {
+    for (const job of tracked.deferred) clearImmediate(job);
+    tracked.deferred.clear();
     if (tracked.batchTimer) clearTimeout(tracked.batchTimer);
     if (tracked.retryTimer) clearTimeout(tracked.retryTimer);
     tracked.retryTimer = null;
@@ -313,13 +317,15 @@ function createFingerprints(
     if (commitSnapshot(obj, true)) {
       tracked.baseline = new Map(socialV2.conversations);
       updateFingerprintsFromObject(obj);
+      tracked.fullPending = false;
       persistenceStats.fullCommits += 1;
       tracked.retryCount = 0;
     } else {
       tracked.baseline = null;
       // Keep the JSON fallback intact and repair SQLite from current memory, never an old delta.
-      if (runtimeDb?.upsertSessionStatesBatch) obj.pendingRuntimeAt = Date.now();
-      if (runtimeDb?.upsertSessionStatesBatch && tracked.retryCount < 3) {
+      tracked.fullPending = Boolean(runtimeDb?.upsertSessionStatesBatch);
+      if (tracked.fullPending) obj.pendingRuntimeAt = Date.now();
+      if (tracked.fullPending && tracked.retryCount < 3) {
         tracked.retryTimer = setTimeout(buildSocialV2SnapshotObject, 1000 * 2 ** tracked.retryCount++);
         tracked.retryTimer.unref?.();
       }
@@ -407,7 +413,16 @@ function createCommit(
     } catch (error) {
       log('增量保存会话失败，改用完整快照:', (error as { message?: unknown } | null)?.message ?? error);
     }
+    scheduleFull();
+  }
+
+  function scheduleFull() {
+    // The JSON writer coalesces callbacks. An export must never displace a full DB commit.
+    tracked.fullPending = true;
     tracked.baseline = null;
+    if (tracked.batchTimer) clearTimeout(tracked.batchTimer);
+    if (tracked.exportTimer) clearTimeout(tracked.exportTimer);
+    tracked.batchTimer = tracked.exportTimer = null;
     socialV2AsyncWriter.schedule(buildSocialV2SnapshotObject);
   }
 
@@ -426,7 +441,7 @@ function createCommit(
     }
   }
 
-  return { persistChanges, socialV2AsyncWriter, flushSocialV2StateNow };
+  return { scheduleFull, persistChanges, socialV2AsyncWriter, flushSocialV2StateNow };
 }
 function createBatch(
   {
@@ -434,8 +449,7 @@ function createBatch(
     dirtyKeys,
     socialV2,
   }: Pick<ReturnType<typeof setupPersistence>, 'tracked' | 'dirtyKeys' | 'socialV2'>,
-  { buildSocialV2SnapshotObject }: Pick<ReturnType<typeof createFingerprints>, 'buildSocialV2SnapshotObject'>,
-  { persistChanges, socialV2AsyncWriter, flushSocialV2StateNow }: ReturnType<typeof createCommit>,
+  { scheduleFull, persistChanges, socialV2AsyncWriter, flushSocialV2StateNow }: ReturnType<typeof createCommit>,
 ) {
   function scheduleSaveInternal(key?: string, keys?: string[]) {
     const requested = keys?.length ? keys : key ? [key] : [];
@@ -444,7 +458,7 @@ function createBatch(
     } else if (!requested.length && tracked.baseline?.size && sameSessions(tracked.baseline, socialV2.conversations)) {
       tracked.dirtyAllScan = true;
     } else {
-      socialV2AsyncWriter.schedule(buildSocialV2SnapshotObject);
+      scheduleFull();
       return;
     }
     tracked.batchTimer ??= setTimeout(persistChanges, 350);
@@ -457,14 +471,18 @@ function createBatch(
       return;
     }
     if (defer) {
-      setImmediate(() => scheduleSaveInternal(key, keys));
+      const job = setImmediate(() => {
+        tracked.deferred.delete(job);
+        scheduleSaveInternal(key, keys);
+      });
+      tracked.deferred.add(job);
       return;
     }
     scheduleSaveInternal(key, keys);
   }
 
   globalThis.__qqCatFlushSocialV2State = () => {
-    if (tracked.batchTimer || tracked.exportTimer || tracked.retryTimer || socialV2AsyncWriter.isPending()) flushSocialV2StateNow();
+    if (tracked.fullPending || tracked.deferred.size || tracked.batchTimer || tracked.exportTimer || socialV2AsyncWriter.isPending()) flushSocialV2StateNow();
   };
 
   return { saveSocialV2State };
@@ -474,7 +492,7 @@ export function createSocialStateStorage(input: ReturnType<typeof setupPersisten
   const codec = createSnapshotCodec(input);
   const fingerprints = createFingerprints(input, codec);
   const commit = createCommit(input, codec, fingerprints);
-  const batch = createBatch(input, fingerprints, commit);
+  const batch = createBatch(input, commit);
   return {
     ...batch,
     ...fingerprints,

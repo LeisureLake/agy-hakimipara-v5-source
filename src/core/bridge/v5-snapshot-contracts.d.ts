@@ -155,7 +155,7 @@ export interface SnapshotDeps {
     call(method: string, params: { user_id: number }, opts: { timeoutMs: number }): Promise<{ nickname?: string }>;
   };
   getBotForKey(key: string): {
-    sendGroupMessage(gid: number, segments: object[]): Promise<{ message_id?: Id }>;
+    sendGroupMessage(gid: number, segments: object[], options?: ReturnType<typeof import('./config-and-token-guard.js').qqSendOptions>): Promise<{ message_id?: Id }>;
   };
   getJoinRequestManager(): { markExternalGroupIncrease?(gid: Id, uid: Id, operator: Id): void } | null;
   wechatHealth: { nickname?: string; selfId?: Id };

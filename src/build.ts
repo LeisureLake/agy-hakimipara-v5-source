@@ -1,7 +1,7 @@
 import { portableEntries } from './portable-entries.js';
 import { format } from 'prettier';
 import { transform } from 'esbuild';
-import {readFile, writeFile} from 'node:fs/promises';
+import {cp, readFile, writeFile} from 'node:fs/promises';
 import ts from 'typescript';
 import { describeCompatibility } from './compatibility.js';
 
@@ -128,14 +128,21 @@ import { developerMarkdownKit } from './developer-guide.js';
 const guideFile='public/views/hakimipara-ai.md';
 import { officialPackages } from './official-packages.js';
 const bundled = await officialPackages();
-for (const name of ['scripts/qzone-cli.test.mjs','scripts/qzone-cli-live.mjs'])
+const bundledChecks = ['scripts/qzone-cli.test.mjs','scripts/qzone-cli-live.mjs',
+  ...['specialists','image','lens-browser','measure','onebot','queues','recheck','state'].map(name => 'scripts/repair-' + name + '.mjs')];
+for (const name of bundledChecks)
   bundled.set(name,await readFile('resources/'+name));
 const generatedAssets = [guideFile,...[...bundled.keys()].filter(name=>!files.includes(name))];
 import { developerAssets, writeDeveloperView } from './developer-kit.js';
-const internalModule = (file: string) => file === 'public/views/market-developer.js' || file === 'src/memory/mentioned-members.js' ||
+const standaloneModules = new Set([
+  'public/views/market-developer.js', 'src/memory/mentioned-members.js', 'sidecars/pet/lib/host-client.mjs',
+  'src/reverse-image-routing.js', 'src/reverse-image-specialists.js', 'src/bridge/image-search-cache.js',
+  'src/google-lens.js', 'src/google-web-detection.js', 'src/reverse-image-settings.js', 'src/bridge/reverse-image-search.js',
+]);
+const internalModule = (file: string) => standaloneModules.has(file) ||
   file.startsWith('sidecars/wechat-bridge/v5-') ||
   file.startsWith('sidecars/pet/renderer/v5-') ||
-  file.startsWith('src/onebot-mcp/tool-') || file.startsWith('src/v5/') || file.startsWith('src/bridge/v5-') || file.startsWith('public/views/v5-') || file === 'sidecars/pet/lib/host-client.mjs';
+  file.startsWith('src/onebot-mcp/tool-') || file.startsWith('src/v5/') || file.startsWith('src/bridge/v5-') || file.startsWith('public/views/v5-');
 const replacements = new Map<string, string>();
 for (const [source, runtime] of [
   ['core', 'src'],
@@ -376,7 +383,7 @@ for (const file of [...outputFiles, ...additions.keys(), ...generatedAssets]) {
   const input =
     additions.get(file) ?? replacements.get(file) ?? resolve(standalone ? 'resources' : 'compat', file);
   const archive = bundled.get(file);
-  if (archive && (standalone || file.endsWith('.zip') || file.startsWith('scripts/qzone-cli'))) {
+  if (archive && (standalone || file.endsWith('.zip') || bundledChecks.includes(file))) {
     await writeFile(out,archive);
     continue;
   }
@@ -414,6 +421,7 @@ for (const file of [...outputFiles, ...additions.keys(), ...generatedAssets]) {
     // Preserve property names, global functions and layout text for both Web and MCP.
     const view = await transform(await readFile(input, 'utf8'), {
       sourcefile: file, target: 'esnext', charset: 'utf8', minifyIdentifiers: true,
+      minifySyntax: /\/v5-(?:social-|market-|overview-|ops-panels|memory-admin|[\w-]+-options\.)/.test(file),
     });
     await writeFile(out, view.code);
   } else if (file === 'desktop/preload.cjs') {
@@ -463,6 +471,11 @@ if (!existsSync(stamp) || readFileSync(stamp, 'utf8') !== digest) {
     stdio: 'inherit',
   });
   writeFileSync(stamp, digest);
+}
+// The archived manifest predates Lens. Supply the same locked, browser-free
+// dependency in the isolated compatibility build without editing the archive.
+if (!standalone) {
+  await cp(resolve('node_modules/playwright-core'), resolve(target, 'node_modules/playwright-core'), {recursive:true});
 }
 verifyPluginRuntimeFiles(target, { includeDeps: true });
 if (standalone) {

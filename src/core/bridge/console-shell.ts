@@ -26,12 +26,14 @@ interface Options {
     }): Promise<{ replayed: number; failed: number }>;
     rebuildWikiPages?(): number;
   };
-  runtimeDb?: { recoverStaleRunningTasks?(opts: { staleAfterMs: number }): number };
+  discoverLsFn?: typeof discoverClientLanguageServer;
+  callLsRpcFn?: typeof callClientLsRpc;
+  runtimeDb?: { recoverStaleRunningTasks?(opts: { staleAfterMs: number; onExhausted(task:ExhaustedTask): void }): number };
   slowWorkerPool?: object;
   elasticRollover?: object;
   extensionManager?: object;
   botPermissions?: object;
-  autoHealWatchdog?: { getStatus?(): object };
+  autoHealWatchdog?: { getStatus?(): object; onTaskExhausted?: ((task: ExhaustedTask) => void) | undefined };
   semanticAux?: { consolidateEventsWithLlm?: Consolidate; consolidateMemberProfileWithLlm?: Consolidate };
   drainSlowRuntimeQueue(): Promise<number>;
   resolveSessionRole?(scope: string): string | null;
@@ -46,6 +48,7 @@ interface Options {
  * - Liquid Glass 控制台未授权登录页 HTML 渲染
  * - GET /api/doctor 与 POST /api/doctor/fix 一键诊断自愈处理器
  */
+import { createMcpProbe, type ExhaustedTask } from '../auto-heal-watchdog.js';
 import { runSystemDoctor } from '../doctor.js';
 import {
   discoverClientLanguageServer,
@@ -241,7 +244,10 @@ export async function handleConsoleDoctorRoutes(
   return false;
 }
 async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>, options: Options) {
-  const { readBody, sendJson, cfg, sqliteMemory, runtimeDb, semanticAux, drainSlowRuntimeQueue } = options;
+  const {
+    readBody, sendJson, cfg, sqliteMemory, runtimeDb, semanticAux, drainSlowRuntimeQueue,
+    discoverLsFn = discoverClientLanguageServer, callLsRpcFn = callClientLsRpc,
+  } = options;
   if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
     sendJson({ ok: false, error: '该自愈接口仅控制台管理员可用' }, 403);
     return true;
@@ -250,7 +256,7 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
   const act = String(body?.action || 'auto_heal').trim();
   const autoHeal = act === 'auto_heal';
   const replayRequested = act === 'replay_dlq';
-  const healed = [];
+  const healed: string[] = [], issues: string[] = [];
 
   if (act === 'refresh_mcp' || autoHeal) {
     try {
@@ -260,29 +266,15 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
           healed.push(`已自动补齐 ${syncRes.patchedPaths.length} 处 MCP 配置的 QQ_MCP_HOST=client-ls`);
         }
       }
-      const ep = await discoverClientLanguageServer({ force: true });
+      const ep = await discoverLsFn({ force: true });
       if (ep) {
-        await Promise.allSettled(
-          ['agy-hakimipara_onebot', 'agy-hakimipara_onebot-host', 'agy-hakimipara_web-search-safe'].map(
-            (sName) =>
-              callClientLsRpc(
-                ep,
-                'exa.language_server_pb.LanguageServerService/RefreshMcpServers',
-                { serverName: sName },
-                3500,
-              ),
-          ),
-        );
-        healed.push('已通知客户端热刷新 3 个 MCP 服务');
-      } else if (act === 'refresh_mcp') {
-        sendJson({ ok: false, error: '未检测到运行中的 Antigravity 客户端 Language Server' }, 502);
-        return true;
-      }
-    } catch (err) {
-      if (act === 'refresh_mcp') {
-        sendJson({ ok: false, error: (err as { message?: unknown } | null)?.message ?? String(err) }, 502);
-        return true;
-      }
+        const result = await createMcpProbe(ep, callLsRpcFn).refresh();
+        healed.push(...result.healed);
+        issues.push(...result.issues);
+      } else issues.push('未检测到运行中的 Antigravity 客户端 Language Server');
+    } catch (cause) {
+      issues.push('未能确认 MCP 刷新后的服务状态');
+      fallbackChannel.publish('bridge.console-shell:refresh-mcp',cause);
     }
   }
 
@@ -319,24 +311,38 @@ async function handleDoctorFix(req: Pick<IncomingMessage, 'method' | 'headers'>,
         sendJson({ ok: false, error: (err as { message?: unknown } | null)?.message ?? String(err) }, 500);
         return true;
       }
+      issues.push('记忆死信巡检失败');
     }
   }
 
   if (act === 'recover_tasks' || autoHeal) {
     try {
-      const rec = runtimeDb?.recoverStaleRunningTasks?.({ staleAfterMs: 1000 }) || 0;
+      let exhausted = 0;
+      const rec = runtimeDb?.recoverStaleRunningTasks?.({
+        staleAfterMs: 1000,
+        onExhausted(task) {
+          exhausted++;
+          options.autoHealWatchdog?.onTaskExhausted?.(task);
+        },
+      }) || 0;
       const drained = await drainSlowRuntimeQueue();
       const wikiUpdated = sqliteMemory?.rebuildWikiPages?.() || 0;
-      if (rec > 0 || drained > 0 || act === 'recover_tasks') {
-        healed.push(`慢任务恢复=${rec} · 消费完成=${drained} · Wiki同步=${wikiUpdated}页`);
+      if (rec > 0 || exhausted > 0 || drained > 0 || act === 'recover_tasks') {
+        healed.push(`慢任务恢复=${rec} · 重试耗尽=${exhausted} · 消费完成=${drained} · Wiki同步=${wikiUpdated}页`);
       }
     } catch (cause) {
+      issues.push('慢任务巡检失败');
       fallbackChannel.publish(
         'bridge.console-shell:fallback:handleConsoleDoctorRoutes.recoverStaleRunningTasks', cause,
       );
     }
   }
 
+  if (issues.length) {
+    const message = [...issues, ...healed].join('；');
+    sendJson({ok:false,action:act,healed,issues,message,error:message},502);
+    return true;
+  }
   sendJson({
     ok: true,
     action: act,

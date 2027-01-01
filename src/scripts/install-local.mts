@@ -23,7 +23,7 @@ import {
 } from '../core/self-updater.js';
 import {
   SIDECAR_PROFILE, desktopEntryAllowed, PRE_MANIFEST_SYNC_ITEMS,
-  REQUIRED_DEP_FILES,
+  RUNTIME_DEP_FILES,
   verifyPluginRuntimeFiles,
 } from '../core/install-manifest.js';
 
@@ -84,7 +84,7 @@ export function installLocalPlugin({ destRoot = '', sidecarOnly = false } = {}) 
   const sourcePackage = path.join(repoRoot, 'package.json');
   const targetPackage = path.join(dstDir, 'package.json');
   const hasValidDeps = (dir: string) =>
-    REQUIRED_DEP_FILES.every((segs) => fs.existsSync(path.join(dir, ...segs)));
+    RUNTIME_DEP_FILES.every((segs) => fs.existsSync(path.join(dir, ...segs)));
   const depsReusable =
     hasValidDeps(dstDir) &&
     sameDependencies(targetPackage, sourcePackage);

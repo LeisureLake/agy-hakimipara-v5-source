@@ -1,3 +1,4 @@
+import { qqSendOptions } from './config-and-token-guard.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import { escapeCqText, sleep, withTimeout } from './bootstrap-fs-and-lock.js';
@@ -236,15 +237,16 @@ type OutgoingBatch = {
   segments?: Segment[];
 };
 
-// The channel owns per-session receipts. A failed part is recorded even if a
-// subsequent part succeeds. Forward fallback, by contrast, stops on first failure.
-function createChannel(
-  base: Pick<QueueBase,
+type ChannelPorts = Pick<QueueBase,
   | 'botPermissions' | 'cfg' | 'log' | 'getBot'
   | 'bot' | 'getBotForKey' | 'isWechatKey' | 'getSelfUserId'
   | 'selfUserId' | 'getSelfDisplayName' | 'selfDisplayName' | 'SEND_TIMEOUT_MS'
   | 'rememberSelfSentMessageId' | 'markGroupMuted'
->,
+>;
+
+// The channel owns per-session receipts. Stop on first failure in both delivery paths.
+function createChannel(
+  base: ChannelPorts,
   captureSendGuard: ReturnType<typeof createSendPolicy>['captureSendGuard'],
 ) {
   const { botPermissions, cfg, log, getBot, bot, getBotForKey, isWechatKey } = base;
@@ -299,7 +301,7 @@ function createChannel(
         targetBot.call(
           'send_group_forward_msg',
           { group_id: Number(groupId), messages: nodes },
-          { timeoutMs: SEND_TIMEOUT_MS },
+          typeof qqSendOptions === 'function' ? qqSendOptions('forward', SEND_TIMEOUT_MS) : { timeoutMs: SEND_TIMEOUT_MS },
         ),
         SEND_TIMEOUT_MS,
         `QQ合并转发 ${fwdKey}`,
@@ -311,15 +313,10 @@ function createChannel(
       );
       return true;
     } catch (err) {
-      if (!canFallbackAfterForwardError(err)) {
-        log(
-          `[long_forward] 群 ${groupId} 合并转发中止且禁止降级重发：${err instanceof Error ? err.message : err}`,
-        );
-        throw err;
-      }
-      log(
-        `[long_forward] 群 ${groupId} 合并转发明确未发送或不支持，回落普通分条：${err instanceof Error ? err.message : err}`,
-      );
+      const fallback = canFallbackAfterForwardError(err);
+      const action = fallback ? '明确未发送或不支持，回落普通分条' : '中止且禁止降级重发';
+      log(`[long_forward] 群 ${groupId} 合并转发${action}：${err instanceof Error ? err.message : err}`);
+      if (!fallback) throw err;
       return false;
     }
   }
@@ -337,15 +334,15 @@ function createChannel(
     const kind = options.kind ?? key.split(':')[0],
       id = options.id ?? key.split(':')[1]!;
     const parts = segments?.length ? [null] : splitForQQ(msg);
-    lastSendFailed.delete(key);
-    let failed = false;
+    if (!parts.length && !forward) return Promise.resolve(false);
+    let confirmed = 0;
     function fail(error: unknown) {
-      failed = true;
       lastSendFailed.set(key, true);
       const detail = String(
         error && typeof error === 'object' && 'message' in error ? (error.message ?? error) : error,
       );
-      log(`QQ 发送失败 (${key}):`, detail);
+      const progress = parts.length > 1 ? `，已确认 ${confirmed}/${parts.length} 段` : '';
+      log(`QQ 发送失败 (${key}${progress}):`, detail);
       if (kind === 'group' && /禁言|shut\s*up|muted|retcode[=:\s]*120\b|result[=:\s]*120\b/i.test(detail)) {
         markGroupMuted(key, 600, '发送触发禁言错误码');
       }
@@ -354,52 +351,44 @@ function createChannel(
       guard();
       if (!targetBot) throw new Error('未连接 OneBot');
       const body = part === null ? segments! : render ? render(part) : text(escapeCqText(part));
+      const sendOpts = typeof qqSendOptions === 'function' && !key.startsWith('wechat:')
+        ? qqSendOptions(kind ?? '', SEND_TIMEOUT_MS) : undefined;
       const request =
         kind === 'private'
-          ? targetBot.sendPrivateMessage(Number(id), body)
-          : targetBot.sendGroupMessage(Number(id), body);
+          ? targetBot.sendPrivateMessage(Number(id), body, sendOpts)
+          : targetBot.sendGroupMessage(Number(id), body, sendOpts);
       const sent = await withTimeout(request, SEND_TIMEOUT_MS, `QQ发送 ${kind}:${id}`);
+      confirmed++;
       rememberSelfSentMessageId(key, sent?.message_id);
       if (typeof onSentMessageId === 'function' && sent?.message_id != null) notifySent(onSentMessageId, sent.message_id);
     }
-    let chain = options.prior ?? Promise.resolve();
-    if (forward) {
-      chain = chain.then(() => forwardOrSplit(guard, forward, parts, sendPart, cfg)).catch(fail);
-    } else {
-      for (const [i, part] of parts.entries()) {
-        if (i) chain = chain.then(() => sleep(cfg.sendDelayMs));
-        chain = chain.then(() => sendPart(part)).catch(fail);
+    return (options.prior ?? Promise.resolve()).then(async () => {
+      if (forward) {
+        guard();
+        if (await forward()) return true;
       }
-    }
-    return chain.then(() => !failed);
+      for (const [index, part] of parts.entries()) {
+        if (index) await sleep(cfg.sendDelayMs);
+        await sendPart(part);
+      }
+      return confirmed > 0;
+    }).then(ok => {
+      if (ok) lastSendFailed.delete(key);
+      else lastSendFailed.set(key, true);
+      return ok;
+    }, error => {
+      fail(error);
+      return false;
+    });
   }
   function lastSendSucceeded(key: string) {
     return lastSendFailed.get(key) !== true;
   }
 
   return {
-    sendChains,
-    lastSendFailed,
-    lastSendSucceeded,
-    canFallbackAfterForwardError,
-    trySendGroupForward,
-    sendToQQ,
+    sendChains, lastSendFailed, lastSendSucceeded,
+    canFallbackAfterForwardError, trySendGroupForward, sendToQQ,
   };
-}
-
-async function forwardOrSplit(
-  guard: () => void,
-  forward: () => Promise<boolean>,
-  parts: (string | null)[],
-  send: (part: string | null) => Promise<void>,
-  cfg: QueueBase['cfg'],
-) {
-  guard();
-  if (await forward()) return;
-  for (const [index, part] of parts.entries()) {
-    if (index) await sleep(cfg.sendDelayMs);
-    await send(part);
-  }
 }
 
 function notifySent(fn: OnSent, id: Id) {

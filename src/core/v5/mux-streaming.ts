@@ -448,6 +448,13 @@ function prepareStreamBubble(deps: Pick<Dependencies,
   };
   return finishStreamBubble();
 }
+function classifyStreamFailure(error: unknown) {
+  const wrapped = error as { sent?: unknown; cause?: unknown } | null;
+  const transport = wrapped?.sent && wrapped.cause ? wrapped.cause : error;
+  const errKind = classifyGroupSendError(transport);
+  const unsent = (transport as { _notSentOverWs?: boolean } | null)?._notSentOverWs;
+  return { errKind, deliveryUnknown: errKind === 'ambiguous' && !unsent };
+}
 async function deliverStreamBubble(deps: Pick<Dependencies,
   | 'resolveReplyTargetV2' | 'markDispatch' | 'sendMessagesV2' | 'recordSentMessagesV2' | 'log'
   | 'activeTurnIds' | 'emitFastReplyLive' | 'getSocialV2State' | 'sqliteMemory' | 'botPermissions'
@@ -492,6 +499,7 @@ async function deliverStreamBubble(deps: Pick<Dependencies,
   const stampLive = await markDispatch(stStream, cleanMsg, sendCfgStream, liveTurn?.clock);
   stFastLive.sendTimes.push(stampLive);
   if (stFastLive.sendTimes.length > 500) stFastLive.sendTimes = stFastLive.sendTimes.slice(-500);
+  const turnId = stStream.turnId || activeTurnIds.get(frame.sessionId) || '';
   try {
     const sentOne = await sendMessagesV2(
       key,
@@ -518,7 +526,7 @@ async function deliverStreamBubble(deps: Pick<Dependencies,
       emitFastReplyLive(api, {
         sessionId: frame.sessionId,
         key,
-        turnId: stStream.turnId || activeTurnIds.get(frame.sessionId) || '',
+        turnId,
         entries: sentOne,
         streamed: true,
       });
@@ -528,7 +536,12 @@ async function deliverStreamBubble(deps: Pick<Dependencies,
     if (liveTurn?.clock) liveTurn.clock.sendFailed = true;
     const sIdx = stFastLive.sendTimes.indexOf(stampLive);
     if (sIdx >= 0) stFastLive.sendTimes.splice(sIdx, 1);
-    const errKind = classifyGroupSendError(streamSendErr);
+    const { errKind, deliveryUnknown } = classifyStreamFailure(streamSendErr);
+    if (deliveryUnknown) {
+      stStream.deliveryUnknown = true;
+      liveTurn?.replyReceipt?.cancel();
+      log(`[reserved2] 流式消息送达未确认，保留未读并停止本轮补发 (${key})`);
+    }
     if (errKind === 'permanent' || cfg.socialV2?.fastPath?.resumeAfterSendError === false) {
       stStream.abortedByPerm = true;
     } else {
@@ -540,7 +553,7 @@ async function deliverStreamBubble(deps: Pick<Dependencies,
           type: 'fast_reply_failed',
           sessionId: frame.sessionId,
           key,
-          turnId: stStream.turnId || activeTurnIds.get(frame.sessionId) || '',
+          turnId,
           error: String(describeError(streamSendErr)).slice(0, 120),
           at: Date.now(),
         });

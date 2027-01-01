@@ -56,7 +56,7 @@ export type Config = Parameters<ReturnType<typeof createIncomingExtensions>>[0][
   Wake['cfg'] & {
     socialV2?: {
       idiomAnalyzer?: Parameters<typeof normalizeIdiomAnalyzerConfig>[0];
-      tools?: { sendExtractedVideo?: boolean };
+      tools?: { getImages?: boolean; sendExtractedVideo?: boolean };
       fastPath?: { simpleQuestionCompact?: boolean };
       factCheck?: Record<string, unknown> & { cacheHours?: number };
       voice?: { ffmpegPath?: string };
@@ -70,6 +70,7 @@ export type DispatchTicket = Ticket & {
 };
 type TimeoutNotice = { sessionKey: string; publicReply: string; reason?: string };
 type Extra = {
+  fetchOneBotImage?: (media: Media, opts: { sessionKey: string }) => Promise<{ buffer: Buffer } | null>;
   STATE_DIR?: string;
   getCfg(): Config;
   sessionRegistry?: object | null;
@@ -303,6 +304,7 @@ export type InboundSources = {
     | 'seenForwardIds'
     | 'extractMediaFromSegments'
     | 'transcribeIncomingVoiceSegments'
+    | 'fetchOneBotImage'
     | 'fetchOneBotAvBuffer'
     | 'detectAudioFormat'
     | 'sendExtractedVideoV2'

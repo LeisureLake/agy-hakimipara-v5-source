@@ -267,6 +267,7 @@ export type Turn = {
   hadExplicitWakeConfig: boolean;
 };
 export type Settlement = Turn & {
+  deliveryUnknown?: boolean;
   prevTurnStartAt: number;
   fastSilentPreBlocked: boolean;
   turnNonSendTools: number;

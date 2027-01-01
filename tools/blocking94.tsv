@@ -499,7 +499,6 @@
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue	repeat	src/core/runtime-db.ts#createTaskCompletion.completeTask
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue	repeat	src/core/runtime-db.ts#createTaskCompletion.failTask
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createUpdateCheck.checkAndNotifyOwnerUpdate	call	src/core/v5/update-remote.ts#checkPluginUpdate
-1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createVisionListener.@ArrowFunction	call	src/core/v5/memory-event-writes.ts#createEventWriter.recordEvent
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#queueNightlyMembers	repeat	src/core/runtime-db.ts#createQueueIntake.enqueueTask
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#runQueuedMember	call	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat	timer	src/core/bridge/v5-companion-jobs.ts#withTaskHeartbeat.@setInterval[0]
@@ -4303,10 +4302,8 @@
 1	site	potential-main	src/core/routes/whale-wechat-routes.ts#postWechatWhaleLauncherAction	json.port	structural	23d4d5727410a7ff159c0c32
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.all	once	else	95aacd8a44452f3899b73097
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.all	once	if	08414729d5eb9c747670369f
-1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.all	once	plain	66946dc3e0117e0cbeefa4fe
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	else	7f78398d1016a4254f659d90
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	if	dbf0bbc1894d28a0588ce090
-1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	plain	c2638a64785216c3fee5c148
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.recordTokenTurn.@submit[0]	sqlite.run	once	plain	1f6a555aa1bbf0dfa93df510
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]	sqlite.exec	once	catch→if	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.resetTokenRollups.@withoutLockWait[1]	sqlite.exec	once	plain	5c2b07495d86cf11fd8269c3
@@ -4315,9 +4312,7 @@
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	if	d145f98a0633ba08d941421a
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.exec	once	plain	d145f98a0633ba08d941421a
-1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.get	once	plain	f10e9e7646712c9bbb2dab86
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.prepare	once	plain	9eb01d5336dde907f06da72a
-1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.prepare	once	plain	b566a87f2adc4b910c69a1bb
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.run	once	plain	99c3eb2597689fb8a2ae591b
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask.@pollQueueWrite[1]	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.enqueueTask	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
@@ -4335,8 +4330,6 @@
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.prepare	once	plain	74a63fda30135129154a02f3
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.prepare	once	plain	a013b91fc99b17f34c71f6db
 1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.getQueueStats	sqlite.prepare	once	plain	cc4ceef179dd93c55ebb9fc3
-1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks	sqlite.prepare	once	plain	1708f91979a3b6c9168dd86c
-1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks.@pollQueueWrite[1]	sqlite.run	once	plain	a39d85b8558ca2a5a34ad94a
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.clearAllSessionStates	sqlite.exec	once	plain	317c8f6570de3e03d22b369d
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.deleteSessionState	sqlite.prepare	once	plain	924111540e840b54ec8c7001
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.deleteSessionState	sqlite.run	once	plain	c1ad0186a89414bc37af2210
@@ -4357,17 +4350,13 @@
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.run	loop	if→else→if	9f5049bf366037433dfdc69c
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch	sqlite.run	once	if	b864321ac4bc1f848898027b
 1	site	potential-main	src/core/runtime-db.ts#createSessionQueries.upsertSessionStatesBatch.begin	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
-1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.prepare	once	plain	6489136d73b37d5130630ae7
-1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.run	once	plain	348220624db734e74840d34b
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.continueTask	sqlite.prepare	once	plain	0da7b03e728e8770f6544cc2
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.continueTask	sqlite.run	once	plain	13e17c2cccc2788a01dbfbcb
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.exec	once	catch	f30dba07f2ab7a61b28ff930
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.exec	once	plain	d145f98a0633ba08d941421a
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.exec	once	plain	fc6f3fbdcf8d4954ec8150f3
-1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.get	once	plain	246d92e636cca8934dacb0b9
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.prepare	once	if	e745c95ca4e0827246305c16
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.prepare	once	plain	af2974f1197b14b1f45227b3
-1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.prepare	once	plain	d7e6c5bfc984a6751fcd163c
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.run	once	if	cddf863b7250d90dca7e93b3
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.run	once	plain	2a36ba73bb19e888723e0653
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.heartbeatTask	sqlite.prepare	once	plain	d5df25d292225935d8af8c6e
@@ -5641,10 +5630,8 @@
 1	site	potential-main	src/scripts/update-plugin.mts#<module>	fs.readFileSync	once	if	5e79612cf58dbd91af979f99
 1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.closeSync	once	if→if→catch→if	899ac55c5df41f029750584d
 1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.closeSync	once	if→if→if	899ac55c5df41f029750584d
-1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.existsSync	once	if	9d665a8ee5da396869878948
 1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.existsSync	once	if→&&	890fcb152ba62d5503209cd0
 1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.existsSync	once	if→if	aa729cf2256afc8cdb489ba7
-1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.existsSync	once	if→||	e65b89e3c99147fa8749ea21
 1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.openSync	once	if→if→if	6c6023b4cf446df4d75c0ab1
 1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.rmSync	once	if→if→catch→if	d960d14781f814bf6da6f4b7
 1	site	potential-main	src/sidecars/cat_studio/main.mts#<module>	fs.rmSync	once	if→if→if→else	d960d14781f814bf6da6f4b7
@@ -6255,3 +6242,36 @@
 1	edge	potential-main	src/core/bridge/bili-poll-runtime.ts#createBiliPollRuntime.scheduleBiliWatch	call	src/core/bridge/v5-resource-scope.ts#createResourceScope.register
 1	edge	potential-main	src/core/bridge/bili-and-reminder-scheduler.ts#createBiliDispatch.scheduleBiliWatch	call	src/core/bridge/bili-poll-runtime.ts#createBiliPollRuntime.scheduleBiliWatch
 1	edge	potential-main	src/core/bridge/v5-bridge-channels.ts#wireTransport	call	src/core/bridge/bili-and-reminder-scheduler.ts#createBiliDispatch.scheduleBiliWatch
+1	edge	potential-main	src/core/bridge/incoming-command-and-chat-handler.ts#assembleIncomingCommandAndChatHandler	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch
+1	edge	potential-main	src/core/bridge/incoming-command-and-chat-handler.ts#createIncomingCommandAndChatHandler	call	src/core/bridge/incoming-command-and-chat-handler.ts#assembleIncomingCommandAndChatHandler
+1	edge	potential-main	src/core/bridge/incoming-command-and-chat-handler.ts#dispatchIncoming	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start
+1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
+1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.reply
+1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.run
+1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.reply	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
+1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.run	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
+1	edge	potential-main	src/core/bridge/v5-bridge-channels.ts#wireInbound	call	src/core/bridge/incoming-command-and-chat-handler.ts#assembleIncomingCommandAndChatHandler
+1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#commitVisionResult	call	src/core/v5/memory-event-writes.ts#createEventWriter.recordEvent
+1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue	repeat	src/core/bridge/v5-companion-jobs.ts#commitVisionResult
+1	edge	potential-main	src/core/reverse-image-settings.ts#createReverseImageRoutes.@ArrowFunction	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
+1	edge	potential-main	src/core/reverse-image-settings.ts#createReverseImageRoutes.@ArrowFunction	call	src/core/reverse-image-settings.ts#saveSettings
+1	edge	potential-main	src/core/reverse-image-settings.ts#reloadReverseImageSettings	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	edge	potential-main	src/core/reverse-image-settings.ts#saveSettings	call	src/core/v5/atomic-json-writer.ts#inOrder
+1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.all	once	plain	d6141418bbefb836509185b1
+1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	plain	e67f309b63c9ce5f36a65c27
+1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.get	once	plain	6c5d9d5683d9e457ce09e0c9
+1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.prepare	once	plain	3df766143f1ae6ff4bd47ca6
+1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks	sqlite.prepare	once	plain	0bae5c4d29a942a4b6346be9
+1	site	potential-main	src/core/runtime-db.ts#createRuntimeDb.recoverStaleRunningTasks.@pollQueueWrite[1]	sqlite.all	once	plain	d9384b3ebd300aed146d9aa2
+1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.prepare	once	plain	29dd3ccdc57de96e61833242
+1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.run	once	plain	0f3e7cef08466c7b43d0a9b2
+1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.get	once	plain	28dcb5208abce54d338cf265
+1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.prepare	once	plain	90987203e191e0659b25c498
+6	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.run	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.reply
+1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.refreshAccess	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
+1	edge	potential-main	src/core/reverse-image-routing.ts#authorized	injection	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.refreshAccess
+1	edge	potential-main	src/core/reverse-image-routing.ts#createSearchScheduler.specialist	call	src/core/reverse-image-routing.ts#authorized
+2	edge	potential-main	src/core/reverse-image-routing.ts#createSearchScheduler.run	call	src/core/reverse-image-routing.ts#authorized
+1	edge	potential-main	src/core/reverse-image-routing.ts#createSearchScheduler.run	call	src/core/reverse-image-routing.ts#createSearchScheduler.specialist
+1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.search	call	src/core/reverse-image-routing.ts#createSearchScheduler.run
+1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.run	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.search

@@ -14,6 +14,7 @@ import { createSocialV2CoreRoutes } from './social-v2-core.js';
 import { createSocialV2MediaRoutes } from './social-v2-media.js';
 import { createTrpgRoutes } from './trpg.js';
 import { createTabletopRoutes } from './tabletop.js';
+import { createReverseImageRoutes } from '../reverse-image-settings.js';
 import { createFactCheckRoutes } from './fact-check.js';
 import { createIdiomAnalyzerRoutes } from './idiom-analyzer.js';
 import { createReminderRoutes } from './reminders.js';
@@ -52,6 +53,7 @@ type Factory =
   | typeof createSocialV2MediaRoutes
   | typeof createTrpgRoutes
   | typeof createTabletopRoutes
+  | typeof createReverseImageRoutes
   | typeof createFactCheckRoutes
   | typeof createIdiomAnalyzerRoutes
   | typeof createReminderRoutes;
@@ -59,12 +61,13 @@ type Combine<T> = (T extends unknown ? (value: T) => void : never) extends (valu
   ? I
   : never;
 type RouteContext = Combine<Parameters<Factory>[0]> & { enableFullBridgeRoutes?: boolean };
-import type { Request, Response, Send } from '../contracts/http.js';
+import type { IncomingMessage as Request, ServerResponse as Response } from 'node:http';
 type Handler = (req: Request, res: Response, url: URL, helpers: {
   readBody(options?: number | { maxBytes: number }): Promise<object>;
-  sendJson: Send;
+  sendJson: RequestTools['sendJson'];
   isLoopback: boolean;
   closedAgentMedia: boolean;
+  consoleAuthenticated?: boolean;
 }) => Promise<boolean>;
 type RequestTools = Combine<Parameters<ReturnType<Factory>>[3]>;
 // The bridge facade supplies domain-specific projections of the same live objects.
@@ -95,6 +98,7 @@ export function createBridgeRouter(facade: object): Handler {
           createTrpgRoutes(ctx),
           createTabletopRoutes(ctx),
           createFactCheckRoutes(ctx),
+          createReverseImageRoutes(ctx),
           createIdiomAnalyzerRoutes(ctx),
           createReminderRoutes(ctx),
         ]

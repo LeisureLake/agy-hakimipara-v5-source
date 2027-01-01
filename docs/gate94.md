@@ -148,3 +148,17 @@ inOrder 是多个模块复用的任务队列。本轮这四个队列调用点只
 另一条边是 qzoneCliTurn 回调 → executeAgyCliPrintTurn。仅在选用 CLI 且发起空间任务时复用现有命令行执行器，涉及可执行文件解析与运行目录初始化。策略文件和媒体访问走异步路径。没有给普通 QQ 收发增加 CLI 探测。audit-qzone128 验证隔离与取消，不代表外部 CLI 的启动延迟已实测。若将来用于每条消息或改变二进制解析路径，需重新取证。回滚任一改动时同步恢复其调用链记录，预算、检查器和排除规则保持不变。
 
 原版七文件 OneBot 安装不会复制单独的 v5/mcp-stdio.js。packageClient 将该构建期依赖与现有两个内部模块一起内联，文件读取的根目录从 dist/core/onebot-mcp 调整为 dist/core，匹配集合从两个明确文件变为三个。已人工核对此处构建期 readFileSync 的签名替换，运行中不新增读取。原测第 14、42 组及 audit-process128 核验单独分发。
+
+## 第 129 轮 · PR #393
+
+人工对照 runtime-db 的十条 SQLite 调用签名。五个 prepare 及其执行一一对应。账单排行与总额共用会话条件，旧版直接调用的裸键仍支持全局排行。领取排除已耗尽行，完成和失败按尝试次数匹配。过期回收在同一条 UPDATE 中通过 RETURNING 回传状态和耗尽任务的载荷，锁释放后才通知。无新增 SQL 往返。大量历史堆积时返回集合会占用额外内存，不能据此认定无阻塞。
+
+视觉结果从处理期间的回调改在任务完成令牌生效后应用。原回调到同步 recordEvent 的兼容边转移至 commitVisionResult，补录慢队列循环与它之间的直接调用。该入口只处理已确认的图像摘要，生产优先等待 recordEventAsync，按 vision 消息键去重。只有缺少异步方法的旧接口走原同步写。audit-tasks393 校验迟到、无权提交和异步写，repair-state 覆盖空下载、重试与借用旧尝试。新增调用入口或普通消息进入该循环时需重新审查。回退需连同 SQL、回调和对应签名整体回退；未修改检查器、阈值或忽略名单。
+
+## 第 129 轮 #394 的异步设置队列
+
+逐条复核 14 个调用键。主线程入口 wireInbound 或 createIncomingCommandAndChatHandler → assembleIncomingCommandAndChatHandler → createReverseImageSearch 在启动预读。dispatchIncoming → start 在显式命令后进入 run 或限流 reply，run 有 6 个 reply 分支。构造、run 和 reply 分别调用 reloadReverseImageSettings。控制台 createReverseImageRoutes 的 GET 调用 reloadReverseImageSettings，POST 调用 saveSettings。两者各经过一次 inOrder。没有新的同步位置。
+
+inOrder 按路径串联 Promise，图分析会合并其他调用方传入的任务，包括旧同步写入。这里两个回调只用 fs.promises 和 publishAtomicText，未注入旧 writer。audit-image129 实测并发编辑、损坏保护及 7 项同步文件调用均为零。repair-image 通过桥接触发并覆盖引用失效、换号、撤权和回帖。若回调引入同步操作、扩大到普通消息读盘、或改为跨路径共享任务，必须重新审查这些键。代理路径不核准同步探测，改用启动阶段准备的环境配置，单次 POST 拒绝重定向和失败重投。测试只对本地拒绝连接的模拟代理发起 CONNECT。
+
+追加的 Lens 模式在最终版本使用 run → search → 调度器 run。调度器直接调用 authorized 两次，或通过 specialist 调用 authorized，后者注入 refreshAccess 并调用 reloadReverseImageSettings。七个调用键均回到已审查的异步加载器，专用服务也只通过 uploadHttpsOnce 上传，备用上传前必须重新核对授权。桌面启动从逐项同步检查两份依赖清单改为对 RUNTIME_DEP_FILES 并行异步 access，移除两处 existsSync。Lens 浏览器候选只用异步 stat，保留抖音旧接口及其原有检查。

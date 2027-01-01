@@ -8,7 +8,7 @@ import {
   ONEBOT_PRESETS,
   createOneBotDiscoveryTools,
 } from './onebot/presets-and-local-discovery.js';
-import type { createConfirmedGroupMessageRegistry } from './onebot/group-send-recovery.js'; /**
+import { type createConfirmedGroupMessageRegistry, normalizeGroupSendRecoveryConfig } from './onebot/group-send-recovery.js'; /**
  * 通用 OneBot v11 协议适配器（零第三方私有依赖，基于 Node.js 原生模块实现 RFC 6455）
  *
  * 支持主流标准 OneBot v11 机器人框架：
@@ -97,6 +97,7 @@ export function postOneBotJsonKeepAlive(
     );
     timer = setTimeout(() => {
       const err: RequestError = new Error(`OneBot HTTP 请求超时 (${timeoutMs}ms)`);
+      err.code = 'ONEBOT_TIMEOUT';
       finish(err);
       req.destroy(err);
       response?.destroy();
@@ -351,6 +352,7 @@ export class OneBotClient extends OneBotActions {
     this.accessToken = norm.accessToken;
     this.httpAccessToken = norm.httpAccessToken;
     this.tokenInQuery = norm.tokenInQuery;
+    this.groupSendRecovery = normalizeGroupSendRecoveryConfig(options.groupSendRecovery);
     this.requestTimeoutMs = Number(options.requestTimeoutMs) > 0 ? Number(options.requestTimeoutMs) : 30_000;
     this.reconnect = options.reconnect !== false;
     this.strictReversePath = Boolean(options.strictReversePath);

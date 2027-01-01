@@ -10,6 +10,7 @@ export interface TimelineEvent {
   name: string;
   text: string;
   createdAt: number;
+  approved: boolean;
 }
 
 export interface HotTopicItem {
@@ -97,12 +98,14 @@ function splitIntoBursts(events: TimelineEvent[]): TimelineEvent[][] {
   return bursts;
 }
 
-function summarizeBurst(burst: TimelineEvent[]): HotTopicItem | null {
+function summarizeBurst(burst: TimelineEvent[], publicTerms: ReadonlySet<string>): HotTopicItem | null {
   const members = new Set<string>();
   const freq = new Map<string, number>();
   for (const ev of burst) {
     if (ev.name) members.add(ev.name);
-    for (const tok of tokenizeLine(ev.text)) freq.set(tok, (freq.get(tok) ?? 0) + 1);
+    for (const tok of tokenizeLine(ev.text)) {
+      if (publicTerms.has(tok)) freq.set(tok, (freq.get(tok) ?? 0) + 1);
+    }
   }
   if (members.size < 2) return null;
   const keywords = [...freq.entries()]
@@ -112,7 +115,7 @@ function summarizeBurst(burst: TimelineEvent[]): HotTopicItem | null {
     .map(([w]) => w);
   if (!keywords.length) return null;
   const sampleEv = burst.find((ev) =>
-    ev.text.length >= 8 && ev.text.length <= 46 && !ev.text.startsWith('/') &&
+    ev.approved && ev.text.length >= 8 && ev.text.length <= 46 && !ev.text.startsWith('/') &&
     !SENSITIVE_RE.test(ev.text) && keywords.some((k) => ev.text.includes(k)),
   );
   const sample = sampleEv ? `${sampleEv.name}：${sampleEv.text.slice(0, 42)}` : `${keywords.join(' / ')} 引发热议`;
@@ -126,9 +129,9 @@ function summarizeBurst(burst: TimelineEvent[]): HotTopicItem | null {
   };
 }
 
-function extractHotTopics(events: TimelineEvent[]): HotTopicItem[] {
+function extractHotTopics(events: TimelineEvent[], publicTerms: ReadonlySet<string>): HotTopicItem[] {
   const candidates = splitIntoBursts(events)
-    .map(summarizeBurst)
+    .map(burst => summarizeBurst(burst, publicTerms))
     .filter((x): x is HotTopicItem => Boolean(x))
     .sort((a, b) => (b.participants * 4 + b.msgCount) - (a.participants * 4 + a.msgCount));
   const picked: HotTopicItem[] = [];
@@ -160,7 +163,7 @@ function extractGoldenQuotes(events: TimelineEvent[]): GoldenQuoteItem[] {
   for (let i = 0; i < events.length; i++) {
     const ev = events[i]!;
     const okText = ev.text.length >= 6 && ev.text.length <= 44 && !ev.text.startsWith('/') && !SENSITIVE_RE.test(ev.text);
-    if (!okText || REACTION_RE.test(ev.text)) continue;
+    if (!ev.approved || !okText || REACTION_RE.test(ev.text)) continue;
     const reactions = countReactionsAfter(events, i);
     if (reactions >= 2) candidates.push({ quote: ev.text, speaker: ev.name, reactions });
   }
@@ -192,17 +195,20 @@ function extractTopPairs(events: TimelineEvent[]): TopPairItem[] {
   return [...pairCount.values()].filter((p) => p.count >= 4).sort((x, y) => y.count - x.count).slice(0, 3);
 }
 
-export function extractGroupInsights(rawRows: Array<Record<string, unknown>>): GroupInsights {
+export function extractGroupInsights(rawRows: Array<Record<string, unknown>>, publicTerms: ReadonlySet<string> = new Set()): GroupInsights {
   const events: TimelineEvent[] = [];
   for (const r of rawRows) {
     const text = sanitizeLine(r.text, 64);
     const createdAt = Number(r.created_at) || 0;
     if (!text || !createdAt) continue;
-    events.push({ name: sanitizeLine(r.name, 20) || '匿名群友', text, createdAt });
+    // A sanitized or truncated private message must not become a public quotation.
+    const approved = r.text === text && publicTerms.has(text);
+    const name = SENSITIVE_RE.test(String(r.name)) ? '' : sanitizeLine(r.name, 20);
+    events.push({ name: name || '匿名群友', text, createdAt, approved });
   }
   events.sort((a, b) => a.createdAt - b.createdAt);
   return {
-    hotTopics: extractHotTopics(events),
+    hotTopics: extractHotTopics(events, publicTerms),
     goldenQuotes: extractGoldenQuotes(events),
     topPairs: extractTopPairs(events),
   };

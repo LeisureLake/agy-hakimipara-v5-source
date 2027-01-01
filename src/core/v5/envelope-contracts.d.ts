@@ -30,6 +30,7 @@ export type StreamState = {
   poisoned: boolean;
   abortedByPerm: boolean;
   abortedBySendErr: boolean;
+  deliveryUnknown?: boolean;
   permEvaluated: boolean;
   sleepTagNoted: boolean;
   kaomojiEvaluated: boolean;

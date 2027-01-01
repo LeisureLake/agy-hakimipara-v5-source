@@ -1,3 +1,4 @@
+import { qqSendOptions } from './config-and-token-guard.js';
 import type { RuntimeDeps, Notice, Id, Sent } from './v5-snapshot-contracts.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 
@@ -303,7 +304,7 @@ function createWelcomeHandler(
         assertSendAllowed();
         const segs = [{ type: 'at', data: { qq: memberId } }, text(' ' + res.text)];
         const sent = await withTimeout(
-          getBotForKey(key).sendGroupMessage(Number(gid), segs),
+          getBotForKey(key).sendGroupMessage(Number(gid), segs, qqSendOptions('group', SEND_TIMEOUT_MS, channel)),
           SEND_TIMEOUT_MS,
           `群欢迎 ${key}`,
         );

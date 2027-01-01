@@ -45,6 +45,7 @@ function memoryContext({
 }: Bindings) {
   return {
     sessionRegistry: deps.sessionRegistry,
+    onImageSearchSettingsChanged: deps.onImageSearchSettingsChanged,
     getCfg,
     ROOT,
     CODE_ROOT,

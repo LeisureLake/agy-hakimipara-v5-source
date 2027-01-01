@@ -59,8 +59,8 @@ export type Bot = {
     input: { group_id: number; messages: ReturnType<typeof buildLongForwardNodes> },
     opts: { timeoutMs: number },
   ): Promise<BotReceipt>;
-  sendGroupMessage(id: number, segments: object[]): Promise<BotReceipt>;
-  sendPrivateMessage(id: number, segments: object[]): Promise<BotReceipt>;
+  sendGroupMessage(id: number, segments: object[], options?: {timeoutMs:number;deadlineMs:number}): Promise<BotReceipt>;
+  sendPrivateMessage(id: number, segments: object[], options?: {timeoutMs:number;deadlineMs:number}): Promise<BotReceipt>;
 };
 export type Segment = { type: string; data: { id?: Id; text?: string } };
 export type OnSent = (id: Id) => void;

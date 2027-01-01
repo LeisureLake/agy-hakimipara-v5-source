@@ -240,7 +240,7 @@ export type Ports = Omit<
       };
       getMemberAffinity?(gid: string, user: string): number;
     };
-  runtimeDb: { enqueueTask(opts: object): unknown };
+  runtimeDb: { enqueueTask(opts: object): { ok?: boolean } | undefined };
   sharedMemory: { buildPromptInjection(opts: object): string };
   refImageStore: {
     getStudioConfig(opts: { maskSecret: false }): {

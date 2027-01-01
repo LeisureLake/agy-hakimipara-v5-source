@@ -120,18 +120,16 @@ const controllers = new WeakMap<Row, AbortController>();
 // supersedes a turn answering that row, never another participant's question.
 const corrections = new WeakMap<Row, AbortController>();
 export function watchWakeMessages(rows: readonly Row[], triggerSeq = 0) {
-  let target: Row | undefined;
   const signals: AbortSignal[] = [];
   for (const row of rows) {
     if (!row || row.isSelf || row.recalled || row.messageId == null) continue;
     const control = controllers.get(row) ?? new AbortController();
     controllers.set(row, control);
     signals.push(control.signal);
-    if (!triggerSeq || row.seq === triggerSeq) target = row;
-  }
-  if (target) {
-    const fix = corrections.get(target) ?? new AbortController();
-    corrections.set(target, fix);
+    // Legacy callers provide a snapshot without a trigger sequence.
+    if (control.signal.aborted || (triggerSeq && row.seq !== triggerSeq)) continue;
+    const fix = corrections.get(row) ?? new AbortController();
+    corrections.set(row, fix);
     signals.push(fix.signal);
   }
   return signals.length ? AbortSignal.any(signals) : null;
@@ -141,7 +139,7 @@ export function cancelRecalledMessage(row: Row) {
   controllers.get(row)?.abort();
 }
 const correction =
-  /^(?:不对(?:我说错了)?|等等|等一下|慢着|(?:先)?别回(?:复)?|撤回|当我没说|算了不用了|我说错了|刚才(?:那个|那句|说的)(?:不算|发错了|搞错了|说错了|作废))(?=$|[\s，。！？、：,.!?:])/;
+  /^(?:不对(?:我说错了)?|等等|等一下|慢着|(?:先)?别回(?:复)?|撤回|当我没说|算了不用了|我说错了|刚才(?:那个|那句|说的)(?:不算|发错了|搞错了|说错了|作废))(?=$|[\s，。！？、：,.!?:；;…]|我(?:说|写|打|发)错了|改成|应该是|刚才(?:那个|那句|说的)不算)/;
 export function isExplicitCorrectionCancelText(raw: unknown = '') {
   const s = String(raw ?? '').trim();
   return s.length <= 48 && correction.test(s);

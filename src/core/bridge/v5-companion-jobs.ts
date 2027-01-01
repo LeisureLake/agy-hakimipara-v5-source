@@ -18,10 +18,10 @@ import { truncateText } from '../md-to-plain.js';
 import { parsePlatformKey, isGroupSessionKey } from '../platform-key.js';
 import {
   memoryTaskReady,
-  type SocialRow,
   type Timer,
   type Config,
   type Ports,
+  type SocialRow,
   messageOf,
   record,
 } from './v5-companion-contracts.js';
@@ -91,55 +91,61 @@ export function createMemoryTasks(ports: Pick<Ports, 'getCfg' | 'getSemanticAux'
 }
 
 type MemoryTasks = ReturnType<typeof createMemoryTasks>;
-type OnVisionComplete = NonNullable<
-  NonNullable<Parameters<typeof processVisionBackfillTask>[0]>['onBackfillComplete']
->;
-function createVisionListener(ports: Pick<Ports, 'getSocialV2' | 'canonicalV2Key' | 'saveSocialV2State' | 'sqliteMemory'>, cfg: Config): OnVisionComplete {
-  const { getSocialV2, canonicalV2Key, saveSocialV2State, sqliteMemory } = ports;
-  return ({
-    key: bfKey,
-    messageId: bfMsgId,
-    seq: bfSeq,
-    sender: bfSender,
-    userId: bfUid,
-    summary: bfSum,
-  }) => {
-    const socialV2 = getSocialV2();
-    const stBf = socialV2.conversations.get(canonicalV2Key(bfKey) || bfKey);
-    if (stBf) {
-      const patchList = (arr: SocialRow[]) => {
-        for (const m of Array.isArray(arr) ? arr : []) {
-          if (!m) continue;
-          const matched =
-            (bfMsgId && String(m.messageId || '') === bfMsgId) || (bfSeq > 0 && Number(m.seq) === bfSeq);
-          if (matched) {
-            m.visionStatus = 'ready';
-            m.visionSummary = bfSum;
-            const tag = `[画面:${bfSum}]`;
-            if (!String(m.text || '').includes('[画面:')) {
-              m.text = truncateText(`${m.text || '[图片]'} ${tag}`.trim(), 220);
-              m.plain = truncateText(`${m.plain || '[图片]'} ${tag}`.trim(), 220);
-            }
-          }
-        }
-      };
-      patchList(stBf.recentMessages);
-      patchList(stBf.unread);
-      saveSocialV2State();
+type VisionPorts = Pick<Ports,'getSocialV2'|'canonicalV2Key'|'saveSocialV2State'>;
+function applyVisionResult(msg: SocialRow, id: string, seq: number, summary: string) {
+  const match = id ? String(msg.messageId ?? '') === id : seq > 0 && Number(msg.seq) === seq;
+  if (!match || (!summary && msg.visionStatus !== 'queued')) return false;
+  msg.visionStatus = summary ? 'ready' : 'failed';
+  if (!summary) return true;
+  msg.visionSummary = summary;
+  if (!String(msg.text || '').includes('[画面:')) {
+    const tag = `[画面:${summary}]`;
+    msg.text = truncateText(`${msg.text || '[图片]'} ${tag}`.trim(), 220);
+    msg.plain = truncateText(`${msg.plain || '[图片]'} ${tag}`.trim(), 220);
+  }
+  return true;
+}
+function updateVisionStatus(ports: VisionPorts, payload: Record<string,unknown>, summary = '') {
+  const rawKey = String(payload.key ?? '').trim();
+  if (!rawKey) return;
+  const key = ports.canonicalV2Key(rawKey) || rawKey;
+  const state = ports.getSocialV2()?.conversations.get(key);
+  if (!state) return;
+  const id = String(payload.messageId ?? '');
+  const seq = Number(payload.seq);
+  let changed = false;
+  for (const rows of [state.recentMessages, state.unread]) {
+    for (const msg of rows ?? []) {
+      if (msg && applyVisionResult(msg, id, seq, summary)) changed = true;
     }
-    if (cfg.socialV2?.memoryV2?.enabled !== false) {
-      sqliteMemory.recordEvent({
-        scope: bfKey,
-        groupId: isGroupSessionKey(bfKey) ? parsePlatformKey(bfKey)?.id || '' : '',
-        userId: bfUid || '',
-        nickname: bfSender || '',
-        text: `[分享画面] ${bfSum}`,
-        isSelf: false,
-        isDirectToBot: false,
-        ts: Date.now(),
-      });
-    }
-  };
+  }
+  if (changed) ports.saveSocialV2State({ key });
+}
+function onExhausted(ports: VisionPorts, task: Pick<Task,'taskType'|'payload'>) {
+  if (task.taskType === 'vision_backfill' && record(task.payload)) updateVisionStatus(ports, task.payload);
+}
+async function commitVisionResult(ports: VisionPorts & Pick<Ports,'sqliteMemory'>, cfg: Config,
+  payload: Task['payload'], summary: string) {
+  if (!record(payload)) return;
+  updateVisionStatus(ports, payload, summary);
+  const scope = String(payload.key || '').trim();
+  if (scope && cfg.socialV2?.memoryV2?.enabled !== false) {
+    const event = {
+      scope,
+      groupId: isGroupSessionKey(scope) ? parsePlatformKey(scope)?.id || '' : '',
+      userId: String(payload.userId ?? '').trim(),
+      nickname: String(payload.sender || '群友').trim().slice(0,32),
+      text: `[分享画面] ${summary}`,
+      isSelf: false,
+      isDirectToBot: false,
+      ts: Date.now(),
+    };
+    // A vision annotation and the original incoming message are separate evidence.
+    if (typeof ports.sqliteMemory.recordEventAsync === 'function') {
+      const id = String(payload.messageId ?? '').trim();
+      await ports.sqliteMemory.recordEventAsync({ ...event, messageId: id ? 'vision:' + id : '' });
+    } else ports.sqliteMemory.recordEvent(event);
+  }
 }
 type NightlyPorts=Pick<Ports,'getCfg'|'sqliteMemory'|'runtimeDb'>;
 type MemberPorts=NightlyPorts&Pick<Ports,'getSemanticAux'|'slowWorkerPool'|'getSelfDisplayName'|'resolveSessionRole'>;
@@ -248,14 +254,16 @@ function createDrain(ports: Pick<Ports,
     slowQueueDraining = true;
     let processed = 0;
     try {
-      while (processed < 4) {
+      for (let claimed = 0; claimed < 4; claimed++) {
         const task = runtimeDb.claimNextTask({ lane: 'slow' });
         if (!task) break;
+        let committed = false;
         try {
           const cfg = getCfg();
           const semanticAux = getSemanticAux();
           const fetchMediaData = getFetchMediaData();
           let out = null;
+          let summary = '';
           if (task.taskType === 'sleep_consolidation') {
             out = await withTaskHeartbeat(runtimeDb,task,runSleepWithSemantic);
             if(record(task.payload)&&typeof task.payload.day==='string')queueNightlyMembers(ports,task.payload.day);
@@ -276,14 +284,24 @@ function createDrain(ports: Pick<Ports,
                 typeof semanticAux?.describeImageWithLlm === 'function'
                   ? semanticAux.describeImageWithLlm(args)
                   : Promise.resolve(''),
-
-              onBackfillComplete: createVisionListener(ports, cfg),
             });
+            if (!out.ok) throw Object.assign(new Error(out.reason), {retryable:out.retryable});
+            summary = out.summary || '';
           }
-          runtimeDb.completeTask(task.id, out);
+          const receipt = runtimeDb.completeTask(task.id, out, Date.now(), task.attempts);
+          // Legacy adapters returned void or the affected count. Only a lease acknowledgement may commit a leased task.
+          const legacyAck = receipt === undefined || (Number.isSafeInteger(receipt) && Number(receipt) > 0);
+          committed = receipt === true || (task.attempts == null && legacyAck);
+          if (!committed) continue;
           processed += 1;
+          if (summary) await commitVisionResult(ports, cfg, task.payload, summary);
         } catch (err) {
-          runtimeDb.failTask(task.id, messageOf(err));
+          if (!committed) {
+            const failed = runtimeDb.failTask(task.id, messageOf(err), {
+              attempt: task.attempts, retryable: !record(err) || err.retryable !== false,
+            });
+            if (failed?.dead) onExhausted(ports, task);
+          }
           log(`[runtime-db] 慢通道任务 #${task.id} (${task.taskType}) 失败: ${messageOf(err)}`);
         }
       }
@@ -305,7 +323,14 @@ export function startSlowQueue(ports: Pick<Ports,
   if (!allowsBackground()) return { slowQueueTimer: null, drainSlowRuntimeQueue: async () => 0 };
   const drainSlowRuntimeQueue = createDrain(ports, runSleepWithSemantic);
   try {
-    const recoveredSlow = runtimeDb.recoverStaleRunningTasks({ staleAfterMs: 120_000 });
+    const recoveredSlow = runtimeDb.recoverStaleRunningTasks({
+      staleAfterMs: 120_000,
+      // Startup wires services before loading session snapshots.
+      onExhausted: task => setImmediate(() => {
+        try { onExhausted(ports, task); }
+        catch (error) { fallbackChannel.publish('bridge.vision.startup-recovery',error); }
+      }),
+    });
     if (recoveredSlow > 0) {
       log(`[runtime-db] 启动恢复了 ${recoveredSlow} 个上次中断的后台慢任务`);
       setTimeout(() => {
@@ -327,7 +352,7 @@ export function startSlowQueue(ports: Pick<Ports,
 
   return { slowQueueTimer, drainSlowRuntimeQueue };
 }
-export function startWatchdog(ports: Pick<Ports,
+export function startWatchdog(ports: VisionPorts & Pick<Ports,
   | 'runtimeDb' | 'sqliteMemory' | 'getCfg' | 'getSemanticAux' | 'resolveSessionRole'
   | 'getSelfDisplayName' | 'appendActivity' | 'log'
 >, cfgInit: Config, drainSlowRuntimeQueue: Drain) {
@@ -349,6 +374,7 @@ export function startWatchdog(ports: Pick<Ports,
     },
     runtimeDb,
     drainSlowQueueFn: drainSlowRuntimeQueue,
+    onExhausted: task => onExhausted(ports,task),
     sqliteMemory,
     replayDlqFn: () => replayBackgroundDlq(ports, getCfg(), getSemanticAux()),
     onHealed: (items) => {

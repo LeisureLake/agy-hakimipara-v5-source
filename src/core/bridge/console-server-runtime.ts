@@ -567,7 +567,7 @@ function createConsoleHttpServer(
     }
 
     if (!allowConsoleRequest(input, { consoleToken, tokenMatches, suppliedToken })) return;
-    return routeConsole(input);
+    return routeConsole(input, tokenMatches);
   });
   return server;
 }
@@ -858,7 +858,7 @@ function allowOperations({
 
   return true;
 }
-async function routeConsole(input: ConsoleRequest) {
+async function routeConsole(input: ConsoleRequest, consoleAuthenticated: boolean) {
   const {
     getCfg,
     getCurrentMode,
@@ -927,7 +927,10 @@ async function routeConsole(input: ConsoleRequest) {
     ) {
       return;
     }
-    if (await bridgeRouter(req, res, url, { readBody, sendJson, closedAgentMedia, isLoopback })) {
+    // Only the upload permission endpoint needs proof of a console token.
+    if (url.pathname === '/api/reverse-image-search/config') {
+      if (await bridgeRouter(req, res, url, { readBody, sendJson, closedAgentMedia, isLoopback, consoleAuthenticated })) return;
+    } else if (await bridgeRouter(req, res, url, { readBody, sendJson, closedAgentMedia, isLoopback })) {
       return;
     }
     sendJson({ ok: false, error: 'not found' }, 404);

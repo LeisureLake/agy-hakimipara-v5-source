@@ -725,8 +725,11 @@ function createScheduleHint(
   { ensureDaySync }: Pick<ReturnType<typeof createDayBuilder>, 'ensureDaySync'>,
   { getCurrentSlot }: ReturnType<typeof createCurrentSlot>,
 ) {
-  let scheduleHint: { minute: number; day: Day | null; tmr: Day | null; compact: boolean; stableSlot: boolean; text: string } | undefined;
-  function buildPromptInjection(sessionKey: string, nowMs = Date.now(), { compact = false, stableSlot = false } = {}) {
+  let scheduleHint: { minute: number; day: Day | null; tmr: Day | null; compact: boolean; stableSlot: boolean; text: string; slotText: string } | undefined;
+  function buildPromptInjection(sessionKey: string, nowMs = Date.now(), { compact = false, stableSlot = false, scheduleMeta }: {
+    compact?: boolean; stableSlot?: boolean; scheduleMeta?: { slotText?: string };
+  } = {}) {
+    if (scheduleMeta) delete scheduleMeta.slotText;
     const cfg = readConfig();
     if (!cfg.enabled) return '';
     if (sessionKey && !isSessionEnabled(sessionKey)) return '';
@@ -736,12 +739,17 @@ function createScheduleHint(
     if (!day) return '';
     const tmr = !compact && nowInfo.hour >= 19 ? getDay(getBeijingParts(nowMs, 1).dateStr) : null;
     const minute = Math.floor(nowMs / 60000);
-    if (scheduleHint?.minute === minute && scheduleHint.day === day && scheduleHint.tmr === tmr && scheduleHint.compact === compact && scheduleHint.stableSlot === stableSlot)
+    if (scheduleHint?.minute === minute && scheduleHint.day === day && scheduleHint.tmr === tmr && scheduleHint.compact === compact && scheduleHint.stableSlot === stableSlot) {
+      if (scheduleMeta) scheduleMeta.slotText = scheduleHint.slotText;
       return scheduleHint.text;
+    }
     const snap = getCurrentSlot(nowMs);
     if (!snap.current) return '';
     const text = renderScheduleHint(snap, compact, tmr, stableSlot);
-    scheduleHint = { minute, day: snap.day, tmr, compact, stableSlot, text };
+    // Keep the displayed clock accurate without hashing it into the slot identity.
+    const slotText = stableSlot ? text : renderScheduleHint(snap, compact, tmr, true);
+    scheduleHint = { minute, day: snap.day, tmr, compact, stableSlot, text, slotText };
+    if (scheduleMeta) scheduleMeta.slotText = slotText;
     return text;
   }
 
