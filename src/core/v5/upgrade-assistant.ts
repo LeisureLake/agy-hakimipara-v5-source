@@ -9,6 +9,8 @@ const { inspect, readText, records, snapshot, sourceVersion, stageText, sections
 const folders = ['roles', 'state', 'extensions', 'mods', 'assets', 'stickers', 'worldbooks', 'resources'];
 const rootFiles = ['config.json', 'slang.json'];
 const databases = ['state/memory-v2.sqlite', 'state/runtime.db'];
+// Archive legacy workspaces and databases as opaque files. They must never become active in a candidate.
+const rollbackData = ['cat-workspace', 'audio', 'memory.sqlite', 'memory.sqlite-wal', 'memory.sqlite-journal'];
 const extras = ['state/ui-prefs.json', 'state/initial-prompts.json', 'state/sessions.json',
   'state/social-v2.json', 'state/stickers.json', 'state/delivery-cursors.json'];
 const reasons = {
@@ -66,10 +68,10 @@ async function inventory(root: string) {
   requireOk(entries.includes('config.json'));
   requireOk(!entries.includes('.hakimi-import-pending'), 'locked');
   const names: string[] = [];
-  for (const name of [...folders, ...rootFiles]) {
+  for (const name of [...folders, ...rootFiles, ...rollbackData]) {
     if (entries.includes(name)) await walk(root, name, names);
   }
-  for (const file of databases) {
+  for (const file of [...databases, 'memory.sqlite']) {
     requireOk(names.includes(file) || !names.includes(file + '-wal'));
     requireOk(!names.includes(file + '-journal'), 'locked');
   }
