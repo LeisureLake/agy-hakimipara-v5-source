@@ -60,6 +60,9 @@ function createFactRecheck({
   ) {
     if (!candidates.length) return [];
     const plan = buildOwnerInteropPlan(scope, isPrivate, owner, isWechat, interop);
+    // Legacy interop plans lack a knowledge predicate. Never trust precomputed
+    // automatic cards without a registered validator.
+    const visibleKnowledge = plan.knowledge?.fts ?? "NOT (f.scope='global' AND f.kind='llm_sleep')";
     const ids = candidates.filter((f) => f && !f.no_inject && !f.noInject).map((f) => f.id);
     const placeholders = plan.scopes.map(() => '?').join(',');
     const visibility = isPrivate
@@ -67,7 +70,7 @@ function createFactRecheck({
       : `COALESCE(f.visibility,'public') <> 'dm'
       AND f.scope NOT LIKE 'private:%' AND f.scope NOT LIKE '%:private:%' AND LOWER(f.scope) <> 'desktop:pet'`;
     return prepareRecallStmt(`SELECT f.* FROM json_each(?) ids JOIN memory_facts f ON f.id=ids.value
-      WHERE ${plan.knowledge.fts} AND f.archived=0 AND COALESCE(f.no_inject,0)=0 AND ${visibility}
+      WHERE ${visibleKnowledge} AND f.archived=0 AND COALESCE(f.no_inject,0)=0 AND ${visibility}
       AND NOT (f.kind='habit' AND f.category='候选习惯') AND COALESCE(f.superseded_by,0)=0
       AND (f.scope IN (${placeholders})${plan.crossScopeOwnerFts}) ORDER BY ids.key`)
       .all(JSON.stringify(ids), ...plan.scopes, ...plan.crossOwnerArgs)

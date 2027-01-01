@@ -39,3 +39,5 @@ node --test --test-concurrency=1 tools/audit-issues126.test.mjs tools/audit-priv
 ## 精简数据库兼容
 
 本轮首次全量核心检查发现三个旧接口失败。未在当前连接注册 SQLite 校验函数时，检索计划与群详情、冲突列表拒绝全局自动卡。只有最小字段的向量适配器无法证明来源，跳过全部 llm_sleep 行而保留普通事实。完整引擎继续校验卡片。按数据库对象记录注册状态，关库后不强引用连接。修复后 memory-parity 与 vector 共 70 项通过。audit-legacy-knowledge127、audit-privacy127 与 audit-graph127 共 15 项通过，含两个连接的注册状态隔离，以及强制、缺失、模型变更三种补向量入口。
+
+固定标签第 178 组进一步暴露第三方提供的旧式会话计划缺 knowledge。提示词末次复核和词法检索现在在此情况下保留旧作用域校验并排除全局自动卡。原 test-p2-architecture-and-behavior.mjs 直接从标签读取，10/10 通过。真实副本第二次演练使用 aba9206c 的同一迁移、数据库和建库实现，之后仅调整了召回和提示词的兼容判断，未重取真实存档。
