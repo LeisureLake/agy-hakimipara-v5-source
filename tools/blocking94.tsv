@@ -4148,7 +4148,7 @@
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#ensureColumns	sqlite.exec	loop	if	9808b7c49b85a1902c56d6ac
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#ensureColumns	sqlite.prepare	once	plain	c95efb3e2e0d25f7553c0f5f
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#initSqliteMemorySchema	sqlite.exec	once	plain	4184ffcf7b007d1c20de4e83
-1	site	potential-main	src/core/memory/schema-and-migrations.ts#installHistoryAndSearchSchema	sqlite.exec	once	plain	c8fbed97a0eb07cb3d9a634b
+1	site	potential-main	src/core/memory/schema-and-migrations.ts#installHistoryAndSearchSchema	sqlite.exec	once	plain	b72006ef01ca4d4489e80968
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#migrateEventAndFactColumns	sqlite.exec	once	plain	dec9a24bcc67e093fc12efa1
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#migrateFactSearchTrigger	sqlite.exec	once	if	d145f98a0633ba08d941421a
 1	site	potential-main	src/core/memory/schema-and-migrations.ts#migrateFactSearchTrigger	sqlite.exec	once	if	eca395cef6693d7e5e3e04fa

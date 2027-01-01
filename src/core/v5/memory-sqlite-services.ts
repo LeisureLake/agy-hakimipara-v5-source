@@ -259,7 +259,7 @@ export function createMemoryIdentity({
     state.affCfg = normalizeAffectionConfig(nextCfg, state.affCfg);
     return getAffectionConfig();
   }
-  initSqliteMemorySchema(db, log);
+  initSqliteMemorySchema(db, log, { graphIndexes: true });
   const { getSchemaVersion, createHotBackup } = createBackupAndRunStartupMigrations({
     db,
     stateDir,
