@@ -2,7 +2,8 @@ import { execFile } from 'node:child_process';
 import { createLensPool } from './google-lens.js';
 import { GoogleWebDetectionError, searchGoogleWeb, validateSearchImage } from './google-web-detection.js';
 import { searchTraceMoe, searchSauceNao } from './reverse-image-specialists.js';
-import { uploadHttpsOnce } from './system-proxy.js';
+import { searchSerpApiLens } from './serpapi-lens.js';
+import { requestHttpsOnce } from './system-proxy.js';
 import { getImageDimensions } from './v5/media-formats.js';
 import { validateVisionDecodeBudget } from './media/compact-preview-and-budget.js';
 import { normalizeFfmpegPathInput } from './v5/voice-ffmpeg.js';
@@ -16,11 +17,13 @@ export type SearchProviders = {
   lens?: (args: LensInput) => Promise<string | null>;
   search?: typeof searchGoogleWeb;
   trace?: typeof searchTraceMoe;
+  serp?: typeof searchSerpApiLens;
   sauce?: typeof searchSauceNao;
   classify?: (buffer: Buffer, path?: string) => Promise<string>;
 };
 type Request = {
   settings: Settings; buffer: Buffer; hint: string; current: () => boolean;
+  reserve?: () => Promise<boolean>;
   refreshAccess?: () => Promise<boolean>; ffmpegPath?: string | undefined; signal?: AbortSignal;
 };
 
@@ -92,9 +95,17 @@ async function authorized({ current, refreshAccess }: Request) {
   return current();
 }
 
+function transport(req: Request) {
+  return (url: string, init: RequestInit) => requestHttpsOnce(url, init, req.current);
+}
+
+function useSerp({settings, hint}: Request) {
+  return hint !== '通用' && settings.serpApiFallback && !!settings.serpApiKey && !settings.visionFallback;
+}
+
 export function createSearchScheduler({
   now = Date.now, lensPool = createLensPool(), lens, search = searchGoogleWeb,
-  trace = searchTraceMoe, sauce = searchSauceNao, classify = classifySearchImage,
+  trace = searchTraceMoe, serp = searchSerpApiLens, sauce = searchSauceNao, classify = classifySearchImage,
 }: SearchProviders = {}) {
   let cooldownUntil = 0;
   let traceBusy = false;
@@ -109,7 +120,7 @@ export function createSearchScheduler({
     if (!specialistAllowed(settings, kind) || !(await authorized(req))) return null;
     if (kind === '动漫' && traceBusy) return null;
     // Run only one specialist; never pass another provider's key.
-    const opts = { buffer, maxResults: settings.maxResultsPerEngine, current, timeoutMs: 5000, fetchImpl: uploadHttpsOnce };
+    const opts = { buffer, maxResults: settings.maxResultsPerEngine, current, timeoutMs: 5000, fetchImpl: transport(req), signal: req.signal, cutBorders: true };
     if (kind === '动漫') traceBusy = true;
     try {
       if (kind === '动漫') return await trace(opts);
@@ -132,14 +143,31 @@ export function createSearchScheduler({
       return hit;
     } catch (err) {
       if ((err as { code?: string })?.code === 'LENS_VERIFICATION') cooldownUntil = now() + 120000;
-      if (!settings.visionFallback || !settings.apiKey) throw err;
+      if (!useSerp(req) && (!settings.visionFallback || !settings.apiKey)) throw err;
       return null;
     }
   }
 
-  async function run(req: Request): Promise<string | null> {
-    const { settings, buffer, hint, current, signal } = req;
+  async function google(req: Request) {
+    const { settings, buffer, current, signal, reserve, ffmpegPath } = req;
     const { engine, visionFallback, apiKey, maxResultsPerEngine: maxResults } = settings;
+    const fetchImpl = transport(req);
+    if (engine === 'lens') {
+      const hit = await lookupLens(req);
+      if (hit || !(visionFallback || useSerp(req))) return hit;
+      if (!(await authorized(req))) return null;
+      if (useSerp(req)) return serp({buffer, current, maxResults, fetchImpl, signal, reserve, ffmpegPath, apiKey:settings.serpApiKey});
+    }
+    if (!apiKey || !current()) return null;
+    return search({
+      buffer, apiKey, maxResults, fetchImpl, signal,
+      source: engine === 'lens' ? '备用搜图 · Google Cloud Vision' : 'Google Cloud Vision',
+    });
+  }
+
+  async function run(req: Request): Promise<string | null> {
+    const { settings, buffer, hint } = req;
+    const { engine } = settings;
     if (!permitted(req)) return null;
     const smart = shouldClassify(settings, hint);
     if (engine === 'lens' || smart) validateSearchImage(buffer);
@@ -148,16 +176,7 @@ export function createSearchScheduler({
       if (hit) return hit;
       if (!(await authorized(req))) return null;
     }
-    if (engine === 'lens') {
-      const hit = await lookupLens(req);
-      if (hit || !visionFallback) return hit;
-      if (!(await authorized(req))) return null;
-    }
-    if (!apiKey || !current()) return null;
-    return search({
-      buffer, apiKey, maxResults, fetchImpl: uploadHttpsOnce, signal,
-      source: engine === 'lens' ? '备用搜图 · Google Cloud Vision' : 'Google Cloud Vision',
-    });
+    return google(req);
   }
   return { run, warm, close: () => lensPool.close() };
 }

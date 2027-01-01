@@ -137,6 +137,7 @@ import { developerAssets, writeDeveloperView } from './developer-kit.js';
 const standaloneModules = new Set([
   'public/views/market-developer.js', 'src/memory/mentioned-members.js', 'sidecars/pet/lib/host-client.mjs',
   'src/reverse-image-routing.js', 'src/reverse-image-specialists.js', 'src/bridge/image-search-cache.js',
+  'src/serpapi-lens.js', 'src/serpapi-quota.js', 'src/bridge/image-search-persistence.js',
   'src/google-lens.js', 'src/google-web-detection.js', 'src/reverse-image-settings.js', 'src/bridge/reverse-image-search.js',
 ]);
 const internalModule = (file: string) => standaloneModules.has(file) ||

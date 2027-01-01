@@ -106,6 +106,7 @@ const MCP_SLIM_SECTIONS = [
   'v2TtsRoleBindingDetails',
   'roleLorebookDetails',
   'v2RemindersDetails',
+  'v2ImageSearch',
 ];
 
 /**

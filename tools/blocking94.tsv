@@ -6246,21 +6246,8 @@
 1	edge	potential-main	src/core/bridge/bili-poll-runtime.ts#createBiliPollRuntime.scheduleBiliWatch	call	src/core/bridge/v5-resource-scope.ts#createResourceScope.register
 1	edge	potential-main	src/core/bridge/bili-and-reminder-scheduler.ts#createBiliDispatch.scheduleBiliWatch	call	src/core/bridge/bili-poll-runtime.ts#createBiliPollRuntime.scheduleBiliWatch
 1	edge	potential-main	src/core/bridge/v5-bridge-channels.ts#wireTransport	call	src/core/bridge/bili-and-reminder-scheduler.ts#createBiliDispatch.scheduleBiliWatch
-1	edge	potential-main	src/core/bridge/incoming-command-and-chat-handler.ts#assembleIncomingCommandAndChatHandler	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch
-1	edge	potential-main	src/core/bridge/incoming-command-and-chat-handler.ts#createIncomingCommandAndChatHandler	call	src/core/bridge/incoming-command-and-chat-handler.ts#assembleIncomingCommandAndChatHandler
-1	edge	potential-main	src/core/bridge/incoming-command-and-chat-handler.ts#dispatchIncoming	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start
-1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
-1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.reply
-1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.run
-1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.reply	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
-1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.run	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
-1	edge	potential-main	src/core/bridge/v5-bridge-channels.ts#wireInbound	call	src/core/bridge/incoming-command-and-chat-handler.ts#assembleIncomingCommandAndChatHandler
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#commitVisionResult	call	src/core/v5/memory-event-writes.ts#createEventWriter.recordEvent
 1	edge	potential-main	src/core/bridge/v5-companion-jobs.ts#createDrain.drainSlowRuntimeQueue	repeat	src/core/bridge/v5-companion-jobs.ts#commitVisionResult
-1	edge	potential-main	src/core/reverse-image-settings.ts#createReverseImageRoutes.@ArrowFunction	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
-1	edge	potential-main	src/core/reverse-image-settings.ts#createReverseImageRoutes.@ArrowFunction	call	src/core/reverse-image-settings.ts#saveSettings
-1	edge	potential-main	src/core/reverse-image-settings.ts#reloadReverseImageSettings	call	src/core/v5/atomic-json-writer.ts#inOrder
-1	edge	potential-main	src/core/reverse-image-settings.ts#saveSettings	call	src/core/v5/atomic-json-writer.ts#inOrder
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.all	once	plain	d6141418bbefb836509185b1
 1	site	potential-main	src/core/runtime-db.ts#createBillingQueries.queryDailyBill	sqlite.prepare	once	plain	e67f309b63c9ce5f36a65c27
 1	site	potential-main	src/core/runtime-db.ts#createQueueIntake.claimNextTask	sqlite.get	once	plain	6c5d9d5683d9e457ce09e0c9
@@ -6271,11 +6258,3 @@
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.completeTask	sqlite.run	once	plain	0f3e7cef08466c7b43d0a9b2
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.get	once	plain	28dcb5208abce54d338cf265
 1	site	potential-main	src/core/runtime-db.ts#createTaskCompletion.failTask	sqlite.prepare	once	plain	90987203e191e0659b25c498
-6	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.run	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.reply
-1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.refreshAccess	call	src/core/reverse-image-settings.ts#reloadReverseImageSettings
-1	edge	potential-main	src/core/reverse-image-routing.ts#authorized	injection	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.refreshAccess
-1	edge	potential-main	src/core/reverse-image-routing.ts#createSearchScheduler.specialist	call	src/core/reverse-image-routing.ts#authorized
-2	edge	potential-main	src/core/reverse-image-routing.ts#createSearchScheduler.run	call	src/core/reverse-image-routing.ts#authorized
-1	edge	potential-main	src/core/reverse-image-routing.ts#createSearchScheduler.run	call	src/core/reverse-image-routing.ts#createSearchScheduler.specialist
-1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.search	call	src/core/reverse-image-routing.ts#createSearchScheduler.run
-1	edge	potential-main	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.run	call	src/core/bridge/reverse-image-search.ts#createReverseImageSearch.start.search

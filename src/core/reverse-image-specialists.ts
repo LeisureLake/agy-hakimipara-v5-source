@@ -7,6 +7,7 @@ type Row = Record<string, unknown>;
 type Options = {
   buffer?: unknown;
   apiKey?: unknown;
+  cutBorders?: boolean;
   current?: () => boolean;
   signal?: AbortSignal | undefined;
   fetchImpl?: ((url: string, init: RequestInit) => Promise<Response> | Response) | undefined;
@@ -29,7 +30,7 @@ function candidates(data: unknown, url: string) {
   return data.results.slice(0, 20).filter(row);
 }
 
-async function request({ fetchImpl = uploadHttpsOnce, current = () => true, timeoutMs, signal }: Options, url: string, init: RequestInit) {
+async function request({ cutBorders: optionsCut, fetchImpl = uploadHttpsOnce, current = () => true, timeoutMs, signal }: Options, url: string, init: RequestInit) {
   if (signal?.aborted || !current()) return null;
   const source = url === TRACE ? 'trace.moe' : 'SauceNAO';
   const controller = new AbortController();
@@ -38,7 +39,7 @@ async function request({ fetchImpl = uploadHttpsOnce, current = () => true, time
   const timer = setTimeout(stop, Math.min(30000, Math.max(1, Number(timeoutMs) || 15000)));
   signal?.addEventListener('abort', stop, { once: true });
   try {
-    const response = Promise.resolve(fetchImpl(url, {
+    const response = Promise.resolve(fetchImpl(url === TRACE && optionsCut ? TRACE + '&cutBorders=1' : url, {
       ...init, method: 'POST', redirect: 'error', signal: controller.signal,
     })).then(res => {
       if (!current()) controller.abort();

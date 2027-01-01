@@ -1,3 +1,5 @@
+import { reserveSerpUpload } from '../serpapi-quota.js';
+import { createImagePersistence } from './image-search-persistence.js';
 import { createImageSearchCache, imageCacheKey } from './image-search-cache.js';
 import { createSearchScheduler, specialistAllowed, type SearchProviders } from '../reverse-image-routing.js';
 import { GoogleWebDetectionError } from '../google-web-detection.js';
@@ -23,7 +25,7 @@ type Bot = {
   getMessage?(id: number, opts: {timeoutMs: number}): Promise<unknown>;
 };
 type Job = { refs: string[]; controller: AbortController };
-type Usage = { key: string; msg: string; time: number; external: boolean };
+type Usage = { key: string; msg: string; time: number; externalAt: number|null };
 
 function validSource({ event, kind, prep, id }: Input, self: string) {
   if (event.post_type !== 'message' || event.message_type !== kind || event._channel && event._channel !== 'qq') return false;
@@ -33,19 +35,39 @@ function validSource({ event, kind, prep, id }: Input, self: string) {
   return kind === 'group' ? String(event.group_id) === String(id) : kind === 'private' && String(event.user_id) === String(id);
 }
 
+function naturalHint(text:string, segments:Segments) {
+  if (text.length > 48 || !segments.some(s => isPhoto(s) || s?.type === 'reply')
+      || segments.some(s => !['at','text','image','mface','reply'].includes(s?.type))) return null;
+  if (segments.some(s => s?.type === 'reply') && segments.some(isPhoto)) return null;
+  const phrase = text.replace(/[?？!！。]$/u, '').replace(/^(?:请问|麻烦|请)[，, ]?/u, '');
+  if (/^(?:这|这张图|这个截图)(?:是|出自)哪(?:部|个)(?:动漫|动画|番剧|番)$|^这是什么番$/u.test(phrase)) return '动漫';
+  if (/^这张图(?:的)?(?:画师|作者)是谁$|^这张图是谁画的$/u.test(phrase)) return '插画';
+  if (/^(?:帮我|帮忙)?(?:搜|查)(?:一下|下|一搜|一查)?这张图(?:片)?(?:的?(?:出处|来源))?$|^这张图(?:的)?(?:出处|来源)是(?:哪|什么)里?$/u.test(phrase)) return '';
+  if (/^(?:用)?(?:谷歌|Google)(?:搜|查)(?:一下|下)?(?:这张图(?:片)?|这个)$/iu.test(phrase)) return '通用';
+  return null;
+}
+
 // Never authorize a search from quoted text, an OCR result or a voice transcript.
 function request(input: Input, ports: Ports) {
   const { ticket, prep, event, kind } = input;
   if (!ticket.liveOneBot || ticket.recalled || ticket.staleQuote || prep.incomingChannel !== 'qq') return null;
   const segments = event.message;
   if (!Array.isArray(segments)) return null;
-  const text = segments.filter(s => s?.type === 'text').map(s => s.data?.text).join('').trim();
-  const match = /^(?:\/搜图|\/?以图搜图|\/?查图出处)(?:\s+(动漫|插画|通用))?(?:\s+([0-9]+))?$/u.exec(text);
-  if (!match) return null;
+  const parsed = parseCommand(segments,ports.stateDir);
+  if (!parsed) return null;
   const self = String(event.self_id ?? ports.getSelfUserId() ?? '');
   if (!validSource(input, self)) return null;
   if (kind === 'group' && !segments.some(s => s?.type === 'at' && String(s.data?.qq) === self)) return null;
-  return { self, segments, hint: match[1] || '', index: Number(match[2] ?? 1) };
+  return { self, segments, ...parsed };
+}
+
+function parseCommand(segments:Segments,stateDir:string) {
+  const text = segments.filter(s => s?.type === 'text').map(s => s.data?.text).join('').trim();
+  const match = /^(?:\/搜图|\/?以图搜图|\/?查图出处)(?:\s+(动漫|插画|通用))?(?:\s+([0-9]+))?$/u.exec(text);
+  const hint = match ? match[1] || '' : naturalHint(text,segments);
+  if (hint === null) return null;
+  if (!match && !readReverseImageSettings(stateDir).naturalLanguageEnabled) return null;
+  return { natural: !match, hint, index: Number(match?.[2] ?? 1) };
 }
 
 function permitted(settings: Settings, owner: boolean) {
@@ -110,13 +132,13 @@ function admission(recent: Usage[], key: string, msg: string, time: number, pend
   while (recent.length && time - recent[0]!.time >= 60000) recent.shift();
   if (pending.has(key) || recent.some(r => r.key === key && r.msg === msg)) return 'duplicate';
   if (recent.length >= 12 || pending.size >= 2) return 'busy';
-  const cooling = recent.some(r => r.key === key && r.external && time - r.time < 10000);
+  const cooling = recent.some(r => r.key === key && r.externalAt !== null && time - r.externalAt < 10000);
   if (cooling) return settings.cacheEnabled ? 'cachedOnly' : 'busy';
   return 'allow';
 }
 
-function configurationError(settings: Settings, hint: string) {
-  if (hint && hint !== '通用' && !specialistAllowed(settings, hint))
+function configurationError(settings: Settings, hint: string, natural:boolean) {
+  if (!natural && hint && hint !== '通用' && !specialistAllowed(settings, hint))
     return '未启用该专用搜图服务，请联系管理员或发送 /搜图 通用。';
   if (settings.engine === 'google_vision' && !settings.apiKey)
     return '请管理员先在控制台配置 Google Cloud Vision 密钥。';
@@ -138,11 +160,12 @@ export function createReverseImageSearch(ports: Ports) {
   const { stateDir, fetchOneBotImage, now = Date.now } = ports;
   const scheduler = createSearchScheduler(ports);
   const cache = createImageSearchCache(now);
+  const disk = createImagePersistence(stateDir || '.',now);
   let generation = 0;
   let stopped = false;
   const pending = new Map<string, Job>();
   const recent: Usage[] = [];
-  const ready = stateDir ? reloadReverseImageSettings(stateDir).catch(() => undefined) : Promise.resolve();
+  const ready = stateDir ? reloadReverseImageSettings(stateDir).then(disk.configure).catch(() => undefined) : Promise.resolve();
   // A recall may beat the FIFO ticket. Retain only bounded, session-scoped IDs.
   const recalled = new Map<string, number>();
   function recall(key: string, messageId: unknown) {
@@ -154,6 +177,7 @@ export function createReverseImageSearch(ports: Ports) {
     if (recalled.size > 512) recalled.delete(recalled.keys().next().value!);
     const job = pending.get(key);
     if (job && job.refs.includes(String(messageId))) job.controller.abort();
+    if (stateDir) return disk.recall(key,messageId);
   }
 
   async function reset(close = false) {
@@ -161,6 +185,7 @@ export function createReverseImageSearch(ports: Ports) {
     if (close) stopped = true;
     cache.clear();
     for (const job of pending.values()) job.controller.abort();
+    if (stateDir) await (close ? disk.close() : disk.configure(readReverseImageSettings(stateDir)));
     await scheduler.close();
     if (!stateDir || stopped || version !== generation || ports.getSocialV2()?.paused
         || ports.getCfg()?.socialV2?.tools?.getImages === false) return;
@@ -201,30 +226,35 @@ export function createReverseImageSearch(ports: Ports) {
     let download: Promise<unknown> | null = null;
     const search = async (buffer: Buffer, attempt: Usage) => {
       const cacheId = imageCacheKey({ key, self, user: String(event.user_id), hint, settings, buffer });
-      const cached = cache.get(cacheId, job.refs);
+      // Bind every hit in both tiers so recalling the newer request evicts the older result.
+      const local = cache.get(cacheId,job.refs);
+      const cached = await disk.get(cacheId,key,job.refs,settings) ?? local;
       if (cached) return cached;
       if (status === 'cachedOnly') return busy;
-      attempt.external = true;
+      if (!current()) return null;
+      attempt.externalAt = now();
       const result = await scheduler.run({
         settings, buffer, hint, current, refreshAccess, signal: job.controller.signal,
+        reserve: async () => await refreshAccess() && await reserveSerpUpload(stateDir,settings,now(),current) && await refreshAccess(),
         ffmpegPath: ports.getCfg()?.socialV2?.voice?.ffmpegPath,
       });
       if (!current()) return null;
       cache.put(cacheId, result, key, job.refs);
+      await disk.put(cacheId,result,key,job.refs,settings,String(event.user_id));
       return result || 'Google Lens 没有找到匹配链接，请换张更清晰的图片再试。';
     };
     const run = async () => {
-      const error = configurationError(settings, hint);
+      const error = configurationError(settings, hint, command.natural);
       if (error) return reply(error);
       const photos = selectedPhotos(bot, input, segments, refs, self);
       const source = Array.isArray(photos) ? photos : await photos;
       if (!current()) return;
       const pictures = ports.extractMediaFromSegments(source).filter(m => m.kind === 'image' || m.kind === 'sticker');
       if (!pictures.length) return reply('请随图发送 /搜图，或引用目标图片后发送 /搜图。群聊还需 @机器人。');
-      const selected = pictures[index - 1];
+      const selected = command.natural && pictures.length !== 1 ? undefined : pictures[index - 1];
       if (!selected) return reply('本条消息有 ' + pictures.length + ' 张图，请用 /搜图 1 这样的格式指定序号。');
       if (recent.length >= 12) return reply(busy);
-      const attempt = { time: now(), key, msg, external: false };
+      const attempt = { time: now(), key, msg, externalAt: null };
       recent.push(attempt);
       let response;
       try {

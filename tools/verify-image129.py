@@ -25,8 +25,10 @@ with sync_playwright() as driver:
             if (url !== '/api/reverse-image-search/config') throw Error('bad route');
             if (method === 'POST') {
               posts.push(body);
-              const {apiKey, sauceApiKey, clearApiKey, clearSauceApiKey, ...rest} = body;
+              const {apiKey, sauceApiKey, serpApiKey, clearSerpApiKey, clearApiKey, clearSauceApiKey, ...rest} = body;
               Object.assign(config, rest);
+              if (serpApiKey) Object.assign(config,{hasSerpApiKey:true,serpKeySource:'file',serpDailyUsed:1,serpMonthlyUsed:2});
+              if (clearSerpApiKey) Object.assign(config,{hasSerpApiKey:false,serpKeySource:'none',serpApiFallback:false});
               if (apiKey) Object.assign(config, {hasApiKey:true,keySource:'file'});
               if (sauceApiKey) Object.assign(config, {hasSauceApiKey:true,sauceKeySource:'file'});
               if (clearApiKey) Object.assign(config, {enabled:false,allowPublicUpload:false,hasApiKey:false,keySource:'none'});
@@ -83,6 +85,30 @@ with sync_playwright() as driver:
         assert tab.evaluate('!posts[4].smartRouting && !posts[4].traceMoeEnabled && !posts[4].sauceNaoEnabled')
         control('Smart').check(force=True)
         assert not control('TraceMoe').is_checked() and not control('SauceNao').is_checked()
+        assert not errors, errors
+        assert not control('NaturalLanguage').is_checked() and not control('PersistentCache').is_checked()
+        control('NaturalLanguage').check(force=True)
+        control('PersistentCache').check(force=True)
+        control('Cache').uncheck(force=True)
+        assert control('PersistentCache').is_disabled() and not control('PersistentCache').is_checked()
+        control('Cache').check(force=True)
+        control('PersistentCache').check(force=True)
+        control('Fallback').check(force=True)
+        control('SerpFallback').check(force=True)
+        assert not control('Fallback').is_checked() and not control('Upload').is_checked()
+        control('Upload').check(force=True)
+        control('Save').click()
+        assert tab.evaluate('posts.length === 5')
+        control('SerpKey').fill('test-only')
+        control('SerpDailyLimit').fill('0')
+        control('Save').click()
+        assert tab.evaluate('posts.length === 5')
+        control('SerpDailyLimit').fill('4')
+        control('Save').click()
+        assert tab.evaluate('posts[5].serpDailyLimit === 4 && posts[5].persistentCacheEnabled && posts[5].naturalLanguageEnabled && posts[5].serpApiFallback')
+        assert control('SerpKey').input_value() == '' and 'test-only' not in tab.locator('body').inner_text()
+        control('SerpClear').click()
+        assert tab.evaluate('posts[6].clearSerpApiKey') and not control('SerpFallback').is_checked()
         assert not errors, errors
         print('PASS opt-in, separate service grants, key redaction and revoke', width)
         tab.close()
