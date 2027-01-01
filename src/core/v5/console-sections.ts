@@ -96,7 +96,18 @@ const MCP_SLIM_SECTIONS = [
   'section-config-migration',
   'section-bot-permissions',
   'section-onboarding-checklist',
-  'section-sqlite-memory',
+  'section-overview-capabilities',
+  'section-onboarding-step2',
+  'section-onboarding-launcher',
+  'affConfigDetails',
+  'roleCoCreateDetails',
+  'v2SmartChimeRhythmDetails',
+  'v2OpDebugDetails',
+  'section-sessions',
+  'v2TtsRoleBindingDetails',
+  'roleLorebookDetails',
+  'roleMetaQuickDetails',
+  'v2RemindersDetails',
 ];
 
 /**
