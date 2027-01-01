@@ -146,8 +146,9 @@ function planRecall(
   const visClausePlain = allowDm
     ? '1 = 1'
     : "(COALESCE(visibility, 'public') <> 'dm' AND scope NOT LIKE 'private:%' AND scope NOT LIKE '%:private:%' AND LOWER(scope) <> 'desktop:pet')";
-  const noInjectClauseF = `${knowledge.fts} AND NOT (f.kind = 'habit' AND f.category = '候选习惯') AND ${includeNoInject ? '1 = 1' : 'COALESCE(f.no_inject, 0) = 0'}`;
-  const noInjectClausePlain = `${knowledge.plain} AND NOT (kind = 'habit' AND category = '候选习惯') AND ${includeNoInject ? '1 = 1' : 'COALESCE(no_inject, 0) = 0'}`;
+  const injectionGuard = (prefix: 'f.' | '') => includeNoInject ? '1 = 1' : `COALESCE(${prefix}no_inject, 0) = 0`;
+  const noInjectClauseF = `${knowledge.fts} AND NOT (f.kind = 'habit' AND f.category = '候选习惯') AND ${injectionGuard('f.')}`;
+  const noInjectClausePlain = `${knowledge.plain} AND NOT (kind = 'habit' AND category = '候选习惯') AND ${injectionGuard('')}`;
   const crossScopeOwnerFts = interopPlan.crossScopeOwnerFts;
   const crossScopeOwnerPlain = interopPlan.crossScopeOwnerPlain;
   const crossOwnerArgs = interopPlan.crossOwnerArgs;
