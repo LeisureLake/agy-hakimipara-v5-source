@@ -48,6 +48,7 @@ interface Stars
 }
 import { computeMemoryClarity, tokenizeMultilingual } from '../bm25-search.js';
 import { STOP_TAGS, normalizeProfileGroupId } from '../memory/text-and-member-heuristics.js';
+import { publicKnowledgeFilter } from './sleep-knowledge.js';
 
 function resolveMapTarget(
   { isPrivateProfileGroupId, findIdentityLink, expandQqCompatibleScopes }: Stars,
@@ -319,17 +320,41 @@ function addRelations(
     }
   }
 }
-// Rank lightweight keys first. Never fetch the text of the entire history.
-function sampledFacts(db:Database, where:string, args:(number|string)[]) {
+const graphVisible = "archived=0 AND COALESCE(visibility,'public') <> 'dm'";
+
+// Seek past each physical scope, then seek the two ranked prefixes. Even when
+// aliases merge, row 66 in one prefix already has 65 predecessors in its class.
+function publicCandidates(scopes:string[], depth:4|65) {
+  const scopeList = scopes.length
+    ? 'VALUES '+scopes.map(()=>'(?)').join(',')
+    : `SELECT MIN(scope) FROM memory_facts WHERE ${graphVisible}
+       UNION ALL
+       SELECT (SELECT MIN(scope) FROM memory_facts WHERE ${graphVisible} AND scope > s.key)
+       FROM graph_scopes s WHERE s.key IS NOT NULL`;
+  const visible = scopes.length ? 's.key IS NOT NULL' : `s.key <> 'global' AND s.key NOT LIKE 'private:%'
+    AND s.key NOT LIKE '%:private:%' AND LOWER(s.key) <> 'desktop:pet'`;
+  return `graph_scopes(key) AS (${scopeList}), types(p) AS (VALUES (0),(1)),
+    candidates AS (
+      SELECT f.id,f.scope,f.category,f.importance,f.hits,f.updated_at
+      FROM graph_scopes s CROSS JOIN types t CROSS JOIN memory_facts f
+      WHERE ${visible} AND f.id IN (
+        SELECT id FROM memory_facts WHERE ${graphVisible}
+          AND scope=s.key AND (category='群友画像')=t.p
+        ORDER BY importance DESC,hits DESC,updated_at DESC,id DESC LIMIT ${depth}
+      )
+    )`;
+}
+
+function sampledFacts(db:Database, candidates:string, args:(number|string)[]) {
   return prepareFor(db)(`
-    WITH ordered AS (
+    WITH RECURSIVE ${candidates}, ordered AS (
       SELECT id, category='群友画像' AS portrait,
         ROW_NUMBER() OVER (
           PARTITION BY CASE WHEN scope LIKE 'group:%' THEN 'qq:'||scope ELSE scope END,
                        category='群友画像'
           ORDER BY importance DESC, hits DESC, updated_at DESC, id DESC
         ) AS turn
-      FROM memory_facts WHERE archived=0 AND (${where})
+      FROM candidates
     ), ranked AS MATERIALIZED (
       SELECT id,turn,portrait FROM ordered WHERE turn<=65
     ), ordinary AS (
@@ -339,13 +364,28 @@ function sampledFacts(db:Database, where:string, args:(number|string)[]) {
     ), chosen AS (
       SELECT * FROM ordinary UNION ALL SELECT * FROM portraits
     )
-    SELECT f.* FROM chosen c JOIN memory_facts f ON f.id=c.id
+    SELECT f.*, c.turn AS graph_turn FROM chosen c JOIN memory_facts f ON f.id=c.id
     ORDER BY c.portrait,c.turn,f.id DESC
   `).all(...args);
 }
 
+function publicFacts(db:Database, scopes:string[]) {
+  if (!scopes.length) {
+    // An omitted row can only be turn 5 or later. Accept the small sample
+    // only if both classes are full before then, or provably exhausted.
+    const sample = sampledFacts(db,publicCandidates(scopes,4),scopes);
+    const complete = [true,false].every(portrait => {
+      const rows = sample.filter(f => (f.category === '群友画像') === portrait);
+      const tail = rows.at(-1);
+      return !tail || ('graph_turn' in tail && Number(tail.graph_turn) <= (rows.length === 65 ? 4 : 3));
+    });
+    if (complete) return sample;
+  }
+  return sampledFacts(db,publicCandidates(scopes,65),scopes);
+}
+
 function globalMix(db:Database, cap:number) {
-  const base = "SELECT * FROM memory_facts WHERE scope='global' AND archived=0 AND COALESCE(visibility,'public')<>'dm' ";
+  const base = `SELECT * FROM memory_facts WHERE scope='global' AND ${graphVisible} AND ${publicKnowledgeFilter()} `;
   const hot=prepareFor(db)(base+'ORDER BY importance DESC,hits DESC,updated_at DESC,id DESC LIMIT 25').all();
   const fresh=prepareFor(db)(base+'ORDER BY updated_at DESC,id DESC LIMIT 15').all();
   const split=Math.floor(cap*.7);
@@ -387,13 +427,12 @@ function visibleFacts(
     : { sql: '1 = 0', args: [] };
   const visible="COALESCE(visibility,'public') <> 'dm'";
   const slots=(values:string[])=>values.map(()=>'?').join(',');
-  return factScopeFilter.length
-    ? sampledFacts(db,`${visible} AND scope IN (${slots(factScopeFilter)})`,factScopeFilter)
-    : privCompatScopes.length
-      ? sampledFacts(db,`scope IN (${slots(privCompatScopes)}) OR (${visible} AND ${privFactOwnerWhere.sql})`,
-          [...privCompatScopes,...privFactOwnerWhere.args])
-      : sampledFacts(db,isPriv ? '1=0' : `${visible} AND scope <> 'global' AND scope NOT LIKE 'private:%'
-          AND scope NOT LIKE '%:private:%' AND LOWER(scope) <> 'desktop:pet'`,[]);
+  if (!isPriv) return publicFacts(db,factScopeFilter);
+  if (!privCompatScopes.length) return [];
+  return sampledFacts(db,`candidates AS (
+    SELECT id,scope,category,importance,hits,updated_at FROM memory_facts WHERE archived=0 AND ${publicKnowledgeFilter()} AND
+      (scope IN (${slots(privCompatScopes)}) OR (${visible} AND ${privFactOwnerWhere.sql}))
+    )`,[...privCompatScopes,...privFactOwnerWhere.args]);
 }
 
 function readMapFacts(ports:Stars, ctx:MapContext) {

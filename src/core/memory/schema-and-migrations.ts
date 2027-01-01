@@ -495,6 +495,12 @@ function installHistoryAndSearchSchema(db: DatabaseSync) {
       ON role_persona_diaries(role_name, peer_key, created_at DESC, id DESC);
 
     CREATE INDEX IF NOT EXISTS idx_facts_active_vis ON memory_facts(archived, scope, visibility, owner_uid);
+    CREATE INDEX IF NOT EXISTS idx_facts_graph_rank
+      ON memory_facts(scope, (category='群友画像'), importance DESC, hits DESC, updated_at DESC, id DESC)
+      WHERE archived=0 AND COALESCE(visibility,'public') <> 'dm';
+    CREATE INDEX IF NOT EXISTS idx_facts_global_rank
+      ON memory_facts(scope, importance DESC, hits DESC, updated_at DESC, id DESC)
+      WHERE scope='global' AND archived=0 AND COALESCE(visibility,'public') <> 'dm';
     CREATE INDEX IF NOT EXISTS idx_facts_lower_scope_time ON memory_facts(LOWER(scope), archived, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_facts_recall_date
       ON memory_facts(event_date,scope,owner_uid) WHERE archived=0 AND event_date<>'';
