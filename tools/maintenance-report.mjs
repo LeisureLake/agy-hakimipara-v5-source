@@ -37,7 +37,7 @@ const summary = {
   peak30: items.filter((r) => r.peak >= 30).length,
   reviewCandidates: hotspots.length,
 };
-console.log(JSON.stringify({ ...summary, top: hotspots.slice(0, 12) }, null, 2));
+console.log(JSON.stringify({ ...summary, top: process.argv.includes('--details') ? hotspots : hotspots.slice(0, 12) }, null, 2));
 if (process.env.GITHUB_STEP_SUMMARY) {
   const lines = [
     '### 维护性复核（近 30 天）',
