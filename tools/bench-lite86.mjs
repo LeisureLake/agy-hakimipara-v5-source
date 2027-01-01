@@ -14,6 +14,8 @@ import { pathToFileURL } from 'node:url';
 const idleOnly=process.env.HAKIMI_IDLE91==='1';
 const soak=Number(process.env.HAKIMI_SOAK89_SECONDS||0);
 const mixed=soak&&!idleOnly&&process.env.HAKIMI_MIXED93==='1' ? await import('./soak93.mjs') : null;
+const liteSoak=!!soak&&process.env.HAKIMI_LITE127==='1';
+if(liteSoak)assert.ok(!mixed&&!idleOnly);
 const interval=Number(process.env.HAKIMI_SOAK89_INTERVAL||60);
 assert.ok(Number.isInteger(soak)&&soak>=0&&soak<=259200);
 assert.ok(Number.isInteger(interval)&&interval>=1&&interval<=3600);
@@ -36,6 +38,7 @@ const configs={consolePort:port,consoleToken:token,ownerQQ:owner,allow:{private:
   sendDelayMs:0,backend:'agy-cli',agy:{backendMode:'cli'},wechat:{enabled:false},
   extensions:{scheduler:{enabled:true,allowedExtensions:[]}}, workspaceTitle:'synthetic'};
 const model=mixed&&process.env.HAKIMI_RECOVERY101==='1'?await mixed.createSyntheticModel():null;
+if(liteSoak)configs.liteRuntime=true;
 if(model)configs.agy=model.config;
 if(soak)assert.ok(rounds===1&&Number.isInteger(samples)&&samples>=1&&samples<=100);
 const probe=new URL('./slow-io89.mjs',import.meta.url).href;
@@ -155,7 +158,7 @@ async function observe(child,dir) {
  const start=performance.now();
  let previous=start,seq=0;
  const write=record=>console.log(JSON.stringify({at:new Date().toISOString(),...record}));
- write({event:'start',idleOnly,mixed93:!!mixed,recovery101:!!model,seconds:soak,interval,samples,io:await ask(child,'io89')});
+ write({event:'start',liteSoak,idleOnly,mixed93:!!mixed,recovery101:!!model,seconds:soak,interval,samples,io:await ask(child,'io89')});
  do {
    await ask(child,'reset');
    seq++;
@@ -164,7 +167,15 @@ async function observe(child,dir) {
      if(mixed)await mixed.stageWindow(dir,seq);
      const probe=await qqProbe(seq,mixed?
        ()=>mixed.mixedWindow(dir,seq,request,()=>ask(child,'tokens93')):
-       async()=>{assert.equal((await request()).active,false)},dir);
+       async()=>{
+         assert.equal((await request()).active,liteSoak);
+         if(liteSoak){
+           const {status}=await request('/api/live/status?limit=1');
+           const queued=status.sessions.reduce((sum,item)=>sum+item.queued,0);
+           assert.equal(queued,0);
+           return {queued};
+         }
+       },dir);
      replyP95ms=probe.latency;
      work=probe.work;
    }
@@ -262,7 +273,7 @@ try{
    await fs.writeFile(path.join(ext,'extension.json'),JSON.stringify({id:'lite-fixture',name:'Synthetic',version:'1.0.0',main:'index.mjs'}));
    await fs.writeFile(path.join(ext,'index.mjs'),"export default {id:'lite-fixture',name:'Synthetic',commands:{}};");
    if(soak){
-     const result=await measure(dir,false,1,null);
+     const result=await measure(dir,liteSoak,1,null);
      console.log(JSON.stringify({event:'complete',...result}));
      break;
    }
