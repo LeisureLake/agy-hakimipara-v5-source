@@ -67,7 +67,7 @@ function createFactRecheck({
       : `COALESCE(f.visibility,'public') <> 'dm'
       AND f.scope NOT LIKE 'private:%' AND f.scope NOT LIKE '%:private:%' AND LOWER(f.scope) <> 'desktop:pet'`;
     return prepareRecallStmt(`SELECT f.* FROM json_each(?) ids JOIN memory_facts f ON f.id=ids.value
-      WHERE f.archived=0 AND COALESCE(f.no_inject,0)=0 AND ${visibility}
+      WHERE ${plan.knowledge.fts} AND f.archived=0 AND COALESCE(f.no_inject,0)=0 AND ${visibility}
       AND NOT (f.kind='habit' AND f.category='候选习惯') AND COALESCE(f.superseded_by,0)=0
       AND (f.scope IN (${placeholders})${plan.crossScopeOwnerFts}) ORDER BY ids.key`)
       .all(JSON.stringify(ids), ...plan.scopes, ...plan.crossOwnerArgs)

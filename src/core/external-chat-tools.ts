@@ -1,3 +1,4 @@
+import {bindKnowledgeChecks,publicKnowledgeFilter} from './v5/sleep-knowledge.js';
 import { createToolCatalog, type ToolDefinition } from './v5/external-tool-catalog.js';
 export type { ToolDefinition } from './v5/external-tool-catalog.js';
 type Fields = Record<string, unknown>;
@@ -238,6 +239,12 @@ function queryInProcessCatMemory({
   }
 }
 
+function externalKnowledgeFilter(columns:Set<string>,isGroup:boolean) {
+  const required=['kind','category','owner_uid','visibility','fact_key','quote','hooks','event_date'];
+  return required.every(name=>columns.has(name)) ? publicKnowledgeFilter('',isGroup) :
+    columns.has('kind') ? "NOT (scope='global' AND kind='llm_sleep')" : "scope<>'global'";
+}
+
 function queryLocalCatMemoryReadOnly({
   stateDir = '',
   sessionKey = '',
@@ -269,7 +276,8 @@ function queryLocalCatMemoryReadOnly({
         .all()
         .map((c) => String(c?.name || '').toLowerCase()),
     );
-    const guardClauses = [];
+    bindKnowledgeChecks(db);
+    const guardClauses = [externalKnowledgeFilter(cols,isGroup)];
     if (cols.has('archived')) guardClauses.push('COALESCE(archived, 0) = 0');
     if (cols.has('no_inject')) guardClauses.push('COALESCE(no_inject, 0) = 0');
     if (cols.has('superseded_by')) guardClauses.push('(superseded_by IS NULL OR superseded_by = 0)');
@@ -339,7 +347,7 @@ function queryLocalCatMemoryReadOnly({
         FROM memory_facts
         WHERE ${baseWhere}
           ${visClause}
-          AND scope NOT LIKE '%private:%'
+          AND scope = 'global'
           AND (${matchExpr})
         ORDER BY importance DESC, updated_at DESC
         LIMIT ?

@@ -1,3 +1,6 @@
+import {publicKnowledgeFilter} from '../v5/sleep-knowledge.js';
+const groupKnowledge = Object.freeze({plain:publicKnowledgeFilter(),fts:publicKnowledgeFilter('f')});
+const privateKnowledge = Object.freeze({plain:publicKnowledgeFilter('',false),fts:publicKnowledgeFilter('f',false)});
 import type { buildClusterWhereSql } from './sqlite-identity-and-epochs.js';
 interface ScopePorts {
   expandQqCompatibleScopes(scope: string): string[];
@@ -27,12 +30,12 @@ export function createRecallScope({
     ownerInterop: Interop | null = null,
   ) {
     const sc = String(rawScope || '').trim();
+    const knowledge = isPrivate ? privateKnowledge : groupKnowledge;
     const baseScopes =
       sc && sc !== 'global'
         ? [...expandQqCompatibleScopes(/^desktop:pet$/i.test(sc) ? 'desktop:pet' : sc), 'global']
         : ['global'];
-    const hasInterop = Boolean(isPrivate && ownerInterop && typeof ownerInterop === 'object');
-    if (!hasInterop || !ownerInterop) {
+    if (!isPrivate || !ownerInterop || typeof ownerInterop !== 'object') {
       const link = cleanOwner ? findIdentityLink(cleanOwner, isWechatScope) : null;
       const peerUid = link ? (isWechatScope ? link.qq : link.wechat) : '';
       const scopes = new Set(baseScopes);
@@ -63,7 +66,7 @@ export function createRecallScope({
       const nonPrivGuardP =
         "(scope NOT LIKE 'private:%' AND scope NOT LIKE '%:private:%' AND LOWER(scope) <> 'desktop:pet')";
       return {
-        scopes: uniqScopes,
+        scopes: uniqScopes, knowledge,
         crossScopeOwnerFts: cwFts ? ` OR (${cwFts.sql} AND ${nonPrivGuardF})` : '',
         crossScopeOwnerPlain: cwPlain ? ` OR (${cwPlain.sql} AND ${nonPrivGuardP})` : '',
         crossOwnerArgs: cwFts ? cwFts.args : [],
@@ -114,7 +117,7 @@ export function createRecallScope({
       args.push(cleanOwner, wcFlag, wcFlag);
     }
     return {
-      scopes: uniqScopes,
+      scopes: uniqScopes, knowledge,
       crossScopeOwnerFts: ftsParts.length ? ` OR ${ftsParts.join(' OR ')}` : '',
       crossScopeOwnerPlain: plainParts.length ? ` OR ${plainParts.join(' OR ')}` : '',
       crossOwnerArgs: args,

@@ -1,3 +1,4 @@
+import {isPublicDefinition} from './sleep-knowledge.js';
 import { verifiedBatch, type GroupOrigins } from './group-memory.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { Statement, Id, MemoryDatabase, ConflictCandidate, Fact, FactOptions } from './memory-sqlite-services.js';
@@ -92,6 +93,14 @@ function recordConflict(
 }
 function isReviewOnlyHabit(kind: string, category: string, key: string) {
   return (kind === 'habit' && category === '候选习惯') || String(key || '').startsWith('habit-candidate.');
+}
+function sameFactOrigin(scope:string,kind:string,row:Fact) {
+  return scope!=='global' || (kind==='llm_sleep')===(row.kind==='llm_sleep');
+}
+function validKnowledgeEdit(cur:Fact,kind:string,cat:string,key:string,body:string,hooks:string,quote:string,date:string) {
+  if(cur.scope!=='global')return true;
+  if(cur.kind!=='llm_sleep')return kind!=='llm_sleep';
+  return kind===cur.kind && cat==='知识卡片' && !hooks && !quote && !date && isPublicDefinition(key,body);
 }
 function factOrigin(ports:Ports,scope:string,visibility:string,kind:string,source:string,ids?:readonly number[]) {
   if(visibility!=='public')return '';
@@ -327,6 +336,7 @@ function storeFact(ports: Ports, fact: PreparedFact) {
   } = fact;
   const existing = existingRows.filter(
     (r) =>
+      sameFactOrigin(sc,cleanKind,r) &&
       !isReviewOnlyHabit(r.kind, r.category, r.fact_key) &&
       (r.visibility || 'public') === vis &&
       String(r.owner_uid || '').trim() === cleanOwner,
@@ -485,6 +495,8 @@ function updateFact(
         : nextContent === cur.content
           ? String(cur.quote || '')
           : '';
+    if (!validKnowledgeEdit(cur,nextKind,nextCat,nextKey,nextContent,nextHooks,nextQuote,nextDate))
+      return {ok:false,reason:'unsafe_knowledge_edit'};
     const nextValence =
       valence !== undefined
         ? Math.max(-1, Math.min(1, Number(valence) || 0))

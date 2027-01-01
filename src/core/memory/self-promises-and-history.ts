@@ -1,3 +1,4 @@
+import {publicKnowledgeFilter} from '../v5/sleep-knowledge.js';
 import type { Scope, Id, ColumnCount, Ports } from './self-promises-and-history-contracts.js';
 export type {
   Id,
@@ -616,7 +617,7 @@ function createWordGraphs(
       .prepareCached<GraphRow>(
         `
       SELECT ('f_' || id) AS id, content AS text, updated_at AS ts FROM memory_facts
-      WHERE scope IN (${holders}) AND archived = 0 AND NOT (kind = 'habit' AND category = '候选习惯')
+      WHERE ${publicKnowledgeFilter()} AND scope IN (${holders}) AND archived = 0 AND NOT (kind = 'habit' AND category = '候选习惯')
       ORDER BY updated_at DESC LIMIT 160
     `,
       )
@@ -671,7 +672,7 @@ function createDormantRecall(
       .prepareCached<Dormant>(
         `
       SELECT * FROM memory_facts
-      WHERE archived = 0 AND COALESCE(no_inject, 0) = 0 AND updated_at <= ?
+      WHERE ${plan.knowledge.plain} AND archived = 0 AND COALESCE(no_inject, 0) = 0 AND updated_at <= ?
         AND (importance >= 3 OR COALESCE(intrinsic_weight, 0) >= 3 OR COALESCE(first_era, 0) = 1)
         AND ${visSql}
         AND (scope IN (${holders})${plan.crossScopeOwnerPlain})

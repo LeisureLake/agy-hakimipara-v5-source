@@ -1,3 +1,4 @@
+import {publicKnowledgeFilter} from '../v5/sleep-knowledge.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { createVectorRecall } from './vector-recall.js';
 import type { createRecallScope } from './recall-scope.js';
@@ -150,7 +151,7 @@ function initHybridServices({
   const recallCoalescer = createRecallCoalescer<Fact>({ ttlMs: 4000, maxEntries: 128 });
   const readMatchedFacts = db.prepareCached(`
     SELECT f.* FROM json_each(?) ids JOIN memory_facts f ON f.id = ids.value
-    ORDER BY ids.key
+    WHERE ${publicKnowledgeFilter("f")} ORDER BY ids.key
   `);
   const { getCachedQueryEmbedding, requestEmbedding, normalizedVector, scoreFact, loadFactVectors } =
     vectorRecall;
@@ -207,7 +208,7 @@ function resolveFilters(
   const visClause = allowDm
     ? '1 = 1'
     : "(COALESCE(f.visibility, 'public') <> 'dm' AND f.scope NOT LIKE 'private:%' AND f.scope NOT LIKE '%:private:%' AND LOWER(f.scope) <> 'desktop:pet')";
-  const noInjectClauseF = `NOT (f.kind = 'habit' AND f.category = '候选习惯') AND ${includeNoInject ? '1 = 1' : 'COALESCE(f.no_inject, 0) = 0'}`;
+  const noInjectClauseF = `${interopPlan.knowledge.fts} AND NOT (f.kind = 'habit' AND f.category = '候选习惯') AND ${includeNoInject ? '1 = 1' : 'COALESCE(f.no_inject, 0) = 0'}`;
   const { crossScopeOwnerFts: ownerClause, crossOwnerArgs: ownerArgs } = interopPlan;
 
   return { scopes, placeholders, visClause, noInjectClauseF, ownerClause, ownerArgs };

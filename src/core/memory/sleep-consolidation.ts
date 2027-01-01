@@ -1,3 +1,4 @@
+import {publicKnowledgeFilter} from '../v5/sleep-knowledge.js';
 import { extractBigramsAndWords } from './text-and-member-heuristics.js';
 
 /**
@@ -38,7 +39,7 @@ function createBacklogMaintenance(
       .prepareCached<Fact>(
         `
       SELECT * FROM memory_facts
-      WHERE scope IN (${compat.map(() => '?').join(', ')}) AND archived = 0
+      WHERE ${publicKnowledgeFilter('',false)} AND scope IN (${compat.map(() => '?').join(', ')}) AND archived = 0
       ORDER BY updated_at DESC LIMIT 120
     `,
       )

@@ -1,3 +1,4 @@
+import {publicKnowledgeFilter} from '../v5/sleep-knowledge.js';
 import { fallbackChannel } from '../runtime-error-telemetry.js';
 import type { createLexicalRecall } from './lexical-recall.js';
 import type { createRecallScope } from './recall-scope.js';
@@ -131,7 +132,7 @@ function prepareDiagnostics(
     .prepareCached(
       `
       SELECT * FROM memory_facts
-      WHERE (scope IN (${placeholders})${extraOwnerSql})
+      WHERE ${publicKnowledgeFilter()} AND (scope IN (${placeholders})${extraOwnerSql})
         AND (NOT (kind = 'habit' AND category = '候选习惯') OR (scope = ? AND owner_uid = ?))
       ORDER BY archived ASC, importance DESC, updated_at DESC
       LIMIT 100

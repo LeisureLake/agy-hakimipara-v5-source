@@ -120,7 +120,7 @@ export function createDialogueTasks({ chatJsonWithMeta, chatJson }: ChatApi, rea
         return `[${tag}] ${String(e?.text || '').slice(0, 120)}`;
       })
       .join('\n');
-    const knowledge=knowledgeRequest(scope,cleanRole,()=>readCfg?.().autoPromoteGlobalKnowledge===true);
+    const knowledge=knowledgeRequest(scope,cleanRole,()=>readCfg?.().autoPromoteGlobalKnowledge===true,events);
     const systemPrompt = [
       ...(knowledge ? [knowledge.prompt] : []),
       '你是群聊/私聊长期记忆夜间增量归纳器（无状态、仅输出严格 JSON）。',

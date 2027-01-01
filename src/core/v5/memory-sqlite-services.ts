@@ -1,3 +1,4 @@
+import {bindKnowledgeChecks} from '../v5/sleep-knowledge.js';
 import type { StatementSync, SQLInputValue } from 'node:sqlite';
 import { DatabaseSync } from 'node:sqlite';
 import { createAffectionSync } from '../memory/affection-sync.js';
@@ -147,6 +148,7 @@ export function openMemoryDatabase(filename: string, {
   fs.mkdirSync(stateDir, { recursive: true });
   const dbPath = path.join(stateDir, filename);
   const db = new DatabaseSync(dbPath) as MemoryDatabase;
+  bindKnowledgeChecks(db);
   const state = {
     closed: false,
     affCfg: normalizeAffectionConfig(affectionConfig),
