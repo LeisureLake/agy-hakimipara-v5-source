@@ -362,7 +362,7 @@ export async function deepseekSearch(query:string, config:Config = defaultConfig
       'anthropic-version': DEFAULT_API_VERSION,
       'content-type': 'application/json',
       accept: 'application/json',
-      'user-agent': 'agy-hakimi-web-search/5.0.0-rc.2'
+      'user-agent': 'agy-hakimi-web-search/5.0.0-rc.3'
     },
     body,
     timeoutMs: config.timeoutMs || DEFAULT_TIMEOUT_MS
