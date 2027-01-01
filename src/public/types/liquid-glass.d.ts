@@ -9,6 +9,7 @@ interface HTMLElement {
   __lastOptTxt?: string;
 }
 type GlassLens = {
+  lift?: number;
   active: boolean;
   items?: HTMLElement[] | null;
   x?: number;

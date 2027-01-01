@@ -2,6 +2,7 @@ declare function syncSessTabIndicators(opts?: { immediate: boolean }): void;
 declare function loadSilenceJudge(): Promise<void>;
 declare const refreshNcmAdmin: Window['refreshNcmAdmin'];
 interface HTMLElement {
+  _lgLastZoom?: string;
   __catViewBound?: boolean;
   _lgLastCov?: string;
 }
@@ -584,19 +585,28 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
   function clearNavOverlapVars() {
     nav.querySelectorAll?.<HTMLElement>('.nav-item').forEach((el) => {
       if (el.style?.getPropertyValue?.('--lg-nav-cov')) el.style.removeProperty('--lg-nav-cov');
+      if (el._lgLastZoom !== undefined) el.style.removeProperty('--lg-nav-zoom');
+      delete el._lgLastZoom;
       delete el._lgLastCov;
     });
   }
 
-  function syncNavOverlapVars(curTop: number, curBottom: number) {
+  function syncNavOverlapVars(curTop: number, curBottom: number, lift: number) {
     if (!cachedNavBtns || !cachedNavBtns.length) refreshCachedNavBtns();
     for (const item of cachedNavBtns || []) {
       const ov = Math.max(0, Math.min(curBottom, item.bottom) - Math.max(curTop, item.top));
       const ratio = item.h > 0 ? Math.min(1, ov / item.h) : 0;
-      const q = ratio <= 0.02 ? '0' : ratio >= 0.98 ? '1' : (Math.round(ratio * 20) / 20).toFixed(2);
+      const q = ratio <= 0.02 ? '0' : ratio >= 0.98 ? '1' : (Math.round(ratio * 50) / 50).toFixed(2);
       if (item.el._lgLastCov !== q) {
         item.el._lgLastCov = q;
         item.el.style.setProperty('--lg-nav-cov', q);
+      }
+      // Coverage remains one over the destination. Decay magnification with
+      // the lens instead of removing all of it on the final frame.
+      const zoom = qNavVal(ratio * lift, 80);
+      if (item.el._lgLastZoom !== zoom && (ratio > 0 || item.el._lgLastZoom !== undefined)) {
+        item.el._lgLastZoom = zoom;
+        item.el.style.setProperty('--lg-nav-zoom', zoom);
       }
     }
   }
@@ -605,6 +615,7 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
     cachedNavBtns = null;
   }
   function hideLive() {
+    window.__paintNavLens?.(nav, st.x, st.y, st.w, st.h, 1, 0);
     if (state.live) {
       state.live = false;
       nav.classList?.toggle?.('is-nav-live', false);
@@ -619,7 +630,7 @@ function createNavPainter(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, 
 function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbState, paint: {
   setNavVar: (prop: string, val: string) => void;
   qNavVal: (v: number, steps?: number) => string;
-  syncNavOverlapVars: (top: number, bottom: number) => void;
+  syncNavOverlapVars: (top: number, bottom: number, lift: number) => void;
   resetOverlap: () => void;
   state: { live: boolean };
 }) {
@@ -643,20 +654,12 @@ function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbStat
     const squeezePx = Math.min(3.5, Math.max(0, st.w - st.w / Math.sqrt(stretchRatio)));
     const curW = Math.max(0, st.w - squeezePx);
     const curX = st.x + squeezePx * 0.5;
-    const leadSpeed = Math.max(Math.abs(st.vy), Math.abs(st.vy2));
-    const dist = Math.max(Math.abs(st.ty - st.y), Math.abs(st.ty2 - st.y2));
-    const speedNorm = Math.min(1, leadSpeed / 680);
-    const stretchNorm = Math.min(1, (stretchRatio - 1) / 0.36);
+    // Use one continuous envelope for the GPU lens, CSS rim, and icon zoom.
+    // In particular, releasing a stationary drag must not switch materials.
     const liftClamped = Math.max(0, Math.min(1, st.liftP));
-    const flight = Math.max(
-      st.pressing || st.dragging ? 0.88 : 0,
-      Math.min(
-        1,
-        Math.max(speedNorm, stretchNorm * 0.9, dist > 2 ? Math.min(0.85, dist / 42) : 0, liftClamped * 0.85),
-      ),
-    );
+    const flight = liftClamped * liftClamped * (3 - 2 * liftClamped);
     const bubbleScale = 1 + 0.036 * liftClamped;
-    const isLive = Boolean(st.pressing || st.dragging || liftClamped > 0.03 || flight > 0.04 || dist > 0.5);
+    const isLive = st.pressing || st.dragging || flight > 0.001;
     if (Math.abs(curW - lastNavW) >= 0.25) {
       thumb.style.width = `${curW.toFixed(1)}px`;
       lastNavW = curW;
@@ -666,11 +669,12 @@ function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbStat
       lastNavH = curH;
     }
     thumb.style.transform = `translate3d(${curX.toFixed(2)}px, ${curTop.toFixed(2)}px, 0) scale(${bubbleScale.toFixed(4)})`;
-    setNavVar('--nav-flight', qNavVal(flight, 28));
-    setNavVar('--nav-lift', qNavVal(liftClamped, 28));
+    setNavVar('--nav-flight', qNavVal(flight, 100));
+    setNavVar('--nav-lift', qNavVal(liftClamped, 100));
+    window.__paintNavLens?.(nav, curX, curTop, curW, curH, bubbleScale, isLive ? flight : 0);
 
     if (isLive) {
-      syncNavOverlapVars(curTop, curTop + curH);
+      syncNavOverlapVars(curTop, curTop + curH, flight);
     } else if (state.live) {
       resetOverlap();
     }
@@ -687,12 +691,17 @@ function createThumbRenderer(nav: RouteNav, thumb: HTMLElement, st: NavThumbStat
   return renderThumb;
 }
 
+function navMotionReduced() {
+  return Boolean(__reducedMotionQuery?.matches || document.documentElement?.classList?.contains('spring-reduced-motion'));
+}
+
 function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
   function stepSpring(ts: number) {
     st.raf = 0;
-    const dt = st.lastTs ? Math.min(0.032, Math.max(0.004, (ts - st.lastTs) / 1000)) : 0.016;
+    const dt = st.lastTs ? Math.min(0.032, Math.max(0.001, (ts - st.lastTs) / 1000)) : 0.016;
     st.lastTs = ts;
     const sub = dt * 0.25;
+    const reduced = navMotionReduced();
     const noMag = Boolean(document.documentElement?.dataset?.noMagnetic === '1');
     // 按触发方式选阻尼：保留水滴液态弹性拉伸，同时由物理牵引避免远距离终点滞后
     // Keep the midpoint under the pointer. Preserve the spring's relative edge
@@ -721,7 +730,8 @@ function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
     const baseH = Math.max(24, st.th || st.h || 36);
     const maxPhysSpan = baseH * 1.45;
     const dist = Math.max(Math.abs(st.ty - st.y), Math.abs(st.ty2 - st.y2));
-    const tLift = st.pressing || st.dragging ? 1 : dist > 3 ? Math.min(0.85, dist / 46) : 0;
+    const held = st.pressing || st.dragging;
+    const tLift = held ? 1 : Math.min(0.9, dist / baseH);
     for (let s = 0; s < 4; s += 1) {
       st.vy += ((st.ty - st.y) * kTop - st.vy * cTop) * sub;
       st.y += st.vy * sub;
@@ -741,8 +751,10 @@ function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
       st.x += st.vx * sub;
       st.vw += ((st.tw - st.w) * kBox - st.vw * cBox) * sub;
       st.w += st.vw * sub;
-      const kL = tLift > st.liftP ? 1200 : 240;
-      const cL = tLift > st.liftP ? 69.3 : 31.0;
+      // A slower, critically damped descent keeps the rim after the
+      // position has settled, without a second bounce or an opacity cliff.
+      const kL = tLift > st.liftP ? 1200 : 169;
+      const cL = tLift > st.liftP ? 69.3 : 26;
       st.vLift += ((tLift - st.liftP) * kL - st.vLift * cL) * sub;
       st.liftP += st.vLift * sub;
     }
@@ -751,8 +763,10 @@ function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
     const err =
       Math.abs(st.tx - st.x) + Math.abs(st.ty - st.y) + Math.abs(st.ty2 - st.y2) + Math.abs(st.tw - st.w);
     const vel = Math.abs(st.vx) + Math.abs(st.vy) + Math.abs(st.vy2) + Math.abs(st.vw);
-    const liftSettled = Math.abs(st.liftP - tLift) < 0.005 && Math.abs(st.vLift) < 0.03;
-    if (err < 0.22 && vel < 0.8 && liftSettled && !st.dragging && !st.pressing) {
+    const liftSettled = Math.abs(st.liftP - tLift) < 0.015 && Math.abs(st.vLift) < 0.16;
+    // A still pointer has no work to do once raised. Move and release
+    // events restart the spring; no perpetual RAF while holding the dock.
+    if (reduced || (err < 0.22 && vel < 0.8 && liftSettled)) {
       st.x = st.tx;
       st.y = st.ty;
       st.y2 = st.ty2;
@@ -762,7 +776,7 @@ function createNavSpring(st: NavThumbState, renderThumb: ()=>void) {
       st.vy = 0;
       st.vy2 = 0;
       st.vw = 0;
-      st.liftP = 0;
+      st.liftP = held && !reduced ? 1 : 0;
       st.vLift = 0;
       st.fromDrag = false;
       st.lastTs = 0;
@@ -797,6 +811,8 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
         st.raf = 0;
       }
       st.lastTs = 0;
+      st.dragging = st.pressing = false;
+      nav.classList?.remove?.('is-nav-pressing', 'is-nav-dragging');
       resetOverlap();
       if (thumb.style.opacity !== '0') thumb.style.opacity = '0';
       st.hiddenWhileInactive = true;
@@ -805,8 +821,6 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
       window.__lgSyncDropletLens?.(nav, { active: false, items: null });
       return;
     }
-    // Pointer handlers own the target until release or cancellation, even during startup layout.
-    if (st.pressing || st.dragging) return;
     const wasHidden = Boolean(st.hiddenWhileInactive);
     st.hiddenWhileInactive = false;
     if (thumb.style.opacity === '0') thumb.style.opacity = '';
@@ -830,11 +844,7 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
       st.th = btn.offsetHeight;
       st.ty2 = pos.y + btn.offsetHeight;
     }
-    const reduced = Boolean(
-      (__reducedMotionQuery && __reducedMotionQuery.matches) ||
-      document.documentElement?.classList?.contains('spring-reduced-motion'),
-    );
-    if (!st.ready || immediate || wasHidden || reduced) {
+    if (!st.ready || immediate || wasHidden || navMotionReduced()) {
       st.x = st.tx;
       st.y = st.ty;
       st.y2 = st.ty2;
@@ -861,7 +871,7 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
     }
     const deltaY = st.ty - st.y;
     if (Math.abs(deltaY) > 1) st.travelDir = deltaY >= 0 ? 1 : -1;
-    st.fromDrag = Boolean(fromDrag);
+    st.fromDrag = fromDrag || (st.fromDrag && Boolean(st.raf));
     refreshCachedNavBtns();
     if (!st.dragging && Math.abs(deltaY) > 8) {
       st.vLift = Math.max(st.vLift, 2.8);
@@ -878,11 +888,13 @@ function createNavSync(nav: RouteNav, thumb: HTMLElement, st: NavThumbState,
   const nav = document.getElementById("mainNav") as RouteNav;
   if (!nav?.__lgNav?.stepSpring) return;
   const {sync, _state: st, getNavOffset, stepSpring} = nav.__lgNav;
-  // 支持按住当前激活导航项上下拖拽轻拂快速掠过选页。只移动玻璃底板，避免镜像遮住真实文字。
+  // 支持按住当前激活导航项上下拖拽轻拂快速掠过选页，玻璃和图标共享一个弹簧。
   bindNavDrag(nav, st, sync, getNavOffset, stepSpring);
   // A page switch can change the scrollbar and sidebar width in the first frame.
   // Re-measure the target without cancelling an in-flight spring.
-  const syncNavLayout = () => sync({ immediate: !st.raf });
+  const syncNavLayout = () => {
+    if (!st.pressing && !st.dragging) sync({ immediate: !st.raf });
+  };
   window.addEventListener?.('resize', syncNavLayout);
   if (typeof ResizeObserver === 'function') {
     try {

@@ -3,7 +3,7 @@
   if (!track) return;
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
-      if (!__lgSlider.dragging) syncLiquidEffortThumb({ immediate: true });
+      if (!__lgSlider.dragging && !__lgSlider.pressed) syncLiquidEffortThumb({ immediate: !__lgSlider.raf });
     }).observe(track);
   }
 
@@ -80,8 +80,7 @@
           return;
         }
         // Emil apple-design / gestures: 释放速度前向动量投射 + 速度无缝注入着陆弹簧
-        const freshVx =
-          performance.now() - lastMoveTs < 90 ? gestureVx : 0;
+        const freshVx = gestureVx * Math.max(0, 1 - (performance.now() - lastMoveTs) / 90) ** 2;
         if (Math.abs(freshVx) > 140) {
           updateDragAt(lastClientX + freshVx * 0.088, lastClientY);
           if (!__lgSlider.isBypassed() && !__lgSlider.isNoMagnetic()) {

@@ -803,6 +803,7 @@ const __lgSlider = {
   lastPaintH: -1,
   lastBorderRadius: '',
   lastLiveClass: false,
+  textLensOn: false,
   lastVars: Object.create(null) as Record<string, string>,
   cachedPills: null as HTMLButtonElement[] | null,
   cachedChildCount: -1,
@@ -854,6 +855,7 @@ function stepLiquidEffortThumb(now: number) {
     __lgSlider.vSkew = 0;
     __lgSlider.overRatio = 0;
     __lgSlider.lastLiveClass = false;
+    __lgSlider.textLensOn = false;
     track.classList?.remove?.('is-droplet-live');
     setEffortTrackVar(track, '--seg-press-p', '0');
     setEffortTrackVar(track, '--seg-gel', '0');
@@ -893,7 +895,7 @@ function stepLiquidEffortThumb(now: number) {
     0.92,
     Math.hypot(__lgSlider.x - __lgSlider.tx, __lgSlider.y - __lgSlider.ty) / glideSpan,
   );
-  const tPress = __lgSlider.pressed || __lgSlider.dragging ? 1 : glideP > 0.06 ? glideP : 0;
+  const tPress = __lgSlider.pressed || __lgSlider.dragging ? 1 : glideP > 0.004 ? glideP : 0;
   const noMag = __lgSlider.isNoMagnetic();
 
   for (let s = 0; s < 4; s += 1) {
@@ -905,18 +907,18 @@ function stepLiquidEffortThumb(now: number) {
     __lgSlider.w += __lgSlider.vw * subDt;
     __lgSlider.vh += (-k * (__lgSlider.h - __lgSlider.th) - c * __lgSlider.vh) * subDt;
     __lgSlider.h += __lgSlider.vh * subDt;
-    const kPress = tPress > __lgSlider.pressP ? 1850 : 210;
-    const cPress = tPress > __lgSlider.pressP ? 86.0 : 29.0;
+    const kPress = tPress > __lgSlider.pressP ? 1850 : 320;
+    const cPress = tPress > __lgSlider.pressP ? 86.0 : 33.0;
     __lgSlider.vPress += (-kPress * (__lgSlider.pressP - tPress) - cPress * __lgSlider.vPress) * subDt;
     __lgSlider.pressP += __lgSlider.vPress * subDt;
     const tGelX = noMag ? 0 : Math.min(0.145, Math.abs(__lgSlider.vx) * 0.000125);
     const tGelY = noMag ? 0 : Math.min(0.095, Math.abs(__lgSlider.vy) * 0.000095);
-    __lgSlider.vGelX += (-240 * (__lgSlider.gelX - tGelX) - 31.0 * __lgSlider.vGelX) * subDt;
+    __lgSlider.vGelX += (-465 * (__lgSlider.gelX - tGelX) - 37.5 * __lgSlider.vGelX) * subDt;
     __lgSlider.gelX += __lgSlider.vGelX * subDt;
-    __lgSlider.vGelY += (-240 * (__lgSlider.gelY - tGelY) - 31.0 * __lgSlider.vGelY) * subDt;
+    __lgSlider.vGelY += (-465 * (__lgSlider.gelY - tGelY) - 37.5 * __lgSlider.vGelY) * subDt;
     __lgSlider.gelY += __lgSlider.vGelY * subDt;
     const tSkew = noMag ? 0 : Math.max(-9.5, Math.min(9.5, -__lgSlider.vx * 0.0062 - __lgSlider.overRatio * 4.2));
-    __lgSlider.vSkew += (-340 * (__lgSlider.skew - tSkew) - 21 * __lgSlider.vSkew) * subDt;
+    __lgSlider.vSkew += (-465 * (__lgSlider.skew - tSkew) - 37.5 * __lgSlider.vSkew) * subDt;
     __lgSlider.skew += __lgSlider.vSkew * subDt;
   }
 

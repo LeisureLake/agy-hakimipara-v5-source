@@ -212,7 +212,10 @@ interface Window {
   function writeToggleVars(st: ToggleState) {
     var w = st.wrap;
     if (!w || !w.style) return;
-    w.classList.add('lg-toggle-live');
+    if (!w.classList.contains('lg-toggle-live')) w.classList.add('lg-toggle-live');
+    const set = (name: string, value: string) => {
+      if (w.style.getPropertyValue(name) !== value) w.style.setProperty(name, value);
+    };
     var pClamped = Math.max(-0.28, Math.min(1.28, st.p));
     var fillPct = Math.max(0, Math.min(100, pClamped * 100));
     var prClamped = Math.max(0, Math.min(1.02, st.pressP));
@@ -221,15 +224,15 @@ interface Window {
       1.45,
       prClamped * 0.85 + Math.min(0.65, Math.max(Math.abs(st.vp) * 0.14, gelClamped * 3.2)),
     );
-    w.style.setProperty('--tg-p', pClamped.toFixed(4));
-    w.style.setProperty('--tg-fill-pct', fillPct.toFixed(1) + '%');
-    w.style.setProperty('--tg-press', prClamped.toFixed(4));
-    w.style.setProperty('--tg-gel', gelClamped.toFixed(4));
-    w.style.setProperty('--tg-sx', Math.max(0.78, Math.min(1.92, st.sx)).toFixed(4));
-    w.style.setProperty('--tg-sy', Math.max(0.76, Math.min(1.76, st.sy)).toFixed(4));
-    w.style.setProperty('--tg-skew', Math.max(-14, Math.min(14, st.skew)).toFixed(2) + 'deg');
-    w.style.setProperty('--tg-chroma', tgChroma.toFixed(3));
-    if (Math.abs(st.vp) > 0.04) w.style.setProperty('--tg-dir', st.vp >= 0 ? '1' : '-1');
+    set('--tg-p', pClamped.toFixed(4));
+    set('--tg-fill-pct', fillPct.toFixed(1) + '%');
+    set('--tg-press', prClamped.toFixed(4));
+    set('--tg-gel', gelClamped.toFixed(4));
+    set('--tg-sx', Math.max(0.78, Math.min(1.92, st.sx)).toFixed(4));
+    set('--tg-sy', Math.max(0.76, Math.min(1.76, st.sy)).toFixed(4));
+    set('--tg-skew', Math.max(-14, Math.min(14, st.skew)).toFixed(2) + 'deg');
+    set('--tg-chroma', tgChroma.toFixed(3));
+    if (Math.abs(st.vp) > 0.04) set('--tg-dir', st.vp >= 0 ? '1' : '-1');
   }
   function clearToggleVars(st: ToggleState) {
     var w = st.wrap;

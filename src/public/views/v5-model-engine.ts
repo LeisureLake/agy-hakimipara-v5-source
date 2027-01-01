@@ -128,7 +128,7 @@ function setEffortTrackVar(track: ModelTrack, prop: string, val: string) {
   __lgSlider.lastVars[prop] = val;
   track.style?.setProperty?.(prop, val);
 }
-const qEffortPress = (v: number) => (v <= 0.004 ? '0' : v >= 0.985 ? '1' : (Math.round(v * 40) / 40).toFixed(3));
+const qEffortPress = (v: number) => (v <= 0.004 ? '0' : v >= 0.985 ? '1' : (Math.round(v * 80) / 80).toFixed(3));
 const qEffortGel = (v: number) => (v <= 0.003 ? '0' : (Math.round(v * 60) / 60).toFixed(3));
 const qEffortChroma = (v: number) => (v <= 0.01 ? '0' : (Math.round(v * 32) / 32).toFixed(3));
 const qEffortSkew = (v: number) => (Math.abs(v) < 0.12 ? '0deg' : `${(Math.round(v * 4) / 4).toFixed(2)}deg`);
@@ -156,7 +156,8 @@ function paintEffortThumb(track: ModelTrack, thumb: HTMLElement, noMag: boolean)
   // 连续 pressProgress 鼓起浮升 (无缩放过冲) + 滞后 gelSpring 体积守恒拉伸 + 越界张力形变 + 动量倾斜
   const speedX = Math.abs(__lgSlider.vx);
   const speedY = Math.abs(__lgSlider.vy);
-  const pClamped = Math.max(0, Math.min(1.02, __lgSlider.pressP));
+  const pressure = Math.max(0, Math.min(1, __lgSlider.pressP));
+  const pClamped = pressure * pressure * (3 - 2 * pressure);
   const gelXClamped = Math.max(0, Math.min(0.16, __lgSlider.gelX));
   const gelYClamped = Math.max(0, Math.min(0.11, __lgSlider.gelY));
   const absOver = Math.min(1, Math.abs(__lgSlider.overRatio));
@@ -176,13 +177,13 @@ function paintEffortThumb(track: ModelTrack, thumb: HTMLElement, noMag: boolean)
     Math.abs(__lgSlider.w - __lgSlider.tw) * 0.5;
   const isLive = Boolean(
     distRem > 0.65 ||
-    pClamped > 0.08 ||
+    pClamped > 0.004 ||
     segChroma > 0.08 ||
     segGel > 0.008 ||
     __lgSlider.pressed ||
     __lgSlider.dragging,
   );
-  const liveTextLens = Boolean(__lgSlider.pressed || __lgSlider.dragging || distRem > 2.2);
+  const liveTextLens = pClamped > 0.025;
   const curW = Math.max(20, __lgSlider.w);
   const curH = Math.max(20, __lgSlider.h);
   const curY = __lgSlider.y + liftY;
@@ -226,11 +227,12 @@ function paintEffortThumb(track: ModelTrack, thumb: HTMLElement, noMag: boolean)
     thumb.style.transform = nextTf;
     __lgSlider.lastTransform = nextTf;
   }
-  if (typeof window.__lgSyncDropletLens === 'function') {
-    const lensOn = Boolean(isLive && liveTextLens);
-    window.__lgSyncDropletLens(track, {
-      active: lensOn,
-      items: lensOn ? getEffortTrackPills(track) : null,
+  if (liveTextLens || __lgSlider.textLensOn) {
+    __lgSlider.textLensOn = liveTextLens;
+    window.__lgSyncDropletLens?.(track, {
+      active: liveTextLens,
+      lift: pClamped,
+      items: liveTextLens ? getEffortTrackPills(track) : null,
       x: __lgSlider.x,
       y: curY,
       w: curW,
@@ -256,8 +258,8 @@ function settleEffortThumb(track: ModelTrack, thumb: HTMLElement, speedX: number
     Math.abs(__lgSlider.h - __lgSlider.th) < 0.15 &&
     speedX < 0.8 &&
     speedY < 0.8 &&
-    Math.abs(__lgSlider.pressP - tPress) < 0.004 &&
-    Math.abs(__lgSlider.vPress) < 0.025 &&
+    Math.abs(__lgSlider.pressP - tPress) < 0.012 &&
+    Math.abs(__lgSlider.vPress) < 0.22 &&
     Math.abs(__lgSlider.gelX) < 0.0025 &&
     Math.abs(__lgSlider.vGelX) < 0.018 &&
     Math.abs(__lgSlider.gelY) < 0.0025 &&
@@ -367,10 +369,13 @@ function syncLiquidEffortThumb({ immediate = false } = {}) {
       thumb.style.borderRadius = '';
       __lgSlider.lastBorderRadius = '';
     }
+    __lgSlider.lastLiveClass = false;
+    __lgSlider.textLensOn = false;
     track.classList?.remove?.('is-droplet-live');
-    track.style?.setProperty?.('--seg-press-p', '0');
-    track.style?.setProperty?.('--seg-gel', '0');
-    track.style?.setProperty?.('--seg-skew', '0deg');
+    setEffortTrackVar(track, '--seg-press-p', '0');
+    setEffortTrackVar(track, '--seg-gel', '0');
+    setEffortTrackVar(track, '--seg-skew', '0deg');
+    setEffortTrackVar(track, '--seg-chroma', '0');
     thumb.style.width = `${nw}px`;
     thumb.style.height = `${nh}px`;
     const snapTf = `translate3d(${nx}px, ${ny}px, 0) scale(1, 1)`;

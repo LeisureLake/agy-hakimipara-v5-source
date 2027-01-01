@@ -1,0 +1,248 @@
+"""Exercise the production navigation, using an isolated local console and synthetic frames."""
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+from console_fixture90 import serve
+
+
+def wait(page, expression, timeout=8):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(40)
+    raise AssertionError(f"Timed out waiting for {expression}")
+
+
+def drag(page):
+    def center(selector):
+        rect = page.locator('#mainNav .nav-item' + selector).first.bounding_box()
+        return rect['x'] + 52, rect['y'] + rect['height'] / 2
+
+    x, y = center('.active')
+    _, dest = center('[data-view="telegram"]')
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, dest - 8, steps=4)
+    wait(page, 'mainNav.__lgNav._state.dragging && lensAlpha() > 0.85')
+    # Holding a steady pointer must not leave a spring running indefinitely.
+    wait(page, 'mainNav.__lgNav._state.dragging && !mainNav.__lgNav._state.raf')
+    page.wait_for_timeout(100)
+
+
+def check_navigation(page):
+    page.evaluate("""() => {
+        window.lensAlpha = () => {
+            const lens = mainNav.querySelector('.nav-glass-lens');
+            if (!lens || lens.hidden) return 0;
+            const css = getComputedStyle(lens);
+            return css.display === 'none' ? 0 : Number(css.opacity);
+        };
+        window.settled = () => !mainNav.__lgNav._state.raf &&
+            !mainNav.classList.contains('is-nav-live') && !lensAlpha();
+        window.currentView = () => mainNav.querySelector('.nav-item.active').dataset.view;
+    }""")
+    wait(page, 'settled() && currentView() === "onboarding"')
+    drag(page)
+    # A CSS color tween chasing the spring keeps the entire backdrop repainting.
+    assert page.evaluate("""() => {
+        const style = getComputedStyle(mainNav.querySelector('.nav-item.active'));
+        return style.transitionProperty === 'none' || style.transitionDuration === '0s';
+    }"""), 'Navigation ink must follow the lens without a second transition'
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    page.mouse.up()
+    wait(page, 'settled() && currentView() === "onboarding"')
+    drag(page)
+    page.evaluate("""() => {
+        window.release = [lensAlpha()];
+        window.addEventListener('pointerup', () => {
+            const measure = () => {
+                release.push(lensAlpha());
+                if (!settled()) requestAnimationFrame(measure);
+            };
+            requestAnimationFrame(measure);
+        }, {once:true});
+    }""")
+    page.mouse.up()
+    wait(page, "settled() && currentView() === 'telegram' && release.at(-1) === 0")
+    samples = page.evaluate("release")
+    largest = max(abs(a - b) for a, b in zip(samples, samples[1:]))
+    assert largest < .5 and any(.15 < a < .75 for a in samples), samples
+    error = page.evaluate("""() => {
+        const y = selector => {
+            const r = mainNav.querySelector(selector).getBoundingClientRect();
+            return r.top + r.height / 2;
+        };
+        return Math.abs(y('.lg-nav-thumb') - y('.nav-item.active'));
+    }""")
+    assert error <= 1.5, error
+    page.evaluate("""() => {
+        window.restWrites = 0;
+        const observer = new MutationObserver(batch => {restWrites += batch.length});
+        for (const el of mainNav.querySelectorAll('.lg-nav-thumb, .nav-glass-lens')) {
+            observer.observe(el, {attributes: true});
+        }
+    }""")
+    page.wait_for_timeout(500)
+    writes = page.evaluate('restWrites')
+    assert writes == 0, writes
+    print(f'PASS cancel, drag, settle, {len(samples)} frames, peak fade step {largest:.3f}, '
+          f'center offset {error:.2f}px, {writes} idle mutations/500ms')
+
+
+def check_video(page):
+    available = page.evaluate("""async () => {
+        const probe = document.createElement('canvas').getContext('webgl');
+        window.dockDraws = 0;
+        for (const gl of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+            if (!gl) continue;
+            const draw = gl.prototype.drawArrays;
+            gl.prototype.drawArrays = function(...args) {
+                if (this.canvas.classList?.contains('nav-glass-base')) dockDraws++;
+                return draw.apply(this, args);
+            };
+        }
+        const source = document.createElement('canvas');
+        const ctx = source.getContext('2d');
+        const video = document.getElementById('customBgVideo') || document.createElement('video');
+        video.id = 'customBgVideo';
+        video.hidden = false;
+        video.muted = true;
+        video.className = 'custom-bg-video';
+        document.getElementById('customBgLayer').append(video);
+        video.srcObject = source.captureStream(24);
+        document.documentElement.dataset.hasCustomBg = '1';
+        let tick = 0;
+        window.drawTimer = setInterval(() => {
+            ctx.fillStyle = tick++ % 2 ? '#fc8' : '#035';
+            ctx.fillRect(0, 0, source.width, source.height);
+        }, 35);
+        window.baseVisible = () => !!mainNav.querySelector('.nav-glass-base:not([hidden])')?.offsetWidth;
+        await video.play();
+        return !!probe;
+    }""")
+    if available:
+        wait(page, "baseVisible() && dockDraws > 1")
+        page.evaluate("document.documentElement.dataset.lgPowerMode = 'low-power'")
+        wait(page, "mainNav.querySelector('.nav-glass-base').width < mainNav.clientWidth")
+        start, before = page.evaluate('[performance.now(),dockDraws]')
+        page.wait_for_timeout(900)
+        end, after = page.evaluate('[performance.now(),dockDraws]')
+        # Count actual draws rather than relying on the monitor refresh rate.
+        count = after - before
+        assert 0 < count <= (end - start) / 65 + 2, (count, end - start)
+        print(f'Low power: {count} background draws in {end - start:.0f}ms')
+        page.evaluate("customBgVideo.pause()")
+        page.wait_for_timeout(300)
+        draws = page.evaluate("dockDraws")
+        page.wait_for_timeout(450)
+        assert page.evaluate("dockDraws") == draws, 'Paused video keeps uploading frames'
+        page.evaluate("customBgVideo.play()")
+        wait(page, f'dockDraws > {draws}')
+    else:
+        assert page.evaluate("!baseVisible() && settled()")
+    page.evaluate("document.documentElement.dataset.reducedTransparency = '1'")
+    wait(page, "!baseVisible()")
+    page.evaluate("""() => {
+        clearInterval(drawTimer);
+        for (const track of customBgVideo.srcObject.getTracks()) track.stop();
+        customBgVideo.remove();
+    }""")
+    print('PASS video playback, pause and resume' if available else 'PASS WebGL unavailable fallback',
+          'and reduced transparency')
+
+
+def check_controls(page, origin):
+    # The mock must return the saved effort when the model refreshes after POST.
+    model = dict(ok=True, model='sample', reasoningEffort='low', models=[])
+
+    def model_api(route):
+        if route.request.method == 'POST':
+            model.update(route.request.post_data_json)
+        route.fulfill(json=model)
+
+    page.route('**/api/engine/model*', model_api)
+    page.goto(origin + '/?controls#memory', wait_until='domcontentloaded')
+    wait(page, 'window.__allViewsBootstrapped && !!mainNav.__lgNav?._state.ready')
+    page.evaluate('refreshDshModel()')
+    page.evaluate("""() => {
+        const box = document.createElement('div');
+        box.id = 'glassControls';
+        box.style.cssText = 'position:fixed;z-index:100000;left:310px;top:110px;width:540px;padding:24px;display:grid;gap:24px';
+        document.body.appendChild(box);
+        box.innerHTML = '<div id="segTest" class="sess-filter-tabs" style="display:flex;width:320px">' +
+            '<button class="active">A</button><button>B</button><button>C</button></div>' +
+            '<label class="v2-switch" id="switchTest"><input type="checkbox"><span></span></label>' +
+            '<div class="aq-select-menu" style="position:relative;display:block">Menu</div>';
+        const seg = box.querySelector('#segTest');
+        mountLiquidSegmented(seg, {
+            itemSelector: 'button', activeClass: 'active',
+            onPick: item => seg.querySelectorAll('button').forEach(b=>b.classList.toggle('active', b===item))
+        }).sync({immediate:true});
+        box.prepend(msEffortTrack);
+        renderModelStudioUI();
+        syncLiquidEffortThumb({immediate:true});
+    }""")
+
+    def center(item):
+        rect = item.bounding_box()
+        return rect['x'] + rect['width']/2, rect['y'] + rect['height']/2
+
+    wait(page, "msEffortTrack.querySelectorAll(':scope > button:enabled').length >= 2")
+    for name in ['msEffortTrack', 'segTest']:
+        buttons = page.locator('#' + name + ' > button:enabled')
+        if name == 'msEffortTrack':
+            expected = buttons.last.get_attribute('data-effort-id')
+        page.mouse.move(*center(buttons.first))
+        page.mouse.down()
+        page.mouse.move(*center(buttons.last), steps=6)
+        wait(page, f"+{name}.style.getPropertyValue('--seg-press-p') > .65")
+        page.mouse.up()
+        wait(page, f"!{name}.classList.contains('is-droplet-live') && !{name}.querySelector('.is-lg-under-droplet')")
+    assert model['reasoningEffort'] == expected
+    assert page.locator('#msEffortTrack > .is-selected').get_attribute('data-effort-id') == expected, (expected, model, page.locator('#msEffortTrack').inner_text())
+    assert page.locator('#segTest > .active').inner_text() == 'C'
+    page.mouse.move(*center(page.locator('#switchTest')))
+    page.mouse.down()
+    wait(page, "switchTest.classList.contains('lg-toggle-live') && +switchTest.style.getPropertyValue('--tg-press') > .8")
+    page.mouse.up()
+    wait(page, "!switchTest.classList.contains('lg-toggle-live') && switchTest.querySelector('input').checked")
+    assert 'blur(' in page.locator('#glassControls .aq-select-menu').evaluate('e=>getComputedStyle(e).backdropFilter')
+    print('PASS effort save, segmented selection, switch lift and release, and menu surface')
+
+
+
+def main():
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else '.runtime-ts/public')
+    html = re.sub(r'<!-- @include (partials/[\w-]+\.html) -->',
+                  lambda m: (root / m[1]).read_text(encoding='utf8'),
+                  (root / 'console.html').read_text(encoding='utf8'))
+    data = json.dumps(dict(ok=True, active=False, saved=False, config={}, data={}, sessions=[],
+                           messages=[], groups=[], friends=[], roles=[], items=[])).encode()
+    server, origin = serve(root, html, lambda _: (200, data))
+    try:
+        with sync_playwright() as pw:
+            shells = Path(os.getenv('LOCALAPPDATA', '~')).expanduser() / 'ms-playwright'
+            exe = os.getenv('CHROMIUM_PATH') or next(shells.rglob('chrome-headless-shell.exe'), None)
+            browser = pw.chromium.launch(executable_path=str(exe) if exe else None)
+            page = browser.new_page(viewport={'width': 1400, 'height': 840}, reduced_motion='no-preference')
+            page.set_default_timeout(12000)
+            page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(origin + '/') else r.abort())
+            page.goto(origin + '/#onboarding', wait_until='domcontentloaded')
+            wait(page, 'window.__allViewsBootstrapped && !!mainNav.__lgNav?._state.ready')
+            check_navigation(page)
+            check_video(page)
+            check_controls(page, origin)
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == '__main__':
+    main()

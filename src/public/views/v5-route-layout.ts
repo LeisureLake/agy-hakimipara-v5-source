@@ -240,6 +240,33 @@ function scheduleIndicatorFrame(page: string) {
   });
 }
 
+function projectNavRelease(
+  st: NavThumbState, items: HTMLElement[], getNavOffset: NavOffsetFn, dragVy: number, releaseAge: number,
+) {
+  // The last move can arrive before the next animation frame. A held pointer has no fling.
+  const releaseVy = dragVy * Math.max(0, 1 - releaseAge / 80) ** 2;
+  const projectedCenterY = (st.ty + st.ty2) * 0.5 + Math.max(-st.th, Math.min(st.th, releaseVy * 0.025));
+  let best = items[0];
+  let bestDist = Infinity;
+  let bestTop = st.ty;
+  for (const b of items) {
+    const p = getNavOffset(b);
+    const cY = p.y + b.offsetHeight * 0.5;
+    const d = Math.abs(cY - projectedCenterY);
+    if (d < bestDist) {
+      bestDist = d;
+      best = b;
+      bestTop = p.y;
+    }
+  }
+  // Do not fling through a nearby target. Ease the handoff down as the
+  // remaining travel approaches zero, retaining the edges' own velocities.
+  const remaining = Math.abs(bestTop - st.y);
+  const maxHandoff = Math.min(960, remaining * 14);
+  const handoffVy = Math.max(-maxHandoff, Math.min(maxHandoff, releaseVy * 0.55));
+  return { best, handoffVy };
+}
+
 function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNav["__lgNav"]>["sync"], getNavOffset: NavOffsetFn, stepSpring: FrameRequestCallback) {
   let dragPtrId: number | null = null;
   let startY = 0;
@@ -308,7 +335,9 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
     const now = Date.now();
     const dt = Math.max(4, now - lastMoveT) / 1000;
     const instVy = (ev.clientY - lastMoveY) / dt;
-    dragVy = dragVy * 0.35 + instVy * 0.65;
+    // A reversal must not fling the selection toward the previous target.
+    const retain = dragVy * instVy < 0 ? 0 : 0.35;
+    dragVy = dragVy * retain + instVy * (1 - retain);
     lastMoveY = ev.clientY;
     lastMoveT = now;
     if (!dragNavSnapshot) return;
@@ -350,21 +379,9 @@ function bindNavDrag(nav: RouteNav, st: NavThumbState, sync: NonNullable<RouteNa
       sync({ fromDrag: true });
       return;
     }
-    // The last move can arrive before the next animation frame. A held pointer has no fling.
-    const releaseVy = Date.now() - lastMoveT > 80 ? 0 : dragVy;
-    const projectedCenterY = (st.ty + st.ty2) * 0.5 + Math.max(-st.th, Math.min(st.th, releaseVy * 0.025));
-    let best = items[0];
-    let bestDist = Infinity;
-    for (const b of items) {
-      const p = getNavOffset(b);
-      const cY = p.y + b.offsetHeight * 0.5;
-      const d = Math.abs(cY - projectedCenterY);
-      if (d < bestDist) {
-        bestDist = d;
-        best = b;
-      }
-    }
-    const handoffVy = Math.max(-960, Math.min(960, releaseVy * 0.55));
+    const { best, handoffVy } = projectNavRelease(
+      st, items, getNavOffset, dragVy, Math.max(0, Date.now() - lastMoveT),
+    );
     st.vy += handoffVy;
     st.vy2 += handoffVy;
     if (best?.dataset?.view) {
