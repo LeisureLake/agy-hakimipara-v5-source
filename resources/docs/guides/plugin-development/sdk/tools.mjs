@@ -18,6 +18,11 @@ async function source() {
 async function prepare() {
   const files=new Map();
   for(const name of ['extension.json','README.md','LICENSE'])files.set(name,await local(name));
+  const mf=JSON.parse(files.get('extension.json').toString('utf8'));
+  const icon=typeof mf.icon==='string'?mf.icon.trim().replaceAll('\\','/'):'';
+  if(icon && !/^(?:https?:|data:|\/|\.\.)/i.test(icon) && !icon.includes('..') && /\.(?:png|svg|webp|jpg|jpeg)$/i.test(icon)){
+    files.set(icon,await local(icon,128*1024));
+  }
   files.set('index.mjs',Buffer.from(await source()));
   return developerPack(files);
 }
