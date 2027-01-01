@@ -39,7 +39,7 @@ import { createMuxAndNoticeRuntime, assembleMuxAndNoticeRuntime } from './bridge
 import { createBridgeSessionRegistry, type SessionStores } from './bridge/session-registry.js';
 import { createBridgeRuntimeOwnerState, startBridgeSidecarOwnerWatchdog, } from './bridge-lifecycle.js';
 import { createBridgeStability, createWhaleWeChatBridgeInstance, assembleWhaleWeChatBridgeInstance, launchBridgeConsoleServer, bridgeShutdownHooks, createGracefulShutdownController } from './bridge/lifecycle-and-whale-wiring.js';
-import { live, wireStores, wireBackend, wireIdentity } from './bridge/v5-bridge-bootstrap.js';
+import { assertBridgeStarting, live, wireStores, wireBackend, wireIdentity } from './bridge/v5-bridge-bootstrap.js';
 import { wireCompanion, wireDelivery, wireOutbound, wireMedia } from './bridge/v5-bridge-delivery.js';
 import { wireSocial, wireNotices, wireInbound, wireTransport } from './bridge/v5-bridge-channels.js';
 import { bindConsoleSettings, wireTools } from './bridge/v5-bridge-tools.js';
@@ -882,7 +882,9 @@ async function main() {
   ctx.stores = wireStores(ctx);
   storesReady = true;
   await recoverRoleChange();
+  assertBridgeStarting();
   ctx.backend = await wireBackend(ctx);
+  assertBridgeStarting();
   ctx.identity = wireIdentity(ctx);
   ctx.memory = wireMemory(ctx);
   ctx.companion = wireCompanion(ctx);
@@ -897,6 +899,7 @@ async function main() {
   ctx.inbound = wireInbound(ctx);
   globalThis.__qqCatStopImageSearch = ctx.inbound.imageSearch.close;
   await ctx.inbound.imageSearch.ready;
+  assertBridgeStarting();
   ctx.inbound.imageSearch.refresh();
   ctx.mux = wireMux(ctx);
   ctx.console = wireConsole(ctx);
@@ -953,7 +956,7 @@ declare global {
   var __qqCatBridgeOwnerState: typeof bridgeOwnerState | undefined;
   var __qqCatGracefulStopSubsystems: typeof gracefulStopAllSubsystems | undefined;
   var __qqCatStopImageSearch: (() => Promise<void>) | undefined;
-  var __qqCatStopExtensions: (() => void) | undefined;
+  var __qqCatStopExtensions: (() => Promise<void>) | undefined;
   var __qqCatStopAgySchedule: (() => void) | undefined;
   var __qqCatStopDouyin: (() => void) | undefined;
   var __qqCatStopDesktopPet: (() => void) | undefined;

@@ -108,8 +108,18 @@ export async function loadOwnerProvider(
     stateDir: path.join(stateDir, 'owner-context'),
     log,
   });
-  await manager.init();
-  manager.startWatch();
+  try {
+    await manager.init();
+    manager.startWatch();
+  } catch (cause) {
+    // No provider handle was returned, so bridge shutdown cannot close this manager.
+    try {
+      await manager.close();
+    } catch (cleanup) {
+      throw new AggregateError([cause, cleanup], '外部上下文扩展初始化与清理失败');
+    }
+    throw cause;
+  }
   async function invoke(action: string, input: Query | Completion) {
     if (credentialFile) {
       const token = (await fs.promises.readFile(credentialFile, 'utf8')).trim();

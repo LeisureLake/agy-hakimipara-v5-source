@@ -14,13 +14,17 @@ export function createResourceScope() {
   let closed = false;
 
   const pending: Promise<unknown>[] = [];
+  let closing: Promise<void> | undefined;
+  function observe(phase: Phase, result: unknown) {
+    if (result instanceof Promise) return result.catch(() => failures.publish('bridge:cleanup:' + phase));
+  }
   function drain(phase: Phase) {
     const resources = stack[phase];
     for (const [resource, dispose] of [...resources].reverse()) {
       resources.delete(resource);
       try {
-        const result = dispose();
-        if (result instanceof Promise) pending.push(result.catch(() => failures.publish('bridge:cleanup:' + phase)));
+        const result = observe(phase, dispose());
+        if (result) pending.push(result);
       } catch {
         failures.publish('bridge:cleanup:' + phase);
       }
@@ -32,16 +36,17 @@ export function createResourceScope() {
     drain('timers');
   }
   function close() {
-    if (closed) return;
+    if (closed) return closing;
     closed = true;
     stopTimers();
     drain('workers');
     drain('storage');
-    if (pending.length) return Promise.all(pending).then(() => undefined);
+    if (pending.length) closing = Promise.all(pending).then(() => undefined);
+    return closing;
   }
   function register(phase: Phase, resource: object, dispose: Cleanup) {
     if (closed || (phase === 'timers' && stopped)) {
-      dispose();
+      void observe(phase, dispose());
       throw Error('运行资源已停止，不能继续初始化');
     }
     stack[phase].set(resource, dispose);
