@@ -674,7 +674,7 @@ export const REQUIRED_RUNTIME_FILES = Object.freeze([
     'extension-discovery.js', 'console-adapter.js', 'console-browser.js', 'console-config.js',
     'console-tools.js', 'external-config.js', 'external-gemini.js', 'external-history.js',
     'external-openai.js', 'external-protocol.js', 'external-types.js', 'agy-cli-print.js',
-    'agy-cli-stream.js', 'agy-cli-types.js', 'agy-turn-external.js', 'agy-turn-ls.js',
+    'agy-cli-stream.js', 'cli-tool-output.js', 'agy-cli-types.js', 'agy-turn-external.js', 'agy-turn-ls.js',
     'agy-turn-types.js', 'join-policy.js', 'join-storage.js', 'command-catalog.js',
     'onebot-presets.js', 'whale-bootstrap.js', 'whale-installations.js', 'group-asr.js',
     'group-interactions.js', 'memory-clarity.js', 'memory-tokens.js', 'smart-chime-config.js',

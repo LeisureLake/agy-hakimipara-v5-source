@@ -106,6 +106,7 @@ async function runSelectedCli(this: CliHost, session: AgSession, job: AgJob, isR
       : this.warmPoolEnabled
         ? await runWarmTurn.call(this, ctx, handlers)
         : await runColdTurn.call(this, ctx, handlers);
+    await handlers.flushToolResults();
   } finally {
     job.recallSignal?.removeEventListener('abort', stopRecalledTurn);
   }

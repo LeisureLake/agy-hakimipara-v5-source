@@ -23,6 +23,10 @@ function childProfile(home: CliOptions['botAgyHome'], env:NodeJS.ProcessEnv) {
   return (profile || env.BOT_AGY_HOME || '').trim();
 }
 
+export function cliHome(options: Pick<CliOptions, 'botAgyHome'>) {
+  return resolve(childProfile(options.botAgyHome, process.env) || homedir());
+}
+
 // Windows resolves environment names case-insensitively. Keep inherited
 // per-user configuration directories inside the same isolated bot profile.
 function isolateWindowsProfile(env: NodeJS.ProcessEnv, root:string) {
@@ -51,12 +55,12 @@ function isolateInheritedXdg(env: NodeJS.ProcessEnv, root: string) {
 
 /** Create a new process environment. Never modify the running bridge's environment. */
 export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...(options.baseEnv ?? process.env) };
+  const env: NodeJS.ProcessEnv = { ...(options.baseEnv ?? process.env), QQ_CAT_CHILD_CLI: '1' };
   const windows = (options.platform ?? process.platform) === 'win32';
   if (windows) {
     const disable = 'AGY_CLI_DISABLE_AUTO_UPDATE';
     for (const key of Object.keys(env)) {
-      if (key.toUpperCase() === disable && key !== disable) delete env[key];
+      if ([disable, 'QQ_CAT_CHILD_CLI'].includes(key.toUpperCase()) && key !== key.toUpperCase()) delete env[key];
     }
     env[disable] = 'true';
   }

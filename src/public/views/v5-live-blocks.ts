@@ -388,6 +388,7 @@ function attachLiveTool(view: LiveView, ev: LiveEventData) {
   view.toolsList.push(toolMeta);
   updateLiveToolsSummary(view);
   view.openTools.push({
+    callId: ev.callId,
     toolName: String(ev.toolName || ''),
     card,
     pill,
@@ -399,10 +400,15 @@ function attachLiveTool(view: LiveView, ev: LiveEventData) {
   });
 }
 
+function findLiveTool(openTools: LivePendingTool[], callId: string | undefined, name: string) {
+  const pending = openTools.filter(x => !x.done).reverse();
+  if (callId) return pending.find(x => x.callId === callId);
+  return pending.find(x => x.toolName === name) ?? pending[0];
+}
+
 function finishLiveTool(view: LiveView, ev: LiveEventData) {
   const tName = String(ev.toolName || '');
-  let entry = [...view.openTools].reverse().find((x) => !x.done && (!tName || x.toolName === tName));
-  if (!entry) entry = [...view.openTools].reverse().find((x) => !x.done);
+  const entry = findLiveTool(view.openTools, ev.callId, tName);
   const isErr = Boolean(ev.isError || ev.error);
   const durText = Number.isFinite(Number(ev.durationSeconds)) ? `${Number(ev.durationSeconds).toFixed(2)}s` : '';
   const outText = ev.error

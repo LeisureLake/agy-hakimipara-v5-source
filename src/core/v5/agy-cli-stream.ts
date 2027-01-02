@@ -1,3 +1,4 @@
+import { createCliToolResults } from './cli-tool-output.js';
 import type { AgSession, AgJob, AgState } from '../agy/client-ls-and-external-turns.js';
 import { TURN_CLOCK } from '../turn-performance.js';
 import {
@@ -150,7 +151,7 @@ export function createCliStream(this: CliHost, ctx: CliTurn) {
   const { stream, turnModel, job, sessionId, turnId, turnEffort, session, turnState, turnNumber } = ctx;
   const guards = createCliGuards.call(this, ctx);
   const { maybeUpdateConversationId, tripCliThinkingGuard, resetCliThinkingGuard } = guards;
-  const reportStep = createCliStepReporter.call(this, ctx, guards);
+  const { reportStep, flushToolResults } = createCliStepReporter.call(this, ctx, guards);
   const handleNdjsonLine = (line: string) => {
     const trimmed = line.trim();
     if (!trimmed.startsWith('{')) return;
@@ -251,7 +252,7 @@ export function createCliStream(this: CliHost, ctx: CliTurn) {
       maybeUpdateConversationId(stream.finalResult.conversation_id || msg.conversation_id);
     }
   };
-  return { resetCliThinkingGuard, handleNdjsonLine };
+  return { resetCliThinkingGuard, handleNdjsonLine, flushToolResults };
 }
 function createCliGuards(this: CliHost, ctx: CliTurn) {
   const { stream, turnState, session, turnModel, turnId, sessionId, turnNumber } = ctx;
@@ -314,6 +315,7 @@ function createCliGuards(this: CliHost, ctx: CliTurn) {
     });
     this._emitLive({
       type: 'tool_call',
+      callId,
       sessionId,
       turnId,
       model: turnModel,
@@ -328,9 +330,10 @@ function createCliGuards(this: CliHost, ctx: CliTurn) {
 const hasMcpTarget = (params?: Fields) =>
   Boolean(params && (params.ServerName || params.serverName || params.ToolName || params.toolName));
 function createCliStepReporter(this: CliHost, ctx: CliTurn, { resetCliThinkingGuard, emitToolCallForStep }: ReturnType<typeof createCliGuards>) {
-  const { stream, job, session, sessionId, turnNumber, turnId, turnModel } = ctx;
+  const { stream, job, session, sessionId, turnNumber, turnModel } = ctx;
+  const results = createCliToolResults(this, ctx);
   const reportStep = (
-    su: {
+    su: Fields & {
       tool_name?: string;
       tool_info?: { name?: string; parameters?: Fields; error?: string | { message?: string; type?: string }; output?: unknown };
       duration_seconds?: unknown;
@@ -354,18 +357,19 @@ function createCliStepReporter(this: CliHost, ctx: CliTurn, { resetCliThinkingGu
       } else if (state === 'DONE' || state === 'ERROR') {
         resetCliThinkingGuard();
         const callRec = emitToolCallForStep(stepIndex, rawToolName, toolInfo);
-        if (!stream.emittedToolResults.has(stepIndex)) {
+        const isError = state === 'ERROR' || Boolean(toolInfo.error);
+        const errMessage = toolInfo.error
+          ? typeof toolInfo.error === 'string'
+            ? toolInfo.error
+            : String(toolInfo.error.message || toolInfo.error.type || 'tool error')
+          : '';
+        const first = !stream.emittedToolResults.has(stepIndex);
+        if (first) {
           stream.emittedToolResults.add(stepIndex);
           if (session.currentTool === callRec.toolName) {
             session.currentTool = null;
           }
           session.updatedAt = Date.now();
-          const isError = state === 'ERROR' || Boolean(toolInfo.error);
-          const errMessage = toolInfo.error
-            ? typeof toolInfo.error === 'string'
-              ? toolInfo.error
-              : String(toolInfo.error.message || toolInfo.error.type || 'tool error')
-            : '';
           const rawOutput =
             toolInfo.output !== undefined ? (typeof toolInfo.output === 'string' ? toolInfo.output : JSON.stringify(toolInfo.output)) : '';
           const displayOutput = rawOutput || errMessage;
@@ -386,18 +390,8 @@ function createCliStepReporter(this: CliHost, ctx: CliTurn, { resetCliThinkingGu
               ],
             },
           });
-          this._emitLive({
-            type: 'tool_result',
-            sessionId,
-            turnId,
-            model: turnModel,
-            toolName: callRec.toolName,
-            output: sanitizeForLive(displayOutput),
-            isError,
-            error: isError ? errMessage || displayOutput : undefined,
-            durationSeconds: Number.isFinite(Number(su.duration_seconds)) ? Number(su.duration_seconds) : undefined,
-          });
         }
+        results.publish(callRec, su, toolInfo, rawToolName, isError, errMessage, first);
       }
       return;
     }
@@ -429,7 +423,7 @@ function createCliStepReporter(this: CliHost, ctx: CliTurn, { resetCliThinkingGu
     }
     return;
   };
-  return reportStep;
+  return { reportStep, flushToolResults: results.flushToolResults };
 }
 export async function finishCliTurn(
   this: CliHost,

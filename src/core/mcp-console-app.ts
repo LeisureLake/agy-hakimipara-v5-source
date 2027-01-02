@@ -14,7 +14,7 @@ import {
 } from './runtime-paths.js';
 import {
   readConsoleDiskFingerprint,
-  isPortOpen,
+  isPortOpen, isChildCliConsoleMcp,
   readConsoleToken,
   getBridgePort,
   getPluginVersion,
@@ -55,7 +55,7 @@ import {
 import { z } from 'zod';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 export { CONSOLE_APP_URI, STABLE_HAKIMI_APP_URI } from './v5/console-tools.js';
-export { readConsoleDiskFingerprint } from './v5/console-config.js';
+export { readConsoleDiskFingerprint, isChildCliConsoleMcp } from './v5/console-config.js';
 export {
   validateExternalHttpUrl,
   resolveWindowsDefaultBrowserExe,
@@ -368,9 +368,9 @@ async function reconcileExistingBridge(
  */
 export async function ensureBridgeRunning({ reloadOnOwnerChange = false } = {}) {
   const port = getBridgePort();
-  const shouldReconcileOwner = Boolean(
-    reloadOnOwnerChange || (IS_MAIN_CONSOLE_MCP && !initialMcpBootReconciled),
-  );
+  if (isChildCliConsoleMcp()) return port;
+  const mayOwnBridge = IS_MAIN_CONSOLE_MCP || reloadOnOwnerChange;
+  const shouldReconcileOwner = reloadOnOwnerChange || (IS_MAIN_CONSOLE_MCP && !initialMcpBootReconciled);
 
   if (!shouldReconcileOwner && initialMcpBootReconciled && (await isPortOpen(port))) {
     if (IS_MAIN_CONSOLE_MCP && !hasClaimedCurrentBridge && !isConsoleDiskDrifted()) {
@@ -389,7 +389,7 @@ export async function ensureBridgeRunning({ reloadOnOwnerChange = false } = {}) 
     return port;
   }
 
-  if (!IS_MAIN_CONSOLE_MCP && !reloadOnOwnerChange && (await isPortOpen(port))) {
+  if (!mayOwnBridge && (await isPortOpen(port))) {
     const tok = readConsoleToken();
     const diskFp = computeBridgeCodeFingerprint(CODE_ROOT);
     const verInfo = await probeBridgeVersionInfo({ port, consoleToken: tok, timeoutMs: 900 });
@@ -459,9 +459,7 @@ export async function ensureBridgeRunning({ reloadOnOwnerChange = false } = {}) 
       if (isCodeDirMutating(CODE_ROOT)) return port;
       const bridgeScript = path.join(CODE_ROOT, 'src', 'bridge.js');
       const nodeRuntime = resolveNodeRuntimeExecutable();
-      const claimAsMcpOwner = Boolean(
-        (IS_MAIN_CONSOLE_MCP || reloadOnOwnerChange) && !isConsoleDiskDrifted(),
-      );
+      const claimAsMcpOwner = mayOwnBridge && !isConsoleDiskDrifted();
       const child = spawn(nodeRuntime.command, [bridgeScript], {
         cwd: curDir,
         env: {
@@ -946,6 +944,9 @@ if (IS_MAIN_CONSOLE_MCP) {
   process.stdin?.on?.('end', exitOnStdioClose);
   process.stdin?.on?.('close', exitOnStdioClose);
 
+}
+
+if (IS_MAIN_CONSOLE_MCP && !isChildCliConsoleMcp()) {
   // 客户端启动/重载插件时协同自检桥接：若由 Sidecar 刚完成重启则直接挂载，若为无 Sidecar / 仅 MCP 重载则自动热重启旧 bridge.js
   setTimeout(() => {
     void ensureBridgeRunning({ reloadOnOwnerChange: true }).catch((cause) => fallbackChannel.publish('mcp-console-app:fallback:background.ensureBridgeRunning', cause));

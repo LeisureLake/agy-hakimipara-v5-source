@@ -43,6 +43,7 @@ type LiveToolArguments = LiveMessage &
   > & { messages?: string | (string | LiveMessage)[] };
 type LiveArgs = LiveToolArguments | string | null | undefined;
 type LiveEventData = Omit<OvLiveEvent, 'args' | 'error'> & {
+  callId?: string | undefined;
   effort?: string;
   conversationId?: string;
   seq?: number;
@@ -59,6 +60,7 @@ type LiveSnapshot = { history?: LiveEventData[]; sessionNames?: Record<string, s
 type LiveUtterance = { text: string; failed: boolean };
 type LiveToolEntry = { rawName: string; label: string; done: boolean; isError: boolean };
 type LivePendingTool = {
+  callId?: string | undefined;
   toolName: string;
   card: HTMLDetailsElement;
   pill: HTMLElement;
