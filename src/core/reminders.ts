@@ -424,8 +424,52 @@ function createReminderEditor(store: ReturnType<typeof createReminderStorage>) {
   return { list, add };
 }
 
+// Recover at most the latest elapsed Beijing occurrence. Never backfill a
+// reminder created after its scheduled minute, or a previously acknowledged day.
+function latestOccurrence(item: Reminder, now: number) {
+  const minutes = timeToMinutes(item.time);
+  const today = getBeijingDateTimeParts(now);
+  let date = item.date;
+  if (item.scheduleType !== 'once') {
+    let day = now - (today.minutesOfDay < minutes ? 86400_000 : 0);
+    let parts = getBeijingDateTimeParts(day);
+    if (item.scheduleType === 'weekdays') {
+      if (parts.weekday === 0) day -= 2 * 86400_000;
+      if (parts.weekday === 6) day -= 86400_000;
+      parts = getBeijingDateTimeParts(day);
+    }
+    date = parts.dateStr;
+  }
+  if (!date || date <= item.lastTriggeredDate || !item.enabled) return 0;
+  const end = dateStrToBeijingMinuteEndMs(date, minutes);
+  return item.createdAt <= end ? end - 59_999 : 0;
+}
+
 function createReminderActions(store: ReturnType<typeof createReminderStorage>) {
   const { load, saveItems, clearPendingFlushState, flushPending, inFlight } = store;
+
+  const missed = new Map<string, {at: number; expires: number}>();
+  function recoverOccurrence(id: string, nowMs: number, graceMs: number) {
+    // The startup audit calls list() once before registering missed occurrences.
+    const item = store.items.find(r => r.id === id);
+    const at = item ? latestOccurrence(item, nowMs) : 0;
+    missed.delete(id);
+    if (at > 0 && at <= nowMs && nowMs - at <= graceMs) missed.set(id,{at,expires:at+graceMs});
+    return at;
+  }
+
+  function appendMissed(due: Reminder[], now: number) {
+    for (const [id, entry] of missed) {
+      const item = store.items.find(r => r.id === id);
+      if (!item || now > entry.expires || latestOccurrence(item, now) !== entry.at) {
+        missed.delete(id);
+        continue;
+      }
+      if (!due.some(r => r.id === id)) {
+        due.push({...item, lastTriggeredDate:getBeijingDateTimeParts(entry.at).dateStr});
+      }
+    }
+  }
 
   function get(id: unknown) {
     load();
@@ -447,6 +491,7 @@ function createReminderActions(store: ReturnType<typeof createReminderStorage>) 
     }
     store.items = nextItems;
     clearPendingFlushState();
+    missed.delete(targetId);
     return { ok: true, reminder: { ...updated } };
   }
 
@@ -480,6 +525,7 @@ function createReminderActions(store: ReturnType<typeof createReminderStorage>) 
     if (store.pendingFlush) flushPending();
     if (!store.items.length) return [];
     const { dueItems } = evaluateDueReminders(store.items, nowMs);
+    appendMissed(dueItems, nowMs);
     const claimed = [];
     for (const due of dueItems) {
       const scheduledDate = String(due.lastTriggeredDate || getBeijingDateTimeParts(nowMs).dateStr);
@@ -498,7 +544,7 @@ function createReminderActions(store: ReturnType<typeof createReminderStorage>) 
     }
     return claimed;
   }
-  return { get, toggle, remove, claimDue };
+  return { get, toggle, remove, claimDue, recoverOccurrence };
 }
 
 /**
@@ -594,6 +640,7 @@ export function createReminderStore(options: { filePath?: string; log?: (message
     toggle,
     remove,
     claimDue,
+    recoverOccurrence: reminderActions.recoverOccurrence,
     ackDue,
     releaseDue,
     pollDue,

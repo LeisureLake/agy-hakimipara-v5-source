@@ -103,6 +103,7 @@ type Log = (text: string) => void;
 type Cleanup = {
   stateDir?: string;
   activeIds?: string[];
+  getActiveIds?: () => string[];
   maxAgeMs?: number;
   endpoint?: Endpoint | null;
   discoverClientLanguageServer?: Discover;
@@ -331,6 +332,30 @@ function conversationUpdatedAt(conv: Info, info: Info) {
     || '';
   return Date.parse(String(rawTs));
 }
+function refreshBindings(getActiveIds: Cleanup['getActiveIds'], protectedIds: Set<string>) {
+  if (!getActiveIds) return true;
+  try {
+    for (const id of getActiveIds()) protectedIds.add(id);
+    return true;
+  } catch (cause) {
+    fallbackChannel.publish('client-ls-maintenance:cleanup:live-bindings', cause);
+    return false;
+  }
+}
+
+function ownsIdleArchive(info: Info, cid: string) {
+    const conv = info?.conversation ?? info;
+    const returnedId = String(conv?.conversationId ?? conv?.id ?? '');
+    const runState = String(info?.state?.runState ?? conv?.state?.runState ?? '');
+    const annotations = conv?.annotations;
+    const tags = Array.isArray(annotations?.tags) ? annotations.tags.map((t) => String(t)) : [];
+    const title = String(annotations?.title || '');
+    const hasCatOwnership = tags.some((t) => CAT_OWNED_TAGS.has(t))
+      || /^\[(?:QQ猫猫|IM远程任务)\]/.test(title);
+
+    return returnedId === cid && runState === 'RUN_STATE_IDLE' && annotations?.archived === true && hasCatOwnership;
+}
+
 /**
  * 按白名单登记表清理已废弃归档的猫猫客户端会话（绝不枚举用户历史，绝不触碰活跃会话或用户个人对话）：
  * 1. 仅扫描 `<stateDir>/client-ls-registry.json` 中由本插件亲手登记的会话 ID；
@@ -341,6 +366,7 @@ function conversationUpdatedAt(conv: Info, info: Info) {
 export async function cleanupArchivedCatConversations({
   stateDir = '',
   activeIds = [],
+  getActiveIds,
   maxAgeMs = 0,
   endpoint = null,
   discoverClientLanguageServer,
@@ -370,6 +396,7 @@ export async function cleanupArchivedCatConversations({
   const protectedIds = new Set(
     (Array.isArray(activeIds) ? activeIds : []).map((x) => String(x || '').trim()).filter(Boolean),
   );
+  if (!refreshBindings(getActiveIds, protectedIds)) return { ...summary, ok:false, error:'无法确认实时会话，已停止清理' };
   const sessionsFile = path.join(absStateDir, 'agy-sessions.json');
   try {
     const sessData = JSON.parse(await fs.promises.readFile(sessionsFile, 'utf8'));
@@ -428,20 +455,7 @@ export async function cleanupArchivedCatConversations({
       continue;
     }
     const conv = info?.conversation ?? info;
-    const returnedId = String(conv?.conversationId ?? conv?.id ?? '');
-    const runState = String(info?.state?.runState ?? conv?.state?.runState ?? '');
-    const annotations = conv?.annotations;
-    const tags = Array.isArray(annotations?.tags) ? annotations.tags.map((t) => String(t)) : [];
-    const title = String(annotations?.title || '');
-    const hasCatOwnership = tags.some((t) => CAT_OWNED_TAGS.has(t))
-      || /^\[(?:QQ猫猫|IM远程任务)\]/.test(title);
-
-    if (
-      returnedId !== cid
-      || runState !== 'RUN_STATE_IDLE'
-      || annotations?.archived !== true
-      || !hasCatOwnership
-    ) {
+    if (!ownsIdleArchive(info, cid)) {
       summary.skippedUnarchived += 1;
       continue;
     }
@@ -454,6 +468,12 @@ export async function cleanupArchivedCatConversations({
       }
     }
 
+    // A target may have been rebound while GetConversation was in flight.
+    if (!refreshBindings(getActiveIds, protectedIds)) return { ...summary, ok:false, error:'无法确认实时会话，已停止清理' };
+    if (protectedIds.has(cid)) {
+      summary.skippedActive += 1;
+      continue;
+    }
     try {
       await callClientLsRpc(
         ep,

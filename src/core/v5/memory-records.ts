@@ -326,6 +326,7 @@ export function createMemoryWriters(
   });
   const { recordEvent, recordEventAsync } = createEventWriter({
     runtime,
+    addFact,
     insertEvent:(scope,at,write)=>origins.insert('event',origins.token(scope),at,write),
     log,
     db,

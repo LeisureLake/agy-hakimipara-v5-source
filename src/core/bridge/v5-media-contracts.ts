@@ -166,7 +166,11 @@ export type Ports = {
   botPermissions: { evaluate(check: object): { allowed: boolean; reason?: string } };
   refImageStore: {
     getSelfEntry(): { filePath?: string } | null;
-    getStudioConfig(opts: { maskSecret: false }): { autoSelfRefInImages?: boolean };
+    getStudioConfig(opts: { maskSecret: false }): {
+      autoSelfRefInImages?: boolean;
+      imagegenGuard?: { sessionCooldownSec: number; sessionHourlyLimit: number; globalDailyLimit: number };
+    };
+    imagegenGuard?: { clearCooldown?(key: string): number };
     getImagegenGuard?(): ImageGuard | null;
     getSelfThumbCache(opts: {
       fallbackFilePath: string;

@@ -15,6 +15,17 @@ import {
 import { type Task, type Dispatch, type Response } from './remote-runner-context.js';
 
 import type { Services } from './remote-task-runner-services.js';
+type ResultReceipt = 'delivered' | 'failed' | 'unknown';
+async function deliverResult(input: Services, task: Task, text: string): Promise<ResultReceipt> {
+  try {
+    return await input.sendDirectIm(task.originKey, text, task) ? 'delivered' : 'failed';
+  } catch (cause) {
+    // No automatic replay on an ambiguous transport exception.
+    fallbackChannel.publish('remote-task-runner:delivery:unknown', cause);
+    return 'unknown';
+  }
+}
+
 function createTurnExecution(input: Services, task: Task, model: string, originKey: string, platform: string, streamFirstBubble: boolean) {
   const {
     resolveRemoteBackendMode,
@@ -30,7 +41,7 @@ function createTurnExecution(input: Services, task: Task, model: string, originK
     homeDir,
     log,
   } = input;
-  let firstBubbleSent = false;
+  let firstDelivery: Promise<ResultReceipt> | undefined;
   let streamedRawPrefix = '';
   let sentWaitingApprovalHint = false;
 
@@ -39,16 +50,17 @@ function createTurnExecution(input: Services, task: Task, model: string, originK
   const timeoutMs = Number(getCfg()?.remoteTask?.timeoutMs) || DEFAULT_TASK_TIMEOUT_MS;
 
   const handleTextDelta = (_delta: string, stepOrFull: string | number, maybeFull: string) => {
-    if (!streamFirstBubble || firstBubbleSent || task.turnState.aborted) return;
+    if (!streamFirstBubble || firstDelivery || task.turnState.aborted || task.status !== 'running') return;
     const textNow = typeof maybeFull === 'string' ? maybeFull : typeof stepOrFull === 'string' ? stepOrFull : '';
     const sepIdx = textNow.indexOf('||');
     if (sepIdx >= 4) {
       const headBubble = textNow.slice(0, sepIdx).trim();
-      streamedRawPrefix = textNow.slice(0, sepIdx + 2);
       if (headBubble) {
-        firstBubbleSent = true;
-        task.firstBubbleAt = Date.now();
-        void sendDirectIm(originKey, headBubble, task);
+        streamedRawPrefix = textNow.slice(0, sepIdx + 2);
+        firstDelivery = deliverResult(input, task, headBubble).then(receipt => {
+          if (receipt === 'delivered' && !task.turnState.aborted) task.firstBubbleAt = Date.now();
+          return receipt;
+        });
       }
     }
   };
@@ -137,11 +149,37 @@ function createTurnExecution(input: Services, task: Task, model: string, originK
     get streamedRawPrefix() {
       return streamedRawPrefix;
     },
-    get firstBubbleSent() {
-      return firstBubbleSent;
+    get firstDelivery() {
+      return firstDelivery;
     },
   };
 }
+function unsentResult(raw: string, head: string, first: ResultReceipt | undefined, streamed: string) {
+  if (!streamed) return raw;
+  if (head && raw.startsWith(streamed)) return raw.slice(streamed.length);
+  if (head && raw.trim() === head) return '';
+  // A failed head must not silently disappear, even when only the tail is returned.
+  if (first === 'failed' && !raw.startsWith(streamed)) return streamed + raw;
+  return raw;
+}
+
+async function finishDelivery(
+  input: Services, task: Task, res: Response, first: ResultReceipt | undefined,
+  streamed: string, prefix: string, platform: string,
+): Promise<{state: NonNullable<Task['deliveryStatus']>; confirmed: string}> {
+  const head = first === 'delivered' ? streamed.slice(0, -2).trim() : '';
+  const viaTool = task.sentToOriginViaTool > 0;
+  if (first === 'unknown') return {state:'unknown', confirmed:''};
+  const body = unsentResult(String(res?.response ?? ''), head, first, streamed)
+    .replace(/\|\|/g, platform === 'wechat' ? ' ' : '\n\n').trim();
+  if (!body && (head || viaTool)) return {state:'delivered',confirmed:head};
+  const elapsed = ((task.finishedAt - task.createdAt) / 1000).toFixed(1);
+  const text = body || `✅ 远程任务 [${task.taskId}] 已执行完成（耗时 ${elapsed}s）。`;
+  const receipt = await deliverResult(input, task, prefix + text);
+  if (receipt === 'delivered') return {state:receipt, confirmed:[head, text].filter(Boolean).join('\n')};
+  return {state:head || viaTool ? 'partial' : receipt, confirmed:head};
+}
+
 async function finishTurn(
   input: Services,
   task: Task,
@@ -150,8 +188,8 @@ async function finishTurn(
   originKey: string,
   platform: string,
 ) {
-  const { schedulePersist, multiturnSessions, sendDirectIm, onTaskResultDelivered, appendActivity } = input;
-  const { streamedRawPrefix, firstBubbleSent } = execution;
+  const { schedulePersist, multiturnSessions, appendActivity } = input;
+  const first = await execution.firstDelivery;
   if (task.turnState.aborted || res?.aborted) {
     task.status = 'cancelled';
     task.phase = 'cancelled';
@@ -163,6 +201,7 @@ async function finishTurn(
   }
 
   task.status = 'completed';
+  task.deliveryStatus = 'pending';
   task.phase = 'completed';
   task.finishedAt = Date.now();
   task.lastActivityAt = task.finishedAt;
@@ -178,35 +217,19 @@ async function finishTurn(
     if (task.conversationId) mtAfterDone.conversationId = task.conversationId;
     mtAfterDone.updatedAt = Date.now();
   }
+  const prefix = mtAfterDone?.active && mtAfterDone.paused ? `[后台连续任务 ${task.taskId} 已完成]\n` : '';
+  const result = await finishDelivery(input, task, res, first, execution.streamedRawPrefix, prefix, platform);
+  task.deliveryStatus = result.state;
   schedulePersist(true);
-
-  let finalBody = String(res?.response ?? '');
-  if (streamedRawPrefix && finalBody.startsWith(streamedRawPrefix)) {
-    finalBody = finalBody.slice(streamedRawPrefix.length);
-  } else if (firstBubbleSent && finalBody.includes('||')) {
-    finalBody = finalBody.slice(finalBody.indexOf('||') + 2);
-  }
-  finalBody = finalBody.replace(/\|\|/g, platform === 'wechat' ? ' ' : '\n\n').trim();
-  const bgPrefix = mtAfterDone && mtAfterDone.active && mtAfterDone.paused ? `[后台连续任务 ${task.taskId} 已完成]\n` : '';
-
-  if (finalBody) {
-    await sendDirectIm(originKey, `${bgPrefix}${finalBody}`, task);
-  } else if (!firstBubbleSent && task.sentToOriginViaTool === 0) {
-    const elapsedSec = ((task.finishedAt - task.createdAt) / 1000).toFixed(1);
-    await sendDirectIm(originKey, `${bgPrefix}✅ 远程任务 [${task.taskId}] 已执行完成（耗时 ${elapsedSec}s）。`, task);
-  }
-  if (typeof onTaskResultDelivered === 'function') {
+  if (result.confirmed && !task.turnState.aborted && !task.revoked) {
     try {
-      const summary = finalBody
-        ? `[远程任务 ${task.taskId} 已完成] ${finalBody.slice(0, 180)}`
-        : `[远程任务 ${task.taskId} 已完成] ${task.subject || task.taskText.slice(0, 80)}`;
-      onTaskResultDelivered(task, summary);
+      input.onTaskResultDelivered?.(task, `[远程任务 ${task.taskId} 已完成] ${result.confirmed.slice(0, 180)}`);
     } catch (cause) {
       fallbackChannel.publish('remote-task-runner:fallback:runTaskLifecycle.onTaskResultDelivered', cause);
     }
   }
   appendActivity(
-    `${originKey} 远程任务 ${task.taskId} 完成 (${Math.round((task.finishedAt - task.createdAt) / 100) / 10}s, source=${task.standbySource})`,
+    `${originKey} 远程任务 ${task.taskId} 完成 (${Math.round((task.finishedAt - task.createdAt) / 100) / 10}s, source=${task.standbySource}, delivery=${task.deliveryStatus})`,
   );
 }
 async function runTaskLifecycle(input: Services, task: Task) {

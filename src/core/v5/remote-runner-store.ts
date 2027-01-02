@@ -12,6 +12,15 @@ import {
 } from '../remote-task/command-and-prompt.js';
 import { type Id, type Task, type Multi, type Standby, type Pending, type Options } from './remote-runner-context.js';
 
+function restoredDelivery(value: unknown): Pick<Task, 'deliveryStatus'> {
+  if (value === 'pending') return { deliveryStatus: 'unknown' };
+  if (value === 'delivered' || value === 'failed' || value === 'partial' || value === 'unknown') {
+    return { deliveryStatus: value };
+  }
+  // Keep pre-receipt records byte-compatible with the old reader on round trips.
+  return {};
+}
+
 function serializeTaskForState(task: Task) {
   return {
     taskId: task.taskId,
@@ -27,6 +36,7 @@ function serializeTaskForState(task: Task) {
     archiveConversation: Boolean(task.archiveConversation),
     model: task.model,
     status: task.status,
+    deliveryStatus: task.deliveryStatus,
     phase: task.phase || task.status,
     taintReasons: [...task.taintReasons],
     standbySource: task.standbySource,
@@ -187,6 +197,7 @@ function restoreRegistry({ stateFilePath, tasksById, recentTaskIds, multiturnSes
           model: String(item.model || 'pro'),
           status,
           phase: status,
+          ...restoredDelivery(item.deliveryStatus),
           taintReasons,
           standbySource: String(item.standbySource || 'persisted'),
           conversationId: String(item.conversationId || '').trim(),

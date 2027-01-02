@@ -7,7 +7,7 @@ import type {MemoryRuntime} from './memory-sqlite-services.js';
 type Runtime = Pick<MemoryRuntime,'dbPath'|'db'|'state'|'log'|'getRoleName'|'getSelfAccount'|'replayPolicy'>;
 type Input = {
   scope:string; groupId:string; userId:string; text:string; nickname:string;
-  isDirectToBot:boolean; habitEvidence:boolean; isSelf:boolean; ts:number;
+  isDirectToBot:boolean; atSelf?:boolean; habitEvidence:boolean; isSelf:boolean; ts:number;
 };
 type Entry = {id:string; identity:string; received:number; input:Input};
 type Result = 'busy' | 'done' | 'discard';

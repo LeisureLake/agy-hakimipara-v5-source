@@ -148,7 +148,7 @@ function bindLiveOps(panels: OpsPanels) {
   opsNode('liveQuotaResetBtn')?.addEventListener('click', async () => {
     const r = await safeApi('/api/ops/quotas/reset', 'POST', { scope: 'all' });
     if (r?.ok) {
-      notify(`✅ 已清零内存发送限流冷却（重置 ${Number(r.clearedImage) || 0} 个会话）`);
+      notify(`已清除 ${Number(r.clearedImage) || 0} 个会话的发图记录和 ${Number(r.clearedStudio) || 0} 个会话的工作室冷却，工作室用量保留`);
       void refreshLiveOpsBar({ includeDecisions: false });
     } else {
       notify('❌ 清零失败：' + (r?.error || '未知错误'));
@@ -443,14 +443,15 @@ function createOpsPanels({
       }
     }
     if (quotaEl && data?.quotas) {
-      const img = data.quotas.image || {};
-      const imgCap = Number(img.limitHourPerSession) || 0;
+      const img = data.quotas.image;
+      const imgCap = Number(img?.limitHourPerSession) || 0;
       const imgText =
-        imgCap > 0 ? `生图 ${Number(img.usedHour) || 0}/${imgCap}/时` : `生图 ${Number(img.usedHour) || 0}/不限`;
-      const vc = data.quotas.voice || {};
-      const vcCap = Number(vc.limitHour) || 0;
+        imgCap > 0 ? `生图 ${Number(img?.usedHour) || 0}/${imgCap}/时` : `生图 ${Number(img?.usedHour) || 0}/不限`;
+      const vcCap = Number(data.quotas.voice?.limitHour) || 0;
       const vcText = vcCap > 0 ? `语音上限 ${vcCap}/时` : '语音不限';
-      quotaEl.textContent = `${imgText} · ${vcText}`;
+      const studio = data.quotas.imagegenGuard;
+      const interval = studio ? ` · 工作室间隔 ${Number(studio.cooldownSec) || 0} 秒` : '';
+      quotaEl.textContent = `${imgText}${interval} · ${vcText}`;
     }
   }
 

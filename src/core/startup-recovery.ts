@@ -13,7 +13,13 @@ type Reminder = {
 };
 type Task = { id?: string; taskId?: string; originKey?: string; status: string; interruptedAt?: number };
 type RecoveryOptions = {
-  reminderStore?: { list(): Reminder[]; remove?(id: string): void; disable?(id: string): void } | null;
+  reminderStore?: {
+    list(): Reminder[];
+    recoverOccurrence?(id: string, now: number, grace: number): number;
+    toggle?(id: string, enabled: boolean, deferBusy: boolean): {ok:boolean};
+    remove?(id: string): unknown;
+    disable?(id: string): unknown;
+  } | null;
   remoteTaskRunner?: {
     tasks?: Task[];
     listTasks?(): Task[];
@@ -38,6 +44,20 @@ type RecoveryOptions = {
 
 const DEFAULT_MISSED_REMINDER_GRACE_MS = 24 * 3600_000;
 
+function expireOnce(store: NonNullable<RecoveryOptions['reminderStore']>, id: string) {
+  try {
+    // Preserve the disabled row on disk. Older stores may only support removal.
+    if (store.toggle) return store.toggle(id, false, true).ok;
+    const retire = store.disable ?? store.remove;
+    if (!retire) return false;
+    const result = retire.call(store, id);
+    return !(result && typeof result === 'object' && 'ok' in result && result.ok === false);
+  } catch (cause) {
+    fallbackChannel.publish('startup-recovery:cleanup:expireOnce', cause);
+    return false;
+  }
+}
+
 export function runStartupRecoveryAudit({
   reminderStore = null,
   remoteTaskRunner = null,
@@ -57,7 +77,7 @@ export function runStartupRecoveryAudit({
     const auditPendingReminders = () => {
       for (const r of items) {
         if (!r || r.enabled === false || r.completed === true) continue;
-        const fireAt = Number(r.nextFireAt ?? r.fireAt ?? 0);
+        const fireAt = reminderStore.recoverOccurrence?.(r.id, nowMs, graceMs) ?? Number(r.nextFireAt ?? r.fireAt ?? 0);
         if (!Number.isFinite(fireAt) || fireAt <= 0 || fireAt > nowMs) continue;
         const overdueMs = nowMs - fireAt;
         if (overdueMs <= graceMs) {
@@ -68,20 +88,8 @@ export function runStartupRecoveryAudit({
             overdueSec: Math.round(overdueMs / 1000),
           });
         } else if (String(r.scheduleType || r.type || '').toLowerCase() === 'once') {
-          expiredStaleReminders.push(String(r.id || ''));
-          if (typeof reminderStore.remove === 'function') {
-            try {
-              reminderStore.remove(r.id);
-            } catch (cause) {
-              fallbackChannel.publish('startup-recovery:cleanup:runStartupRecoveryAudit.remove', cause);
-            }
-          } else if (typeof reminderStore.disable === 'function') {
-            try {
-              reminderStore.disable(r.id);
-            } catch (cause) {
-              fallbackChannel.publish('startup-recovery:fallback:runStartupRecoveryAudit.disable', cause);
-            }
-          }
+          if (expireOnce(reminderStore, r.id)) expiredStaleReminders.push(r.id);
+          else log('[startup-recovery] 未能停用过期单次提醒，已保留原记录');
         }
       }
     };

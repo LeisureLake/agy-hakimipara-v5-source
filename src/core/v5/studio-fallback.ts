@@ -21,8 +21,8 @@ type Studio = {
   vertexModel?:string;
 };
 type Renderer = 'vertex-gemini'|'agy-native'|'codex'|'openai-compat';
-type Job = Parameters<typeof generateImageWithCodex>[0];
-type Image = {outputPath:string;elapsedMs:number;bytes:number};
+type Job = Parameters<typeof generateImageWithCodex>[0] & {requiredReferenceCount?: number};
+type Image = {outputPath:string;elapsedMs:number;bytes:number;usedReferenceCount?:number};
 type Reference = {buffer:Buffer;mimeType?:string};
 
 export function managedStudio(cfg:Studio={}) {
@@ -34,7 +34,7 @@ function attempts(config:Studio):Renderer[] {
   const first = config.provider==='agy-native'?'agy-native':'codex';
   const order:Renderer[]=[first];
   if(config.fallbackCli===true) order.push(first==='codex'?'agy-native':'codex');
-  if(config.fallbackApi===true && config.apiKey && config.apiBaseUrl) order.push('openai-compat');
+  if(config.fallbackApi===true && config.apiKey?.trim()) order.push('openai-compat');
   return order;
 }
 

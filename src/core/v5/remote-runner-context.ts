@@ -23,6 +23,7 @@ export type Task = {
   archiveConversation: boolean;
   model: string;
   status: string;
+  deliveryStatus?: 'pending' | 'delivered' | 'partial' | 'failed' | 'unknown';
   phase: string;
   taintReasons: Set<string>;
   standbySource: string;

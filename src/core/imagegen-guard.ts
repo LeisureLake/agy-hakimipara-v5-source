@@ -37,6 +37,7 @@ interface Reservation {
   dayKey: string;
   memberKey: string;
   rolledBack: boolean;
+  cooldownCleared?: boolean;
 }
 function evaluateLimits(
   state: GuardState,
@@ -95,8 +96,9 @@ function evaluateLimits(
 
   // 3. 单会话冷却（秒）
   const sessList = (sessionTokens.get(sk) || []).filter((t) => !t.rolledBack);
-  if (guardCfg.sessionCooldownSec > 0 && sessList.length > 0) {
-    const latestAt = sessList.at(-1)?.at ?? now;
+  const latest = sessList.at(-1);
+  if (latest && !latest.cooldownCleared && guardCfg.sessionCooldownSec > 0) {
+    const latestAt = latest.at;
     const cooldownMs = guardCfg.sessionCooldownSec * 1000;
     const elapsed = now - latestAt;
     if (elapsed < cooldownMs) {
@@ -309,6 +311,19 @@ export function createImagegenGuard({
     });
   }
 
+  // Preserve quota accounting, even if the newest reservation is rolled back.
+  function clearCooldown(key = '') {
+    const target = key ? resolveSessionDescriptor(key).canonicalKey || key : '';
+    let cleared = 0;
+    for (const [session, tokens] of sessionTokens) {
+      if (target && target !== session) continue;
+      if (!tokens.some(t => !t.rolledBack && !t.cooldownCleared)) continue;
+      for (const token of tokens) token.cooldownCleared = true;
+      cleared++;
+    }
+    return cleared;
+  }
+
   function resetAll() {
     sessionTokens.clear();
     globalDailyTokens.clear();
@@ -333,6 +348,7 @@ export function createImagegenGuard({
     reserve,
     rollback,
     isSessionWhitelisted,
+    clearCooldown,
     resetAll,
     getStats,
   };

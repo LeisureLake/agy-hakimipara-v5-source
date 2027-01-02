@@ -268,7 +268,7 @@ export function recordWakeMessage(
   if (waitForMemory || !remember) Object.assign(msg, { skipMemoryBackfill: true });
   saveSocialV2State({ key });
   if (remember) {
-    const evNick = sender && sender !== '私聊' ? sender : '';
+    const evNick = sender === '私聊' ? '' : sender;
     const event = {
       scope: key,
       groupId: groupSession ? parsePlatformKey(key)?.id || '' : '',
@@ -277,6 +277,7 @@ export function recordWakeMessage(
       text: interactionText,
       isSelf: false,
       isDirectToBot: Boolean(quoteTargetIsSelf),
+      ...(msg.atSelf === true ? { atSelf: true } : {}),
       habitEvidence,
       ts: msg.time,
     };

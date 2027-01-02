@@ -60,6 +60,7 @@ function createStatus(input: Services) {
         platform: t.platform,
         model: t.model,
         status: t.status,
+        deliveryStatus: t.deliveryStatus,
         phase: t.phase || t.status,
         phaseLabel: formatTaskPhaseLabel(t),
         standbySource: t.standbySource,
@@ -150,7 +151,9 @@ export function createRemoteTaskRunner(deps: Ports = {}) {
   });
 
   return {
-    listTasks: () => Array.from(tasksById.values(), ({ taskId, status }) => ({ taskId, status })),
+    listTasks: ({includeBindings = false} = {}) =>
+      Array.from(tasksById.values(), ({taskId, status, conversationId}) =>
+        includeBindings ? {taskId, status, conversationId} : {taskId, status}),
     isEnabled,
     prewarmStandby,
     shutdownPhysical,

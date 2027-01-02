@@ -15,7 +15,7 @@ type OpsResult = MarketResponse & {
   pending?: boolean;
   bootId?: string;
   activeTurns?: { taskType?: string; label?: string; key: string; elapsedSec?: number; canAbort?: boolean }[];
-  quotas?: { image?: { limitHourPerSession?: number; usedHour?: number }; voice?: { limitHour?: number } };
+  quotas?: { imagegenGuard?: { cooldownSec?: number } | null; image?: { limitHourPerSession?: number; usedHour?: number }; voice?: { limitHour?: number } };
   summary?: { blocked?: number; degraded?: number; error?: number };
   entries?: OpsDecision[];
   recentDecisions?: OpsDecision[];
@@ -27,7 +27,8 @@ type OpsResult = MarketResponse & {
     bytes?: number;
   }[];
   dataUri?: string;
-  clearedImage?: boolean;
+  clearedImage?: number;
+  clearedStudio?: number;
   globalModel?: string;
   modelOverride?: { model: string };
   groupStyleSummary?: { count: number; sampleRules: string[] };
