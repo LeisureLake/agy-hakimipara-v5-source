@@ -31,7 +31,7 @@ export function _spawnWarmEntry(
     cwd: this.workspaceDir,
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
-    env: buildAgyCliEnv({ botAgyHome: this.botAgyHome, dataDir: this.dataDir, boundKey, boundToken, mcpProfile }),
+    env: buildAgyCliEnv({ childCli: true, botAgyHome: this.botAgyHome, dataDir: this.dataDir, boundKey, boundToken, mcpProfile }),
   });
 
   const entry: Warm = {

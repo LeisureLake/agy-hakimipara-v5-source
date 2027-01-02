@@ -10,14 +10,21 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { buildAgyCliEnv } from '../.runtime-ts/src/v5/agy-home-runtime.js';
+import { executeAgyCliPrintTurn } from '../.runtime-ts/src/v5/agy-cli-print.js';
 import * as config from '../.runtime-ts/src/v5/console-config.js';
 
 test('#414 CLI children, sandbox bindings and standalone hosts stay distinct', () => {
   const baseEnv = { PATH: process.env.PATH };
-  const env = buildAgyCliEnv({ baseEnv, injectSystemProxy: false });
+  assert.equal(buildAgyCliEnv({ baseEnv, injectSystemProxy: false }).QQ_CAT_CHILD_CLI, undefined);
+  const env = buildAgyCliEnv({ childCli: true, baseEnv, injectSystemProxy: false });
   assert.equal(env.QQ_CAT_CHILD_CLI, '1');
   assert.equal(baseEnv.QQ_CAT_CHILD_CLI, undefined);
-  const inherited = buildAgyCliEnv({ platform: 'win32', baseEnv: { qq_cat_child_cli: '0' }, injectSystemProxy: false });
+  const inherited = buildAgyCliEnv({
+    childCli: true,
+    platform: 'win32',
+    baseEnv: { qq_cat_child_cli: '0' },
+    injectSystemProxy: false,
+  });
   assert.equal(inherited.qq_cat_child_cli, undefined);
   assert.equal(inherited.QQ_CAT_CHILD_CLI, '1');
   for (const flag of ['1', 'yes', ' True '])
@@ -56,7 +63,7 @@ test('#414 two short console children initialize and exit without contacting or 
     LOCALAPPDATA: dir,
     APPDATA: dir,
   };
-  const env = buildAgyCliEnv({ dataDir: dir, baseEnv, injectSystemProxy: false });
+  const env = buildAgyCliEnv({ childCli: true, dataDir: dir, baseEnv, injectSystemProxy: false });
   assert.equal(env.QQ_CAT_DATA_DIR, dir);
   const root = path.resolve('.runtime-ts');
   for (const round of [1, 2]) {
@@ -104,4 +111,25 @@ test('#414 two short console children initialize and exit without contacting or 
       input.close();
     }
   }
+});
+
+test('#414 the print entry used by Qzone marks the actual spawn environment', async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'cli-print-'));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const stop = new Error('end synthetic spawn');
+  let flag;
+  await assert.rejects(
+    executeAgyCliPrintTurn({
+      binaryPath: path.join(dir, process.platform === 'win32' ? 'agy.exe' : 'agy'),
+      dataDir: dir,
+      workspaceDir: dir,
+      botAgyHome: dir,
+      spawnImpl(_file, _args, options) {
+        flag = options.env.QQ_CAT_CHILD_CLI;
+        throw stop;
+      },
+    }),
+    (err) => err === stop,
+  );
+  assert.equal(flag, '1');
 });

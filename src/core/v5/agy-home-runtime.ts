@@ -14,6 +14,7 @@ interface CliOptions {
   mcpProfile?: string;
   mcpAllowedCategories?: string;
   baseEnv?: NodeJS.ProcessEnv;
+  childCli?: boolean;
   platform?: NodeJS.Platform;
   injectSystemProxy?: boolean;
 }
@@ -55,12 +56,14 @@ function isolateInheritedXdg(env: NodeJS.ProcessEnv, root: string) {
 
 /** Create a new process environment. Never modify the running bridge's environment. */
 export function buildAgyCliEnv(options: CliOptions = {}): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...(options.baseEnv ?? process.env), QQ_CAT_CHILD_CLI: '1' };
+  const env: NodeJS.ProcessEnv = { ...(options.baseEnv ?? process.env) };
+  if (options.childCli) env.QQ_CAT_CHILD_CLI = '1';
   const windows = (options.platform ?? process.platform) === 'win32';
   if (windows) {
     const disable = 'AGY_CLI_DISABLE_AUTO_UPDATE';
+    const overrides = options.childCli ? [disable, 'QQ_CAT_CHILD_CLI'] : [disable];
     for (const key of Object.keys(env)) {
-      if ([disable, 'QQ_CAT_CHILD_CLI'].includes(key.toUpperCase()) && key !== key.toUpperCase()) delete env[key];
+      if (overrides.includes(key.toUpperCase()) && key !== key.toUpperCase()) delete env[key];
     }
     env[disable] = 'true';
   }

@@ -225,7 +225,7 @@ export async function executeAgyCliCompact({
     args.push('--effort', cleanEffort);
   }
 
-  const env = buildAgyCliEnv({ botAgyHome, dataDir });
+  const env = buildAgyCliEnv({ childCli: true, botAgyHome, dataDir });
   return new Promise<Result>((resolve) => {
     let settled = false;
     let sawSuccessSignal = false;
