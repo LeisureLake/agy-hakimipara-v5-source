@@ -3,11 +3,10 @@ import type { Action } from '../qzone-client-contracts.js';
 import type { QzoneServices } from './qzone-client-services.js';
 import type { Ledger } from './qzone-ledger.js';
 type Config = ReturnType<QzoneServices['normalizeQzoneConfig']>;
-function checkPostLimits(
+export function evaluatePostLimits(
   cfg: Config,
-  ledger: Ledger,
+  ledger: Pick<Ledger, 'pausedReason' | 'posts' | 'lastPostAt'>,
   nowMs: number,
-  getLedgerSummary: QzoneServices['getLedgerSummary'],
 ) {
   if (!cfg.enabled) {
     return {
@@ -32,7 +31,6 @@ function checkPostLimits(
       statusCode: 429,
       reason: 'daily_limit',
       error: `今日发布空间说说已达配额上限 (${ledger.posts}/${cfg.dailyPostLimit})`,
-      ledger: getLedgerSummary(nowMs),
     };
   }
   if (cfg.minPostIntervalMin > 0 && ledger.lastPostAt > 0) {
@@ -44,12 +42,17 @@ function checkPostLimits(
         statusCode: 429,
         reason: 'cooldown',
         error: `说说发布间隔冷却中，请等待约 ${waitMin} 分钟后再发`,
-        ledger: getLedgerSummary(nowMs),
       };
     }
   }
   return null;
 }
+// Only the publisher needs a full ledger in a rejection response.
+function checkPostLimits(cfg: Config, ledger: Ledger, nowMs: number, getLedgerSummary: QzoneServices['getLedgerSummary']) {
+  const blocked = evaluatePostLimits(cfg, ledger, nowMs);
+  return blocked?.statusCode === 429 ? { ...blocked, ledger: getLedgerSummary(nowMs) } : blocked;
+}
+
 function preparePost(services: QzoneServices, content: string, imagePaths: string[]) {
   const { validateOutboundQzoneText, rootDir, codeRoot } = services;
   const textCheck = validateOutboundQzoneText(content, 800);

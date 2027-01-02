@@ -6005,7 +6005,7 @@
 2	edge	potential-main	src/core/v5/public-video-fallback.ts#muxPublicTracks	call	src/core/v5/public-video-fallback.ts#publicTrack
 2	edge	potential-main	src/core/v5/public-video-request.ts#ssrfSafeRequest	repeat	src/core/v5/public-video-request.ts#validatePublicTargetUrl
 2	edge	potential-main	src/core/v5/public-video.ts#extractVideoFromSocialUrl	call	src/core/v5/public-video-engine.ts#extractPublicVideo
-2	edge	potential-main	src/core/v5/qzone-actions.ts#checkPostLimits	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
+1	edge	potential-main	src/core/v5/qzone-actions.ts#checkPostLimits	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
 2	edge	potential-main	src/core/v5/qzone-actions.ts#createComment.commentFeed	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 2	edge	potential-main	src/core/v5/qzone-actions.ts#createLike.likeFeed	call	src/core/v5/qzone-ledger.ts#createQzoneLedger.saveState
 2	edge	potential-main	src/core/v5/qzone-feed-reader.ts#createPersonalFeedReader.listFeeds	call	src/core/v5/qzone-ledger.ts#createBrowsePolicy.getLedgerSummary
